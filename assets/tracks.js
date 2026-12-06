@@ -209,6 +209,8 @@ window.PAPER_COMPARISON_KEYS = {
   perception: "geometry", flow: "generative", action: "action"
 };
 
-for (const track of ["rl", "pt", "cuda", "bev", "slam", "gen"]) {
+window.PAPER_TRACKS.detect.experiment = ["vision-labs.html#detect", "目标检测 · Colab 实验"];
+window.PAPER_TRACKS.bev.experiment = ["vision-labs.html#bev", "BEV 与 3D · Colab 实验"];
+for (const track of ["rl", "pt", "cuda", "detect", "bev", "slam", "gen"]) {
   window.PAPER_TRACKS[track].practice = true;
 }

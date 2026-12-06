@@ -1,0 +1,109 @@
+# %% [markdown]
+# 03 · 从两幅相机图像抬升到 BEV
+
+两个相机观察同一块地面上的三个矩形。给定像素特征和光轴深度，把特征沿射线分配到深度桶，再加到鸟瞰图。将深度桶从 4 个增加到 32 个，观察轮廓、前景 IoU 和落在网格外的权重。
+
+这是 [Lift-Splat-Shoot](https://github.com/nv-tlabs/lift-splat-shoot) 视角变换的可检查实现。实验用已知地平面构造深度分布，隔离离散化与标定误差。没有训练深度网络，也不需要数据集账号。
+# %% [setup]
+# %% [markdown]
+## 坐标先验与手算点
+
+相机坐标是右、下、前。自车坐标是右、前、上，单位米。K 只定义投影，外参用 p_ego = R × p_cam + C，相机中心 C 在自车坐标里。相机像素中心用 (u+0.5, v+0.5)。深度 d 是相机 z 坐标。水平相机主点射线上的 d=8，若 C=(−1,0,1.5)，请先写下自车坐标。
+# %% [code]
+H, W = 60, 96
+fx = fy = 60.
+cx, cy = W/2, H*.45
+K = torch.tensor([[fx,0,cx],[0,fy,cy],[0,0,1.]],device=device)
+base = torch.tensor([[1.,0,0],[0,0,1],[0,-1,0]],device=device)
+def rotation(deg):
+    a = math.radians(deg)
+    c,s = math.cos(a),math.sin(a)
+    return base.new_tensor([[c,-s,0],[s,c,0],[0,0,1]]) @ base
+
+v,u = torch.meshgrid(torch.arange(H,device=device)+.5,torch.arange(W,device=device)+.5,indexing="ij")
+pix = torch.stack((u,v,torch.ones_like(u)),-1)
+rays = pix @ torch.linalg.inv(K).T
+cameras = [(base.new_tensor([-1.,0.,1.5]),-6.),(base.new_tensor([1.,0.,1.5]),6.)]
+c0 = cameras[0][0]
+example = rotation(0) @ base.new_tensor([0.,0.,8.]) + c0
+assert torch.allclose(example,base.new_tensor([-1.,8.,1.5]))
+probe = rays[40,27]*7.5
+ego = rotation(-6) @ probe + c0
+recovered = K @ (rotation(-6).T @ (ego-c0))
+assert torch.allclose(recovered[:2]/recovered[2],pix[40,27,:2],atol=1e-4)
+print("主点手算",example.tolist(),"回投像素中心",(recovered[:2]/recovered[2]).tolist())
+# %% [markdown]
+## 生成双相机观测
+
+仅前向且碰到地面的射线有有效深度。对射线求与 z=0 的交点，用世界坐标中的矩形生成相机前景。独立地在 BEV 网格中心查询这些矩形，为评估生成真值。
+# %% [code]
+def foreground(x,y):
+    return (((x+2.5).abs()<1.25)&((y-7.5).abs()<1.5) |
+            ((x-2.0).abs()<1.5)&((y-11.).abs()<1.25) |
+            ((x+.25).abs()<1.0)&((y-14.5).abs()<1.75))
+
+views = []
+for C,yaw in cameras:
+    direction = rays @ rotation(yaw).T
+    dz = direction[...,2]
+    depth = -C[2]/torch.where(dz.abs()>1e-6,dz,torch.ones_like(dz))
+    point = C + direction*depth[...,None]
+    valid = (dz < -1e-6) & (depth>=2) & (depth<=20)
+    views.append((foreground(point[...,0],point[...,1]) & valid,depth))
+
+xmin,xmax,ymin,ymax,cell = -8.,8.,2.,20.,.5
+nx,ny = int((xmax-xmin)/cell),int((ymax-ymin)/cell)
+Y,X = torch.meshgrid(ymin+(torch.arange(ny,device=device)+.5)*cell,
+                      xmin+(torch.arange(nx,device=device)+.5)*cell,indexing="ij")
+truth = foreground(X,Y)
+assert all(mask.sum()>0 for mask,_ in views)
+# %% [markdown]
+## 抬升、分桶、累加
+
+相邻深度桶按线性权重分摊一个像素的特征。BEV 的列索引用 floor((x−xmin)/cell)，行索引用 y。先做边界筛选，相同格子的值用 scatter_add_ 累加。写成赋值会丢掉来自另一像素或相机的贡献。先预测，给右相机的外参加 8° 会怎样影响两视图的重叠区域？
+# %% [code]
+def lift_splat(bins, right_yaw_error=0.):
+    centers = torch.linspace(2.,20.,bins,device=device)
+    delta = centers[1]-centers[0]
+    flat = torch.zeros(nx*ny,device=device)
+    total, lost = flat.new_zeros(()), flat.new_zeros(())
+    for i,((C,yaw),(active,d)) in enumerate(zip(cameras,views)):
+        # 只计算前景像素，背景的特征权重为零。
+        weights = (1-(d[active][:,None]-centers).abs()/delta).clamp_min(0)
+        weights = weights / weights.sum(1,keepdim=True).clamp_min(1e-8)
+        direction = rays[active] @ rotation(yaw+(right_yaw_error if i==1 else 0.)).T
+        xyz = C + direction[:,None,:]*centers[None,:,None]
+        ix = torch.floor((xyz[...,0]-xmin)/cell).long()
+        iy = torch.floor((xyz[...,1]-ymin)/cell).long()
+        inside = (ix>=0)&(ix<nx)&(iy>=0)&(iy<ny)
+        flat.scatter_add_(0,(iy*nx+ix)[inside],weights[inside])
+        total += weights.sum()
+        lost += weights[~inside].sum()
+    assert torch.isclose(flat.sum()+lost,total,rtol=1e-4,atol=.002)
+    assert abs(float(total)-sum(int(a.sum()) for a,_ in views)) < .05
+    hit = flat.reshape(ny,nx) >= .5
+    iou = float((hit & truth).sum()/(hit | truth).sum())
+    return flat.reshape(ny,nx),dict(iou=round(iou,4),input_mass=round(float(total),2),
+                                     outside_mass=round(float(lost),2))
+
+maps,metrics = {},{}
+for name,bins,err in [("4 bins",4,0.),("32 bins",32,0.),("32 bins + yaw",32,8.)]:
+    maps[name],metrics[name] = lift_splat(bins,err)
+save_metrics("03-lift-splat.json",metrics)
+# %% [markdown]
+## 检查轮廓与质量守恒
+
+白线表示真实前景边界。热图用相同色标显示每格累计特征量；IoU 在整个指定 BEV 范围内把权重至少 0.5 的格子判为前景。这里保留每格原始权重和，因而近处分到更多像素时可以更亮。
+# %% [code]
+fig,axs = plt.subplots(1,4,figsize=(14,3.8),constrained_layout=True)
+axs[0].imshow(views[0][0].cpu(),cmap="gray")
+axs[0].set(xlabel="u (px)",ylabel="v (px)",title="Left camera")
+for ax,(name,bev) in zip(axs[1:],maps.items()):
+    ax.imshow(bev.cpu(),origin="lower",extent=(xmin,xmax,ymin,ymax),cmap="magma",vmin=0,vmax=6)
+    ax.contour(X.cpu(),Y.cpu(),truth.cpu().float(),levels=[.5],colors="white",linewidths=.7)
+    ax.set(xlabel="right x (m)",ylabel="forward y (m)",title=f"{name} / IoU {metrics[name]['iou']:.2f}")
+plt.show()
+# %% [markdown]
+## 改动与复测
+
+保持观测不变，把深度桶数量改为 8、16、64，记录 IoU 和网格外的权重。在相同深度桶数下只扰动右相机。最后改变前景判定阈值，解释 IoU 为什么可能变动而输入质量不变。进一步读 [BEVDepth](https://arxiv.org/abs/2206.10092)，考虑用预测深度替换已知地面深度后还要单独度量什么。

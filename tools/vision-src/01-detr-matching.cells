@@ -1,0 +1,102 @@
+# %% [markdown]
+# 01 · DETR 的预测槽该学哪个目标？
+
+先在纸上分配三个预测槽和两个目标，再看全局最优解。运行后你将得到代价矩阵、框图、分类与框损失，以及一个可以带走的 JSON 文件。CPU 足够，GPU 可用时张量计算自动使用 CUDA。数据由本笔记生成。
+
+阅读 [DETR §3.1](https://arxiv.org/abs/2005.12872) 和 [官方匹配器](https://github.com/facebookresearch/detr/blob/main/models/matcher.py)。这里研究监督分配，省略图像骨干与解码器。
+# %% [setup]
+# %% [markdown]
+## 先手算一个反例
+
+行是 q0、q1、q2，列是 A、B。每个目标恰好一个预测，每个预测至多匹配一次。先写下逐次取最低代价所得的总成本，再写下你能找到的最低总成本。
+# %% [code]
+from scipy.optimize import linear_sum_assignment
+def assign(cost):
+    q, t = linear_sum_assignment(cost.detach().cpu().numpy())
+    return torch.as_tensor(q, device=cost.device), torch.as_tensor(t, device=cost.device)
+
+def greedy(cost):
+    work = cost.detach().clone()
+    pairs = []
+    for _ in range(min(work.shape)):
+        q, t = divmod(int(work.argmin()), work.shape[1])
+        pairs.append((q, t))
+        work[q, :] = float("inf")
+        work[:, t] = float("inf")
+    return pairs
+
+toy = torch.tensor([[1., 2.], [1.2, 100.], [8., 3.]], device=device)
+q, t = assign(toy)
+greedy_cost = sum(float(toy[i, j]) for i, j in greedy(toy))
+optimal_cost = float(toy[q,t].sum())
+print("逐次选择", greedy(toy), greedy_cost, "全局分配", list(zip(q.tolist(), t.tolist())), optimal_cost)
+assert abs(greedy_cost - 4) < 1e-5 and abs(optimal_cost - 3.2) < 1e-5
+# %% [markdown]
+## 由分类概率和框坐标生成代价
+
+每个框使用归一化 (cx, cy, w, h)。用 −p(类别)、L1 和 −GIoU 的加权和建立矩阵。GIoU 额外考虑能包住两个框的最小轴对齐矩形。前两个预测的类别偏好与几何位置故意冲突。预测一下，提高框代价的权重后，哪两行会交换标签？
+# %% [code]
+from torch import nn
+import torch.nn.functional as F
+from matplotlib.patches import Rectangle
+def xyxy(b):
+    return torch.cat((b[:, :2] - b[:, 2:] / 2, b[:, :2] + b[:, 2:] / 2), 1)
+
+def giou(a, b):
+    a, b = xyxy(a)[:, None, :], xyxy(b)[None, :, :]
+    def area(lo, hi):
+        return (hi-lo).clamp(min=0).prod(-1)
+    inter = area(torch.maximum(a[..., :2],b[..., :2]), torch.minimum(a[..., 2:],b[..., 2:]))
+    union = area(a[..., :2],a[..., 2:]) + area(b[..., :2],b[..., 2:]) - inter
+    cover = area(torch.minimum(a[..., :2],b[..., :2]), torch.maximum(a[..., 2:],b[..., 2:]))
+    return inter/union.clamp(min=1e-8) - (cover-union)/cover.clamp(min=1e-8)
+
+probs = torch.tensor([[.91,.06,.03],[.05,.90,.05],[.04,.08,.88]], device=device)
+logits = nn.Parameter(probs.log())
+boxes = nn.Parameter(torch.tensor([[.73,.62,.24,.20],[.26,.36,.19,.18],[.5,.85,.12,.11]], device=device))
+gt = torch.tensor([[.25,.35,.20,.18],[.74,.62,.25,.22]], device=device)
+labels = torch.tensor([0,1],device=device)
+def cost_for(weight):
+    return -logits.softmax(-1)[:,labels] + weight*(torch.cdist(boxes,gt,p=1) - giou(boxes,gt))
+
+assert torch.allclose(giou(gt,gt).diag(),torch.ones(2,device=device),atol=1e-5)
+fig, axes = plt.subplots(1, 3, figsize=(11,3.3), constrained_layout=True)
+allocations = []
+for ax, weight in zip(axes[:2], (0., 2.)):
+    cost = cost_for(weight)
+    rows, cols = assign(cost)
+    allocations.append(dict(zip(rows.tolist(),cols.tolist())))
+    ax.imshow(cost.detach().cpu(), cmap="viridis")
+    for r,c in zip(rows.tolist(),cols.tolist()):
+        ax.text(c,r,"X",color="white",ha="center",va="center",weight="bold")
+    ax.set(xticks=[0,1],xticklabels=["A","B"],yticks=[0,1,2],ylabel="Query",title=f"Box weight {weight:g}")
+for batch, color, style in [(gt,"tab:green","-"),(boxes,"tab:purple","--")]:
+    for i,(x,y,x2,y2) in enumerate(xyxy(batch).detach().cpu().tolist()):
+        axes[2].add_patch(Rectangle((x,y),x2-x,y2-y,fill=False,ls=style,color=color,lw=2))
+        axes[2].text(x,y,("AB"[i] if style=="-" else f"q{i}"),color=color)
+axes[2].set(xlim=(0,1),ylim=(1,0),aspect="equal",title="Targets / queries")
+plt.show()
+print(allocations)
+assert allocations == [{0:0,1:1},{0:1,1:0}]
+# %% [markdown]
+## 固定匹配，再做一次反向传播
+
+未匹配槽的类别标签是背景，框损失只对匹配槽计算。Hungarian 指派在 CPU 上求解，离散索引不参与求导。下面调换真值顺序，核对总成本不变，再看背景槽的分类与框梯度。
+# %% [code]
+cost = cost_for(2.)
+rows, cols = assign(cost)
+rr, cc = assign(cost.flip(1))
+assert torch.allclose(cost[rows,cols].sum(),cost.flip(1)[rr,cc].sum())
+target = torch.full((len(boxes),), 2, device=device, dtype=torch.long)
+target[rows] = labels[cols]
+cls = F.cross_entropy(logits,target,weight=logits.new_tensor([1.,1.,.1]))
+loc = F.l1_loss(boxes[rows],gt[cols],reduction="sum") / len(gt)
+gl = (1-giou(boxes[rows],gt[cols]).diag()).mean()
+(cls + 2*(loc+gl)).backward()
+assert boxes.grad[2].abs().sum() == 0 and logits.grad[2].abs().sum() > 0
+save_metrics("01-matching.json",dict(greedy=greedy_cost,optimal=optimal_cost,
+    labels=target.tolist(),background_box_grad=float(boxes.grad[2].abs().sum())))
+# %% [markdown]
+## 改动与复测
+
+把第一行预测的类别概率换成 [0.51, 0.46, 0.03]，把框权重从 0 逐步增加到 2。记录匹配第一次切换时的权重区间。固定匹配后，背景权重从 0.1 改到 1，记录背景分类梯度的变化。原设置的断言用于回归检查，比较新设置时先保留一份原始副本。

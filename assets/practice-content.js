@@ -320,5 +320,72 @@ window.PAPER_PRACTICE_TASKS = [
       ]
     ],
     "snippet": "def mean_flow(data, _rule):\n    base, curvature = data[\"base\"], data[\"curvature\"]\n    time, target_time = data[\"time\"], data[\"targetTime\"]\n    z_t = base + curvature * time**2\n    average = curvature * (time + target_time)\n    instant = 2 * curvature * time\n    gap = time - target_time\n    exact = z_t - gap * average\n    return {\"answer\": exact, \"target\": exact, \"average\": average, \"instant\": instant,\n            \"euler\": z_t - gap * instant}"
+  },
+  {
+    "id": "detr-assignment",
+    "track": "detect",
+    "title": "给两个真值框分配预测槽",
+    "minutes": 8,
+    "objective": "比较逐次选最小值与全局一对一匹配的总成本。",
+    "prompt": "A、B 各需一个槽。两列代价均按 q0、q1、q2 排列，两个目标不能共用一个槽。多解时展示索引字典序最小的一组。",
+    "question": "合法指派的最小总代价是多少？",
+    "fields": {
+      "costA": "各槽匹配目标 A 的代价",
+      "costB": "各槽匹配目标 B 的代价"
+    },
+    "metrics": {
+      "qA": "分配给 A 的槽索引",
+      "qB": "分配给 B 的槽索引",
+      "total": "最小总代价"
+    },
+    "hint": "枚举 A 的三个候选槽，再从剩下的两个槽选 B。共六种合法情况。",
+    "explanation": "比较每一组不同槽位的总成本。全局指派可以放弃一个局部最低值，给另一个目标留下更合适的槽。",
+    "change": "把原案例的 costA[1] 从 1.2 改为 3，写下新的最优指派。在 Colab 用线性指派验证，再提高匹配时的框权重。",
+    "links": [
+      [
+        "DETR 研读",
+        "detr.html"
+      ],
+      [
+        "DETR 匹配的 Colab 实验",
+        "vision-labs.html#matching"
+      ]
+    ],
+    "snippet": "total, qa, qb = min((ca + cb, i, j)\n    for i, ca in enumerate(data['costA'])\n    for j, cb in enumerate(data['costB']) if i != j)"
+  },
+  {
+    "id": "bev-splat",
+    "track": "bev",
+    "title": "把射线权重累加到 BEV 格子",
+    "minutes": 8,
+    "objective": "用米制坐标核对栅格索引、边界和同格样本的权重和。",
+    "prompt": "points 每项为 (x 米, y 米, 权重)。origin 为左下角，shape 为 (列数, 行数)，target 为 (列, 行)。索引从 0 开始，边界左闭右开。",
+    "question": "目标格收到的总权重是多少？",
+    "fields": {
+      "origin": "原点 (x, y) / m",
+      "cell": "每格边长 / m",
+      "shape": "网格 (列数, 行数)",
+      "points": "样本 (x, y, 权重)",
+      "target": "目标格 (列, 行)"
+    },
+    "metrics": {
+      "pooled": "目标格权重",
+      "retained": "全网格保留权重",
+      "outside": "网格外权重"
+    },
+    "hint": "先减去原点，再除以边长，向下取整。位于上界的索引已经越界。同格的多个样本要相加。",
+    "explanation": "每个有效样本只累加到一个格子。网格内总权重加上丢弃的权重等于输入总权重。",
+    "change": "把格子边长减半，并同步调整格数以保持米制范围相同。预测哪些点会分开，再到双相机 notebook 里核对。",
+    "links": [
+      [
+        "Lift-Splat-Shoot 研读",
+        "lss.html"
+      ],
+      [
+        "双相机抬升的 Colab 实验",
+        "vision-labs.html#lift"
+      ]
+    ],
+    "snippet": "col, row = floor((x-ox)/cell), floor((y-oy)/cell)\nif 0 <= col < nx and 0 <= row < ny:\n    retained += weight\n    if [col, row] == target:\n        pooled += weight"
   }
 ];

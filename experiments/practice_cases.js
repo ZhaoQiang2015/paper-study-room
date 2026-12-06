@@ -1,4 +1,16 @@
 window.PAPER_PRACTICE_CASES = {
+  "detr-assignment": [
+    {"id":"counterexample","label":"贪心的反例","input":{"costA":[1,1.2,8],"costB":[2,100,3]},"expected":3.2},
+    {"id":"same-slot","label":"两个目标都偏好 q0","input":{"costA":[1,2,5],"costB":[1,6,4]},"expected":3},
+    {"id":"free-slot","label":"留下一个背景槽","input":{"costA":[8,0.5,6],"costB":[9,7,0.25]},"expected":0.75},
+    {"id":"tie","label":"两种同成本指派","input":{"costA":[1,1,5],"costB":[1,1,4]},"expected":2}
+  ],
+  "bev-splat": [
+    {"id":"collision","label":"两条射线落入同格","input":{"origin":[-2,0],"cell":1,"shape":[4,3],"points":[[-1.6,0.4,0.25],[-1.1,0.8,0.75],[0.2,0.4,0.5]],"target":[0,0]},"expected":1},
+    {"id":"lower","label":"左边界与负坐标","input":{"origin":[-2,0],"cell":1,"shape":[4,3],"points":[[-2.01,0.1,3],[-2,0,0.5],[-1,0.3,2]],"target":[0,0]},"expected":0.5},
+    {"id":"upper","label":"上界落在网格外","input":{"origin":[-2,0],"cell":1,"shape":[4,3],"points":[[2,2.9,3],[1.8,3,1],[1.5,2.5,0.75],[0,0,2]],"target":[3,2]},"expected":0.75},
+    {"id":"resolution","label":"改成半米网格","input":{"origin":[0,0],"cell":0.5,"shape":[4,3],"points":[[0.51,1.1,0.2],[0.99,1.49,0.4],[0.5,0.99,0.8]],"target":[1,2]},"expected":0.6}
+  ],
   "bellman": [
     {"id":"original","label":"γ=0.9 的基准","input":{"gamma":0.9,"probability":0.75,"prize":4,"immediate":2},"expected":"go"},
     {"id":"discount","label":"降低折扣","input":{"gamma":0.5,"probability":0.75,"prize":4,"immediate":2},"expected":"stop"},

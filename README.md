@@ -6,7 +6,7 @@
 
 本仓库根目录为静态站点。克隆仓库后，用 Python 3.9 或更新版本启动预览，也可在 Codex Cloud 选择此仓库的 `main` 分支。改动通过 Git 提交后可从其他设备接着开发。
 
-用 `python3 experiments/practice_tasks.py all` 核对 8 个章节的 32 组算例。修改实验数据时，可从 `assets/practice-engine.js`、`experiments/practice_cases.js` 和 `experiments/practice_tasks.py` 对照浏览器、夹具和 Python 的逻辑。选题简报见 `research/`。
+用 `python3 experiments/practice_tasks.py all` 核对 10 个章节的 40 组算例。修改实验数据时，可从 `assets/practice-engine.js`、`experiments/practice_cases.js` 和 `experiments/practice_tasks.py` 对照浏览器、夹具和 Python 的逻辑。选题简报见 `research/`。
 
 阅读进度、收藏和练习笔记存在各浏览器的本站数据中。
 
@@ -30,7 +30,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 | `catalog.html` | 检索、主题筛选、排序、收藏与已读状态 |
 | `topic.html?track=bev` | 专题顺序、对照表、发表脉络、原有关系图 |
 | `topic.html?route=flow` | 跨专题的推荐阅读顺序 |
-| `practice.html` | 8 个以预测、代码走读、实验验证和变式复测串联的练习章节 |
+| `practice.html` | 10 个可提交预测、查看源码、改动输入和复测的练习章节 |
+| `vision-labs.html` | 目标检测、双相机 BEV 和时序对齐的四本 Colab 笔记、两章网页练习及实测图 |
 | `lab.html` | 注意力配对数、针孔投影、扩散与线性流的参数实验 |
 | `multiview.html` | 同一套双相机内外参下的 DETR3D、PETR、BEVFormer 对照实验 |
 | `topic.html?track=rl` | 24 篇强化学习、基础与代码路线、进阶篇目和数据来源对照 |
@@ -102,6 +103,14 @@ python3 experiments/slam_math.py
 浏览 `teslarealityview.html` 的时间图与帧龄滑杆，或在当前目录运行 `python3 experiments/reality_view_checks.py`。附加 `--age-ms 100 --velocity 2 --depth 5 --json` 可输出公开速率的时长换算和教学模型预测的像素偏移。
 
 从同一个目录运行 `python3 experiments/dynamic_gaussians_demo.py --time-ms 100`，可用两条历史观测对照静态中心、因果外推和 4D 条件高斯。用 `--json` 查看各相机的像素和入画状态。该脚本使用同目录的 `multiview_geometry.py` 与 `multiview-fixture.js`。
+
+## 用 Colab 做视觉感知实验
+
+[视觉实验页](vision-labs.html)的四张卡片各有「在 Colab 中打开」按钮，直接读取本仓库的 notebook。运行实验 02 时可在 Colab 选择 GPU。若要保留改动，可在 Colab 把副本保存到自己的云端硬盘。
+
+[在 Colab 复测 quick 和 full](https://colab.research.google.com/github/ZhaoQiang2015/paper-study-room/blob/main/experiments/vision/benchmarks/02-quick-full.ipynb) 会在同一台 GPU 上依次启动两个独立的训练进程。每个模式使用种子 17 和相同的 128 张验证图。它输出训练耗时、PyTorch 张量峰值显存及平均框 IoU，记录设备、软件版本与验证集指纹。[2026-12-06 的 Tesla T4 实测 JSON](experiments/vision/benchmarks/02-colab-gpu.json) 可与实验页表格核对。
+
+用 `python3 -B tools/build_vision_notebooks.py` 从 `tools/vision-src/` 重建四本笔记和复测本，用 `node tools/check_vision_site.mjs` 核对练习、直达链接与页面数值。
 
 ## 学习任务与代码练习
 

@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from math import isclose
+from math import floor, isclose
 from pathlib import Path
 
 
@@ -86,7 +86,30 @@ def mean_flow(data, _rule):
             "euler": z_t - gap * instant}
 
 
+def detr_assignment(data, _rule):
+    a, b = data["costA"], data["costB"]
+    total, qa, qb = min((ca + cb, i, j) for i, ca in enumerate(a)
+                        for j, cb in enumerate(b) if i != j)
+    return {"answer": total, "qA": qa, "qB": qb, "total": total}
+
+
+def bev_splat(data, _rule):
+    ox, oy = data["origin"]
+    nx, ny = data["shape"]
+    pooled = outside = retained = 0
+    for x, y, weight in data["points"]:
+        col, row = floor((x-ox)/data["cell"]), floor((y-oy)/data["cell"])
+        if not (0 <= col < nx and 0 <= row < ny):
+            outside += weight
+            continue
+        retained += weight
+        if [col, row] == data["target"]:
+            pooled += weight
+    return {"answer": pooled, "pooled": pooled, "retained": retained, "outside": outside}
+
+
 SOLVERS = {
+    "detr-assignment": detr_assignment, "bev-splat": bev_splat,
     "bellman": bellman, "dqn-target": dqn_target, "gae-mask": gae_mask,
     "tensor-stride": tensor_stride, "cuda-sector": cuda_sector,
     "camera-projection": camera_projection, "gaussian-alpha": gaussian_alpha, "mean-flow": mean_flow,

@@ -4,6 +4,29 @@
   const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
   const solvers = {
+    "detr-assignment"({ costA, costB }) {
+      let answer = Infinity, qA = -1, qB = -1;
+      for (let i = 0; i < costA.length; i++) {
+        for (let j = 0; j < costB.length; j++) {
+          const total = costA[i] + costB[j];
+          if (i !== j && total < answer) { answer = total; qA = i; qB = j; }
+        }
+      }
+      return { answer, qA, qB, total: answer };
+    },
+
+    "bev-splat"({ origin, cell, shape, points, target }) {
+      let answer = 0, outside = 0, retained = 0;
+      for (const [x, y, weight] of points) {
+        const col = Math.floor((x - origin[0]) / cell);
+        const row = Math.floor((y - origin[1]) / cell);
+        if (col < 0 || col >= shape[0] || row < 0 || row >= shape[1]) { outside += weight; continue; }
+        retained += weight;
+        if (col === target[0] && row === target[1]) answer += weight;
+      }
+      return { answer, pooled: answer, retained, outside };
+    },
+
     bellman({ gamma, probability, prize, immediate }) {
       const go = gamma * probability * prize;
       const stop = immediate;

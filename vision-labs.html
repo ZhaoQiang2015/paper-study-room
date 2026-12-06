@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在 Colab 练习目标检测、双相机 BEV 与时序对齐，直接打开四本独立的 PyTorch 实验笔记。">
+  <title>视觉感知实验 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/vision-labs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script><script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script><script defer src="assets/site.js"></script>
+</head>
+<body data-page="lab">
+  <a class="study-skip" href="#content">跳到正文</a><header id="site-header"></header>
+  <main id="content" class="study-wrap inner-page vl">
+    <nav class="study-crumb" aria-label="当前位置"><a href="index.html">学习首页</a><span>/</span><a href="lab.html">交互实验</a></nav>
+    <header class="vl-intro">
+      <div><p class="vl-kicker">PyTorch · Google Colab</p><h1>视觉感知实验</h1>
+        <p class="vl-lead">让检测器学会画框，再把相机观测放进鸟瞰图。先在网页预测一个小案例，再到 Colab 改动模型，比较自己的曲线、图像和误差。</p>
+        <nav class="vl-jumps" aria-label="实验分组"><a href="#detect">目标检测</a><a href="#gpu-benchmark">实验 02 GPU 实测</a><a href="#bev">BEV 与 3D</a><a href="#colab">Colab 使用方法</a></nav>
+      </div>
+      <aside class="vl-start" aria-label="学习建议"><p class="vl-kicker">第一次做</p><h2>先试六种指派</h2>
+        <p>三个预测槽要匹配两个目标。挑最便宜的那一格，可能会把另一个目标留给代价很高的槽。</p>
+        <a class="study-button primary" href="practice.html?task=detr-assignment">做一道匹配题</a></aside>
+    </header>
+    <section class="vl-group" id="detect" aria-labelledby="detect-title">
+      <div class="vl-group-head"><div><p class="vl-kicker">01 / 目标检测</p><h2 id="detect-title">从分配标签到训练检测器</h2></div><a href="topic.html?track=detect">目标检测专题</a></div>
+      <article class="vl-report" id="matching">
+        <div class="vl-copy"><p class="vl-step">实验 01 · 匹配与梯度</p><h3>哪个槽应当学习哪个目标？</h3>
+          <p>手算一个 3 × 2 的反例，再用 SciPy 求一对一指派。在 PyTorch 中调节分类与框代价，核对背景槽的分类梯度和框梯度。</p>
+          <p class="vl-check"><strong>核对结果</strong> 逐次选最低代价合计 4，全局最优为 3.2。交换真值的顺序后，最优总代价保持相同。</p>
+          <div class="vl-links"><a class="study-button primary" href="https://colab.research.google.com/github/ZhaoQiang2015/paper-study-room/blob/main/experiments/vision/01-detr-matching.ipynb" target="_blank" rel="noopener noreferrer" aria-label="实验 01：在 Colab 中打开">在 Colab 中打开</a><a href="experiments/vision/01-detr-matching.ipynb" download>下载 .ipynb</a><a href="practice.html?task=detr-assignment">做网页题</a><a href="detr.html">读 DETR</a></div>
+        </div><figure><a href="experiments/vision/figures/01-detr-matching.png"><img src="experiments/vision/figures/01-detr-matching.png" alt="两个代价矩阵中的叉号随框权重交换位置，右侧给出真值和预测框。"></a><figcaption>叉号是匹配对。紫色虚线是预测框，绿色实线是真值。</figcaption></figure>
+      </article>
+      <article class="vl-report" id="train-detector">
+        <div class="vl-copy"><p class="vl-step">实验 02 · GPU 训练</p><h3>让网络在噪声图里画出矩形</h3>
+          <p>用卷积网络预测中心、格内偏移和宽高。在独立的 128 张合成图上比较训练前后，以及使用固定框尺寸时的平均 IoU。选做部分可在真实照片上运行预训练 SSDLite。</p>
+          <p class="vl-check"><strong>先看预测框，再看分数</strong>找出误差最大的一张图，判断应该修正中心还是边长。对照下表，看看增加训练量后，验证集上的框贴合了多少。</p>
+          <div class="vl-links"><a class="study-button primary" href="https://colab.research.google.com/github/ZhaoQiang2015/paper-study-room/blob/main/experiments/vision/02-train-detector.ipynb" target="_blank" rel="noopener noreferrer" aria-label="实验 02：在 Colab 中打开">在 Colab 中打开</a><a href="experiments/vision/02-train-detector.ipynb" download>下载 .ipynb</a><a href="#gpu-benchmark">查看 GPU 实测</a><a href="retinanet.html">读密集检测</a></div>
+        </div><figure><a href="experiments/vision/figures/02-train-detector.png"><img loading="lazy" src="experiments/vision/figures/02-train-detector.png" alt="训练损失下降，三张样本图对照了最差、中位和最好 IoU 下的预测框。"></a><figcaption>图来自先前的 CPU quick 运行。绿框是真值，紫框是预测。三张图按 IoU 从低到高排列。</figcaption></figure>
+      </article>
+      <section class="vl-benchmark" id="gpu-benchmark" aria-labelledby="gpu-title">
+        <p class="vl-kicker">实验 02 · Colab GPU 实测</p>
+        <h3 id="gpu-title">同一块 Tesla T4 上，quick 和 full 差多少？</h3>
+        <p>两种配置各从头训练一次，种子均为 17。它们在同一组 128 张合成图上验证，每张图只有一个矩形。IoU 表示预测框与真值框的交集面积占并集面积的比例，1 表示完全重合。</p>
+        <table class="vl-bench-table">
+          <caption>2026-12-06 · Google Colab · Tesla T4 · PyTorch 2.14.1+cu130 · CUDA 13.0</caption>
+          <thead><tr><th scope="col">训练配置</th><th scope="col">训练耗时<span>秒</span></th><th scope="col">峰值显存<span>MiB</span></th><th scope="col">验证集<span>平均 IoU</span></th></tr></thead>
+          <tbody>
+            <tr data-mode="quick"><th scope="row">quick<span>110 步 × 32 张</span></th><td>1.014</td><td>9.88</td><td>0.8670</td></tr>
+            <tr data-mode="full"><th scope="row">full<span>450 步 × 64 张</span></th><td>3.853</td><td>18.20</td><td>0.9426</td></tr>
+          </tbody>
+        </table>
+        <p>这次 full 的平均 IoU 高出 0.0756。它同时增加了步数和每批图数。若要判断哪个因素起作用，可固定每批 32 张，只把训练步数从 110 改为 450，再用同一组图验证。</p>
+        <p class="vl-bench-note"><strong>如何读耗时和显存</strong> 计时从训练循环前的 CUDA 同步开始，在最后一次更新同步后结束，包含生成训练图和传输。显存是训练窗口内 PyTorch 为张量分配的峰值。两项均排除连接 Colab、初始化、验证和绘图。本表每种模式只跑了一次。</p>
+        <div class="vl-links"><a class="study-button secondary" href="https://colab.research.google.com/github/ZhaoQiang2015/paper-study-room/blob/main/experiments/vision/benchmarks/02-quick-full.ipynb" target="_blank" rel="noopener noreferrer">在 Colab 复测 quick 和 full</a><a href="experiments/vision/benchmarks/02-colab-gpu.json" download>下载实测 JSON</a><a href="https://github.com/ZhaoQiang2015/paper-study-room/blob/a535fcb06051e6f29c95af1b90f33e629f42a042/experiments/vision/02-train-detector.ipynb" target="_blank" rel="noopener noreferrer">查看本次训练代码</a></div>
+      </section>
+    </section>
+    <section class="vl-group vl-bev" id="bev" aria-labelledby="bev-title">
+      <div class="vl-group-head"><div><p class="vl-kicker">02 / BEV 与 3D 感知</p><h2 id="bev-title">从双相机到时序鸟瞰图</h2></div><a href="topic.html?track=bev">BEV 与 3D 专题</a></div>
+      <article class="vl-report" id="lift">
+        <div class="vl-copy"><p class="vl-step">实验 03 · 深度与栅格</p><h3>一条像素射线会落进哪些 BEV 格子？</h3>
+          <p>用已知地平面生成双相机观测。实现像素反投影、离散深度分布与同格累加，检查质量守恒，再给右相机外参加入 8° 偏航误差。</p>
+          <p class="vl-check"><strong>一次 CPU 运行</strong> 4 个深度桶的前景 IoU 为 0.131，换成 32 个时为 0.476。保留 32 桶并扰动外参后降至 0.378。</p>
+          <div class="vl-links"><a class="study-button primary" href="https://colab.research.google.com/github/ZhaoQiang2015/paper-study-room/blob/main/experiments/vision/03-camera-to-bev.ipynb" target="_blank" rel="noopener noreferrer" aria-label="实验 03：在 Colab 中打开">在 Colab 中打开</a><a href="experiments/vision/03-camera-to-bev.ipynb" download>下载 .ipynb</a><a href="practice.html?task=bev-splat">做栅格题</a><a href="lss.html">读 LSS</a></div>
+        </div><figure><a href="experiments/vision/figures/03-camera-to-bev.png"><img loading="lazy" src="experiments/vision/figures/03-camera-to-bev.png" alt="左相机前景和三张鸟瞰热图，图上对照深度桶密度和外参误差。"></a><figcaption>白线表示地面真值，三个 BEV 面板采用相同色标。先观察远处矩形的轮廓。</figcaption></figure>
+      </article>
+      <article class="vl-report" id="temporal">
+        <div class="vl-copy"><p class="vl-step">实验 04 · 位姿与融合</p><h3>历史观测应该向哪边移动？</h3>
+          <p>用 PyTorch 重采样上一帧 BEV。在 48 个合成场景中区分漏检与重影，对比当前帧、直接叠加、按位姿对齐。选做部分可读取自己有权使用的单帧点云。</p>
+          <p class="vl-check"><strong>静态场景参考值</strong> 当前帧 IoU 为 0.479，直接叠加为 0.389，按位姿对齐后为 0.712。让一个物体独立运动，再定位新增的误报格。</p>
+          <div class="vl-links"><a class="study-button primary" href="https://colab.research.google.com/github/ZhaoQiang2015/paper-study-room/blob/main/experiments/vision/04-temporal-bev.ipynb" target="_blank" rel="noopener noreferrer" aria-label="实验 04：在 Colab 中打开">在 Colab 中打开</a><a href="experiments/vision/04-temporal-bev.ipynb" download>下载 .ipynb</a><a href="bevformer.html">读 BEVFormer</a><a href="multiview.html">核对相机坐标</a></div>
+        </div><figure><a href="experiments/vision/figures/04-temporal-bev.png"><img loading="lazy" src="experiments/vision/figures/04-temporal-bev.png" alt="四幅鸟瞰图显示当前帧、未对齐融合、正确对齐融合和动目标产生的重影。"></a><figcaption>绿格是正确占据，紫格是误报，橙格是漏检。点击图片可放大查看。</figcaption></figure>
+      </article>
+    </section>
+    <section id="colab" class="vl-guide" aria-labelledby="colab-title">
+      <div><p class="vl-kicker">运行与记录</p><h2 id="colab-title">在自己的 Colab 里做实验</h2>
+        <p>四本 notebook 各自包含完整默认实验。默认无需数据集、预训练权重或 Google Drive。图中数据来自固定种子 17 的 CPU 运行，GPU 与不同软件版本可能产生数值差异。</p>
+        <a class="study-button secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">打开 Google Colab</a>
+      </div><ol>
+        <li><strong>打开一本笔记。</strong>点实验卡上的「在 Colab 中打开」，即可读取 GitHub 上的笔记。用自己的 Google 账号连接运行时。要保留改动，可从“文件”菜单把副本保存到 Google 云端硬盘。也可下载 .ipynb 离线使用。</li>
+        <li><strong>选择运行时。</strong>训练检测器时可在“运行时 → 更改运行时类型”中选择 GPU。运行第一段代码，查看实际设备名。没有分到 GPU 时默认流程仍可在 CPU 上完成。</li>
+        <li><strong>先跑基线，再只改一个变量。</strong>选“全部运行”，下载笔记与本次输出的 JSON。记录设备、随机种子、指标和一张失败样本图，再改动权重、深度桶或位姿。</li>
+        <li><strong>结束后释放 GPU。</strong>保存需要的结果，然后断开并删除运行时。浏览本站和做网页题不会启动 Colab。<a href="https://research.google.com/colaboratory/faq.html" target="_blank" rel="noopener noreferrer">查看 Colab 资源说明</a></li>
+      </ol>
+    </section>
+  </main><footer id="site-footer"></footer>
+</body></html>
