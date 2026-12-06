@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LangGraph · 状态、检查点与恢复 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/agent.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" class="agent-article" data-entry="langgraph">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>LangGraph · 状态、检查点与恢复</h1><p><a href="topic.html?track=harness">Agent 工程专题</a></p></noscript>
+<section id="state">
+  <h2>把节点输入、更新与下一步分开看</h2>
+  <p><code>StateGraph</code> 用状态 schema 约束节点可读的数据，用边表达下一步。节点提交局部更新，运行器按键合并。如果并发节点都写日志列表，可给该键声明 reducer。若两路同时写同一个无合并规则的标量，应先调整图结构或明确合并方式。<a href="https://docs.langchain.com/oss/python/langgraph/graph-api">Graph API</a></p>
+  <p>一个易读例子是 <code>生成草稿 → 审核 → 发布决定</code>。草稿与审核结果是状态，人工输入是中断的恢复值，发布由独立节点承接。本文的可运行示例只演示草稿与审核两个字段。</p>
+</section>
+<section id="checkpoint">
+  <h2>用同一个 thread_id 恢复状态</h2>
+  <p><code>compile(checkpointer=...)</code> 让运行器保存状态快照。<code>thread_id</code> 指向一条工作流的持久历史。文档以 super-step 解释 checkpoint 边界，同一步的任务写入也可以单独保存，供失败后的重试利用。实际持久性取决于选用的存储后端。<a href="https://docs.langchain.com/oss/python/langgraph/persistence">Persistence</a></p>
+  <p>节点调用 <code>interrupt(payload)</code> 时暂停并给出可序列化的待审信息。用户确认后，用同一个 <code>thread_id</code> 调用 <code>Command(resume=value)</code>。恢复时节点从开头再执行，走到同一个 interrupt 时取回传入值。多处 interrupt 要保持回放的调用顺序可对应。<a href="https://docs.langchain.com/oss/python/langgraph/interrupts">Interrupts</a></p>
+  <div class="agent-note"><strong>恢复前的操作可能重复</strong><p>把外部提交放到获批后的单独节点，并用业务操作标识做去重。快照记录流程状态。外部操作是否已经提交，需要由目标系统的幂等键、事务或持久操作记录确认。</p></div>
+</section>
+<section id="source">
+  <h2>在 1.0.5 源码里按顺序下断点</h2>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>从构图到停止与恢复</caption>
+    <thead><tr><th scope="col">入口</th><th scope="col">检查什么</th><th scope="col">固定源码</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">StateGraph.compile</th><td>把节点、边与 checkpointer 装进已编译的图</td><td><a href="https://github.com/langchain-ai/langgraph/blob/1.0.5/libs/langgraph/langgraph/graph/state.py#L823">graph/state.py</a></td></tr>
+      <tr><th scope="row">interrupt</th><td>按节点内的中断位置读取 resume 值。首次调用抛出 GraphInterrupt</td><td><a href="https://github.com/langchain-ai/langgraph/blob/1.0.5/libs/langgraph/langgraph/types.py#L401">types.py</a></td></tr>
+      <tr><th scope="row">Pregel 循环</th><td>跟踪任务写入与 super-step checkpoint</td><td><a href="https://github.com/langchain-ai/langgraph/blob/1.0.5/libs/langgraph/langgraph/pregel/_loop.py#L735">pregel/_loop.py</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="walkthrough">
+  <h2>用审核草稿观察一次暂停和恢复</h2>
+  <p>下面是面向 <code>langgraph==1.0.5</code> 的小示例。<code>InMemorySaver</code> 适合在同一进程演示。把 <code>thread_id</code> 和中断后的输出一起打印，观察切换 ID 会怎样改变恢复目标。</p>
+  <pre><code class="language-python">from typing import TypedDict
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+class State(TypedDict, total=False):
+    draft: str
+    approved: bool
+
+def review(state: State):
+    approved = interrupt({"draft": state["draft"]})
+    if type(approved) is not bool:
+        raise ValueError("review answer must be a boolean")
+    return {"approved": approved}
+
+builder = StateGraph(State)
+builder.add_node("review", review)
+builder.add_edge(START, "review")
+builder.add_edge("review", END)
+graph = builder.compile(checkpointer=InMemorySaver())
+config = {"configurable": {"thread_id": "reading-review"}}
+
+paused = graph.invoke({"draft": "合计 55 分钟。"}, config=config)
+assert paused["__interrupt__"]
+completed = graph.invoke(Command(resume=True), config=config)
+assert completed["approved"] is True</code></pre>
+  <details class="agent-review"><summary>为什么把“写入计数加一”放在 interrupt 前容易算两次？</summary><p>首次执行到 interrupt 后暂停。恢复时节点重新运行前缀，再读取 resume 值。两次都经过前置写入，所以应把这种动作移到单独的已批准步骤，并验证重复提交的行为。</p></details>
+  <p>把控制权交给模型选择的情况见 <a href="agentorchestrate.html">工具代理、handoff 与固定工作流</a>。</p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

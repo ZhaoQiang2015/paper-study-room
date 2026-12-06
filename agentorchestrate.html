@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>编排 · Agent as tool、Handoff 与工作流 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/agent.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" class="agent-article" data-entry="agentorchestrate">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>编排 · Agent as tool、Handoff 与工作流</h1><p><a href="topic.html?track=harness">Agent 工程专题</a></p></noscript>
+<section id="choose">
+  <h2>用“谁继续回答”判断编排方式</h2>
+  <p>同一个阅读助手可以把“统计总时长”交给专门计算的 Agent，也可以把整个“安排阅读”子任务移交给计划 Agent。两种设计的跨边界数据、责任人与最终输出来源各有差别。<a href="https://openai.github.io/openai-agents-python/multi_agent/">Agent orchestration</a></p>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>三种结构下的下一步控制权</caption>
+    <thead><tr><th scope="col">方式</th><th scope="col">调用完谁继续</th><th scope="col">适合的契约</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Agent as tool</th><td>当前 Agent 继续，子 Agent 返回工具结果</td><td>计算或核对一个范围明确的子任务</td></tr>
+      <tr><th scope="row">Handoff</th><td>接收 Agent 成为当前 Agent</td><td>直接由专门角色继续本轮交互</td></tr>
+      <tr><th scope="row">代码编排</th><td>宿主按预设顺序或条件运行各步</td><td>每步都有明确前置条件、预算或审计要求</td></tr>
+    </tbody>
+  </table></div>
+  <p>先写最终输出由哪个角色负责，再决定什么时候返回子结果、什么时候移交。当流程规定“先核对原始时长，核对通过后才生成计划”，宿主可直接表达这个依赖。</p>
+</section>
+<section id="source">
+  <h2>从 Agent.as_tool 和 handoff 读出不同的返回值</h2>
+  <p>源码固定在 Agents SDK Python <code>v0.7.0</code>。<code>Agent.as_tool()</code> 构造一个函数工具，其内部回调启动子 Agent，抽取子运行输出交给调用方。可以从 <code>run_agent</code> 跟进子 <code>Runner.run</code>，看外层工具输出如何产生。<a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/agent.py#L406">Agent.as_tool 源码</a></p>
+  <p><code>handoff()</code> 同样描述为可供模型选择的动作，内部回调返回接收 Agent。<code>execute_handoffs</code> 构造新的 <code>NextStepHandoff</code>，Runner 随后更新当前 Agent。<a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/handoffs/__init__.py#L205">handoff 工厂</a> · <a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/_run_impl.py#L1162">执行交接</a></p>
+  <p>跟代码时给每轮标记“当前 Agent”。若子 Agent 仅作为工具运行，外层身份在子结果返回后继续。如果是交接，下一次模型请求以接收 Agent 的配置继续。多层嵌套还要观察子运行预算怎样计入整次任务的总时限。</p>
+</section>
+<section id="context">
+  <h2>明确交接的元数据和可见历史</h2>
+  <p>Handoffs 文档里的 <code>input_type</code> 给模型生成的交接元数据指定结构，例如交接原因或任务类别。<code>input_filter</code> 则控制传给接收方的历史。先区分这两份数据，再检查接收 Agent 的工具配置与本次输入是否匹配。<a href="https://openai.github.io/openai-agents-python/handoffs/">Handoffs 文档</a></p>
+  <p>示例分别创建两种配置。计算子 Agent 交回结果，计划 Agent 接手用户的安排请求。配置示例本身只构造对象。</p>
+  <pre><code class="language-python">from agents import Agent, handoff
+
+calculator = Agent(
+    name="Reading calculator",
+    instructions="只计算输入中的阅读时长，返回总分钟数。",
+)
+planner = Agent(
+    name="Reading planner",
+    instructions="根据用户的可用时长安排阅读顺序。",
+)
+manager = Agent(
+    name="Reading manager",
+    instructions="你负责汇总和最终答复，必要时请求计算工具。",
+    tools=[calculator.as_tool(
+        tool_name="calculate_reading_time",
+        tool_description="统计阅读总时长并返回结果",
+    )],
+)
+triage = Agent(
+    name="Reading triage",
+    instructions="遇到要求安排阅读计划的请求，交给计划 Agent。",
+    handoffs=[handoff(planner)],
+)</code></pre>
+</section>
+<section id="practice">
+  <h2>给三种路径各设一个验收用例</h2>
+  <ol><li>用户只问 20 与 35 的合计，验证计算器输出 55，最终答复由 manager 完成。</li><li>用户要求排出顺序，验证 handoff 后的当前 Agent 和它收到的上下文。</li><li>核对的输入缺少一篇时长，验证固定工作流停在补充资料的步骤，并记录缺少的字段。</li></ol>
+  <details class="agent-review"><summary>子 Agent 已给正确结果，最后答复却错了，哪里继续查？</summary><p>在工具代理结构里，沿子结果回到 manager，核对结果是否完整传入和正确使用。在交接结构里，从接收 Agent 这一轮的输入与输出找原因。两者应能用轨迹的当前 Agent 字段区分。</p></details>
+  <p>固定步骤的恢复示例见 <a href="langgraph.html">LangGraph</a>，比较多种路径的得分可读 <a href="agenteval.html">追踪与评估</a>。</p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

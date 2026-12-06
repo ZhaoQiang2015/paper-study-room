@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · cp.async 与 TMA 流水线</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* 窄屏演示卡片适配 */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudapipeline">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 11 篇 · 进阶篇</div>
+<h1>cp.async 与 TMA 流水线——把搬运藏进计算的阴影里</h1>
+<div class="en">Asynchronous Copy (cp.async) · Tensor Memory Accelerator (TMA) · Multi-Stage Circular Buffers · mbarrier &amp; Swizzle</div>
+<div class="meta"><span class="chip">CUDA C++ · 异步数据供给</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#async-copy" target="_blank">官方文档</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">CUDA 11 / 13 篇</span></div>
+<p class="abstract"><a href="cudatensorcore.html">L10</a> 留下一个悬念：Tensor Core 一拍吃掉 8192 FLOPs，谁来供数据？答案是异步拷贝流水线。本篇讲清两代机制的分工：<b>cp.async</b>（sm_80 / Ampere）让 global→shared 的拷贝绕过寄存器、不占线程等待；<b>TMA</b>（sm_90 / Hopper）则把整块多维 tile 的搬运交给独立硬件单元，一个线程即可发起，配合 mbarrier 做事务计数。两者不是同义词，而是「线程组协作拷贝」与「描述符驱动的批量搬运」两个时代。核心手段不变：<b>多级环形缓冲（multi-stage circular buffer）</b>把第 i+1、i+2 块的预取藏进第 i 块的计算阴影里，配套演示让 stage 数对延迟覆盖的影响一目了然。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">sm_80</div><div class="k">cp.async 随 Ampere 登场：拷贝不再占用寄存器</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">sm_90</div><div class="k">TMA 随 Hopper 登场：单线程发起整块 tile 搬运</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">N-stage</div><div class="k">环形缓冲级数：预取深度与 shared 预算的权衡</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">1 个线程</div><div class="k">TMA 只需一个线程发起，其余线程继续计算</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：从「喂不饱」到异步供给</a></li>
+<li><a href="#s2">核心概念：同步拷贝之弊与 cp.async</a></li>
+<li><a href="#s3">细节：环形缓冲、mbarrier 与 TMA</a></li>
+<li><a href="#s4">代码走读：三级流水的 GEMM 骨架</a></li>
+<li><a href="#s5">交互演示：stage 数与延迟覆盖</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">局限与可移植性边界</a></li>
+<li><a href="#s8">演进脉络与下一步</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：从「喂不饱」到异步供给</h2>
+<p>回到 <a href="cudagemm.html">L4</a> 的 tiled GEMM 主循环：每一步都是「从 global 读 tile → 写 shared → __syncthreads → 计算」。这条链路在 CUDA core 时代可以接受，因为计算本身慢；但 <a href="cudatensorcore.html">L10</a> 的 Tensor Core 把计算压到几乎不占时间，搬运瞬间成为主矛盾。问题的本质在指令层面：传统的 <code>ld.global</code> → <code>st.shared</code> 拷贝，数据必须先经过<b>寄存器</b>中转——线程发射 load 后要等数据落进寄存器（scoreboard 等待），再发 store。这一等就是几百周期的 DRAM 延迟，期间 warp 干不了别的（只能靠 <a href="cudaoccupancy.html">L9</a> 的其他 warp 顶班），寄存器还被中转数据白白占用。</p>
+<p>异步拷贝的思想是把「等」从线程手里拿走：拷贝指令发出后线程立即返回去做别的事，硬件在后台完成搬运，线程稍后到「集合点」确认完成。这与 <a href="cudastream.html">L6</a> 在流层面讲的 overlap 是同一个哲学，只是战场从 host/device 之间下沉到了 SM 内部。<a href="cudaeco.html">L8</a> 里 CUTLASS 的 multistage GEMM 之所以是 Ampere 的标配，正是这套机制的工业化形态。</p>
+<div class="callout"><div class="t">心智模型：后厨备菜</div>
+同步拷贝像厨师每做一道菜都亲自去仓库取料，取料时灶台空烧；cp.async 像配了传菜员——厨师下单后继续炒当前这道菜，传菜员把下一道的料备好；TMA 则像升级成自动传送带：厨师（一个线程）在面板上选好「哪块料、切多大、放哪个台面」，传送带自己完成全部搬运并亮灯通知（mbarrier）。灶台（Tensor Core）永不空烧，就是流水线的全部目的。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：同步拷贝之弊与 cp.async</h2>
+<h3><span class="no">2.1</span>同步拷贝的三宗罪</h3>
+<ul>
+<li><b>占用寄存器中转</b>：数据路径是 global → 寄存器 → shared，中转寄存器抬高了 <a href="cudaoccupancy.html">L9</a> 的寄存器账单，直接压低可驻留 block 数；</li>
+<li><b>暴露完整内存延迟</b>：load 到 use 之间的延迟只能靠 warp 切换掩盖，tile 大、warp 少时必然空转；</li>
+<li><b>指令风暴</b>：一个 tile 的搬运被拆成几十上百条 ld/st，发射带宽本身也成了瓶颈。</li>
+</ul>
+<h3><span class="no">2.2</span>cp.async：拷贝绕过寄存器</h3>
+<p>cp.async（sm_80 起）把数据路径改成 <b>global → shared 直达</b>，不经过寄存器。线程发出若干条 cp.async 后立即去干别的，随后用分组语义确认完成：<code>cp.async.commit_group</code> 把此前发出的拷贝打成一个批次，<code>cp.async.wait_group N</code> 等待「除最近 N 组外的所有组」完成。这个「允许 N 组在飞」的窗口，正是多级流水的挂钩点：预取组数 = stage 数 − 1。libcu++ 的头文件 <code>&lt;cuda_pipeline.h&gt;</code> 提供 <code>__pipeline_memcpy_async / __pipeline_commit / __pipeline_wait_prior</code> 的 C++ 封装（第 4 节代码使用它），<code>cooperative_groups::memcpy_async</code> 则是更上层的同语义接口。</p>
+<div class="arch-fig"><div class="af-t">FIG 1 · 同步拷贝 vs 2 级流水 vs 4 级流水（时间轴示意）</div>
+<svg viewBox="0 0 980 400" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,monospace">
+<defs>
+<marker id="pl-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker>
+</defs>
+<line x1="120" y1="24" x2="120" y2="380" stroke="none"/>
+<text x="60" y="30" font-size="12" fill="#8a90a3">时间 →</text>
+<line x1="60" y1="36" x2="940" y2="36" stroke="#4a5168" stroke-width="1.2" marker-end="url(#pl-arr)"/>
+<!-- 同步拷贝 -->
+<text x="40" y="82" font-size="12.5" font-weight="700" fill="#1c2033">同步拷贝</text>
+<g font-size="10" text-anchor="middle">
+<rect x="80" y="60" width="90" height="34" rx="5" fill="#c96a2b" opacity="0.85"/><text x="125" y="81" fill="#fff">copy 0</text>
+<rect x="170" y="60" width="70" height="34" rx="5" fill="#166534" opacity="0.9"/><text x="205" y="81" fill="#fff">comp 0</text>
+<rect x="240" y="60" width="90" height="34" rx="5" fill="#c96a2b" opacity="0.85"/><text x="285" y="81" fill="#fff">copy 1</text>
+<rect x="330" y="60" width="70" height="34" rx="5" fill="#166534" opacity="0.9"/><text x="365" y="81" fill="#fff">comp 1</text>
+<rect x="400" y="60" width="90" height="34" rx="5" fill="#c96a2b" opacity="0.85"/><text x="445" y="81" fill="#fff">copy 2</text>
+<rect x="490" y="60" width="70" height="34" rx="5" fill="#166534" opacity="0.9"/><text x="525" y="81" fill="#fff">comp 2</text>
+</g>
+<text x="580" y="81" font-size="11" fill="#c0392b">搬运延迟完全暴露：总时长 = N×(copy+comp)</text>
+<!-- 2-stage -->
+<text x="40" y="182" font-size="12.5" font-weight="700" fill="#1c2033">2 级流水</text>
+<g font-size="10" text-anchor="middle">
+<rect x="80" y="150" width="90" height="24" rx="5" fill="#c96a2b" opacity="0.85"/><text x="125" y="166" fill="#fff">copy 0</text>
+<rect x="170" y="150" width="90" height="24" rx="5" fill="#c96a2b" opacity="0.6"/><text x="215" y="166" fill="#fff">copy 1</text>
+<rect x="170" y="180" width="70" height="24" rx="5" fill="#166534" opacity="0.9"/><text x="205" y="196" fill="#fff">comp 0</text>
+<rect x="260" y="150" width="90" height="24" rx="5" fill="#c96a2b" opacity="0.6"/><text x="305" y="166" fill="#fff">copy 2</text>
+<rect x="240" y="180" width="70" height="24" rx="5" fill="#166534" opacity="0.9"/><text x="275" y="196" fill="#fff">comp 1</text>
+<rect x="310" y="180" width="70" height="24" rx="5" fill="#166534" opacity="0.9"/><text x="345" y="196" fill="#fff">comp 2</text>
+</g>
+<text x="400" y="196" font-size="11" fill="#166534">copy 1 藏进 comp 0 的阴影；copy 2 部分暴露（copy 慢于 comp 时）</text>
+<!-- 4-stage -->
+<text x="40" y="292" font-size="12.5" font-weight="700" fill="#1c2033">4 级流水</text>
+<g font-size="10" text-anchor="middle">
+<rect x="80" y="260" width="90" height="20" rx="4" fill="#c96a2b" opacity="0.85"/><text x="125" y="274" fill="#fff">c0</text>
+<rect x="170" y="260" width="90" height="20" rx="4" fill="#c96a2b" opacity="0.68"/><text x="215" y="274" fill="#fff">c1</text>
+<rect x="260" y="260" width="90" height="20" rx="4" fill="#c96a2b" opacity="0.55"/><text x="305" y="274" fill="#fff">c2</text>
+<rect x="350" y="260" width="90" height="20" rx="4" fill="#c96a2b" opacity="0.45"/><text x="395" y="274" fill="#fff">c3</text>
+<rect x="170" y="286" width="70" height="20" rx="4" fill="#166534" opacity="0.9"/><text x="205" y="300" fill="#fff">comp 0</text>
+<rect x="260" y="286" width="70" height="20" rx="4" fill="#166534" opacity="0.9"/><text x="295" y="300" fill="#fff">comp 1</text>
+<rect x="350" y="286" width="70" height="20" rx="4" fill="#166534" opacity="0.9"/><text x="385" y="300" fill="#fff">comp 2</text>
+</g>
+<text x="440" y="300" font-size="11" fill="#166534">预取深度 3：更长的 copy 延迟也能被覆盖，代价是 shared 占用 ×4</text>
+<rect x="80" y="330" width="860" height="48" rx="10" fill="#edf5ec"/>
+<text x="100" y="352" font-size="12" fill="#1c2033">规律：stage 数决定「能藏多深的搬运延迟」，shared 预算决定「能开几级」——</text>
+<text x="100" y="370" font-size="12" fill="#1c2033">这正是 L9 资源竞标在流水线场景的重演（第 3 节公式，第 5 节可交互验证）。</text>
+</svg>
+<figcaption>图 1 · 三种供给策略的时间轴对比（机制示意）。同步拷贝串行暴露全部延迟；2 级流水用 stage 错位重叠一次预取；4 级流水把预取深度抬到 3。注意 copy 与 comp 的相对速度决定暴露窗口——stage 数并非越多越好，第 3 节给出权衡公式。</figcaption></div>
+</section>
+<section id="s3">
+<h2><span>03</span>细节：环形缓冲、mbarrier 与 TMA</h2>
+<h3><span class="no">3.1</span>多级环形缓冲与 stage 权衡</h3>
+<p>多级流水的数据结构是 <b>multi-stage circular buffer</b>：在 shared 里开 S 个槽位，第 i 个 tile 放进槽位 i mod S；预取指针永远比消费指针快 S−1 步。稳态下系统的节奏由两者中较慢者决定：</p>
+<div class="formula"><div class="cap">S 级流水的总时长模型（N 个 tile，拷贝延迟 \(L_c\)，计算时长 \(L_k\)，机制示意）</div>
+$$T_{\text{pipe}}\approx L_c\cdot\min(S-1,N)+\;N\cdot\max(L_c,L_k)+L_k,\qquad S_{\max}=\left\lfloor \frac{S_{\text{SM 预算}}}{B_{\text{tile}}} \right\rfloor$$
+<div class="formula-note"><p>第一项是流水线<b>预热</b>（prologue 先灌满 S−1 级）；第二项是稳态——每拍耗时为拷贝与计算的较大者；\(B_{\text{tile}}\) 是单槽 shared 占用，\(S_{\max}\) 是 shared 预算允许的最大级数。两条推论：① \(L_c \le L_k\) 时 2 级即够，加深纯属浪费 shared；② 级数每加一，shared 占用翻一档，可能反噬 <a href="cudaoccupancy.html">L9</a> 的驻留 block 数——流水线深度是<b>资源竞标</b>，不是免费午餐。</p></div></div>
+<h3><span class="no">3.2</span>完成机制：commit/wait group 与 mbarrier</h3>
+<p>cp.async 的<b>组语义</b>适合「生产-消费节拍整齐」的 GEMM 主循环：每 stage 一组 commit，<code>wait_group S-2</code> 即可保证最老一级就绪。<b>mbarrier</b> 自 Ampere（sm_80）起已可使用，是位于 shared 上的通用完成对象，支持 arrive（到达计数）与 wait（按相位等待）；Hopper（sm_90）又为其扩展 <code>expect_tx</code> 字节事务计数，供 TMA 完成通知使用。TMA 的拷贝完成后会由硬件自动向 mbarrier 计入字节数——<b>计数单位从「组」变成了「字节」</b>，生产者（TMA）与消费者（多个 warp）因此解耦，这正是 wgmma 异步流水（<a href="cudatensorcore.html">L10</a> 时间线）的配套基础设施。理解 mbarrier 的关键是<b>相位（phase）翻转</b>：屏障完成一个相位后，wait 必须按正确的相位奇偶推进，写错相位判断是最经典的死锁源（第 6 节坑 4）。</p>
+<h3><span class="no">3.3</span>TMA：描述符驱动的批量搬运</h3>
+<p>TMA（Tensor Memory Accelerator，sm_90）把「怎么搬」从指令序列变成<b>描述符（CUtensorMap）</b>：host 侧用 <code>cuTensorMapEncodeTiled</code> 把全局张量的形状、stride、tile 尺寸（<b>box</b>）、元素类型与 <b>swizzle 模式</b>编码进一个 128 字节描述符；kernel 里<b>单个线程</b>发出 <code>cp.async.bulk.tensor</code>，给出 tile 的<b>坐标</b>（如第 3 行第 5 列块），TMA 单元按描述符完成整个多维 box 的搬运并更新 mbarrier。相对 cp.async 的「每线程各搬一小段」，TMA 的三个质变是：① 地址生成由硬件完成，省掉全部寻址指令；② 支持 1D-5D 张量与越界自动补零（边界 tile 的天然 predication，呼应 <a href="cudatensorcore.html">L10</a> 坑 3）；③ <b>swizzle</b>（32B/64B/128B 交错）在搬运时重排数据，让后续 shared 访问天然无 bank conflict——把 <a href="cudagemm.html">L4</a> 手工 swizzle 的功夫固化进硬件。</p>
+<div class="tblwrap"><table>
+<caption>同步拷贝 / cp.async / TMA：三代供给机制对照</caption>
+<thead><tr><th>维度</th><th>同步 ld/st</th><th>cp.async（sm_80）</th><th>TMA（sm_90）</th></tr></thead>
+<tbody>
+<tr><td>数据路径</td><td>global → 寄存器 → shared</td><td>global → shared 直达</td><td>global ↔ shared 直达（双向）</td></tr>
+<tr><td>发起者</td><td>全体线程逐条 ld/st</td><td>各线程发起小段（4/8/16B）</td><td class="hl">单个线程发起整个 box</td></tr>
+<tr><td>完成机制</td><td>scoreboard（线程内等待）</td><td>commit_group / wait_group 组语义</td><td>mbarrier 字节事务计数</td></tr>
+<tr><td>地址生成</td><td>线程逐元素计算</td><td>线程计算每段地址</td><td>描述符 + 坐标，硬件生成</td></tr>
+<tr><td>越界处理</td><td>手写分支</td><td>手写分支</td><td>自动补零（fill）</td></tr>
+<tr><td>bank conflict 对策</td><td>手工 padding / swizzle</td><td>手工 padding / swizzle</td><td>硬件 swizzle 模式内建</td></tr>
+<tr><td>寄存器占用</td><td>中转寄存器，高</td><td>几乎为零</td><td>几乎为零（外加描述符）</td></tr>
+</tbody>
+</table></div>
+<div class="callout warm"><div class="t">纪律：cp.async ≠ TMA</div>
+两者常被一句「异步拷贝」混为一谈，但抽象层级不同：cp.async 仍是<b>线程粒度</b>的拷贝（每个线程负责一小段，warp 协作拼成 tile），TMA 是<b>描述符粒度</b>的批量引擎（一个线程下单，硬件搬整块）。迁移路径也不是替换关系：Ampere 上只有 cp.async；Hopper 上两者共存，CUTLASS 3.x 的 SM90 主循环以 TMA + mbarrier + wgmma 为骨架。写可移植代码时以 libcu++ 的 cuda::pipeline 为公共子集。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：三级流水的 GEMM 骨架</h2>
+<p>下面的骨架用 libcu++ 的 <code>__pipeline_*</code> 封装写一个 3 级流水的 tile 主循环：prologue 预灌 2 级，循环体「等最老一级就绪 → 计算 → 预取 i+2」的节拍一目了然。TMA 版本的结构相同，只是拷贝与等待换成 mbarrier 语义（见正文与第 6 节）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">pipeline_3stage.cu（教学骨架，sm_80+）</span><button class="copybtn">复制</button></div><pre><code class="language-cpp">#include &lt;cuda_pipeline.h&gt;   // __pipeline_memcpy_async / commit / wait_prior
+#include &lt;cstdio&gt;
+
+constexpr int STAGES = 3;                 // 环形缓冲级数：预取深度 = STAGES-1
+constexpr int TILE   = 16 * 16;           // 示意 tile 大小（元素）
+
+__global__ void gemm_3stage(const float* gA, float* gOut, int nTiles)
+{
+    __shared__ float buf[STAGES][TILE];   // 环形缓冲：S 个槽位
+    int tid = threadIdx.x;
+
+    // ---- prologue：先把前 STAGES-1 级的预取发出去 ----
+    for (int s = 0; s &lt; STAGES - 1; ++s) {
+        if (s &lt; nTiles)
+            for (int i = tid; i &lt; TILE; i += blockDim.x)
+                __pipeline_memcpy_async(&amp;buf[s][i], &amp;gA[s * TILE + i], 4);
+        __pipeline_commit();              // 每组 = 一个 stage 的拷贝批次
+    }
+    // ---- 稳态主循环：消费第 i 级的同时预取第 i+STAGES-1 级 ----
+    for (int i = 0; i &lt; nTiles; ++i) {
+        __pipeline_wait_prior(STAGES - 2);// 等最老一级就绪（允许 S-2 组在飞）
+        __syncthreads();                  // 全 block 看到 buf[i%S] 完整数据
+
+        float acc = 0.f;                  // 消费：真实场景是 load fragment + mma
+        for (int k = tid; k &lt; TILE; k += blockDim.x)
+            acc += buf[i % STAGES][k];
+
+        __syncthreads();                  // 消费完毕，槽位可复用（关键！漏了就改写脏数据）
+        int pre = i + STAGES - 1;         // 预取目标 tile
+        if (pre &lt; nTiles)
+            for (int k = tid; k &lt; TILE; k += blockDim.x)
+                __pipeline_memcpy_async(&amp;buf[pre % STAGES][k],
+                                        &amp;gA[pre * TILE + k], 4);
+        __pipeline_commit();              // 本拍预取成组；不足一组也要 commit 占位
+
+        if (tid == 0) gOut[i] = acc;      // 示意输出
+    }
+}
+// 编译：nvcc -arch=sm_80 pipeline_3stage.cu
+// 结构对照 TMA 版：memcpy_async → cp.async.bulk.tensor（单线程发起），
+//                  commit/wait_prior → mbarrier expect_tx / wait(phase)</code></pre></div>
+<p>骨架里埋着两个真实工程要点：① <b>消费后的 __syncthreads 不能省</b>——否则下一圈预取会覆写仍有线程在读的槽位；② <b>尾部 tile 不足时 commit 也要照发</b>，保证 wait_prior 的组计数与节拍一致。这两个细节正是第 6 节坑 3 的出处。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：stage 数与延迟覆盖</h2>
+<p>下面的确定性仿真把 8 个 tile 的「拷贝引擎 + 计算单元」双行时间轴跑给你看：拖动 <b>stage 数 S、单 tile 拷贝延迟 Lc、单 tile 计算时长 Lk</b>，观察总时长、拷贝被隐藏的比例与环形缓冲槽位的状态变化。注意两个现象：① 当 Lc ≤ Lk 时，S 从 2 加到 4 几乎无收益；② 当 Lc 明显大于 Lk 时，加深 stage 才有意义——这正是第 3 节公式的直观版：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 多级环形流水的时间轴（机制示意 · 确定性仿真）</div><div class="ds">事件级仿真：拷贝引擎串行、计算串行、槽位复用受 S 约束；参数与时长为教学单位，非硬件实测</div></div></div>
+<div class="demo-body">
+<canvas id="cv-pipe" width="1040" height="540" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="pp-play" class="on">⏸ 暂停</button><button id="pp-reset">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">stage 数 S</span><input type="range" id="pp-s" min="1" max="4" step="1" value="3"><span class="sl-val" id="pp-sv">3</span></div>
+<div class="slide-wrap"><span class="sl-lab">拷贝延迟 Lc / tile</span><input type="range" id="pp-c" min="1" max="8" step="1" value="4"><span class="sl-val" id="pp-cv">4</span></div>
+<div class="slide-wrap"><span class="sl-lab">计算时长 Lk / tile</span><input type="range" id="pp-k" min="1" max="8" step="1" value="3"><span class="sl-val" id="pp-kv">3</span></div>
+<div class="legend"><span><i style="background:#c96a2b"></i>拷贝（global→shared）</span><span><i style="background:#166534"></i>计算（消费 tile）</span><span><i style="background:#7b3fb8"></i>环形槽位状态</span></div>
+<div class="demo-read msg" id="pp-msg"></div>
+<div class="demo-note">模型假设：单拷贝引擎与单计算单元各自串行；tile i 占用槽位 i mod S，槽位复用需等其上一任 tile 计算完成。串行基线 T₀ = N×(Lc+Lk) 用于对照——比值是机制示意，不代表任何实测加速比。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 现象：把 Ampere kernel 里的 cp.async 直接当成 TMA 讲/用</div>
+<b>根因</b>：混淆两代机制。cp.async 是线程粒度拷贝 + 组语义；TMA 是描述符粒度 + mbarrier 字节计数，需要 host 侧预建 CUtensorMap。<b>最佳实践</b>：先按第 3 节对照表定位自己写的到底是哪一代；可移植代码用 libcu++ 的 cuda::pipeline 公共子集，Hopper 专属路径用 <code>#if __CUDA_ARCH__ &gt;= 900</code> 守卫。</div>
+<div class="callout red"><div class="t">坑 2 · 现象：stage 从 3 加到 6，性能不升反降</div>
+<b>根因</b>：每级 stage 都要一块完整 tile 的 shared——级数翻倍直接把 <a href="cudaoccupancy.html">L9</a> 的 B_smem 砍掉一半，驻留 block 数下降，latency hiding 反而变差；当 Lc ≤ Lk 时加深本就零收益。<b>最佳实践</b>：用第 3 节公式先算 S_max 与理论收益，再用 ncu 对比 2/3/4 级；把「stage 数」当 launch 参数调，不写死。</div>
+<div class="callout warm"><div class="t">坑 3 · 现象：wait_group / wait_prior 的 N 填错，数据时好时坏</div>
+<b>根因</b>：<code>wait_prior(N)</code> 的语义是「允许最近 N 组在飞」，N 应等于 stage 数减 2，而不是 stage 数减 1；尾部 tile 不足时漏发 commit，组计数与节拍错位，最老一组永远等不到。<b>最佳实践</b>：记住口诀「在飞组数 = 预取深度 = S−1，等待时放行 S−2」；尾部每个空拍也要 commit 占位（见第 4 节骨架注释）。</div>
+<div class="callout warm"><div class="t">坑 4 · 现象：mbarrier 版流水线偶发死锁，只在特定 tile 数出现</div>
+<b>根因</b>：相位（phase）翻转理解错误。mbarrier 每次完成计数后相位翻转，wait 必须跟踪本地相位奇偶；槽位复用奇数/偶数轮对应不同相位，写反就永远等不到。<b>最佳实践</b>：把 phase 与槽位下标绑定维护（phase = (iteration / STAGES) &amp; 1 一类的不变式），用官方 cuda::barrier 封装替代手写 PTX；死锁时用 compute-sanitizer --tool synccheck 定位。</div>
+<div class="callout warm"><div class="t">坑 5 · 现象：TMA 拷贝结果错位、越界报错或 swizzle 后 bank conflict 依旧</div>
+<b>根因</b>：描述符约束不满足——globalAddress 需 16 字节对齐，box 各维尺寸、swizzle 模式（32B/64B/128B）与 shared 布局三者必须自洽；swizzle 选错模式等于没开。<b>最佳实践</b>：严格按 Programming Guide 的 CUtensorMap 约束表核对对齐与 box 上限；swizzle 模式与后续 ldmatrix/fragment 的读取步长配套设计（CUTLASS 的 SW128 Atom 是参考范式）；先用 1×1 小 box 单测描述符再放大。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 先画时间轴再写代码：标出每拍的 commit/wait 位置；② 消费完槽位后的 __syncthreads 永不省略；③ stage 数、tile 大小做成可调参数并与 occupancy 联动评估；④ TMA 描述符在 host 侧建一次复用，别在 kernel 里现编；⑤ 全程 ncu 的 shared/memory workload 页签验证重叠效果。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与可移植性边界</h2>
+<ul>
+<li><b>硬性架构门槛</b>：cp.async 需要 sm_80+，TMA 与 mbarrier 事务计数需要 sm_90+；sm_70 及更早只有手工 double buffer（自己维护两块 shared 交替）。为老架构保留 fallback 是可移植 GEMM 的必修课；</li>
+<li><b>收益边界</b>：流水线隐藏的是「可预测、可提前发起」的搬运。数据依赖地址（gather/scatter）、tile 太小（预热开销占比高）、kernel 本身 compute 极短（如纯 streaming）的场景，多级流水收益有限甚至为负——回到 <a href="cudaperf.html">L7</a> 的测量裁决；</li>
+<li><b>复杂度与可调试性</b>：异步完成机制把「数据什么时候真的到了」从程序顺序里剥离，race 与死锁不再直观；本文骨架省略了 mbarrier 初始化、fence.proxy.async 等内存一致性细节，生产代码请以 CUTLASS / libcu++ 的封装为准；</li>
+<li><b>本文数字为机制示意</b>：第 3 节公式与第 5 节仿真描述的是结构关系（谁藏谁、谁限谁），不代表任何具体 GPU 的实测时序。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>演进脉络与下一步</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020</div><div class="tl-title">Ampere（sm_80）：cp.async 与 async-copy 流水线</div></div><div class="tl-body"><p>cp.async 随 A100 登场，global→shared 拷贝首次绕过寄存器；commit/wait group 语义确立「在飞组数 = 预取深度」的编程范式，CUTLASS 2.x 的 multistage GEMM 成为标准形态。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020-</div><div class="tl-title">libcu++：__pipeline_* 与 cuda::pipeline</div></div><div class="tl-body"><p>官方 C++ 封装把 PTX 细节收进 <code>&lt;cuda_pipeline.h&gt;</code> 与 <code>&lt;cuda/barrier&gt;</code>，教学与生产之间有了可移植的中间层——本篇代码骨架使用的接口。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">Hopper（sm_90）：TMA + mbarrier + 分布式 shared</div></div><div class="tl-body"><p>TMA 把搬运抽象提升为描述符驱动的批量引擎（box / 坐标 / swizzle / 自动补零），mbarrier 提供字节级事务计数；TMA 还能向 cluster 内多个 block 的 shared 组播（multicast）——这把钥匙将通往 <a href="cudacluster.html">L13</a>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">CUTLASS 3.x：TMA + wgmma 主循环范式</div></div><div class="tl-body"><p>SM90 GEMM 的官方参考实现以 TMA 供给 + mbarrier 流水 + warpgroup MMA（<a href="cudatensorcore.html">L10</a>）为骨架，「生产者-消费者 warp 特化」成为 Hopper kernel 的标准结构。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">Blackwell：TMA 与 tensor memory 的延续</div></div><div class="tl-body"><p>tcgen05 世代延续 TMA 这一重要数据供给路径，并新增 tensor memory 作为 MMA 累加器及部分矩阵操作数的存储资源；CUTLASS 也仍保留 TMA、cp.async 等不同生产者路径——不能把新架构简化成「只有 TMA 一种搬运方式」。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">下一步</div><div class="tl-title">L12 · CUDA Graph 进阶</div></div><div class="tl-body"><p>kernel 内部的供给问题解决了，视线回到 kernel 之间：当成百上千个小 kernel 排成长队，启动开销本身成为瓶颈。下一篇讲 stream capture 到 graph replay 的完整机制。</p><div class="kv"><span>启动开销</span><span>拓扑固化</span><span>replay</span></div></div></div>
+</div>
+<p>小结：流水线的全部学问可以压成一句话——<b>用 shared 预算换预取深度，用预取深度换延迟隐藏</b>。cp.async 与 TMA 是两代兑换工具：前者线程粒度、组语义，后者描述符粒度、字节计数。选哪代由架构决定，换多少由 L9 的资源账决定。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#async-copy" target="_blank">CUDA C++ Programming Guide · Asynchronous Data Copies（cp.async / TMA / mbarrier）</a>——本篇机制描述的权威出处。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html" target="_blank">PTX ISA</a>——cp.async、cp.async.bulk.tensor、mbarrier 的指令语义与相位规则。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/controlling-data-movement-to-boost-performance-on-the-nvidia-ampere-architecture/" target="_blank">Controlling Data Movement to Boost Performance on the NVIDIA Ampere Architecture</a>——cp.async 官方入门。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/" target="_blank">NVIDIA Hopper Architecture In-Depth</a>——TMA、mbarrier 与 thread block cluster 总览。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html" target="_blank">CUDA Hopper Tuning Guide</a>——TMA 描述符约束、swizzle 模式与对齐要求。</li>
+<li>NVIDIA GitHub：<a href="https://github.com/NVIDIA/cutlass" target="_blank">CUTLASS</a>——multistage（SM80）与 TMA+wgmma（SM90）主循环的参考实现。</li>
+<li>NVIDIA 官方文档：<a href="https://nvidia.github.io/cccl/libcudacxx/" target="_blank">libcu++（CCCL）</a>——cuda::pipeline / cuda::barrier 的 C++ 封装。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：多级环形流水时间轴 ================= */
+(function(){
+  const cv=document.getElementById('cv-pipe'); if(!cv) return;
+  const msg=document.getElementById('pp-msg');
+  const $=function(id){return document.getElementById(id);};
+  const N=8;
+  let t=0, playing=true, lastTs=null;
+
+  function sim(){
+    const S=+$('pp-s').value, Lc=+$('pp-c').value, Lk=+$('pp-k').value;
+    const copy=[], comp=[], slotFree=new Array(S).fill(0);
+    let cef=0, cmf=0;
+    for(let i=0;i<N;i++){
+      const cs=Math.max(cef, slotFree[i%S]), ce=cs+Lc; cef=ce;
+      const ms=Math.max(cmf, ce), me=ms+Lk; cmf=me;
+      copy.push([cs,ce]); comp.push([ms,me]);
+      slotFree[i%S]=me;
+    }
+    let exposed=0;
+    for(let i=0;i<N;i++){
+      let ov=0;
+      for(let j=0;j<N;j++){
+        const a=Math.max(copy[i][0],comp[j][0]), b=Math.min(copy[i][1],comp[j][1]);
+        if(b>a) ov+=b-a;
+      }
+      exposed += (copy[i][1]-copy[i][0]) - Math.min(ov, Lc);
+    }
+    return {S:S,Lc:Lc,Lk:Lk,copy:copy,comp:comp,total:comp[N-1][1],
+            serial:N*(Lc+Lk), hidden:1-exposed/(N*Lc)};
+  }
+  function stateAt(m,k){
+    // 槽位 k 在时刻 t 的状态
+    let cur=-1;
+    for(let i=0;i<N;i++) if(i%m.S===k && m.copy[i][0]<=t) cur=i;
+    if(cur<0){
+      for(let i=0;i<N;i++) if(i%m.S===k) return {tile:i, st:'排队'};
+      return {tile:-1, st:'空'};
+    }
+    if(t<m.copy[cur][1]) return {tile:cur, st:'拷贝中'};
+    if(t<m.comp[cur][0]) return {tile:cur, st:'就绪'};
+    if(t<m.comp[cur][1]) return {tile:cur, st:'计算中'};
+    for(let i=cur+m.S;i<N;i+=m.S) if(m.copy[i][0]>t) return {tile:i, st:'排队'};
+    return {tile:-1, st:'空闲'};
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const m=sim();
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    ctx.textBaseline='alphabetic';
+    const x0=W*0.12, x1=W*0.96, span=Math.max(m.total, m.serial*0.6)+1;
+    const X=function(tt){ return x0+(x1-x0)*tt/span; };
+    /* 时间刻度 */
+    ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    for(let g=0; g<=Math.ceil(span); g+=2){
+      ctx.strokeStyle='rgba(28,32,51,.08)';
+      ctx.beginPath(); ctx.moveTo(X(g),64); ctx.lineTo(X(g),250); ctx.stroke();
+      ctx.fillText(String(g), X(g), 262);
+    }
+    ctx.textAlign='left'; ctx.fillStyle='#8a90a3';
+    ctx.fillText('时间单位（教学刻度）', x0, 280);
+    /* 两行泳道 */
+    const rows=[{y:70,  h:40, c:'#c96a2b', lab:'拷贝引擎', arr:m.copy},
+                {y:160, h:40, c:'#166534', lab:'计算单元', arr:m.comp}];
+    rows.forEach(function(R){
+      ctx.fillStyle='#1c2033'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(R.lab, W*0.015, R.y+R.h/2+4);
+      ctx.fillStyle='rgba(28,32,51,.04)';
+      ctx.fillRect(x0,R.y,x1-x0,R.h);
+      for(let i=0;i<N;i++){
+        const s=R.arr[i][0], e=R.arr[i][1];
+        ctx.fillStyle=R.c; ctx.globalAlpha=0.9;
+        ctx.beginPath(); ctx.roundRect(X(s)+1,R.y+4,Math.max(X(e)-X(s)-2,2),R.h-8,5); ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.fillStyle='#fff'; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+        if(X(e)-X(s)>18) ctx.fillText('T'+i, (X(s)+X(e))/2, R.y+R.h/2+4);
+      }
+    });
+    /* 游标遮罩 */
+    const xt=X(Math.min(t,span));
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(xt,64,x1-xt+4,190);
+    ctx.strokeStyle='#c0392b'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(xt,60); ctx.lineTo(xt,254); ctx.stroke();
+    ctx.fillStyle='#c0392b'; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('t='+t.toFixed(1), Math.min(xt+4,x1-44), 58);
+    /* 环形缓冲槽位 */
+    const ry=330;
+    ctx.fillStyle='#1c2033'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('环形缓冲槽位状态（S='+m.S+'，槽位复用受「上一任 tile 计算完成」约束）', x0, ry-16);
+    const slotW=Math.min(150,(x1-x0)/m.S-14);
+    const cmap={'拷贝中':'#c96a2b','就绪':'#7b3fb8','计算中':'#166534','排队':'#8a90a3','空闲':'#c9c4b4','空':'#c9c4b4'};
+    for(let k=0;k<m.S;k++){
+      const sx=x0+k*(slotW+14), sy=ry, sh=86;
+      const st=stateAt(m,k);
+      const col=cmap[st.st]||'#c9c4b4';
+      ctx.fillStyle='rgba(28,32,51,.03)';
+      ctx.beginPath(); ctx.roundRect(sx,sy,slotW,sh,10); ctx.fill();
+      ctx.strokeStyle=col; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.roundRect(sx,sy,slotW,sh,10); ctx.stroke();
+      ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('槽 '+k, sx+slotW/2, sy+18);
+      ctx.fillStyle=col; ctx.font='700 15px sans-serif';
+      ctx.fillText(st.tile>=0? 'tile '+st.tile : '—', sx+slotW/2, sy+46);
+      ctx.font='600 11px sans-serif';
+      ctx.fillText(st.st, sx+slotW/2, sy+68);
+    }
+    /* 复用回环箭头 */
+    ctx.strokeStyle='rgba(123,63,184,.5)'; ctx.setLineDash([4,3]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(x0+(m.S-1)*(slotW+14)+slotW/2, ry+86+8);
+    ctx.bezierCurveTo(x1, ry+150, x0-30, ry+150, x0+slotW/2, ry+86+8);
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='rgba(123,63,184,.8)'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('tile i 用完槽位后，tile i+'+m.S+' 才能复用', (x0+x1)/2, ry+150);
+    /* 状态行 */
+    msg.innerHTML='S=<b>'+m.S+'</b>，Lc=<b>'+m.Lc+'</b>，Lk=<b>'+m.Lk+'</b>：完成 8 个 tile 总时长 <b>'+m.total+'</b>（串行基线 '+m.serial+'）'
+      +'，拷贝被计算隐藏的比例 ≈ <b>'+Math.round(m.hidden*100)+'%</b>'
+      +(m.Lc<=m.Lk && m.S>=2?'<br>当前 Lc ≤ Lk：2 级已足够覆盖，继续加深 stage 收益趋零，只会多占 shared（L9 的资源账）':'')
+      +(m.Lc>m.Lk && m.S<4?'<br>当前 Lc &gt; Lk：拷贝是短板，试试加深 stage 或缩短 Lc（对应真实世界的 TMA/更快路径）':'');
+  }
+  function syncLabels(){
+    $('pp-sv').textContent=$('pp-s').value;
+    $('pp-cv').textContent=$('pp-c').value;
+    $('pp-kv').textContent=$('pp-k').value;
+  }
+  ['pp-s','pp-c','pp-k'].forEach(function(id){
+    $(id).addEventListener('input',function(){ syncLabels(); draw(); });
+  });
+  $('pp-play').addEventListener('click',function(){
+    const m=sim(); if(t>=m.total+1.5) t=0;
+    playing=!playing; this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing);
+  });
+  $('pp-reset').addEventListener('click',function(){ t=0; playing=true;
+    $('pp-play').textContent='⏸ 暂停'; $('pp-play').classList.add('on'); });
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){ t+=dt*3; const m=sim(); if(t>m.total+2){ playing=false; $('pp-play').textContent='▶ 播放'; $('pp-play').classList.remove('on'); } }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize',draw);
+  syncLabels(); requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

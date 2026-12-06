@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · 训练循环与混合精度</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="trainloop">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 7 篇 · 训练篇</div>
+<h1>训练循环与混合精度——把「能跑」写成「跑得对、跑得快、可恢复」</h1>
+<div class="en">The Training Loop &amp; Automatic Mixed Precision: train/eval Discipline, Checkpointing and torch.compile in PyTorch 2.x</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch / torch.amp</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/amp.html" target="_blank">Automatic Mixed Precision</a></span><span class="chip">上承 <a href="optimizer.html">第 6 篇 · 优化器与调度</a></span><span class="chip">PyTorch 7 / 13 篇</span></div>
+<p class="abstract">前六篇把零件备齐了：张量、自动微分、模型容器、层与损失、数据管道、优化器与调度。本篇把它们拧成一台整机——<b>训练循环</b>。它只有七步骨架（forward → loss → zero_grad → backward → clip → step → scheduler.step），却是整个系列里「写法自由度最高、翻车密度也最高」的一段代码：验证忘了 <code>model.eval()</code>，BN 统计被悄悄污染；<code>loss.item()</code> 乱用，每步多一次 GPU 同步；AMP 里 <code>clip</code> 先于 <code>unscale</code>，梯度裁剪形同虚设；checkpoint 只存模型权重，断点续训变成一个「很像但不一样」的实验。本篇给出一套<b>可直接抄走的 PyTorch 2.x 标准实现</b>：训练/验证双循环、<code>torch.autocast</code> + <code>GradScaler</code> 全流程、含 RNG 状态的完整 checkpoint、early stopping 与 best 权重回滚、<code>torch.compile</code> 一行加速，以及吞吐计时与日志规范——每一行注释都标注「为什么」。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">7 步</div><div class="k">标准训练循环骨架：forward→loss→zero_grad→backward→clip→step→scheduler.step</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">~2×</div><div class="k">AMP 在 Tensor Core GPU 上的典型吞吐加速量级（实测随模型/批次而变）</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">~50 %</div><div class="k">半精度带来的激活显存节省量级，可换取更大 batch 或更长序列</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">7 项</div><div class="k">可复现 checkpoint 清单：model/optimizer/scheduler/scaler/epoch/两份 RNG 状态</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：为什么「训练循环」值得单独一篇</a></li>
+<li><a href="#s2">核心概念：AMP 为什么快、为什么稳</a></li>
+<li><a href="#s3">API 全景：双循环、AMP、checkpoint 与编译</a></li>
+<li><a href="#s4">代码实战：一套可抄走的 PyTorch 2.x 标准训练器</a></li>
+<li><a href="#s5">交互演示：三种训练曲线与 AMP 加速读数</a></li>
+<li><a href="#s6">常见坑：六个让训练「静默出错」的写法</a></li>
+<li><a href="#s7">与其它模块协作：数据、优化器、钩子与分布式</a></li>
+<li><a href="#s8">小结与时间线：从 apex.amp 到 torch.compile</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：为什么「训练循环」值得单独一篇</h2>
+<p>本系列前六篇是一条由浅入深的装配线：<a href="tensor.html">第 1 篇</a>的张量是物料，<a href="autograd.html">第 2 篇</a>的自动微分是动力，<a href="nnmodule.html">第 3 篇</a>的 <code>nn.Module</code> 是机箱，<a href="nnlayers.html">第 4 篇</a>的层与损失是功能件，<a href="dataloader.html">第 5 篇</a>的数据管道是传送带，<a href="optimizer.html">第 6 篇</a>的优化器与调度是变速箱。但零件不会自己跑起来——<b>把它们按正确的时序、正确的模式、正确的精度组织成一台能连续运转数周不出事的机器，是训练循环的职责</b>。绝大多数教程用十行代码演示这个循环，而生产代码里它要额外回答四个问题：</p>
+<ul>
+<li><b>模式对不对</b>：训练时 <code>model.train()</code> 开启 Dropout、让 BatchNorm 用批统计更新 running 值；验证时 <code>model.eval()</code> 关掉它们。这一对开关只改「行为」，不改「参数」，却是结果可复现与否的分水岭；</li>
+<li><b>梯度清不清</b>：<code>backward()</code> 默认把梯度<b>累加</b>进 <code>.grad</code>，所以每个 step 前必须 <code>optimizer.zero_grad()</code>（推荐 <code>set_to_none=True</code>，显存更干净、还省一次清零 kernel）；</li>
+<li><b>验证省不省</b>：验证不需要梯度，<code>torch.no_grad()</code> 关掉图构建；2.x 更推荐 <code>torch.inference_mode()</code>——连版本计数都跳过，开销更低，但产出的张量不能拿回训练图里用；</li>
+<li><b>断点能不能续</b>：训练几小时的实验，checkpoint 里只存 <code>model.state_dict()</code> 等于只存了一半——优化器的动量、调度器的进度、AMP 的缩放因子、甚至随机数状态，缺一样续训就不是「同一个实验」。</li>
+</ul>
+<div class="callout warm"><div class="t">本篇的读者画像</div>
+如果你写的训练循环还停留在「能收敛就行」，本篇帮你把它升级到「可验证、可恢复、可加速」：每个环节给出标准写法 + 为什么 + 错法会怎样。第 8 篇（<a href="ddp.html">分布式与部署</a>）会在此基础上把循环复制到多张卡——先把单机版写对，多卡只是它的并发推广。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：AMP 为什么快、为什么稳</h2>
+<p><b>自动混合精度（Automatic Mixed Precision, AMP）</b>解决一个朴素的矛盾：float16/bfloat16 的矩阵乘在 Tensor Core 上快数倍、激活显存省一半，但 float16 的动态范围太窄（约 ±65504，最小正规格数 ~6e-5），梯度这种「小而多」的量很容易<b>下溢成 0</b>。AMP 的工程答案分两层：</p>
+<p><b>第一层：autocast 决定「哪里用半精度」</b>。<code>torch.autocast('cuda')</code> 上下文里，框架按维护好的名单自动选精度——卷积、矩阵乘这类计算密集且对精度不敏感的 op 走半精度（吃满 Tensor Core）；softmax、归约、损失这类对数值范围敏感的 op 保持 float32。权重本身始终存 float32 主副本，半精度只存在于前向的中间激活与算子输入。</p>
+<p><b>第二层：GradScaler 解决「梯度下溢」</b>。把损失乘一个大的缩放因子 \(S\)（初始如 \(2^{16}\)），由链式法则梯度同比放大 \(S\) 倍、远离下溢区；反传结束后在<b>更新前</b>再除回来：</p>
+<div class="formula"><div class="cap">损失缩放（Loss Scaling）：放大反传、缩回更新</div>
+$$\tilde{\mathcal{L}} = S \cdot \mathcal{L}, \qquad \nabla_\theta \mathcal{L} \;=\; \frac{1}{S}\, \nabla_\theta \tilde{\mathcal{L}}$$</div>
+<p>\(S\) 不是超参，而是由 <code>GradScaler</code> <b>自适应</b>维护：每步检查梯度是否出现 inf/NaN——出现则跳过本次 <code>step</code> 并把 \(S\) 减半（默认退火间隔内连续溢出即降）；连续若干步（默认 2000 次更新）无恙则把 \(S\) 翻倍。这套「试探-回退」机制让 AMP 对使用者近乎透明，正确顺序是 <b>scale → backward → unscale → clip → step → update</b>，第 4 节的代码会逐行展开。</p>
+<p><b>float16 还是 bfloat16？</b> Ampere（A100）之后的 GPU 支持 bfloat16：与 float32 同为 8 位指数，动态范围一样宽，<b>不会下溢、可以不要 GradScaler</b>（<code>GradScaler(enabled=False)</code> 或直接不用）；代价是尾数只有 7 位、精度更粗。工程惯例：A100/H100 上优先 bf16，V100/RTX 20/30/40 系用 fp16 + GradScaler。CPU 上的 autocast 只支持 bf16。</p>
+<div class="callout green"><div class="t">一句话直觉</div>
+AMP 不是「把所有东西换成半精度」，而是「<b>算的地方用半精度换速度，存的地方留全精度保稳定，梯度太小就整体抬一格音量再传</b>」。autocast 管前者，GradScaler 管后者——两者分工明确，所以 API 也是两个。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>API 全景：双循环、AMP、checkpoint 与编译</h2>
+<p>训练循环涉及的 API 散在 <code>torch</code>、<code>torch.nn</code>、<code>torch.amp</code>、<code>torch.optim</code> 四个命名空间。下表按「在循环里出现的位置」组织，是本篇其余部分的索引：</p>
+<div class="tblwrap"><table>
+<caption>训练循环与混合精度 API 一览（PyTorch 2.x）</caption>
+<thead><tr><th>API</th><th>位置</th><th>作用</th><th>要点 / 易错</th></tr></thead>
+<tbody>
+<tr><td><code>model.train()</code> / <code>model.eval()</code></td><td>每个 epoch 开头</td><td>切换 Dropout / BatchNorm 等层的行为模式</td><td>只改行为不改参数；验证忘 eval 会污染 BN running 统计</td></tr>
+<tr><td><code>torch.no_grad()</code></td><td>验证循环</td><td>关闭梯度图构建，省显存省时间</td><td>装饰器或 with 均可；产出张量 requires_grad=False</td></tr>
+<tr><td><code>torch.inference_mode()</code></td><td>验证 / 纯推理</td><td>比 no_grad 更彻底（连版本计数都跳过）</td><td>产出张量不能再参与训练反传；2.x 验证首选</td></tr>
+<tr><td><code>optimizer.zero_grad(set_to_none=True)</code></td><td>每个 step 前</td><td>清空 .grad（backward 默认累加）</td><td>set_to_none 比清零更省；梯度累积时按累积步清</td></tr>
+<tr class="hl"><td><code>torch.autocast('cuda', dtype=...)</code></td><td>包住 forward + loss</td><td>按名单自动选择半精度/全精度算子</td><td>2.x 统一入口，取代旧的 torch.cuda.amp.autocast</td></tr>
+<tr class="hl"><td><code>torch.amp.GradScaler('cuda')</code></td><td>整个训练期一个实例</td><td>损失缩放 + inf 检查 + 自适应调 S</td><td>bf16 可不用；必须 scale→backward→unscale→step→update</td></tr>
+<tr><td><code>scaler.scale(loss).backward()</code></td><td>反向</td><td>对 S·L 反传，得到放大 S 倍的梯度</td><td>不要对放大梯度直接做依赖绝对值的统计</td></tr>
+<tr><td><code>scaler.unscale_(optimizer)</code></td><td>clip 之前</td><td>把 .grad 除回真实尺度</td><td>不 unscale 就 clip，阈值作用在放大 S 倍的梯度上</td></tr>
+<tr><td><code>nn.utils.clip_grad_norm_(params, max_norm)</code></td><td>unscale 之后、step 之前</td><td>按全局范数裁剪梯度，防爆</td><td>返回裁剪前总范数，可做日志；RNN/Transformer 必备</td></tr>
+<tr><td><code>scaler.step(optimizer)</code> / <code>scaler.update()</code></td><td>参数更新</td><td>内部先查 inf/NaN：有则跳过 step，并调整 S</td><td>step 被跳过时 scheduler 也不应前进（见 §6 坑 4）</td></tr>
+<tr><td><code>scheduler.step()</code></td><td>epoch 末或 step 末</td><td>推进学习率调度</td><td>epoch 级（Cosine/StepLR）与 step 级（OneCycle/warmup）别搞混</td></tr>
+<tr><td><code>loss.item()</code></td><td>日志</td><td>把标量张量同步到 CPU 成 Python float</td><td>每步调用 = 每步一次 GPU 同步；累计用 sum 张量最后一次性取</td></tr>
+<tr><td><code>state_dict()</code> / <code>load_state_dict()</code></td><td>checkpoint</td><td>模型/优化器/调度器/scaler 的状态存取</td><td>完整清单见 §4；只存模型无法严格续训</td></tr>
+<tr><td><code>torch.get_rng_state()</code> / <code>torch.cuda.get_rng_state_all()</code></td><td>checkpoint</td><td>CPU/GPU 随机数状态</td><td>不存则续训后数据打乱顺序不同，实验不再可复现</td></tr>
+<tr class="hl"><td><code>torch.compile(model, mode=...)</code></td><td>定义模型后一行</td><td>2.x 图捕获编译：算子融合 + CUDA Graph 等</td><td>mode='default' / 'reduce-overhead' / 'max-autotune'；首步有编译开销</td></tr>
+</tbody>
+</table></div>
+<p>三个速记结论：其一，<b>AMP 时代的新七步</b>是「autocast(forward+loss) → scale → backward → unscale → clip → scaler.step → scaler.update」，其中 unscale 和 update 是老循环里没有的两步；其二，<b>验证循环 = eval() + inference_mode() + （可选）autocast</b>，且验证也可以用半精度加速，只要不改参数就安全；其三，<b>checkpoint 是状态集合而非权重文件</b>——「恢复训练」恢复的是整个训练进程的瞬态。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：一套可抄走的 PyTorch 2.x 标准训练器</h2>
+<p>下面是一份覆盖本篇全部要点的最小可用训练器（图像分类为例，PyTorch 2.x API）。每一段注释都回答「为什么这样写」：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">trainer_amp.py —— 训练 / 验证 / checkpoint / early stopping 全流程</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> time, math, torch
+<span class="kw">from</span> torch <span class="kw">import</span> nn
+
+device = <span class="str">'cuda'</span>
+AMP_DTYPE = torch.float16                      <span class="cm"># A100/H100 改 torch.bfloat16 可弃 scaler</span>
+use_scaler = (AMP_DTYPE == torch.float16)      <span class="cm"># bf16 范围宽，无需损失缩放</span>
+
+model = MyModel().to(device)
+model = torch.compile(model)                   <span class="cm"># 2.x 一行加速：mode 默认；小 batch 试 'reduce-overhead'</span>
+optimizer = torch.optim.AdamW(model.parameters(), lr=<span class="num">3e-4</span>, weight_decay=<span class="num">0.05</span>)
+scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=<span class="num">30</span>)
+scaler = torch.amp.GradScaler(device, enabled=use_scaler)  <span class="cm"># 2.x 写法：显式传设备</span>
+loss_fn = nn.CrossEntropyLoss(label_smoothing=<span class="num">0.1</span>)
+
+<span class="kw">def</span> <span class="fn">train_one_epoch</span>(epoch):
+    model.train()                              <span class="cm"># ① 开 Dropout / BN 用批统计</span>
+    tot_loss, tot_correct, tot_n = <span class="num">0.0</span>, <span class="num">0</span>, <span class="num">0</span>      <span class="cm"># ② Python 标量累计，不驻留计算图</span>
+    t0 = time.perf_counter()
+    <span class="kw">for</span> x, y <span class="kw">in</span> train_loader:
+        x, y = x.to(device, non_blocking=<span class="kw">True</span>), y.to(device, non_blocking=<span class="kw">True</span>)
+        optimizer.zero_grad(set_to_none=<span class="kw">True</span>)  <span class="cm"># ③ backward 默认累加梯度，必须先清</span>
+        <span class="kw">with</span> torch.autocast(device, dtype=AMP_DTYPE):     <span class="cm"># ④ 半精度只覆盖 forward+loss</span>
+            logits = model(x)
+            loss = loss_fn(logits, y)
+        scaler.scale(loss).backward()          <span class="cm"># ⑤ 对 S·loss 反传，梯度放大 S 倍</span>
+        scaler.unscale_(optimizer)             <span class="cm"># ⑥ 除回真实尺度 —— clip 的前置条件</span>
+        grad_norm = nn.utils.clip_grad_norm_(model.parameters(), <span class="num">1.0</span>)
+        scaler.step(optimizer)                 <span class="cm"># ⑦ 内部查 inf/NaN，有则跳过本次更新</span>
+        scaler.update()                        <span class="cm"># ⑧ 自适应调整 S（溢出减半 / 稳健翻倍）</span>
+        bs = y.size(<span class="num">0</span>)
+        tot_loss += loss.item() * bs           <span class="cm"># ⑨ item() 每步一次同步，可接受；更省见 §6 坑 1</span>
+        tot_correct += (logits.argmax(<span class="num">1</span>) == y).sum().item()
+        tot_n += bs
+    scheduler.step()                           <span class="cm"># ⑩ epoch 级调度器在 epoch 末推进</span>
+    dt = time.perf_counter() - t0
+    print(<span class="str">f"epoch {epoch}: loss {tot_loss/tot_n:.4f} acc {tot_correct/tot_n:.4f} "</span>
+          <span class="str">f"| {tot_n/dt:.0f} it/s | gnorm {grad_norm:.2f} | lr {scheduler.get_last_lr()[0]:.2e}"</span>)
+    <span class="kw">return</span> tot_loss / tot_n
+
+<span class="kw">@torch.inference_mode</span>()                      <span class="cm"># ⑪ 比 no_grad 更省：连版本计数都不记</span>
+<span class="kw">def</span> <span class="fn">validate</span>():
+    model.eval()                               <span class="cm"># ⑫ 关 Dropout，BN 改用 running 统计</span>
+    tot_loss, tot_correct, tot_n = <span class="num">0.0</span>, <span class="num">0</span>, <span class="num">0</span>
+    <span class="kw">for</span> x, y <span class="kw">in</span> val_loader:
+        x, y = x.to(device), y.to(device)
+        <span class="kw">with</span> torch.autocast(device, dtype=AMP_DTYPE):     <span class="cm"># ⑬ 验证也可半精度，只前向很安全</span>
+            logits = model(x)
+            loss = loss_fn(logits, y)
+        bs = y.size(<span class="num">0</span>)
+        tot_loss += loss.item() * bs
+        tot_correct += (logits.argmax(<span class="num">1</span>) == y).sum().item()
+        tot_n += bs
+    <span class="kw">return</span> tot_loss / tot_n, tot_correct / tot_n</code></pre></div>
+<p>训练器有了，还差<b>能断点续训、能提前止损</b>的外层循环。注意 checkpoint 的七件清单与恢复的严格顺序（先建对象、再载状态、后切模式）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">main_loop.py —— checkpoint 保存 / 恢复 + early stopping + best 回滚</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">def</span> <span class="fn">save_ckpt</span>(path, epoch, best):
+    torch.save({                                <span class="cm"># ⑭ 完整清单：少一样都不算严格续训</span>
+        <span class="str">'model'</span>:     model.state_dict(),       <span class="cm"># 权重（compile 后 key 带 _orig_mod. 前缀，见 §6 坑 6）</span>
+        <span class="str">'optimizer'</span>: optimizer.state_dict(),   <span class="cm"># AdamW 的动量/二阶矩——丢了等于热启动失败</span>
+        <span class="str">'scheduler'</span>: scheduler.state_dict(),   <span class="cm"># 调度进度（last_epoch 等）</span>
+        <span class="str">'scaler'</span>:    scaler.state_dict(),      <span class="cm"># AMP 缩放因子 S 与增长计数</span>
+        <span class="str">'epoch'</span>:     epoch,                    <span class="cm"># 从哪个 epoch 继续</span>
+        <span class="str">'best'</span>:      best,                     <span class="cm"># 历史最优指标（early stopping 用）</span>
+        <span class="str">'rng_cpu'</span>:   torch.get_rng_state(),    <span class="cm"># CPU 随机状态（数据打乱、增广）</span>
+        <span class="str">'rng_gpu'</span>:   torch.cuda.get_rng_state_all(),  <span class="cm"># 各卡随机状态</span>
+    }, path)
+
+<span class="kw">def</span> <span class="fn">load_ckpt</span>(path):
+    ckpt = torch.load(path, map_location=device, weights_only=<span class="kw">False</span>)
+    model.load_state_dict(ckpt[<span class="str">'model'</span>])        <span class="cm"># ⑮ 先模型后优化器：优化器状态引用参数对象</span>
+    optimizer.load_state_dict(ckpt[<span class="str">'optimizer'</span>])
+    scheduler.load_state_dict(ckpt[<span class="str">'scheduler'</span>])
+    scaler.load_state_dict(ckpt[<span class="str">'scaler'</span>])
+    torch.set_rng_state(ckpt[<span class="str">'rng_cpu'</span>])
+    torch.cuda.set_rng_state_all(ckpt[<span class="str">'rng_gpu'</span>])
+    <span class="kw">return</span> ckpt[<span class="str">'epoch'</span>] + <span class="num">1</span>, ckpt[<span class="str">'best'</span>]     <span class="cm"># 从下一个 epoch 继续</span>
+
+best, bad_epochs, PATIENCE = math.inf, <span class="num">0</span>, <span class="num">5</span>
+<span class="kw">for</span> epoch <span class="kw">in</span> <span class="fn">range</span>(start_epoch, <span class="num">30</span>):
+    train_one_epoch(epoch)
+    val_loss, val_acc = validate()
+    <span class="kw">if</span> val_loss &lt; best:                        <span class="cm"># ⑯ 更优：存 best 权重 + 重置计数</span>
+        best, bad_epochs = val_loss, <span class="num">0</span>
+        torch.save(model.state_dict(), <span class="str">'best.pt'</span>)   <span class="cm"># best 只存权重即可（用于部署）</span>
+    <span class="kw">else</span>:
+        bad_epochs += <span class="num">1</span>
+        <span class="kw">if</span> bad_epochs &gt;= PATIENCE:             <span class="cm"># ⑰ early stopping：回滚 best 再退出</span>
+            model.load_state_dict(torch.load(<span class="str">'best.pt'</span>, weights_only=<span class="kw">True</span>))
+            print(<span class="str">f"early stop at {epoch}, restore best (val_loss {best:.4f})"</span>)
+            <span class="kw">break</span>
+    save_ckpt(<span class="str">'last.pt'</span>, epoch, best)         <span class="cm"># ⑱ 周期快照：进程崩了从 last.pt 续</span></code></pre></div>
+<p>三个设计取舍值得记住：<b>① best 与 last 分开存</b>——<code>best.pt</code> 是交付物（只含权重、可 <code>weights_only=True</code> 安全加载），<code>last.pt</code> 是保险丝（含全部训练状态）；<b>② early stopping 必须回滚</b>——停止时的权重是「过拟合最深」的权重，不 load best 就白止损了；<b>③ RNG 状态进 checkpoint</b>——不存它，续训后 DataLoader 的打乱顺序、Dropout 掩码全变，前后两段拼接出的训练曲线会出现肉眼可见的「接缝」。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：三种训练曲线与 AMP 加速读数</h2>
+<p>训练曲线是训练循环的「体检报告」。下面的演示按 epoch 实时绘制训练/验证两条损失曲线，可切换三种典型工况：<b>良好训练</b>（双曲线平稳下降、间隙小）、<b>过拟合</b>（验证损失中途回升、与训练损失张口）、<b>学习率过高</b>（震荡后发散）。「AMP」开关不改变曲线形状——它改变的是<b>到达同一曲线的速度</b>，开启后读数区给出吞吐加速比（示意值）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 训练曲线实时生成：良好 / 过拟合 / 发散，与 AMP 吞吐对照</div><div class="ds">点击播放逐 epoch 绘制曲线；切换模式观察三种典型病态；AMP 开关只影响吞吐读数，不影响收敛轨迹（曲线为带噪示意数据）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="tl-play" class="on">▶ 播放</button>
+<button id="tl-good">良好训练</button>
+<button id="tl-over">过拟合</button>
+<button id="tl-div">学习率过高</button>
+<button id="tl-amp">AMP：关</button>
+<button id="tl-reset">↺ 重播</button>
+</div>
+<canvas id="cv-tl" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>训练损失</span><span><i style="background:#4a5168"></i>验证损失</span><span><i style="background:#c0392b"></i>验证拐点（过拟合起点 / 发散警告）</span></div>
+<div class="demo-read" id="tl-read"></div>
+<div class="demo-note">示意演示：曲线由固定种子的参数化模型 + 高斯噪声生成，非真实训练日志；AMP 加速比 1.8× 为 fp16 + Tensor Core 在典型 CNN/Transformer 上的经验量级（官方文档与实测随模型、batch、硬件而变），仅作教学标注。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：六个让训练「静默出错」的写法</h2>
+<p>训练循环的坑有一个共性：<b>不报错，只变差</b>。以下六条按事故率排序：</p>
+<div class="callout red"><div class="t">坑 1 · 用张量累计 loss，或每步 print(loss)</div>
+<code>total += loss</code>（张量而非 <code>loss.item()</code>）会把每个 step 的计算图一起攒到 epoch 末——显存单调上涨，几千步后 OOM，且排查时很难想到是日志代码的锅。正确做法：<code>total += loss.item() * bs</code> 用 Python float 累计。另一个极端是每步 <code>print(loss)</code>/<code>loss.item()</code>：item() 是同步点，会掐断 CPU 异步发射 kernel 的流水线，吞吐可掉 10%+。折中：累计用张量 <code>total += loss.detach()</code>，每 50 步或 epoch 末一次性 <code>.item()</code>。</div>
+<div class="callout red"><div class="t">坑 2 · 验证忘了 model.eval() 或忘了 no_grad</div>
+忘 <code>eval()</code>：验证时 Dropout 仍在随机丢弃（指标虚低且抖动），更致命的是 <b>BatchNorm 的 running mean/var 被验证集污染</b>——验证完接着训练，模型看到的统计量已经混入了验证分布，相当于轻微的数据泄漏。忘 <code>no_grad</code>/<code>inference_mode</code>：验证也建图，显存直接翻倍，大模型当场 OOM。标准组合：<code>model.eval()</code> + <code>@torch.inference_mode()</code>。</div>
+<div class="callout red"><div class="t">坑 3 · AMP 下 clip 先于 unscale，或干脆漏了 unscale</div>
+<code>GradScaler</code> 放大的不只是梯度数值，还有你对「梯度范数」的直觉：<code>clip_grad_norm_(p, 1.0)</code> 作用在放大 \(S\approx 2^{16}\) 倍的梯度上，等于完全没裁。正确顺序固定为 <code>scaler.unscale_(optimizer)</code> → <code>clip_grad_norm_</code> → <code>scaler.step(optimizer)</code> → <code>scaler.update()</code>。注意：<code>scaler.step()</code> 内部会自动 unscale 一次，所以若<b>不裁剪</b>可以不手动 unscale；但只要裁剪，就必须先手动 unscale（重复调用安全，内部有标记）。</div>
+<div class="callout warm"><div class="t">坑 4 · scheduler.step() 的位置与 AMP 跳步冲突</div>
+两个经典错位：① epoch 级调度器（Cosine/StepLR）写进了 step 循环里——30 个 epoch 的余弦 30 步就走完了；② step 级调度器（OneCycle/warmup）在 <code>scaler.step()</code> 因 inf 跳过更新时仍然前进——优化器没动、学习率却涨了，长时间溢出会让 lr 与训练进度脱节。官方建议：检测 <code>scaler</code> 是否实际执行了 step（比较 <code>optimizer._step_count</code> 或用 GradScaler 的步数语义），跳过时调度器同步跳过；或干脆只在确认无溢出后 step。</div>
+<div class="callout warm"><div class="t">坑 5 · checkpoint 只存模型，或加载顺序错了</div>
+只存 <code>model.state_dict()</code> 的「续训」实际是「用旧权重开新实验」：AdamW 的动量清零、scheduler 回到第 0 epoch、AMP 缩放因子重置——曲线出现明显断层。另一个高频错误是 <code>optimizer.load_state_dict()</code> 在 <code>model.load_state_dict()</code> <b>之前</b>调用，或模型还没搬到 GPU 就载优化器状态，导致动量张量落在 CPU 上、下一步直接设备不匹配报错。顺序：建模型 → .to(device) → 载模型 → 建优化器 → 载优化器 → 载 scheduler/scaler → 恢复 RNG。</div>
+<div class="callout purple"><div class="t">坑 6 · torch.compile 的保存陷阱与编译开销误读</div>
+<code>torch.compile(model)</code> 返回的包装模型，<code>state_dict()</code> 的 key 会带 <code>_orig_mod.</code> 前缀——直接存下、再用未编译模型加载会 key mismatch。对策：保存 <code>model._orig_mod.state_dict()</code>（或加载时 strip 前缀，2.x 也提供了 <code>torch.compile</code> 兼容的保存选项）。另外编译开销集中在<b>前几次迭代</b>（图捕获 + autotune），拿前 10 步的 it/s 评判 compile 是在测量编译器而不是模型；shape 频繁变化（动态 batch/序列长）会反复触发重编译，此时考虑 <code>dynamic=True</code> 或对齐输入形状。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与其它模块协作：数据、优化器、钩子与分布式</h2>
+<p>训练循环是系列的「总装车间」，与前六篇和最后一篇的接口都集中在几处：</p>
+<ul>
+<li><b>× 数据管道（<a href="dataloader.html">第 5 篇</a>）</b>：循环开头的 <code>.to(device, non_blocking=True)</code> 只有配合 <code>DataLoader(pin_memory=True)</code> 才是真异步；epoch 间不掉速靠 <code>persistent_workers=True</code> + <code>prefetch_factor</code>。吞吐上不去时先查数据侧——GPU 利用率锯齿状多半是 DataLoader 在拖；</li>
+<li><b>× 优化器与调度（<a href="optimizer.html">第 6 篇</a>）</b>：本篇的 clip 阈值、weight_decay、lr 都由那一篇的 API 决定；循环只负责「按正确顺序调用」。梯度累积场景下，zero_grad/clip/step 以「累积窗口」为单位，scheduler 按真实 step 推进；</li>
+<li><b>× nn.Module 与层（<a href="nnmodule.html">第 3 篇</a> / <a href="nnlayers.html">第 4 篇</a>）</b>：<code>train()/eval()</code> 的行为切换正是 Module 篇讲的 <code>self.training</code> 标志；forward hook 可以在不改循环的情况下插入梯度/激活监控，是调试「曲线不动」的第一件工具；</li>
+<li><b>× 分布式（<a href="ddp.html">第 8 篇</a>）</b>：单机循环加 DDP 只需三处改动——<code>DistributedSampler</code>（+ 每 epoch <code>set_epoch</code>）、<code>DDP(model)</code> 包装、以及梯度累积时 <code>with model.no_sync():</code> 跳过中间步的 all-reduce。本篇的 checkpoint 逻辑在多卡下还要加一条：<b>只有 rank 0 保存/打印</b>；</li>
+<li><b>× 性能剖析（第 8 篇后半）</b>：当 it/s 不达标，<code>torch.profiler</code> 按 schedule 采样几个 step、导出 Chrome trace，能把「数据等待 / kernel 间隙 / 编译重捕获」三类瓶颈一次分清。</li>
+</ul>
+<div class="callout"><div class="t">工程习惯：先正确，再快</div>
+推荐的启用顺序：纯 fp32 跑通并对齐参考指标 → 开 AMP 验证精度无损（fp16 允许末位抖动，bf16 更稳）→ 加 <code>torch.compile</code> 看加速 → 最后才上多卡。每一步都用固定的 seed 与小验证集做回归——性能优化层叠得越多，静默错误越难定位，单层验证是最便宜的保险。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：从 apex.amp 到 torch.compile</h2>
+<p>本篇把系列的零件总装成一台标准训练机：<b>双循环纪律</b>（train/eval + inference_mode）、<b>AMP 六步</b>（autocast → scale → backward → unscale → clip → step → update）、<b>七件 checkpoint</b>（含 RNG）、<b>early stopping 回滚</b>、<b>compile 一行加速</b>。下一篇（<a href="ddp.html">第 8 篇</a>）会把这台机器复制到多卡、多机，并走完部署的最后一公里。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018</div><div class="tl-title">NVIDIA apex.amp：混合精度工程化起点</div></div><div class="tl-body"><p>Volta Tensor Core 登场后，NVIDIA 以扩展库 apex 提供 O1/O2/O3 三级混合精度——证明 fp16 训练可行，但 API 侵入性强、需要包模型与优化器。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020</div><div class="tl-title">PyTorch 1.6：torch.cuda.amp 进主干</div></div><div class="tl-body"><p><code>autocast</code> + <code>GradScaler</code> 成为官方 API，混合精度从「专家技巧」变成默认实践；同版本 DDP/RPC 成熟，训练栈开始整体化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2022</div><div class="tl-title">API 设备通用化与 bf16 普及</div></div><div class="tl-body"><p>1.10 起 <code>torch.autocast</code> 抽象设备参数；Ampere 架构让 bfloat16 可用，大模型训练转向「bf16 无缩放」路线，AMP 心智负担再降一档。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">PyTorch 2.0：torch.compile 与 inference_mode</div></div><div class="tl-body"><p>编译成为标准加速层（default / reduce-overhead / max-autotune 三档），<code>torch.inference_mode</code>、<code>set_to_none</code> 等细节最佳实践沉淀进文档——本篇的「标准训练器」至此定型。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L7</div><div class="tl-title">训练循环与混合精度：七步骨架的工程化</div></div><div class="tl-body"><p>双循环纪律 + AMP 全流程 + 完整 checkpoint + early stopping + compile 加速，一套可抄走的 PyTorch 2.x 训练器。</p><div class="kv"><span>autocast + GradScaler</span><span>7 项 checkpoint</span><span>early stopping 回滚</span><span>torch.compile</span></div></div></div>
+</div>
+<p>对本系列的收束：训练循环是「训练篇」（L4–L7）的终点，也是「进阶篇」的起点——<a href="ddp.html">第 8 篇</a>将回答：当一张卡装不下、等不起时，这套循环如何原样复制到 N 张卡，以及训完的模型如何走出 Python。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/amp.html" target="_blank">Automatic Mixed Precision package — torch.amp</a>（autocast / GradScaler 权威说明与梯度裁剪示例）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/docs/stable/recipes/recipes/amp_recipe.html" target="_blank">AMP Recipe</a> 与 <a href="https://pytorch.org/tutorials/recipes/recipes/saving_and_loading_a_general_checkpoint.html" target="_blank">Saving &amp; Loading a General Checkpoint</a>（本篇 §4 代码的官方原型）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/generated/torch.compile.html" target="_blank">torch.compile</a>（mode 三档与 dynamic 形状处理）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/generated/torch.inference_mode.html" target="_blank">torch.inference_mode</a> 与 <a href="https://pytorch.org/docs/stable/notes/autograd.html" target="_blank">Autograd 机制说明</a>（no_grad / inference_mode 差异）。</li>
+<li>Micikevicius, P., et al. <i>Mixed Precision Training</i>. ICLR 2018（损失缩放与主权重副本的理论出处）。</li>
+<li>本系列前置：<a href="optimizer.html">第 6 篇 · 优化器与调度</a>、<a href="dataloader.html">第 5 篇 · Data 数据管道</a>；续篇：<a href="ddp.html">第 8 篇 · 分布式训练与部署</a>。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：训练曲线实时生成 + AMP 吞吐读数 ================= */
+(function(){
+  const cv=document.getElementById('cv-tl'); if(!cv) return;
+  const read=document.getElementById('tl-read');
+  const btnPlay=document.getElementById('tl-play'), btnAmp=document.getElementById('tl-amp'),
+        btnReset=document.getElementById('tl-reset');
+  const modeBtns={good:document.getElementById('tl-good'),
+                  over:document.getElementById('tl-over'), div:document.getElementById('tl-div')};
+  const E=60, YMAX=2.8;
+  /* ---------- 生成三种工况的曲线（种子固定，可复现） ---------- */
+  function gen(mode){
+    const rng=mulberry32(mode==='good'?11:mode==='over'?22:33);
+    const tr=[], va=[];
+    for(let e=0;e<E;e++){
+      let t,v;
+      if(mode==='good'){
+        t=2.1*Math.exp(-e/13)+0.13;
+        v=2.25*Math.exp(-e/14.5)+0.20;
+      }else if(mode==='over'){
+        t=2.1*Math.exp(-e/12)+0.06;
+        const d=e-17;
+        v=2.25*Math.exp(-e/13)+0.21+(d>0?0.012*Math.pow(d,1.25):0);
+      }else{
+        t=2.3*Math.exp(-e/9)+0.35+(e>7?0.045*(e-7)+0.22*Math.abs(Math.sin(e*0.9)):0);
+        v=2.4*Math.exp(-e/9)+0.5+(e>6?0.06*(e-6)+0.3*Math.abs(Math.sin(e*1.1+0.6)):0);
+      }
+      tr.push(Math.max(0.02,t+0.03*gauss(rng)));
+      va.push(Math.max(0.03,v+0.05*gauss(rng)));
+    }
+    return {tr,va};
+  }
+  const DATA={good:gen('good'), over:gen('over'), div:gen('div')};
+  const NAMES={good:'良好训练', over:'过拟合', div:'学习率过高（发散）'};
+  let mode='good', cur=0, playing=false, amp=false, timer=null;
+
+  function axes(ctx,W,H){
+    const L=54,R=16,T=18,B=34;
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    ctx.font='11px sans-serif'; ctx.textAlign='right'; ctx.fillStyle=FAINT;
+    for(let i=0;i<=7;i++){
+      const v=YMAX*i/7, y=T+(H-T-B)*(1-i/7);
+      ctx.strokeStyle='rgba(28,32,51,.08)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(W-R,y); ctx.stroke();
+      ctx.fillText(v.toFixed(1), L-8, y+4);
+    }
+    ctx.textAlign='center';
+    for(let e=0;e<=E;e+=10){
+      const x=L+(W-L-R)*e/E;
+      ctx.fillText('e'+e, x, H-12);
+    }
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(L,T); ctx.lineTo(L,H-B); ctx.lineTo(W-R,H-B); ctx.stroke();
+    ctx.save(); ctx.translate(14,(H)/2); ctx.rotate(-Math.PI/2);
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('loss',0,0); ctx.restore();
+    ctx.fillStyle=INKSOFT; ctx.fillText('epoch →', (L+W-R)/2, H-12+0); // x 轴说明并入刻度
+    return [L,R,T,B];
+  }
+  function plot(ctx,arr,n,L,R,T,B,W,H,color,dash){
+    ctx.strokeStyle=color; ctx.lineWidth=2.4; ctx.setLineDash(dash||[]);
+    ctx.beginPath();
+    for(let e=0;e<n;e++){
+      const x=L+(W-L-R)*e/(E-1);
+      const y=T+(H-T-B)*(1-Math.min(arr[e],YMAX)/YMAX);
+      e?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    if(n>0){
+      const e=n-1, x=L+(W-L-R)*e/(E-1), y=T+(H-T-B)*(1-Math.min(arr[e],YMAX)/YMAX);
+      ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,4,0,7); ctx.fill();
+    }
+  }
+  function mark(ctx,d,L,R,T,B,W,H){
+    let e=-1,label='';
+    if(mode==='over'){ e=17; label='验证拐点：该回滚 best 了'; }
+    if(mode==='div'){ e=7; label='震荡发散：lr 过大'; }
+    if(e<0) return;
+    const x=L+(W-L-R)*e/(E-1), y=T+(H-T-B)*(1-Math.min(d.va[e],YMAX)/YMAX);
+    ctx.strokeStyle=RED; ctx.setLineDash([5,4]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,H-B); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill();
+    ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(label, Math.min(x+10,W-170), Math.max(y-12,T+12));
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const [L,R,T,B]=axes(ctx,W,H);
+    const d=DATA[mode], n=Math.max(cur,1);
+    plot(ctx,d.va,n,L,R,T,B,W,H,LINE,[7,5]);
+    plot(ctx,d.tr,n,L,R,T,B,W,H,ACC);
+    if(cur>=E) mark(ctx,d,L,R,T,B,W,H);
+    /* 读数 */
+    const e=Math.max(cur-1,0), tl=d.tr[e], vl=d.va[e];
+    const base=420, th=amp?Math.round(base*1.8):base;
+    let st;
+    if(mode==='good') st='双曲线平稳下降、间隙小——健康';
+    else if(mode==='over') st=(e>=17?'验证损失回升，gap 张口——触发 early stopping':'尚未过拟合，继续观察');
+    else st=(e>=7?'损失震荡上扬——降 lr 或加 warmup':'初期下降，随后将发散');
+    read.innerHTML='模式 <b>'+NAMES[mode]+'</b> · epoch <b>'+e+'</b>/59 · train <b>'+tl.toFixed(3)+'</b> · val <b>'+vl.toFixed(3)+'</b> · gap <b>'+(vl-tl).toFixed(3)+'</b><br>状态：'+st+'<br>吞吐（示意）<b>'+th+' it/s</b>'+(amp?'（AMP 开 · <b>1.8×</b>，曲线不变，只是更快到达）':'（AMP 关 · fp32 基线）');
+  }
+  function step(){
+    if(cur<E){ cur++; draw(); }
+    else { pause(); }
+  }
+  function play(){ if(playing) return; playing=true; btnPlay.textContent='⏸ 暂停'; timer=setInterval(step,80); }
+  function pause(){ playing=false; btnPlay.textContent='▶ 播放'; clearInterval(timer); }
+  function reset(){ pause(); cur=0; draw(); }
+  function setMode(m){
+    mode=m; reset();
+    for(const k in modeBtns) modeBtns[k].classList.toggle('on',k===m);
+  }
+  btnPlay.addEventListener('click',function(){ playing?pause():play(); });
+  btnReset.addEventListener('click',reset);
+  btnAmp.addEventListener('click',function(){ amp=!amp; btnAmp.textContent='AMP：'+(amp?'开':'关'); btnAmp.classList.toggle('on',amp); draw(); });
+  modeBtns.good.addEventListener('click',function(){setMode('good');});
+  modeBtns.over.addEventListener('click',function(){setMode('over');});
+  modeBtns.div.addEventListener('click',function(){setMode('div');});
+  modeBtns.good.classList.add('on');
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

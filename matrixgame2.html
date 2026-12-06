@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix-Game 2.0 深度解读：开源实时流式交互世界模型 · 论文精读 93</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#0f766e; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="matrixgame2">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 108 篇 · 世界模型</div>
+<h1>Matrix-Game 2.0：开源阵营的即时反击——单张 H100 跑出 25 FPS 可玩世界</h1>
+<div class="en">Matrix-Game 2.0: An Open-Source, Real-Time, and Streaming Interactive World Model</div>
+<div class="meta"><span class="chip">Xianglong He、Chunli Peng、Zexiang Liu、Boyang Wang（共同一作）等 · Skywork AI（昆仑万维）</span><span class="chip">arXiv 2508.13009 · 2025.8.18</span><span class="chip"><a href="https://arxiv.org/abs/2508.13009" target="_blank">论文</a> · <a href="https://github.com/SkyworkAI/Matrix-Game" target="_blank">代码</a> · <a href="https://huggingface.co/Skywork/Matrix-Game-2.0" target="_blank">权重</a></span><span class="chip">代码 + 权重全开源</span><span class="chip">系列 108 / 111 篇</span></div>
+<p class="abstract">Genie 3（<a href="genie3.html">第 107 篇</a>）发布 13 天后，开源阵营给出了自己的答卷。Matrix-Game 2.0 把 DIAMOND（<a href="diamond.html">第 104 篇</a>）验证过的「扩散世界模型」路线一口气推进到产业化：<b>少步自回归扩散 + Self-Forcing 蒸馏 + 块因果注意力 KV Cache</b>，单张 H100 以 <b>25 FPS</b> 流式生成<b>分钟级</b>、键鼠逐帧可控的视频，且代码与权重完全开源。底座是 SkyReels-V2-I2V-1.3B（Wan 2.1 架构），注入帧级键鼠动作模块后总参数 <b>1.8B</b>；数据管线用 UE + GTA5 双引擎自动采集约 <b>1200 小时</b>带交互标注视频。在 GameWorld Score 基准上对 Oasis（Minecraft，597 帧复合动作序列 × 32 场景）全面碾压：图像质量 <b>0.61 vs 0.27</b>、鼠标控制 <b>0.95 vs 0.56</b>、物体一致性 <b>0.64 vs 0.18</b>——上一年还「实时必崩」的开源世界模型，第一次同时拿下「实时 × 分钟级 × 通用场景」。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#0f766e"><div class="v">25.15 FPS</div><div class="k">单张 H100 流式生成（加速消融 Table 3 终态），分钟级时长</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">1.8B</div><div class="k">总参数：SkyReels-V2-I2V-1.3B 基座 + 逐 DiT 块动作模块</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">≈1200 h</div><div class="k">交互标注视频：800h@360p 基础集 + Sekai/GTA5/Temple Run 细分</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">0.95</div><div class="k">GameWorld Score 鼠标控制分（vs Oasis 0.56）；键盘 0.91 vs 0.73</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开源世界模型的「实时必崩」魔咒</a></li>
+<li><a href="#s2">核心思想：Self-Forcing 蒸馏与误差累积的终结</a></li>
+<li><a href="#s3">架构：数据管线 × 动作注入 DiT × 流式推理</a></li>
+<li><a href="#s4">代码走读：Self-Forcing 蒸馏与 KV Cache 推理环</a></li>
+<li><a href="#s5">主结果：GameWorld Score 对 Oasis 的全面碾压</a></li>
+<li><a href="#s6">消融：25 FPS 是怎样炼成的</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开源世界模型的「实时必崩」魔咒</h2>
+<p>2024 年，扩散世界模型完成了概念验证：DIAMOND（<a href="diamond.html">第 104 篇</a>）在 Atari 100k 与 CSGO 上证明图像空间扩散可以当世界模型用，但每个想象步要跑多次 UNet 前向，<b>不实时</b>；Oasis（2024.10，Decart/ETTU）把交互世界模型推进到 Minecraft 并做到实时，但<b>长视频会崩溃</b>——生成几百帧后画面退化成色块与静止帧。同月的 GameNGen 锁死在 DOOM 单一游戏。开源世界模型因此背上了一个魔咒：<b>实时、长时一致、通用场景，三者只能取二</b>。</p>
+<p>2025 年 8 月 5 日，Genie 3（<a href="genie3.html">第 107 篇</a>）以闭源姿态把三角填满：720p、24 FPS、数分钟一致性。但它没有论文、没有代码、没有权重——能力标杆立起来了，「怎么做到」却留给整个社区去猜。13 天后（2025.8.18），Skywork AI 挂出 Matrix-Game 2.0：<b>首个开源的实时流式可交互世界模型</b>，用一组完全公开的技术组合——少步扩散、Self-Forcing 蒸馏、KV Cache——把「不可能三角」在开源世界复现了一遍（分辨率降级为 352×640，帧率 25 FPS）。</p>
+<div class="callout warm"><div class="t">为什么误差累积是交互世界模型的生死线</div>
+自回归生成下一帧时，模型以上一帧<b>自己的输出</b>为条件；一旦输出偏离真实分布，下一帧就在错误的基础上继续生成——误差沿时间轴复利式累积，这就是 Oasis 长视频崩溃的机制。教师模型（多步扩散、双向注意力）在训练时看到的都是真实历史，推理时却要以自己的生成为条件——训练-推理分布失配是误差累积的根源。Matrix-Game 2.0 的题眼正是用 <b>Self-Forcing</b> 把这个失配在训练期就暴露并惩罚掉（§2 展开）。</div>
+<p>数据是另一条隐形战线。交互世界模型需要「画面 + 逐帧键鼠动作」的配对数据，而互联网上几乎没有。Matrix-Game 2.0 的答案是<b>自己造</b>：UE 与 GTA5 双引擎数据管线，NavMesh 自动寻路（路径规划查询延迟 <b>&lt;2 ms</b>）+ PPO 训练的采集智能体 + 帧级键鼠/相机标注同步录制，单张 RTX 3090 双流水线并行产数据，最终汇集约 <b>1200 小时</b>带交互标注视频。这条管线的工程含量不亚于模型本身——它也是「开源」二字真正的含金量所在：后来者可以复用整条产线。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：Self-Forcing 蒸馏与误差累积的终结</h2>
+<p>Matrix-Game 2.0 的方法链是三段式：SFT 出一个动作可控的教师扩散模型 → 蒸馏成因果少步学生 → 流式推理。先看教师：基座是 SkyReels-V2-I2V-1.3B（Wan 2.1 架构的图生视频扩散模型），<b>移除文本注入模块</b>，在每个 DiT 块注入帧级键盘 + 鼠标条件（动作模块），SFT 后总参数 1.8B。训练目标沿用流匹配（flow matching）式去噪：</p>
+<div class="formula"><div class="cap">教师模型：动作条件的流匹配损失</div>
+$$\mathcal L_{\text{FM}} = \mathbb E_{t,\,\epsilon}\Big[\,\big\|\,v_\theta\big(z_t,\, t,\, a_{1:T}\big) - (\epsilon - z_0)\,\big\|^2\,\Big]$$
+<div class="formula-note"><p>\(z_0\) 为 VAE 潜空间干净帧，\(z_t\) 为加噪插值，\(v_\theta\) 预测速度场；关键是条件 \(a_{1:T}\)——<b>每一帧潜变量都有自己对应的键鼠动作</b>，而非整段视频共享一个文本提示。帧级动作条件是实现「逐帧可控」的前提，也是移除文本注入后的唯一控制通道。</p></div></div>
+<p>真正的题眼在蒸馏。教师模型是双向注意力的多步扩散，直接部署既不实时也无法流式。Matrix-Game 2.0 采用 <b>Self-Forcing</b>（Yin 等，2025）路线：先采集 <b>40k ODE 对</b>把教师的多步轨迹蒸馏初始化成因果学生（6k 步），再做 <b>DMD（Distribution Matching Distillation）式 Self-Forcing 训练 4k 步</b>——学生模型<b>在自己 rollout 出来的轨迹上</b>计算分布匹配梯度：</p>
+<div class="formula"><div class="cap">DMD 式 Self-Forcing：在自己生成的轨迹上对齐分布</div>
+$$\nabla_\theta \mathcal L_{\text{DMD}} = \mathbb E\Big[\,\big(s_{\text{real}}\big(x_t^{(g)}\big) - s_{\text{fake}}\big(x_t^{(g)}\big)\big)\,\nabla_\theta x_t^{(g)}\,\Big],\qquad x_t^{(g)} = G_\theta\big(\epsilon,\, x^{(g)}_{&lt;t},\, a_t\big)$$
+<div class="formula-note"><p>与普通蒸馏的本质区别：样本 \(x_t^{(g)}\) 来自学生<b>自己的自回归 rollout</b>（forcing），而非真实数据——训练分布与推理分布被强制对齐，误差累积在训练期就被反复暴露并惩罚。配合因果化改造（潜帧 chunk=3、局部注意力窗口=6），学生只需 <b>3 步去噪</b>即可出帧，且长 rollout 不再崩溃。</p></div></div>
+<p>误差累积的复利结构值得写成一个更直白的式子：设每步生成分布与真实分布的偏移为 \(\delta\)，朴素自回归 rollout \(T\) 步后偏移随 \(T\) 增长（实践中近似线性甚至更糟）；Self-Forcing 的作用是让模型在训练中学会「在自己制造的偏移里继续正确生成」，把 \(\delta\) 的增长压平：</p>
+<div class="formula"><div class="cap">误差累积：朴素 rollout vs Self-Forcing（示意）</div>
+$$\text{Err}(T)_{\text{naive}} \;\propto\; \sum_{t=1}^{T}\delta_t\;\approx\;\Theta(T),\qquad \text{Err}(T)_{\text{SF}} \;\ll\; \text{Err}(T)_{\text{naive}}$$
+<div class="formula-note"><p>这正是 Table 1 中物体一致性 0.64 vs Oasis 0.18 的来源：Oasis 在长序列上崩溃后生成静止帧，Matrix-Game 2.0 在 597 帧复合动作序列上仍保持可控与物体稳定。</p></div></div>
+<p>推理侧的最后一块拼图是<b>块因果注意力 + KV Cache</b>：视频按潜帧 chunk 流式生成，历史 chunk 的 KV 被缓存复用，理论上支持<b>无限长</b>生成；同时<b>约束 KV 窗口</b>长度，迫使模型更多依靠学到的先验与动作理解来生成，反而提升鲁棒性。这与 DIAMOND（<a href="diamond.html">第 104 篇</a>）「只条件数帧」的短记忆形成对照，也呼应了 Genie 3 黑箱内的长程一致性机制——开源方案选择了显式而诚实的「有限窗口 + 强先验」。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构：数据管线 × 动作注入 DiT × 流式推理</h2>
+<p>Matrix-Game 2.0 是系统工程而非单点创新：双引擎数据管线供料，1.8B 动作注入 DiT 做教师，Self-Forcing 蒸馏出因果少步学生，KV Cache 流式推理收尾。整体数据流如下：</p>
+<div class="arch-fig"><img src="arch/matrixgame2.svg" alt="Matrix-Game 2.0 架构图" style="width:100%;height:auto;display:block"><div class="ac">图 1 · Matrix-Game 2.0 总览——据论文 §3–§5 与 Table 3 重绘的示意：UE/GTA5 双管线产出约 1200 小时交互标注视频；SkyReels-V2-I2V-1.3B 移除文本注入、逐 DiT 块加动作模块（1.8B），SFT 120k 步；40k ODE 对 + DMD Self-Forcing 蒸馏成因果少步学生；推理期块因果注意力 + KV Cache + 加速三件套，单张 H100 25.15 FPS。</div></div>
+<p>四个子系统逐一拆解：</p>
+<ul>
+<li><b>数据管线（§3.1）</b>：UE 管线用 NavMesh 自动寻路驱动角色在场景里漫游（查询延迟 <b>&lt;2 ms</b>），PPO 训练的采集智能体产生多样化行为；GTA5 管线直接在游戏内注入录制钩子；帧级键盘/鼠标/相机标注与画面严格同步，四元数双精度优化把相机旋转误差率消掉了 <b>0.2%</b>。数据构成：基础集约 800 小时@360p（153h Minecraft + 615h UE）+ 85h Sekai 真实场景；动态场景微调再加 574h GTA5 + 560h Temple Run。</li>
+<li><b>教师模型 SFT（§5.1）</b>：SkyReels-V2-I2V-1.3B 去掉文本注入，每个 DiT 块注入动作模块（帧级键盘离散键 + 鼠标相对位移/视角条件）；先 5k 步稳定微调，再 120k 步 SFT（lr=2e-5，batch=256）。</li>
+<li><b>Self-Forcing 蒸馏（§5.1）</b>：40k ODE 对把多步教师蒸馏成因果学生（6k 步），再 4k 步 DMD Self-Forcing；潜帧 chunk=3、局部注意力=6——学生变成「逐块看局部历史、3 步去噪出帧」的流式模型，去噪步数 4→3。</li>
+<li><b>流式推理（§4）</b>：块因果注意力让每块只attend历史块的 KV Cache，理论上无限长生成；加速三件套——Wan2.1-VAE 缓存复用、动作模块只用前半 DiT 块、3 步去噪——把单卡 H100 吞吐推到 <b>25.15 FPS</b>。</li>
+</ul>
+<div class="callout"><div class="t">与 Vista 的分工</div>
+同为「可控生成」路线，Vista（<a href="vista.html">第 101 篇</a>）做的是驾驶域的高保真可控生成（高分辨率、非实时），Matrix-Game 2.0 则把可控生成推进到<b>通用交互流式场景</b>（低分辨率、实时）。一个向「真」走，一个向「快与久」走——世界模型的两个产品维度在 2024–2025 年被这两条路线分别定义。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：Self-Forcing 蒸馏与 KV Cache 推理环</h2>
+<p>按开源仓库（github.com/SkyworkAI/Matrix-Game）结构重建的最小骨架（示意代码，接口忠实于论文披露的训练/推理流程）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">matrixgame_selfforce.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">class ActionDiT(nn.Module):
+    """动作注入的因果扩散 Transformer（SkyReels-V2-I2V-1.3B 基座，总 1.8B）"""
+    def __init__(self, n_blocks=30, chunk=3, win=6, steps=3):
+        self.blocks = nn.ModuleList([CausalDiTBlock() for _ in range(n_blocks)])
+        self.action_mods = nn.ModuleList(           # 动作模块：仅前半 DiT 块（加速消融）
+            [ActionInjection() for _ in range(n_blocks // 2)])
+        self.chunk, self.win, self.steps = chunk, win, steps
+
+    def denoise_chunk(self, z_hist, kb, mouse, kv_cache):
+        """逐块流式去噪：块因果注意力只 attend 局部窗口内的历史 KV"""
+        x = torch.randn_like(z_hist[:, :self.chunk])      # 新 chunk 纯噪声起步
+        for sigma in self.schedule(self.steps):           # 3 步去噪（蒸馏所得）
+            h = x
+            for i, blk in enumerate(self.blocks):
+                h = blk(h, kv=kv_cache.read(self.win))    # 块因果 + KV Cache
+                if i &lt; len(self.action_mods):
+                    h = self.action_mods[i](h, kb, mouse) # 帧级键鼠条件注入
+            x = flow_euler_step(x, h, sigma)              # 流匹配 Euler 更新
+        kv_cache.append(x)                                # 理论上无限长生成
+        return x
+
+# ---------- Self-Forcing 蒸馏：在自己的 rollout 上对齐分布 ----------
+teacher = load_skyreels_v2_i2v()          # 多步双向教师（冻结）
+student = ActionDiT()                     # 因果少步学生
+student.fit_ode_pairs(ode_pairs_40k, steps=6_000)          # 阶段一：40k ODE 对初始化
+for step in range(4_000):                                  # 阶段二：DMD Self-Forcing
+    z, act = sample_context(data)          # 真实起点 + 动作序列
+    fake_roll = student.rollout(z, act, self_forcing=True) # 学生自己 rollout！
+    loss = dmd_loss(teacher.score(fake_roll),
+                    student.score(fake_roll))              # 分布匹配梯度
+    loss.backward(); opt.step()
+
+# ---------- 实时交互环：单张 H100 @ 25 FPS ----------
+wm = student.eval(); vae = Wan21VAE(cached=True)           # VAE Cache 加速
+kv = KVCache(maxlen=6 * wm.chunk)          # 约束窗口 → 靠先验与动作理解
+while True:
+    kb, mouse = input.poll()               # 键盘 + 鼠标逐帧动作
+    z  = wm.denoise_chunk(kv.history(), kb, mouse, kv)
+    frame = vae.decode(z)                  # 352×640 输出
+    display(frame)                         # 25.15 FPS 流式呈现</code></pre></div>
+<p>三处实现细节值得停留：其一，<b>动作模块只用前半 DiT 块</b>——Table 3 的加速消融显示这个砍半把 FPS 从 15.49 抬到 21.03 而质量几乎不掉，说明深层块对动作条件的敏感度远低于浅层，动作语义在进入深层语义加工前就已完成注入；其二，<b>Self-Forcing 的 rollout 在训练循环里</b>——每个训练步学生都要先「做梦」再被教师的 score 函数纠正，训练成本显著高于普通蒸馏，但这正是「训练-推理分布对齐」的代价与收益所在；其三，<b>KV Cache 的窗口是被刻意约束的</b>——不无限扩大历史，反而迫使模型把场景结构压缩进权重先验，用「记住世界该是什么样」替代「记住刚才看到什么」，这是与 WorldMem/Genie 3 式显式记忆截然不同的鲁棒性来源。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>主结果：GameWorld Score 对 Oasis 的全面碾压</h2>
+<p>主实验在作者提出的 GameWorld Score 基准上进行：Minecraft 场景，<b>597 帧复合动作序列 × 32 个场景</b>，逐维评测图像质量、美学、键鼠控制精度与一致性。对手是上一年的开源标杆 Oasis：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · GameWorld Score：Matrix-Game 2.0 vs Oasis（Minecraft，597 帧复合动作 × 32 场景，论文 Table 1）</caption>
+<thead><tr><th>维度</th><th class="num">Oasis</th><th class="num">Matrix-Game 2.0</th><th>差距</th></tr></thead>
+<tbody>
+<tr><td>图像质量</td><td class="num">0.27</td><td class="num"><b>0.61</b></td><td>×2.3</td></tr>
+<tr><td>美学</td><td class="num">0.27</td><td class="num"><b>0.50</b></td><td>×1.9</td></tr>
+<tr><td>键盘控制</td><td class="num">0.73</td><td class="num"><b>0.91</b></td><td>+0.18</td></tr>
+<tr class="hl"><td>鼠标控制</td><td class="num">0.56</td><td class="num"><b>0.95</b></td><td><b>+0.39，最大单项差距</b></td></tr>
+<tr><td>物体一致性</td><td class="num">0.18</td><td class="num"><b>0.64</b></td><td>×3.6</td></tr>
+<tr><td>场景一致性</td><td class="num"><b>0.84</b></td><td class="num">0.80</td><td>−0.04（唯一落后项）</td></tr>
+</tbody>
+</table></div>
+<p>唯一的落后项——场景一致性 0.80 vs 0.84——作者的归因耐人寻味：<b>Oasis 崩溃后生成的是静止帧，静止帧在场景一致性指标上反而占便宜</b>。这是一个基准度量陷阱的经典案例：死掉的画面最「一致」。物体一致性（0.64 vs 0.18）才是长程稳定性的真实读数——Oasis 的物体会消失、变形、漂移，而 Self-Forcing 训出来的模型在 597 帧后仍能盯住同一个物体。</p>
+<p>野外场景（16 张真实野外图像，Table 2）对 YUME 的对比更接近均势：图像质量 <b>0.67 vs 0.65</b>、美学 <b>0.51 vs 0.48</b> 小幅领先；物体一致性 0.71 vs 0.77 略低——真实场景的复杂纹理对 352×640 分辨率与无显式记忆的模型仍是硬骨头。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 键鼠控制：延迟—帧率面板</div><div class="ds">拖动帧率滑块，观察输入延迟（=帧间隔 + 推理耗时）与控制精度的关系；橙色虚线为 25 FPS 实测工况，灰色对照 Oasis 式崩溃区</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">生成帧率</span><input type="range" id="mg-fps" min="2" max="40" step="1" value="25"><span class="sl-val" id="mg-fps-v">25 FPS</span></div>
+<div class="btn-row" id="mg-btns">
+<button data-mg="lat" class="on">延迟分解</button><button data-mg="ctrl">控制精度 vs 帧率</button>
+</div>
+<canvas id="cv-mg" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#0f766e"></i>Matrix-Game 2.0（25 FPS · 单 H100）</span><span><i style="background:#c96a2b"></i>25 FPS 实测工况点</span><span><i style="background:#8a90a3"></i>低帧率 = 高输入延迟 = 控制失真</span></div>
+<div class="demo-read" id="mg-read"></div>
+</div>
+</div>
+<p>鼠标控制 0.95 vs 0.56 是整张表里最有说服力的数字。鼠标（视角）控制是连续细粒度条件，对「每一帧有没有听懂动作」极其敏感——25 FPS 不只是流畅度指标，更是<b>控制带宽</b>：帧率越高，单位时间内可注入的动作条件越密，转向、瞄准这类连续操作才不会被量化成「顿挫」。这正是 Genie 3 强调 24 FPS、Matrix-Game 2.0 强调 25 FPS 的共同原因：交互世界模型的帧率不是视频质量标准，而是控制论标准。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>消融：25 FPS 是怎样炼成的</h2>
+<p>Table 3 的加速消融是本篇工程含量的浓缩——三步优化把单卡 H100 吞吐从 15.49 FPS 推到 25.15 FPS，且各质量指标几乎不掉：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 加速消融（论文 Table 3）：单张 H100 生成速度逐级提升</caption>
+<thead><tr><th>配置</th><th class="num">FPS</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>VAE Cache（基线加速）</td><td class="num">15.49</td><td>Wan2.1-VAE 缓存复用，避免重复解码</td></tr>
+<tr><td>+ 动作模块减半（仅前半 DiT 块）</td><td class="num">21.03</td><td>深层块不注入动作，质量指标几乎不掉</td></tr>
+<tr class="hl"><td><b>+ 去噪步数 4→3</b></td><td class="num"><b>25.15</b></td><td>Self-Forcing 蒸馏使少步去噪不失真</td></tr>
+</tbody>
+</table></div>
+<p>三步消融分别对应三个判断：<b>解码是冗余的</b>（VAE Cache）、<b>动作注入不需要那么深</b>（前半块足够）、<b>去噪不需要那么多步</b>（蒸馏把 4 步压成 3 步）。其中第三步只有站在 Self-Forcing 的肩膀上才成立——普通少步蒸馏在长 rollout 上会迅速失真，正是 Self-Forcing 的分布对齐让 3 步去噪在分钟级生成中守住了质量。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · Self-Forcing 蒸馏：误差累积对比</div><div class="ds">模拟 600 帧 rollout 的误差轨迹：普通蒸馏（灰色）线性累积至崩溃，Self-Forcing（青色）在自己 rollout 上训练后压平曲线；切换开关观察 ODE 初始化与 DMD 阶段各自贡献</div></div>
+<div class="demo-body">
+<div class="btn-row" id="sf-btns">
+<button data-sf="all" class="on">三条曲线全看</button><button data-sf="ablate">消融：去掉 DMD 阶段</button><button data-sf="fps">叠加 FPS 消融阶梯</button>
+</div>
+<canvas id="cv-sf" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>普通少步蒸馏（训练-推理失配）</span><span><i style="background:#0f766e"></i>Self-Forcing（ODE 40k + DMD 4k 步）</span><span><i style="background:#c96a2b"></i>崩溃阈值（Oasis 式退化区）</span></div>
+<div class="demo-read" id="sf-read"></div>
+</div>
+</div>
+<p>把 §5 与 §6 合起来看，Matrix-Game 2.0 的论证结构是：<b>Self-Forcing 解决「久」，加速三件套解决「快」，双引擎数据管线解决「通用」</b>——三者恰好对应第 1 节「不可能三角」的三条边。这也是为什么这篇论文值得作为开源侧的精读标本：它没有藏着掖着的黑箱，每一步都有表可查、有码可跑。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<p>论文 §6.1 的自述局限相当诚实，三条照录，外加一条笔者补充：</p>
+<ul>
+<li><b>OOD 场景泛化不足。</b>相机上移、长距离前进等超出训练分布的动作会导致画面过饱和或画质退化——数据管线覆盖了「正常游玩」，但覆盖不了「故意折腾」；这正是可提示世界事件（Genie 3 式）试图从控制侧缓解、而数据侧尚未解决的问题。</li>
+<li><b>352×640 分辨率低于主流视频生成模型。</b>与 Genie 3 的 720p 相比是明显的配置降级——这是用画质换实时 + 开源的自觉权衡，但对「画面党」场景（影视预演、高保真模拟）仍是硬伤。</li>
+<li><b>无显式记忆机制。</b>KV Cache 窗口解决的是「不崩」，不是「记得」——长视频的历史/内容一致性仍难保持。作者自己点名这是 WorldMem 与后续 Matrix-Game 3.0（长时记忆）的切入点；对照 Genie 3 的约 1 分钟视觉记忆（机制未公开），「记忆」已成为 2026 年世界模型的主战场。</li>
+<li><b>训练域集中（笔者补充）。</b>数据以游戏/驾驶风格场景为主，真实世界的物理交互深度（流体、软体、可破碎物）有限——从「可玩游戏世界」到「可交互物理世界」之间还有一整条数据鸿沟。</li>
+</ul>
+<div class="callout purple"><div class="t">闭源 vs 开源：两种「标杆」的读法</div>
+与同月 Genie 3（<a href="genie3.html">第 107 篇</a>）的对照阅读最有教益：Genie 3 数字更强（720p/24FPS/数分钟一致性）但全部不可复现；Matrix-Game 2.0 数字略低（352×640/25FPS/分钟级）但代码、权重、数据管线、消融全部公开。对研究者，后者的价值是<b>可改进性</b>——每一条局限都对应一个可立即开工的开源方向（记忆机制、OOD 数据、分辨率上采样）；对产业，前者展示了天花板，后者给出了地基。本页所有数字取自 arXiv 2508.13009 v2 正文与表格，演示中的误差曲线与延迟分解为示意，精确读数以论文为准。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>Matrix-Game 2.0 是「扩散世界模型」产业化链条上的关键一环：从 DIAMOND 证明可行（<a href="diamond.html">第 104 篇</a>），到 Oasis 证明可实时但会崩，再到本篇用蒸馏 + KV Cache 把「实时 × 分钟级 × 通用场景」同时拿下并完全开源。它的后续已经排期：Matrix-Game 3.0（2026.3，长时记忆）将正面回应本篇 §6.1 的最大局限。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">1990–2018</div><div class="tl-title">思想原点：Dyna → World Models</div></div><div class="tl-body"><p>世界模型思想（<a href="dyna.html">第 102 篇</a>）与梦境训练（<a href="worldmodels.html">第 92 篇</a>）——「在模型里练」的前提是模型够真、够快、够久。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019–2023</div><div class="tl-title">潜空间王朝与驾驶域分支</div></div><div class="tl-body"><p>PlaNet/Dreamer 系（<a href="planet.html">第 78</a>–<a href="dreamerv3.html">81 篇</a>）把世界模型做进潜空间；GAIA-1（<a href="gaia1.html">第 98 篇</a>）、Drive-WM（<a href="drivewm.html">第 100 篇</a>）、Vista（<a href="vista.html">第 101 篇</a>）把生成式世界模型引入驾驶域——可控生成路线由此分支。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">扩散世界模型元年：DIAMOND / Oasis / GameNGen</div></div><div class="tl-body"><p>DIAMOND 证明扩散可做交互世界但不实时（<a href="diamond.html">第 104 篇</a>）；Oasis 做到 Minecraft 实时但长视频崩溃；GameNGen 神经 DOOM 锁死单游戏——「不可能三角」成型。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08.05</div><div class="tl-title">Genie 3：闭源顶点</div></div><div class="tl-body"><p>720p / 24 FPS / 数分钟一致性 / 可提示世界事件（<a href="genie3.html">第 107 篇</a>）——能力标杆立起，但无论文、无代码、无权重。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08.18</div><div class="tl-title">Matrix-Game 2.0：开源的即时回应（本篇）</div></div><div class="tl-body"><p>少步自回归扩散 + Self-Forcing 蒸馏 + KV Cache 流式推理，单张 H100 25.15 FPS、分钟级时长、键鼠逐帧可控；约 1200 小时双引擎交互数据管线与 1.8B 模型全部开源；GameWorld Score 对 Oasis 全面碾压。</p><div class="kv"><span>25.15 FPS @ H100</span><span>Self-Forcing 蒸馏</span><span>KV Cache 无限长</span><span>代码+权重开源</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025–2026</div><div class="tl-title">记忆成为主战场</div></div><div class="tl-body"><p>WorldMem 的显式特征记忆、Voyager（第 106 篇）的几何点云缓存、Genie 3 的黑箱视觉记忆——「长时一致性」的三条解法路线并行推进；Matrix-Game 3.0（2026.3）官宣长时记忆模块。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：从可玩游戏到可交互物理世界</div></div><div class="tl-body"><p>分辨率追上主流视频模型、OOD 鲁棒性、真实物理交互深度、多智能体共享世界——开源世界模型的下一章，将决定「无限课程训练场」是闭源俱乐部的特权还是公共基础设施。</p></div></div>
+</div>
+<p>作为本系列的第 108 篇与世界模型方向的最新一站，Matrix-Game 2.0 给出的答案朴素而有力：<b>当闭源标杆把天花板举到看不见的地方时，开源的价值不是追平数字，而是让每一个想拆天花板的人手里都有一把锤子。</b></p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>He, X., Peng, C., Liu, Z., Wang, B., et al. <i>Matrix-Game 2.0: An Open-Source, Real-Time, and Streaming Interactive World Model</i>. arXiv:2508.13009, 2025.8.18（v5 更新至 2026.9）. <a href="https://arxiv.org/abs/2508.13009" target="_blank">论文链接</a>（本页主角；全部数字的一手来源）</li>
+<li>Skywork AI. <i>Matrix-Game 官方仓库</i>. <a href="https://github.com/SkyworkAI/Matrix-Game" target="_blank">github.com/SkyworkAI/Matrix-Game</a>（代码 + 数据管线；系列总仓约 2.5k stars，检索时点）· 模型权重 <a href="https://huggingface.co/Skywork/Matrix-Game-2.0" target="_blank">huggingface.co/Skywork/Matrix-Game-2.0</a></li>
+<li>Decart &amp; ETTU. <i>Oasis: A Universe in a Transformer</i>. 2024.10.（Minecraft 实时交互但长视频崩溃；本篇 Table 1 的直接基线）</li>
+<li>Alonso, E., Jelley, A., Micheli, V., et al. <i>Diffusion for World Modeling: Visual Details Matter in Atari</i> (DIAMOND). NeurIPS 2024 Spotlight.（<a href="diamond.html">第 104 篇</a>：扩散世界模型路线的概念验证）</li>
+<li>Parker-Holder, J., Fruchter, S., et al. <i>Genie 3: A New Frontier for World Models</i>. Google DeepMind 官方博客，2025.8.5.（同月闭源标杆，<a href="genie3.html">第 107 篇</a>）</li>
+<li>Wan Team. <i>Wan 2.1: Open and Advanced Large-Scale Video Generative Models</i>. 2025.（基座架构；Matrix-Game 2.0 的 VAE 与 DiT 血统）</li>
+<li>Skywork AI. <i>SkyReels-V2: Infinite-length Film Generative Model</i>. 2025.（I2V-1.3B 基座，文本注入模块被移除后接入动作模块）</li>
+<li>Yin, T., et al. <i>Self-Forcing: Bridging the Train-Test Gap in Autoregressive Video Diffusion</i>. 2025.（Self-Forcing 蒸馏路线的方法源头；DMD 分布匹配蒸馏见 Yin et al. 2024 的 DMD/DMD2 系列）</li>
+<li>Gao, S., et al. <i>YUME: An Interactive World Generation Model</i>. 2025.（野外场景 Table 2 的对照系统）</li>
+<li>Liu, Y., et al. <i>WorldMem: Long-term Consistent World Simulation with Memory</i>. 2025.（显式记忆机制；本篇 §6.1 自述局限的对症解法之一）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#0f766e', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：键鼠控制延迟—帧率面板 ---------- */
+(function(){
+  const cv=document.getElementById('cv-mg'); if(!cv) return;
+  const read=document.getElementById('mg-read');
+  const fpsS=document.getElementById('mg-fps'), fpsV=document.getElementById('mg-fps-v');
+  let mode='lat';
+  const INFER=39.8;  /* 25FPS 工况下单帧推理耗时（ms），示意 */
+  function draw(){
+    const fps=+fpsS.value; fpsV.textContent=fps+' FPS';
+    const interval=1000/fps, latency=interval+Math.min(INFER, interval);
+    const [ctx,W,H]=fitCanvas(cv);
+    if(mode==='lat'){
+      /* 左：当前帧率的延迟分解条；右：延迟 vs 帧率曲线 */
+      const gx=W*0.07, gy=H*0.16, gw=W*0.38, gh=H*0.56;
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('输入→画面延迟分解（当前帧率）', gx, gy-12);
+      const maxL=600, bw=gw*0.4, x0=gx+gw*0.28, y0=gy+gh;
+      const hInt=gh*interval/maxL, hInf=gh*Math.min(INFER,interval)/maxL;
+      ctx.fillStyle='#c9c2ae'; ctx.fillRect(x0, y0-hInt, bw, hInt);
+      ctx.fillStyle=ACC; ctx.fillRect(x0, y0-hInt-hInf, bw, hInf);
+      ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('帧间隔 '+interval.toFixed(0)+'ms', x0+bw/2, y0-hInt/2+4);
+      if(hInf>14){ ctx.fillStyle='#fff'; ctx.fillText('推理 '+Math.min(INFER,interval).toFixed(0)+'ms', x0+bw/2, y0-hInt-hInf/2+4); }
+      ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace';
+      ctx.fillText('总延迟 ≈ '+latency.toFixed(0)+' ms', x0+bw/2, y0-hInt-hInf-10);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(gx,y0); ctx.lineTo(gx+gw,y0); ctx.stroke();
+      /* 100ms 可玩参考线 */
+      const yp=y0-gh*100/maxL;
+      ctx.strokeStyle=GRN; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(gx,yp); ctx.lineTo(gx+gw,yp); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=GRN; ctx.font='10.5px sans-serif'; ctx.textAlign='left'; ctx.fillText('~100ms 流畅交互参考线', gx+4, yp-5);
+      /* 右：延迟 vs 帧率 */
+      const rx=W*0.55, ry=H*0.16, rw=W*0.4, rh=H*0.56;
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.fillText('总延迟 vs 帧率', rx, ry-12);
+      ctx.strokeStyle=LINE; ctx.font='10.5px ui-monospace,monospace';
+      for(let i=0;i<=4;i++){ const y=ry+rh*(1-i/4);
+        ctx.beginPath(); ctx.moveTo(rx,y); ctx.lineTo(rx+rw,y); ctx.stroke();
+        ctx.fillStyle=FAINT; ctx.textAlign='right'; ctx.fillText((600*i/4), rx-6, y+4); }
+      [10,20,30,40].forEach(f=>{ const x=rx+rw*(f-2)/38;
+        ctx.fillStyle=FAINT; ctx.textAlign='center'; ctx.fillText(f, x, ry+rh+16); });
+      ctx.fillText('FPS →', rx+rw/2, ry+rh+34);
+      const Y=l=>ry+rh*(1-Math.min(l,600)/600), X=f=>rx+rw*(f-2)/38;
+      ctx.strokeStyle=INKSOFT; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let f=2;f<=40;f++){ const l=1000/f+Math.min(INFER,1000/f);
+        f===2?ctx.moveTo(X(f),Y(l)):ctx.lineTo(X(f),Y(l)); } ctx.stroke();
+      ctx.strokeStyle=GRN; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(rx,Y(100)); ctx.lineTo(rx+rw,Y(100)); ctx.stroke(); ctx.setLineDash([]);
+      /* 当前点 + 25FPS 工况 */
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(X(25),Y(1000/25+39.8),7,0,7); ctx.fill();
+      ctx.font='700 10.5px sans-serif'; ctx.textAlign='left'; ctx.fillText('25 FPS 实测工况（单 H100）', X(25)+9, Y(79.8)-8);
+      ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(X(fps),Y(latency),8,0,7); ctx.fill();
+      ctx.fillText(fps+' FPS → '+latency.toFixed(0)+'ms', Math.min(X(fps)+10,rx+rw-90), Y(latency)-8);
+      read.innerHTML='<b>'+fps+' FPS</b>：帧间隔 '+interval.toFixed(0)+'ms + 单帧推理 ≈'+Math.min(INFER,interval).toFixed(0)+'ms → 输入到画面总延迟约 <b>'+latency.toFixed(0)+' ms</b>。'
+        +(latency<=110?'低于流畅交互参考线——键鼠动作被逐帧「听懂」，这正是鼠标控制分 0.95 的控制带宽基础。':'高于流畅参考线——转向/瞄准等连续操作开始「顿挫」，控制条件被时间量化稀释。');
+    } else {
+      /* 控制精度 vs 帧率（示意）+ 实测点 */
+      const gx=W*0.09, gy=H*0.16, gw=W*0.82, gh=H*0.56;
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('控制精度 vs 帧率（示意曲线 + GameWorld Score 实测标注）', gx, gy-12);
+      ctx.strokeStyle=LINE; ctx.font='10.5px ui-monospace,monospace';
+      for(let i=0;i<=4;i++){ const y=gy+gh*(1-i/4);
+        ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+        ctx.fillStyle=FAINT; ctx.textAlign='right'; ctx.fillText((0.25*i).toFixed(2), gx-8, y+4); }
+      [10,20,30,40].forEach(f=>{ const x=gx+gw*f/40;
+        ctx.fillStyle=FAINT; ctx.textAlign='center'; ctx.fillText(f+' FPS', x, gy+gh+16); });
+      const rng=mulberry32(250813);
+      const X=f=>gx+gw*f/40, Y=v=>gy+gh*(1-v);
+      /* 键盘：饱和较早；鼠标：持续受益 */
+      ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let f=2;f<=40;f++){ const v=0.92*(1-Math.exp(-f/9))+gauss(rng)*0.004;
+        f===2?ctx.moveTo(X(f),Y(v)):ctx.lineTo(X(f),Y(v)); } ctx.stroke();
+      ctx.strokeStyle=PUR; ctx.lineWidth=2.2; ctx.beginPath();
+      for(let f=2;f<=40;f++){ const v=0.95*(1-Math.exp(-f/13))+gauss(rng)*0.004;
+        f===2?ctx.moveTo(X(f),Y(v)):ctx.lineTo(X(f),Y(v)); } ctx.stroke();
+      ctx.fillStyle=ACC; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('━ 键盘控制（实测 0.91 @ 25FPS）', gx+gw*0.48, gy+gh+40);
+      ctx.fillStyle=PUR; ctx.fillText('━ 鼠标控制（实测 0.95 @ 25FPS）', gx+gw*0.72, gy+gh+40);
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(X(25),Y(0.91),6,0,7); ctx.fill();
+      ctx.beginPath(); ctx.arc(X(25),Y(0.95),6,0,7); ctx.fill();
+      ctx.font='700 11px sans-serif'; ctx.fillStyle=INKSOFT;
+      ctx.fillText('Oasis：键盘 0.73 / 鼠标 0.56（低帧率+长 rollout 崩溃）', gx+gw*0.03, gy+gh+40);
+      read.innerHTML='<b>控制带宽视角</b>：帧率越高，单位时间可注入的动作条件越密——鼠标视角这种连续细粒度控制受益最久（紫色曲线饱和更慢）。Matrix-Game 2.0 在 25 FPS 实测键盘 0.91 / 鼠标 0.95；Oasis 仅 0.73 / 0.56。曲线形状为示意，实测点取自论文 Table 1。';
+    }
+  }
+  document.querySelectorAll('[data-mg]').forEach(b=>{
+    b.addEventListener('click',()=>{ document.querySelectorAll('[data-mg]').forEach(x=>x.classList.toggle('on',x===b));
+      mode=b.dataset.mg; draw(); });
+  });
+  fpsS.addEventListener('input',draw);
+  draw();
+})();
+/* ---------- 演示 2：Self-Forcing 蒸馏误差累积对比 ---------- */
+(function(){
+  const cv=document.getElementById('cv-sf'); if(!cv) return;
+  const read=document.getElementById('sf-read');
+  let mode='all';
+  const MSG={
+    all:'<b>三条曲线</b>：普通少步蒸馏在自回归 rollout 中训练-推理失配，误差近似线性累积，约 250 帧越过崩溃阈值（Oasis 式退化）；仅 ODE 初始化（40k 对）略好但仍发散；<b>Self-Forcing（+DMD 4k 步）在自己的 rollout 上对齐分布，600 帧内误差被压平</b>——对应 Table 1 物体一致性 0.64 vs 0.18。',
+    ablate:'<b>消融视图</b>：去掉 DMD Self-Forcing 阶段后，只靠 40k ODE 对蒸馏的学生在长 rollout 上仍然漂移——ODE 对教的是「单步像教师」，Self-Forcing 教的是「在自己的错误里也不迷路」。论文 §5.1：6k 步因果训练 + 4k 步 DMD Self-Forcing。',
+    fps:'<b>叠加 FPS 消融阶梯（Table 3）</b>：VAE Cache 15.49 FPS → 动作模块减半 21.03 → 去噪 4→3 步 25.15 FPS。少步去噪之所以不掉质量，前提正是 Self-Forcing 把误差曲线压平——两条曲线图讲的是同一个故事的两半。'};
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.08, gy=H*0.13, gw=W*0.55, gh=H*0.6;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('自回归 rollout 的累积误差（600 帧，示意）', gx, gy-12);
+    ctx.strokeStyle=LINE; ctx.font='10.5px ui-monospace,monospace';
+    for(let i=0;i<=4;i++){ const y=gy+gh*(1-i/4);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillStyle=FAINT; ctx.textAlign='right'; ctx.fillText((i*0.25).toFixed(2), gx-8, y+4); }
+    for(let f=0;f<=600;f+=150){ const x=gx+gw*f/600;
+      ctx.fillStyle=FAINT; ctx.textAlign='center'; ctx.fillText(f, x, gy+gh+16); }
+    ctx.fillText('帧 →', gx+gw/2, gy+gh+34);
+    const X=f=>gx+gw*f/600, Y=e=>gy+gh*(1-Math.min(e,1));
+    /* 崩溃阈值 */
+    ctx.strokeStyle=WARM; ctx.setLineDash([6,4]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(gx,Y(0.62)); ctx.lineTo(gx+gw,Y(0.62)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=WARM; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('崩溃阈值：画面退化为色块/静止帧（Oasis 症状）', gx+6, Y(0.62)-6);
+    const r1=mulberry32(42), r2=mulberry32(43), r3=mulberry32(44);
+    /* 普通蒸馏：线性累积 */
+    ctx.strokeStyle=FAINT; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let f=0;f<=600;f+=6){ const e=0.0011*f+0.03*Math.abs(gauss(r1))*0.3;
+      f===0?ctx.moveTo(X(f),Y(e)):ctx.lineTo(X(f),Y(e)); } ctx.stroke();
+    /* ODE-only：次线性但仍发散 */
+    if(mode!=='fps'){ ctx.strokeStyle=PUR; ctx.lineWidth=2.2; ctx.beginPath();
+      for(let f=0;f<=600;f+=6){ const e=0.00055*f+0.02*Math.abs(gauss(r2))*0.3;
+        f===0?ctx.moveTo(X(f),Y(e)):ctx.lineTo(X(f),Y(e)); } ctx.stroke(); }
+    /* Self-Forcing：压平 */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let f=0;f<=600;f+=6){ const e=0.10*(1-Math.exp(-f/120))+0.015*Math.abs(gauss(r3))*0.3;
+      f===0?ctx.moveTo(X(f),Y(e)):ctx.lineTo(X(f),Y(e)); } ctx.stroke();
+    /* 图例 */
+    ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillStyle=FAINT; ctx.fillText('━ 普通少步蒸馏（≈Oasis 崩溃轨迹）', gx+10, gy+18);
+    if(mode!=='fps'){ ctx.fillStyle=PUR; ctx.fillText('━ 仅 ODE 初始化（40k 对，6k 步）', gx+10, gy+36); }
+    ctx.fillStyle=ACC; ctx.fillText('━ Self-Forcing（ODE + DMD 4k 步）', gx+10, gy+54);
+    /* 右：FPS 阶梯 */
+    const rx=W*0.68, ry=H*0.16, rw=W*0.28, rh=H*0.56;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    ctx.fillText('FPS 消融阶梯（Table 3）', rx, ry-12);
+    const bars=[{n:'VAE Cache',v:15.49},{n:'+动作模块减半',v:21.03},{n:'+去噪 3 步',v:25.15}];
+    const bw=rw/3;
+    bars.forEach((b,i)=>{ const h=rh*b.v/30, x=rx+bw*i+bw*0.12;
+      ctx.fillStyle=(mode==='fps'||i===2)?ACC:'#c9c2ae';
+      ctx.fillRect(x,ry+rh-h,bw*0.6,h);
+      ctx.fillStyle=(mode==='fps'||i===2)?ACC:INKSOFT; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(b.v.toFixed(2), x+bw*0.3, ry+rh-h-6);
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+      ctx.fillText(b.n, x+bw*0.3, ry+rh+16); });
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('单张 H100 · 质量指标几乎不掉', rx, ry+rh+36);
+    read.innerHTML=MSG[mode];
+  }
+  document.querySelectorAll('[data-sf]').forEach(b=>{
+    b.addEventListener('click',()=>{ document.querySelectorAll('[data-sf]').forEach(x=>x.classList.toggle('on',x===b));
+      mode=b.dataset.sf; draw(); });
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

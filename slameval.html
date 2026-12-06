@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SLAM 与渲染评估 · ATE、RPE、PSNR · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="slameval">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>SLAM 与渲染评估 · ATE、RPE、PSNR</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="trajectory">
+  <h2>轨迹误差从配对和对齐开始</h2>
+  <p>先把轨迹都写成同一种 pose 方向，常用是相机在世界中的 \(T_{wc}\)，位置取光心。在阈值内配对时间戳，并声明用最近邻还是插值。ATE 的常用平移版本对齐后比较每个位置的误差，RPE 在给定帧间隔或距离上比较相对变换。</p>
+  <div class="slam-math">\[\mathrm{ATE}_{\rm RMSE}=\sqrt{\tfrac1N\sum_i\|p_i-S\hat p_i\|^2},\qquad
+    E_{ij}=(T_i^{-1}T_j)^{-1}(\hat T_i^{-1}\hat T_j).\]</div>
+  <p>无度量尺度的单目可另报 Sim(3) 对齐结果，度量定位优先报在地图锚定后的误差和必要的 SE(3) 对齐值。全局相似对齐会吸收一个固定尺度因子，起点对齐保留后续误差。还要记录有效轨迹比例、失锁位置、重定位时长、多少帧参与了配对。</p>
+  <div class="slam-example"><p>真值位置 <code>[0,1,2,3]</code>，估计 <code>[10,12,14,16]</code>。减去估计起点后，绝对平移 RMSE 为 1.870829 m，相邻帧 RPE 为 1 m。若再乘已知尺度 0.5，两者均为零。这个例子只隔离一维尺度与起点的作用。</p></div>
+</section>
+<section id="image">
+  <h2>渲染效果与定位精度分别验证</h2>
+  <div class="table-scroll"><table><caption>训练图像与未参与建图的视角应分别报告</caption>
+    <thead><tr><th scope="col">指标</th><th scope="col">计算内容</th><th scope="col">应固定的口径</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">PSNR ↑</th><td>基于图像像素 MSE 的对数指标</td><td>颜色空间、值域、分辨率、crop 和 mask</td></tr>
+      <tr><th scope="row">SSIM ↑</th><td>局部亮度、对比度及结构一致性</td><td>实现与窗口大小</td></tr>
+      <tr><th scope="row">LPIPS ↓</th><td>深度特征空间上的感知差异</td><td>网络骨干、输入归一化</td></tr>
+      <tr><th scope="row">深度或表面误差 ↓</th><td>度量深度误差、覆盖与重建距离</td><td>尺度对齐、有效像素、重建范围</td></tr>
+    </tbody>
+  </table></div>
+  <p>用真值位姿渲染待测图可重点看地图表达。用估计位姿渲染会同时反映地图与定位误差。两种模式都保留时，定位偏差和渲染重影更容易定位。单像素例里参考 RGB 为 (0.60,0.30,0.20)，计算值 (0.63,0.28,0.26)，在 [0,1] 下 PSNR 为 27.869252 dB。</p>
+</section>
+<section id="tools">
+  <h2>代码 · 用 evo 复跑两个指标</h2>
+  <pre data-filename="evaluate_trajectory.sh"><code class="language-bash"># TUM 每行 timestamp tx ty tz qx qy qz qw
+evo_ape tum groundtruth.txt estimate.txt --align
+evo_rpe tum groundtruth.txt estimate.txt -r trans_part --delta 1 --delta_unit f
+# 仅在研究无度量尺度的轨迹时再提供相似对齐结果
+evo_ape tum groundtruth.txt estimate.txt --align --correct_scale</code></pre>
+  <p>TUM RGB-D 的工具说明可对照时间戳与 ATE/RPE 口径。对齐用的轨迹范围、时间窗口、格式、丢帧和异常片段一起记下来。比较地图定位时，地图原点、车体/相机/真值装置外参及坐标单位也应一致。</p>
+  <pre data-filename="slam_math.py"><code class="language-python">def check_metrics():
+    true, predicted = [0, 1, 2, 3], [10, 12, 14, 16]
+    offset_only = [(p - predicted[0]) - t for p, t in zip(predicted, true)]
+    offset_and_scale = [(p - predicted[0]) * 0.5 - t for p, t in zip(predicted, true)]
+    relative = [(b - a) - (d - c) for a, b, c, d in zip(predicted, predicted[1:], true, true[1:])]
+    target, rgb = [0.6, 0.3, 0.2], [0.63, 0.28, 0.26]
+    mse = sum((r - t)**2 for r, t in zip(rgb, target)) / 3
+    psnr = -10 * log10(mse)  # RGB range is [0, 1].
+    assert isclose(rmse(offset_only), sqrt(3.5)) and rmse(offset_and_scale) == 0
+    assert rmse(relative) == 1
+    print(f"起点对齐的 ATE {rmse(offset_only):.6f} m，已知尺度校正后 {rmse(offset_and_scale):.6f} m")
+    print(f"相邻帧的平移 RPE {rmse(relative):.6f} m，单像素 PSNR {psnr:.6f} dB")</code></pre>
+</section>
+<section id="protocol">
+  <h2>为自己的定位或渲染任务建立最小对照</h2>
+  <ol class="gs-steps">
+    <li>冻结传感器标定、序列与输出帧的采样规则。在公开 RGB-D 数据上先比较相同输入的两种方法，能读 IMU 的方法另外用有同步真值的序列验证惯性链路。</li>
+    <li>分开测跟踪、局部建图、回环或后验全局优化的阶段开销。记录首帧准备时间、稳态延迟、峰值显存、高斯或地图点数量。</li>
+    <li>保留重访、长纹理缺失、运动物体和曝光变化片段。对成功和失败段同时生成轨迹误差和渲染差异图，按绝对地图误差与局部相对漂移分别判断。</li>
+  </ol>
+  <p class="slam-actions"><a href="experiments/slam_math.py" download>下载可复算的指标算例</a><a href="gssplatam.html">对照 RGB-D 高斯地图</a><a href="gsmonogs.html">对照单目高斯 SLAM</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

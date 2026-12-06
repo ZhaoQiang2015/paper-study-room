@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iDDPM 深度解读 · Improved Denoising Diffusion Probabilistic Models（改进 DDPM：学习方差 + 余弦噪声表）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="iddpm">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+
+<nav data-legacy-nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand"><span>iDDPM <em>深度解读</em></span></div>
+    <div class="navlinks" id="navlinks">
+      <a href="#sec-bg">背景动机</a>
+      <a href="#sec-var">学习方差</a>
+      <a href="#sec-cos">余弦噪声表</a>
+      <a href="#sec-is">重要性采样</a>
+      <a href="#sec-code">架构与代码</a>
+      <a href="#sec-exp">实验结果</a>
+      <a href="#sec-follow">后续进展</a>
+      <a href="#sec-sum">总结</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="kicker">论文精读 · ICML 2021 · OPENAI</div>
+  <h1>Improved DDPM <span class="en">Improved Denoising Diffusion Probabilistic Models</span></h1>
+  <div class="meta">
+    <a class="chip" href="https://arxiv.org/abs/2102.09672" target="_blank" rel="noopener">论文 · arXiv:2102.09672</a>
+    <a class="chip" href="https://github.com/openai/improved-diffusion" target="_blank" rel="noopener">代码 · openai/improved-diffusion</a>
+    <span class="chip">Alex Nichol · Prafulla Dhariwal</span>
+    <span class="chip">生成模型支线 · 第 2 篇</span>
+  </div>
+  <p class="abstract">上一篇的 DDPM 证明了「扩散模型能生成高质量图像」，却留下四笔技术债：反向方差是拍脑袋固定的、似然（NLL）不敌自回归模型、线性噪声表的尾部步数几乎被浪费、采样一千步慢得无法实用。本文用四个改动逐一清偿——<b>学习方差 \(\Sigma_\theta\)（对数域 v 插值参数化）</b>、<b>混合目标 \(L_\text{hybrid}\)</b>、<b>余弦噪声表</b>与<b>重要性采样</b>：CIFAR-10 上 NLL 从 3.70 压到 <b>2.94 bits/dim</b>、FID 降至 <b>2.92</b>，并且<b>只采样 100 步</b>就接近满血质量。后续 ADM、GLIDE、DALL·E 2 的代码与思想，全部从这篇论文的仓库里长出来。</p>
+  <div class="hero-stats">
+    <div class="hs" style="--hc:var(--accent)"><div class="v">2.92</div><div class="k">CIFAR-10 FID（DDPM 为 3.17）</div></div>
+    <div class="hs" style="--hc:var(--green)"><div class="v">≤ 2.94</div><div class="k">CIFAR-10 NLL bits/dim（DDPM 为 3.70）</div></div>
+    <div class="hs" style="--hc:var(--warm)"><div class="v">100 步</div><div class="k">跳步采样仍近最优（原需 1000）</div></div>
+    <div class="hs" style="--hc:var(--purple)"><div class="v">0.71</div><div class="k">ImageNet64 召回率（BigGAN-deep 0.59）</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">背景动机：DDPM 留下的四笔技术债</a></li>
+      <li><a href="#sec-var">学习方差 \(\Sigma_\theta\)：v 插值参数化与混合目标</a></li>
+      <li><a href="#sec-cos">余弦噪声表：把每一步用在刀刃上</a></li>
+      <li><a href="#sec-is">重要性采样：按损失量级分配时间步</a></li>
+      <li><a href="#sec-code">架构改动与官方代码逐段精读</a></li>
+      <li><a href="#sec-exp">实验结果：似然、质量、覆盖率、速度四线告捷</a></li>
+      <li><a href="#sec-follow">后续进展：从 ADM 到 SD3 的谱系</a></li>
+      <li><a href="#sec-sum">总结：三笔遗产与未竟之处</a></li>
+    </ol>
+  </div>
+</header>
+
+
+<main>
+<!-- ==================== 01 背景动机 ==================== -->
+<section id="sec-bg">
+  <div class="sec-no">SECTION 01</div>
+  <h2>背景动机：DDPM 留下的四笔技术债</h2>
+  <p>DDPM（Ho et al., 2020，<a href="ddpm.html">本系列上一篇</a>）用「固定方差 + ε 预测 + \(L_\text{simple}\)」的极简组合拿下了足以叫板 GAN 的样本质量。但论文自己也承认若干妥协。Nichol &amp; Dhariwal 把这些妥协摆到台面上，逐一给出工程上干净、理论上说得通的解法：</p>
+  <div class="tblwrap">
+    <table>
+      <caption>表 0 · 四笔技术债与本文的四个改动（一一对应）</caption>
+      <thead><tr><th>技术债（DDPM 的妥协）</th><th>症状</th><th>本文改动</th><th>主要收益</th></tr></thead>
+      <tbody>
+        <tr><td>① 反向方差固定为 \(\beta_t\) 或 \(\tilde\beta_t\)</td><td>模型没有资格自己选方差；跳步采样时方差尺度错误</td><td><b>学习 \(\Sigma_\theta\)</b>：对数域 v 插值</td><td>跳步 100 步仍近最优；NLL 改善</td></tr>
+        <tr><td>② \(L_\text{simple}\) 与似然脱节</td><td>NLL 3.70 bits/dim，输给 PixelCNN / Transformer 系</td><td><b>\(L_\text{hybrid}=L_\text{simple}+\lambda L_\text{vlb}\)</b></td><td>NLL 大幅改善且 FID 不降</td></tr>
+        <tr><td>③ 线性噪声表尾部浪费</td><td>最后约 20% 步数输入已是纯噪声，对生成无贡献</td><td><b>余弦噪声表</b></td><td>FID 3.17 → 2.92；步数利用充分</td></tr>
+        <tr><td>④ VLB 各项量级悬殊仍均匀采 t</td><td>VLB 估计方差大、训练慢</td><td><b>重要性采样</b> \(p_t\propto\sqrt{\mathbb{E}L_t^2}\)</td><td>NLL 降至 2.94 bits/dim</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>支撑这些改动的是论文开头的三个关键观察（对应原文 Figure 1–3），它们值得逐一说清：</p>
+  <p><b>观察 ①（Figure 1）：方差的两个极端选择几乎重合。</b>DDPM 里反向方差只能在 \(\tilde\beta_t=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\beta_t\) 与 \(\beta_t\) 之间二选一。论文画出二者比值：除 \(t\approx 0\) 附近外 \(\tilde\beta_t/\beta_t\approx 1\)，且 \(T\) 越大重合越好（\(T=100\to1000\to10000\)，比值曲线整体压向 1）。<b>含义</b>：方差的「可行域」其实很窄，让模型在这个窄区间里自己学，风险小、可控性强——这是「学习方差」可行的理论地基。</p>
+  <p><b>观察 ②（Figure 2）：VLB 的各项贡献极不均匀。</b>把 \(L_\text{vlb}=\sum_t L_t\) 拆开看，前几个 \(t\)（低噪声端）的项主导了整段 NLL，高噪声端的项几乎为零。均匀采样 \(t\) 来估计 VLB，大部分采样预算砸在了「近似零贡献」的项上——估计方差大、训练慢。</p>
+  <p><b>观察 ③（Figure 3）：线性表的尾部是纯浪费。</b>线性表下 \(\bar\alpha_t\) 下降太快，\(t\) 走到约 3/4 处 \(\bar\alpha_t\) 已接近 0：输入图像已是纯噪声。论文进一步做「跳过前缀」实验（Figure 4）：线性表模型跳过反向前缀 20% 的步数，FID 几乎不变——说明这些步数对生成毫无贡献。</p>
+  <div class="callout">
+    <span class="t">一句话总览</span>
+    四笔债、四个改动、一一对应：<b>学方差</b>（还债①，顺带解锁跳步采样）、<b>混合目标</b>（还债②）、<b>余弦表</b>（还债③）、<b>重要性采样</b>（还债④）。下面四节逐个拆解。
+  </div>
+</section>
+
+<!-- ==================== 02 学习方差 ==================== -->
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 430" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="430" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">iDDPM：学习方差与混合损失的 DDPM 改进</text>
+<rect x="30" y="170" width="130" height="80" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="95.0" y="206.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">加噪图像 x_t</text>
+<text x="95.0" y="222.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">时间步 t 嵌入</text>
+<line x1="160" y1="210" x2="196" y2="210" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="196" y="150" width="224" height="120" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="308.0" y="206.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">U-Net 主干</text>
+<text x="308.0" y="222.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">共享时间步嵌入</text>
+<line x1="420" y1="178" x2="456" y2="150" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="420" y1="232" x2="456" y2="222" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="456" y="120" width="214" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="563.0" y="152.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">均值头 μ_θ(x_t, t)</text>
+<rect x="456" y="196" width="214" height="56" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="563.0" y="220.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">方差头 Σ_θ</text>
+<text x="563.0" y="236.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">exp(v·logβ+(1−v)·logβ̃)</text>
+<rect x="700" y="100" width="240" height="160" rx="12" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.2"/>
+<text x="716" y="124" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">混合对数似然损失</text>
+<rect x="718" y="138" width="204" height="48" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="820.0" y="166.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">L_simple（MSE）</text>
+<rect x="718" y="198" width="204" height="48" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="820.0" y="226.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">λ·L_vlb（学习方差）</text>
+<line x1="670" y1="148" x2="714" y2="160" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="670" y1="224" x2="714" y2="222" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ao)"/>
+<rect x="196" y="320" width="470" height="92" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="212" y="344" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">余弦噪声调度 β_t</text>
+<line x1="222" y1="390" x2="404" y2="390" stroke="#4a5168" stroke-width="1"/>
+<line x1="222" y1="390" x2="222" y2="342" stroke="#4a5168" stroke-width="1"/>
+<path d="M222,346 C290,348 350,356 404,384" fill="none" stroke="#2b4acb" stroke-width="2"/>
+<line x1="222" y1="346" x2="404" y2="384" stroke="#4a5168" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="262" y="364" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#2b4acb" text-anchor="start">余弦</text>
+<text x="340" y="380" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">线性</text>
+<text x="424" y="362" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#1c2033" text-anchor="start">余弦 β_t 变化更平缓</text>
+<text x="424" y="384" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#1c2033" text-anchor="start">保留更多信息，样本质量↑</text>
+<line x1="380" y1="320" x2="340" y2="274" stroke="#4a5168" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="346" y="300" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">β_t 调度</text>
+<rect x="700" y="290" width="240" height="64" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="820.0" y="318.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">更少步数采样</text>
+<text x="820.0" y="334.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">质量不降，速度提升</text>
+</svg>
+
+<figcaption>图 · iDDPM 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-var">
+  <div class="sec-no">SECTION 02</div>
+  <h2>学习方差 \(\Sigma_\theta\)：v 插值参数化与混合目标</h2>
+  <h3><span class="no">2.1</span>方差的可行域：夹在两个极端之间</h3>
+  <p>马尔可夫假设下，真实反向转移 \(q(x_{t-1}\mid x_t,x_0)\) 是高斯，其方差为 \(\tilde\beta_t\)。而 DDPM 证明：当 \(T\to\infty\)、\(\beta_t\to0\) 时，\(\tilde\beta_t\to\beta_t\)。于是反向方差的合理取值被夹在两个极端之间：</p>
+  <div class="formula">
+    <div class="cap">公式 1 · 反向方差的两极界（DDPM §2.2）</div>
+    $$\tilde\beta_t = \frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\,\beta_t \;\le\; \Sigma_t \;\le\; \beta_t$$
+    <div class="formula-note">
+      <p>下界 \(\tilde\beta_t\) 是「数据侧」的后验方差，上界 \(\beta_t\) 是「噪声侧」的先验方差。二者仅在 \(t\approx0\) 附近明显分离（\(\bar\alpha_{t-1}\to1\) 使分子 \(1-\bar\alpha_{t-1}\to0\)）。演示 1 右图可拖动 \(T\) 观察比值收敛。</p>
+    </div>
+  </div>
+  <h3><span class="no">2.2</span>v 插值：在对数域里「无约束」地学</h3>
+  <p>直接回归 \(\Sigma_t\) 需要加正值约束、还要防止跑出 \([\tilde\beta_t,\beta_t]\)；在这两个数之间做普通线性插值也不合适——它们跨越多个数量级。本文的做法：网络输出一个<b>无约束</b>标量 \(v\)（每个维度一个），在对数域插值：</p>
+  <div class="formula">
+    <div class="cap">公式 2 · 学习方差的 v 插值参数化（原文 Eq. 15）</div>
+    $$\Sigma_\theta(x_t, t) = \exp\big(\, v \log \beta_t + (1-v)\log \tilde\beta_t \,\big)$$
+    <div class="formula-note">
+      <p>\(v=0\Rightarrow\Sigma=\tilde\beta_t\)，\(v=1\Rightarrow\Sigma=\beta_t\)。对数域线性插值等价于几何平均族 \(\tilde\beta_t^{\,1-v}\beta_t^{\,v}\)，天然为正；\(v\) 本身无约束（实践中也始终落在 \([0,1]\) 附近）。官方实现中网络输出 \(v\in\mathbb{R}\) 经 <code>(v+1)/2</code> 映射后插值（见 §05 代码）。</p>
+    </div>
+  </div>
+  <h3><span class="no">2.3</span>混合目标：让 \(L_\text{vlb}\) 只管方差</h3>
+  <p>既然要训练 \(\Sigma_\theta\)，就需要一个含方差的损失——完整的变分下界 \(L_\text{vlb}\)。但直接用它替代 \(L_\text{simple}\) 会训崩（论文 Figure 6/7：\(L_\text{vlb}\) 对均值 \(\mu_\theta\) 的梯度噪声远大于 \(L_\text{simple}\)）。折中方案：</p>
+  <div class="formula">
+    <div class="cap">公式 3 · 混合训练目标（原文 Eq. 16）</div>
+    $$L_\text{hybrid} = L_\text{simple} + \lambda\, L_\text{vlb}, \qquad \lambda = 0.001$$
+    <div class="formula-note">
+      <p>关键技巧：计算 \(L_\text{vlb}\) 项时对 \(\mu_\theta\) 的输出施加 <b>stop-gradient</b>——\(L_\text{simple}\) 全权负责教均值，\(L_\text{vlb}\) 只负责教方差。\(\lambda=0.001\) 让 VLB 项不喧宾夺主，同时把方差学到手。这样 FID 保持 \(L_\text{simple}\) 的水准，NLL 却大幅改善。</p>
+    </div>
+  </div>
+  <div class="demo">
+    <div class="demo-t">演示 1 · 方差两极界与 v 插值（复刻 Figure 1）</div>
+    <div class="demo-s">上图：对数纵轴画出上界 \(\beta_t\)（橙）与下界 \(\tilde\beta_t\)（绿），蓝线为 v 插值得到的 \(\Sigma_\theta\)（横轴对数刻度，以展开 \(t\approx0\) 的分叉区）。拖动 v 滑块观察蓝线在两条边界间的几何滑动。下图：\(\tilde\beta_t/\beta_t\) 比值曲线——除 \(t\approx0\) 外≈1，且 \(T\) 越大越贴近 1。</div>
+    <canvas id="vb-canvas" style="height:280px"></canvas>
+    <canvas id="vb-ratio" style="height:170px;margin-top:10px"></canvas>
+    <div class="demo-btns">
+      <div class="dslider">插值系数 v <input type="range" id="vb-v" min="0" max="100" step="1" value="50"><span class="dv" id="vb-vv">v = 0.50</span></div>
+      <div class="dslider">扩散步数 T <input type="range" id="vb-T" min="100" max="10000" step="100" value="1000"><span class="dv" id="vb-Tv">T = 1000</span></div>
+    </div>
+    <div class="demo-read" id="vb-read"></div>
+    <div class="demo-note">读图要点：① 两条边界跨越约 3 个数量级——这正是选择「对数域插值」的原因；② 比值曲线只在 \(t\approx0\) 处下坠，\(T\) 从 100 增到 10000 时下坠区越来越窄——「方差几乎被唯一决定」是 \(T\) 很大时的渐近性质。</div>
+  </div>
+  <div class="callout green">
+    <span class="t">为什么这是对的设计</span>
+    学习方差没有增加任何采样成本（网络本来就要跑一遍），却带来两个红利：① NLL 明显改善（方差进入了目标函数）；② 跳步采样时，学到的 \(\Sigma_\theta\) 能随新噪声表<b>自动重定标</b>——这是 §06「100 步采样近满血」的关键。固定方差的 DDPM 做不到这一点。
+  </div>
+</section>
+
+<!-- ==================== 03 余弦噪声表 ==================== -->
+<section id="sec-cos">
+  <div class="sec-no">SECTION 03</div>
+  <h2>余弦噪声表：把每一步用在刀刃上</h2>
+  <p>观察③说线性表的尾部在浪费步数。根因：线性表的 \(\bar\alpha_t=\prod(1-\beta_s)\) 在前中段下降过快，\(\sqrt{\bar\alpha_t}\)（信号占比）早早趋零。本文换成<b>余弦表</b>——直接设计 \(\bar\alpha_t\) 的形状，让它在序列中段近似线性下降、两端放缓：</p>
+  <div class="formula">
+    <div class="cap">公式 4 · 余弦噪声表（原文 Eq. 17）</div>
+    $$\bar\alpha_t = \frac{f(t)}{f(0)}, \qquad f(t) = \cos^2\!\Big( \frac{t/T + s}{1 + s}\cdot\frac{\pi}{2} \Big), \quad s = 0.008$$
+    <div class="formula-note">
+      <p>小偏移 \(s=0.008\) 不是随手调的：它让 \(\sqrt{\beta_0}\) 略小于像素离散化的 bin 宽度 \(1/127.5\)，保证 \(t=0\) 的重建项（VLB 的 \(L_0\)）不会因第一步加噪过猛而损失过多信息。</p>
+    </div>
+  </div>
+  <p>注意余弦表定义在 \(\bar\alpha_t\) 上，单步 \(\beta_t\) 需回推并做数值截断：</p>
+  <div class="formula">
+    <div class="cap">公式 5 · 由 ᾱ 回推 β 并截断（原文 Eq. 18 的注记）</div>
+    $$\beta_t = \min\Big( 1 - \frac{\bar\alpha_t}{\bar\alpha_{t-1}},\ 0.999 \Big)$$
+    <div class="formula-note">
+      <p>截断 0.999 是数值稳定补丁：\(t\) 接近 \(T\) 时 \(1-\bar\alpha_t/\bar\alpha_{t-1}\) 会趋近 1，若不截断，采样奇异性会让反向第一步发散。EDM（Karras et al. 2022）后来批评这是「实现层面的创可贴」，并指出官方代码实际<b>漏除了 \(f(0)\)</b>——详见 §07 红框。</p>
+    </div>
+  </div>
+  <h3><span class="no">3.1</span>两种表的对比性质</h3>
+  <p>从对数信噪比 \(\log\text{SNR}(t)=\log\frac{\bar\alpha_t}{1-\bar\alpha_t}\) 看最清楚：线性表在两端（尤其尾部）变化陡峭，把大量「步数」花在了几乎无信息的区域；余弦表的 log-SNR 接近匀速线性下降，每一步承担的信息销毁量更均匀。论文的「跳前缀」实验（Figure 4）给出最直接的实证：<b>线性表模型跳过反向过程前 20% 的步，FID 几乎不变；余弦表模型对跳前缀高度敏感</b>——步数全在刀刃上。CIFAR-10 上余弦表把 FID 从 3.17 推到 2.92。</p>
+  <div class="demo">
+    <div class="demo-t">演示 2 · 线性 vs 余弦：信号消亡曲线与「跳前缀」代价</div>
+    <div class="demo-s">上图：两种表的 \(\sqrt{\bar\alpha_t}\)（信号能量占比，可切 log-SNR 视图）。线性表在中段就把信号磨没，尾部步数空转；余弦表两端平缓、中段近似线性。下图：跳过反向前缀 \(x\%\) 步数后的 FID 变化（Figure 4 的示意复刻）——拖动滑块比较两种表的敏感性。</div>
+    <canvas id="cs-canvas" style="height:280px"></canvas>
+    <canvas id="cs-skip" style="height:170px;margin-top:10px"></canvas>
+    <div class="demo-btns">
+      <button class="btn" id="cs-mode">切换 log-SNR 视图</button>
+      <div class="dslider">跳过前缀比例 <input type="range" id="cs-x" min="0" max="50" step="5" value="20"><span class="dv" id="cs-xv">20%</span></div>
+    </div>
+    <div class="demo-read" id="cs-read"></div>
+    <div class="demo-note">读图要点：① 线性表在 \(t/T\approx0.75\) 后信号占比≈0——对应「尾部浪费」；② 下图线性表曲线前 20% 近乎水平（这些步可白跳），余弦表迅速恶化——证明余弦表的步数利用率。下图数值为按 Figure 4 趋势的示意复刻。</div>
+  </div>
+  <div class="callout warm">
+    <span class="t">后来者的批评（EDM, 2022）</span>
+    Karras 等人在 EDM 中复盘：余弦表在 64×64 以上高分辨率下并非最优（信号在末端消亡仍偏快）；「先定义 \(\bar\alpha\) 再回推 \(\beta\) 并截断」的构造也引入了不必要的不连续。EDM 改用直接在 \(\sigma\) 空间设计的 \(\rho=7\) 幂律表。但「<b>噪声表本身是值得研究的设计自由度</b>」这一思想，正是从本节开始成为共识的。
+  </div>
+</section>
+
+<!-- ==================== 04 重要性采样 ==================== -->
+<section id="sec-is">
+  <div class="sec-no">SECTION 04</div>
+  <h2>重要性采样：按损失量级分配时间步</h2>
+  <p>观察②说 VLB 的各项 \(L_t\) 量级悬殊。训练时对每个样本均匀随机抽一个 \(t\) 来估计 \(L_\text{vlb}=\sum_t L_t\)，等价于用最朴素的方式做蒙特卡洛积分——方差极大。理论最优的采样分布应正比于每项的「贡献尺度」；用期望逐点不可得，论文用二阶矩做廉价近似：</p>
+  <div class="formula">
+    <div class="cap">公式 6 · 时间步重要性采样（原文 §3.4）</div>
+    $$L_\text{vlb} = \mathbb{E}_{t\sim p_t}\Big[\frac{L_t}{p_t}\Big], \qquad p_t \propto \sqrt{\mathbb{E}\big[L_t^2\big]}$$
+    <div class="formula-note">
+      <p>实现：训练过程中为每个 \(t\) 维护最近 10 个损失值的历史，用 \(\sqrt{\overline{L_t^2}}\) 更新采样分布；在每个 \(t\) 都攒满 10 个样本之前先均匀采样（warmup）。采样概率动态跟踪训练进程——损失大的时间步被更频繁地练习。</p>
+    </div>
+  </div>
+  <p>收益分工很明确：<b>对纯 \(L_\text{vlb}\) 训练收益巨大</b>——NLL 从 3.49 量级进一步压到 2.94 bits/dim（CIFAR-10，Table 3 的最佳似然模型），且收敛更快；对 \(L_\text{hybrid}\) 收益很小，因为混合目标被 \(L_\text{simple}\) 主导。这也解释了论文的「双模型」格局：要好样本用 \(L_\text{hybrid}\)，要好似然用 \(L_\text{vlb}\) + 重要性采样。</p>
+  <div class="demo">
+    <div class="demo-t">演示 3 · 蒙特卡洛方差缩减：均匀采样 vs 重要性采样</div>
+    <div class="demo-s">上方：一条仿真的 VLB 逐项损失剖面 \(L_t\)（对数轴，形状按 Figure 2 构造：\(t\) 小的项占主导）。下方：两种采样策略对总 NLL 的在线估计曲线（同一随机种子驱动，各画 3 条重复试验）。点击「开始估计」观察：重要性采样（绿）的估计快速收拢到真值附近，均匀采样（蓝）晃动大得多。</div>
+    <canvas id="is-canvas" style="height:150px"></canvas>
+    <canvas id="is-conv" style="height:230px;margin-top:10px"></canvas>
+    <div class="demo-btns">
+      <button class="btn" id="is-run">▶ 开始估计</button>
+      <button class="btn ghost" id="is-reset">重置</button>
+    </div>
+    <div class="demo-read" id="is-read"></div>
+    <div class="demo-note">读图要点：① 剖面中前 5% 的项贡献了绝大部分总量——均匀采样把 95% 的预算浪费在接近零的项上；② 重要性采样按 \(\sqrt{\mathbb{E}L_t^2}\) 分配预算，此例中方差缩减约三个数量级。这正是 VLB 训练收敛快的原因。</div>
+  </div>
+  <div class="callout purple">
+    <span class="t">谱系意义</span>
+    「按难度给时间步分配训练预算」这一思想没有止步于此：P2（2022）与 Min-SNR（2023）把它改造成固定的<b>信噪比加权</b>方案；Stable Diffusion 3（2024）的 <b>logit-normal 时间步采样</b>把采样密度集中在中等噪声区——都是本节重要性采样的直系后裔（见 §07）。
+  </div>
+</section>
+
+<!-- ==================== 05 架构与代码 ==================== -->
+<section id="sec-code">
+  <div class="sec-no">SECTION 05</div>
+  <h2>架构改动与官方代码逐段精读</h2>
+  <h3><span class="no">5.1</span>U-Net 的三处手术</h3>
+  <p>骨干仍是 DDPM 的 Wide-ResNet 风格 U-Net，本文做了三处改动：① <b>注意力头数 1 → 4</b>（总通道数不变，每头维度缩小，换取多样的注意力模式）；② 注意力从「仅 16×16」扩展到 <b>16×16 与 8×8</b> 两个分辨率；③ 时间步嵌入的注入方式从 <code>GroupNorm(h) + emb</code> 改为 FiLM 式的 <code>GroupNorm(h) ⊙ (w·emb + 1) + b·emb</code>——缩放加偏置，比纯加性条件表达力更强。为学习方差，<b>输出通道数翻倍</b>：前 C 通道照旧预测 ε，后 C 通道输出 v。</p>
+  <div class="tblwrap">
+    <table>
+      <caption>表 1 · 两档训练配置（附录 A）</caption>
+      <thead><tr><th>配置</th><th>CIFAR-10</th><th>ImageNet 64×64</th></tr></thead>
+      <tbody>
+        <tr><td>通道模式（4 个 stage）</td><td>[C, 2C, 2C, 2C]</td><td>[C, 2C, 3C, 4C]</td></tr>
+        <tr><td>基础通道 C / 每 stage ResBlock 数</td><td>128 / 3</td><td>128 / 3</td></tr>
+        <tr><td>参数量</td><td>约 53M</td><td>约 120M（≈39 GFLOPs/步）</td></tr>
+        <tr><td>训练扩散步数 T</td><td>4000</td><td>4000</td></tr>
+        <tr><td>dropout（余弦表）</td><td>0.3</td><td>0.3</td></tr>
+        <tr><td>batch / lr / EMA</td><td>128 / 1e-4 / 0.9999</td><td>128 / 1e-4 / 0.9999</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>训练步数从 1000 增至 4000 时，为保留 \(\bar\alpha_t\) 的形状，线性表的端点同步缩放：\(\beta\) 从 \([10^{-4}/4,\ 0.02/4]\) 线性增长（官方代码中 <code>scale = 1000 / num_timesteps</code>）。</p>
+  <h3><span class="no">5.2</span>代码精读（openai/improved-diffusion）</h3>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">gaussian_diffusion.py · 余弦噪声表</span><button class="copybtn">复制代码</button></div>
+<pre><code class="language-python">def betas_for_alpha_bar(num_diffusion_timesteps, alpha_bar, max_beta=0.999):
+    """把给定的 ᾱ(t) 函数离散化为 β 表（对应公式 4、5）"""
+    betas = []
+    for i in range(num_diffusion_timesteps):
+        t1 = i / num_diffusion_timesteps
+        t2 = (i + 1) / num_diffusion_timesteps
+        betas.append(min(1 - alpha_bar(t2) / alpha_bar(t1), max_beta))
+    return np.array(betas)
+
+# 余弦表：s = 0.008，保证 √β₀ 略小于像素 bin 宽度 1/127.5
+betas = betas_for_alpha_bar(
+    4000,
+    lambda t: math.cos((t + 0.008) / 1.008 * math.pi / 2) ** 2,
+)</code></pre>
+  </div>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">gaussian_diffusion.py · v 插值学习方差（对应公式 2）</span><button class="copybtn">复制代码</button></div>
+<pre><code class="language-python"># ModelVarType.LEARNED_RANGE：U-Net 输出通道翻倍，前 C 通道是 ε、后 C 通道是 v
+model_output, model_var_values = th.split(model_output, C, dim=1)
+
+min_log = _extract(posterior_log_variance_clipped, t)  # log β̃_t（下界）
+max_log = _extract(th.log(betas), t)                   # log β_t （上界）
+
+# v ∈ (-1, 1) → frac ∈ (0, 1)，在对数域线性插值 = 几何平均族
+frac = (model_var_values + 1) / 2
+model_log_variance = frac * max_log + (1 - frac) * min_log
+model_variance = th.exp(model_log_variance)            # Σ_θ = exp(v log β + (1-v) log β̃)</code></pre>
+  </div>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">gaussian_diffusion.py · 混合目标训练步（对应公式 3）</span><button class="copybtn">复制代码</button></div>
+<pre><code class="language-python"># L_simple 部分：照常对 ε 预测算 MSE，梯度正常流过均值输出
+terms["mse"] = mean_flat((target - model_output) ** 2)
+
+# L_vlb 部分：对均值输出 stop-gradient —— VLB 项只教方差 v，不碰均值
+frozen_out = th.cat([model_output.detach(), model_var_values], dim=1)
+terms["vb"] = self._vb_terms_bpd(
+    model=lambda *args, **kwargs: frozen_out,
+    x_start=x_start, x_t=x_t, t=t,
+    clip_denoised=False,
+)["output"]
+
+if self.loss_type == LossType.RESCALED_MSE:
+    # 按 T 缩放 VLB 项，使 λ=0.001 在不同 T 下语义一致
+    terms["vb"] *= self.num_timesteps / 1000.0
+
+terms["loss"] = terms["mse"] + terms["vb"]  # L_hybrid = L_simple + λ·L_vlb</code></pre>
+  </div>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">respace.py / resample.py · 跳步重定标与重要性采样（对应公式 6、7）</span><button class="copybtn">复制代码</button></div>
+<pre><code class="language-python">class SpacedDiffusion(GaussianDiffusion):
+    """只使用原时间步的子序列 S：β 重新推导，学到的 Σ_θ 随之自动适配"""
+    def __init__(self, use_timesteps, **kwargs):
+        self.use_timesteps = set(use_timesteps)
+        self.timestep_map = []
+        self.original_num_steps = len(kwargs["betas"])
+        base_diffusion = GaussianDiffusion(**kwargs)   # 先按原 T 算好 ᾱ
+        last_alpha_cumprod = 1.0
+        new_betas = []
+        for i, alpha_cumprod in enumerate(base_diffusion.alphas_cumprod):
+            if i in self.use_timesteps:                # S 中的每一步：β 重推（公式 7）
+                new_betas.append(1 - alpha_cumprod / last_alpha_cumprod)
+                last_alpha_cumprod = alpha_cumprod
+            self.timestep_map.append(i)
+        kwargs["betas"] = np.array(new_betas)          # 跳步后方差尺度依然正确
+        super().__init__(**kwargs)
+
+class LossSecondMomentResampler:
+    """重要性采样：p_t ∝ √E[L_t²]，每个 t 维护最近 10 个损失值"""
+    def __init__(self, num_timesteps, history_per_term=10):
+        self._loss_history = np.zeros((num_timesteps, history_per_term))
+        self._loss_counts = np.zeros(num_timesteps, dtype=np.int)
+
+    def weights(self):
+        # warmup：每个 t 攒满 10 个样本前先均匀采样
+        if not self._warmup_done():
+            return np.ones_like(self._loss_counts, dtype=np.float64)
+        return np.sqrt(np.mean(self._loss_history ** 2, axis=-1))
+
+    def sample(self, batch_size):
+        w = self.weights()
+        p = w / np.sum(w)
+        return np.random.choice(len(p), size=(batch_size,), p=p)</code></pre>
+  </div>
+  <div class="callout">
+    <span class="t">代码库的谱系地位</span>
+    improved-diffusion 是 OpenAI 扩散代码线的母体：ADM 的 guided-diffusion 直接 fork 自它，GLIDE 再 fork 自 guided-diffusion。今天读 Stable Diffusion 之前的几乎所有 OpenAI 扩散代码，都能看到本页这四段的影子。
+  </div>
+</section>
+
+<!-- ==================== 06 实验结果 ==================== -->
+<section id="sec-exp">
+  <div class="sec-no">SECTION 06</div>
+  <h2>实验结果：似然、质量、覆盖率、速度四线告捷</h2>
+  <div class="abla">
+    <div class="card"><div class="delta up">FID 3.17 → 2.92</div><div class="lbl">CIFAR-10，\(L_\text{hybrid}\) + 余弦表。质量反超原 DDPM，后续复现约 2.90、IS 9.58。</div></div>
+    <div class="card"><div class="delta up">NLL 3.70 → ≤2.94</div><div class="lbl">CIFAR-10 bits/dim，\(L_\text{vlb}\) + 重要性采样。扩散模型似然首次压过 Score SDE（2.99）以外的所有对手。</div></div>
+    <div class="card"><div class="delta up">NLL 3.77 → 3.53</div><div class="lbl">ImageNet 64×64。其中仅把 T 从 1000 加到 4000 一项就贡献了 3.99 → 3.77。</div></div>
+    <div class="card"><div class="delta up">Recall 0.59 → 0.71</div><div class="lbl">类条件 ImageNet64 对比 BigGAN-deep：相近 FID 下扩散模型<b>召回率</b>显著更高——模式覆盖更全，不像 GAN 丢多样性。</div></div>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <caption>表 2 · 负对数似然对比（bits/dim ↓，原文 Table 3）</caption>
+      <thead><tr><th>模型</th><th>类型</th><th class="num">ImageNet 64×64</th><th class="num">CIFAR-10</th></tr></thead>
+      <tbody>
+        <tr><td>Sparse Transformer</td><td>自回归</td><td class="num">3.44</td><td class="num">2.80</td></tr>
+        <tr><td>Routing Transformer</td><td>自回归</td><td class="num">3.43</td><td class="num">–</td></tr>
+        <tr><td>Image Transformer</td><td>自回归</td><td class="num">3.48</td><td class="num">2.90</td></tr>
+        <tr><td>PixelSNAIL</td><td>自回归</td><td class="num">3.52</td><td class="num">2.85</td></tr>
+        <tr><td>PixelCNN</td><td>自回归</td><td class="num">3.57</td><td class="num">3.14</td></tr>
+        <tr><td>Flow++</td><td>标准化流</td><td class="num">3.69</td><td class="num">3.08</td></tr>
+        <tr><td>Glow</td><td>标准化流</td><td class="num">3.81</td><td class="num">3.35</td></tr>
+        <tr><td>Very Deep VAE</td><td>VAE</td><td class="num">3.52</td><td class="num">2.87</td></tr>
+        <tr><td>NVAE</td><td>VAE</td><td class="num">–</td><td class="num">2.91</td></tr>
+        <tr><td>DDPM（连续流版）</td><td>扩散</td><td class="num">–</td><td class="num">2.99</td></tr>
+        <tr><td>DDPM</td><td>扩散</td><td class="num">3.77</td><td class="num">3.70</td></tr>
+        <tr class="hl"><td><b>Improved DDPM</b></td><td>扩散</td><td class="num"><b>3.53</b></td><td class="num"><b>2.94</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>NLL 上自回归系仍然更强（Sparse Transformer 2.80），但扩散首次进入同一梯队；而看样本质量与<b>多样性</b>，形势反转：</p>
+  <div class="tblwrap">
+    <table>
+      <caption>表 3 · 类条件 ImageNet 64×64（50K 样本，250 步采样；原文 Table 4）</caption>
+      <thead><tr><th>模型</th><th class="num">参数量</th><th class="num">FID ↓</th><th class="num">Precision ↑</th><th class="num">Recall ↑</th></tr></thead>
+      <tbody>
+        <tr><td>BigGAN-deep</td><td class="num">160M</td><td class="num">4.06</td><td class="num">0.86</td><td class="num">0.59</td></tr>
+        <tr><td>Improved Diffusion（小）</td><td class="num">100M</td><td class="num">6.92</td><td class="num">0.77</td><td class="num">0.72</td></tr>
+        <tr class="hl"><td><b>Improved Diffusion（大）</b></td><td class="num">270M</td><td class="num"><b>2.92</b></td><td class="num">0.82</td><td class="num"><b>0.71</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>大模型的 FID 已反超 BigGAN-deep（2.92 vs 4.06），更关键的是召回率 0.71 vs 0.59：<b>扩散模型不会像 GAN 那样悄悄丢掉训练集里的少数模式</b>。「质量持平、覆盖更全」成为扩散系此后取代 GAN 的核心论据。</p>
+  <h3><span class="no">6.1</span>跳步采样：学习方差的最大红利</h3>
+  <p>训练用 \(T=4000\)，采样时能不能只走一个子序列 \(S\)？可以——把子序列对应的噪声表重新推导一遍即可，而学到的 \(\Sigma_\theta\) 会在新表下自动落到正确的尺度：</p>
+  <div class="formula">
+    <div class="cap">公式 7 · 跳步采样的噪声表重定标（原文 Eq. 19）</div>
+    $$\beta_{S_t} = 1 - \frac{\bar\alpha_{S_t}}{\bar\alpha_{S_{t-1}}}, \qquad \tilde\beta_{S_t} = \frac{1-\bar\alpha_{S_{t-1}}}{1-\bar\alpha_{S_t}}\,\beta_{S_t}$$
+    <div class="formula-note">
+      <p>固定方差的 DDPM 跳步时方差尺度完全错误（仍按 4000 步的 \(\beta_t\) 走），FID 雪崩；学习方差的模型由网络按 \(t\) 自适应，<b>100 步采样 FID 仅小幅退化</b>。论文同时报告：DDIM 在 &lt;50 步时更好，≥50 步时不如本文的随机跳步采样；且 iDDPM 的等距子序列会伤害 DDIM（DDIM 需用恒定间隔的另一套取法）。</p>
+    </div>
+  </div>
+  <div class="demo">
+    <div class="demo-t">演示 4 · 采样步数 vs FID：谁能在砍步数后活下来</div>
+    <div class="demo-s">对数横轴。蓝：DDPM 固定方差，砍到 100 步 FID 即崩至约 9.8；紫：DDIM 确定性跳步，中段凹陷；绿：本文学习方差 + 等距跳步，100 步仍保持在个位数低位。悬停查看各点数值与出处。</div>
+    <canvas id="fs-canvas" style="height:320px"></canvas>
+    <div class="demo-btns">
+      <button class="btn ghost" id="fs-log">切换线性纵轴</button>
+    </div>
+    <div class="demo-read" id="fs-read"></div>
+    <div class="demo-note">数据来源：DDPM 曲线（Resfusion 转引，CIFAR-10）；DDIM 曲线（DDIM 论文 Table 1，T=1000 模型）；iDDPM 曲线（BDDM 转引 50/100 步值 + 后续复现 4000 步 FID 2.90）。各曲线跨文献拼接，仅作趋势对比；同一文献内的严格对比见正文 Figure 8。</div>
+  </div>
+  <h3><span class="no">6.2</span>缩放行为：FID 随算力幂律下降</h3>
+  <p>论文 §6 在 ImageNet64 上扫了 64 / 96 / 128 / 192 四档通道（学习率按 \(1/\sqrt{\text{通道倍数}}\) 缩放）：FID 对训练算力近似呈<b>幂律下降</b>，斜率规律、未见饱和——这是扩散模型「 scaling 友好」的最早实证之一，直接预告了 ADM「堆算力打 GAN」的路线。</p>
+</section>
+
+<!-- ==================== 07 后续进展 ==================== -->
+<section id="sec-follow">
+  <div class="sec-no">SECTION 07</div>
+  <h2>后续进展：从 ADM 到 SD3 的谱系</h2>
+  <p>本文的四项改动几乎全部被后续工作继承或重新发明。谱系如下（点击卡片展开）：</p>
+  <div class="timeline">
+    <div class="tl-item open">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2021.05 · NeurIPS</span><span class="tl-name">ADM《Diffusion Models Beat GANs》</span><span class="tl-brief">分类器引导 · 架构放大</span></div>
+        <div class="tl-body">
+          <p>同一作者的直接续作（arXiv:2105.05233），代码 fork 自 improved-diffusion。在本文架构上再加：AdaGN 条件注入、注意力扩展到 32×16×8 三档分辨率、BigGAN 式重采样块、残差缩放 \(1/\sqrt{2}\)；并提出<b>分类器引导</b>（classifier guidance）用梯度换精度。ADM（296M）ImageNet64 FID <b>2.07</b>；ADM-G 在 ImageNet256 上 FID <b>2.97</b>，首次全面超越 BigGAN-deep——「扩散 beats GANs」的宣言即由此发出。</p>
+          <div class="kv">继承：学习方差（通道翻倍）· 余弦表 · 混合目标</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2021.07 · NeurIPS</span><span class="tl-name">VDM《Variational Diffusion Models》</span><span class="tl-brief">连续时间 · 可学噪声表</span></div>
+        <div class="tl-body">
+          <p>Kingma et al.（arXiv:2107.00630）把扩散推广到连续时间，VLB 变成对信噪比的积分；<b>噪声表本身改为可学习</b>（端到端优化，不再手调 cosine），CIFAR-10 NLL 达 <b>2.65 bits/dim</b>。可以看作本文「重要性采样 + 噪声表设计」两条线的理论升级版。</p>
+          <div class="kv">继承：VLB 各项加权 · 噪声表作为设计自由度</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2021.12</span><span class="tl-name">GLIDE</span><span class="tl-brief">文本条件扩散 · classifier-free guidance</span></div>
+        <div class="tl-body">
+          <p>（arXiv:2112.10741）把 ADM 的骨干接上文本条件，系统对比两种引导方式并确立 <b>classifier-free guidance</b> 的主流地位。代码 fork 自 guided-diffusion——本文仓库的第三代直系后裔，文生图扩散时代的开篇之一。</p>
+          <div class="kv">继承：ADM 架构（含本文的 v 方差与余弦表）</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022.02 · ICLR</span><span class="tl-name">Progressive Distillation + v-prediction</span><span class="tl-brief">蒸馏减半 · 新参数化</span></div>
+        <div class="tl-body">
+          <p>Salimans &amp; Ho（arXiv:2202.00512）：渐进蒸馏把采样步数反复减半（1024→…→4），并提出 <b>v-prediction</b> 参数化 \(v \equiv \sqrt{\bar\alpha}\,\epsilon - \sqrt{1-\bar\alpha}\,x_0\)。<b>注意撞名</b>：此 v 是「速度」预测目标，与本文的方差插值系数 v 完全是两回事（见下方红框）。</p>
+          <div class="kv">继承：跳步重定标思想 · 方差学习（蒸馏教师多为本文系模型）</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022.04 / 05</span><span class="tl-name">DALL·E 2 / Imagen</span><span class="tl-brief">文生图爆发</span></div>
+        <div class="tl-body">
+          <p>DALL·E 2（arXiv:2204.06125，unCLIP）基于 GLIDE 线；Imagen（arXiv:2205.11487）采用 v-prediction + 动态阈值。两者共同把「扩散 = 文生图默认引擎」钉死，其架构、方差学习与噪声表实践均可回溯到本文。</p>
+          <div class="kv">继承：整条 OpenAI 代码线 · v-prediction（Imagen）</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022.06 · NeurIPS</span><span class="tl-name">EDM</span><span class="tl-brief">设计空间系统重梳理</span></div>
+        <div class="tl-body">
+          <p>Karras et al.（arXiv:2206.00364）复盘包括本文在内的全部实践：指出余弦表实现<b>漏除了 \(f(0)\) 归一化</b>、\(\beta\) 截断 0.999 是数值补丁、且余弦表在高分辨率下次优。EDM 改在 \(\sigma\) 空间设计 \(\rho=7\) 幂律表 + 新预条件，CIFAR-10 FID <b>1.97</b>（35 NFE）。今天主流的 σ 视角扩散框架即由此确立。</p>
+          <div class="kv">批判性继承：噪声表 → σ 表 · 目标加权统一化</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022 · CVPR</span><span class="tl-name">LDM / Stable Diffusion</span><span class="tl-brief">潜空间扩散</span></div>
+        <div class="tl-body">
+          <p>（arXiv:2112.10752）把扩散搬进 VAE 潜空间。有趣的细节：潜空间中噪声表<b>回到了近似线性</b>——像素空间「线性表尾部浪费」的结论不直接迁移，说明噪声表的最优形状依赖于数据表示；但「学习方差 + 混合目标」的组合被完整保留。</p>
+          <div class="kv">继承：学习方差 · 混合目标；修正：噪声表随表示而变</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022–23</span><span class="tl-name">P2 / Min-SNR 加权</span><span class="tl-brief">重要性采样的固定化</span></div>
+        <div class="tl-body">
+          <p>P2（arXiv:2204.00227）与 Min-SNR（arXiv:2303.09556）把本文「按损失量级采样时间步」改造成<b>固定的信噪比加权</b>：不采样、不改分布，直接给 \(L_\text{simple}\) 加按 SNR 衰减的权重，实现对高噪声项的软抑制。实现更简单，效果相当，成为高分辨率训练的标配之一。</p>
+          <div class="kv">继承：时间步损失加权的思想，去掉在线估计</div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2024 · ICML</span><span class="tl-name">SD3 / Flow Matching 时代</span><span class="tl-brief">logit-normal 时间步采样</span></div>
+        <div class="tl-body">
+          <p>Stable Diffusion 3（arXiv:2403.03206）采用 rectified-flow 目标 + <b>logit-normal 时间步采样分布</b>——把采样密度集中在中等噪声区。这正是本文重要性采样的现代形态：不再是训练中的在线估计，而是先验设计的静态分布。至此，本文的四项改动全部以演化后的形态活在当代模型里。</p>
+          <div class="kv">继承：时间步采样分布设计 · 加权损失（flow 加权）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="callout red">
+    <span class="t">⚠ 两个 v 的撞名警告</span>
+    文献中两个「v-prediction / v 参数化」极易混淆：<br>
+    ① <b>本文的 v</b>：方差插值系数，\(\Sigma_\theta=\exp(v\log\beta_t+(1-v)\log\tilde\beta_t)\)，网络与 ε 一起输出（通道翻倍）；<br>
+    ② <b>Progressive Distillation / Imagen 的 v</b>：预测目标重参数化，\(v\equiv\sqrt{\bar\alpha_t}\,\epsilon-\sqrt{1-\bar\alpha_t}\,x_0\)（「速度」），网络用它<b>替代</b> ε 预测。<br>
+    读代码与论文时务必先确认语境——两者出现在同一仓库（guided-diffusion 同时实现了两者）时尤其小心。
+  </div>
+</section>
+
+<!-- ==================== 08 总结 ==================== -->
+<section id="sec-sum">
+  <div class="sec-no">SECTION 08</div>
+  <h2>总结：三笔遗产与未竟之处</h2>
+  <p>Improved DDPM 是一篇「工程完成度」论文：没有新范式，却把 DDPM 的每一处妥协都修成了标准件。它留给后来的三笔遗产：</p>
+  <p><b>遗产一：方差是可学的，且应该在几何尺度上学。</b>v 插值 + stop-gradient 的 \(L_\text{hybrid}\) 成为随后所有 OpenAI 系模型（ADM/GLIDE/DALL·E 2）的默认配置，「输出通道翻倍、一半给方差」的写法在 guided-diffusion 系代码中沿用至今。</p>
+  <p><b>遗产二：噪声表是独立的设计自由度。</b>余弦表第一次证明「改表 = 改性能」，直接催生了可学表（VDM）、σ 空间幂律表（EDM）、sigmoid 表等一系列工作；LDM 又反向证明最优表依赖于表示空间——表的设计至今活跃。</p>
+  <p><b>遗产三：时间步的采样/加权分布值得专门设计。</b>重要性采样 → P2/Min-SNR 固定加权 → SD3 logit-normal 采样，一条清晰的演化线，源头都在本文 §3.4。</p>
+  <p><b>未竟之处</b>：① 似然与质量仍未兼得——最佳 NLL（2.94）与最佳 FID（2.92）出自不同目标训出的不同模型；② 重要性采样实现繁琐（在线历史 + warmup），且对 \(L_\text{hybrid}\) 收益有限；③ 余弦表在高分辨率下次优，数值上依赖 0.999 截断补丁（EDM 的批评）。这些缺口正是 ADM、EDM 与 flow matching 时代的出发点。</p>
+  <div class="callout">
+    <span class="t">本篇与系列的关系</span>
+    本篇是「生成模型支线」第 2 篇：DDPM 立范式、iDDPM 补完成度，下一站是架构与规模的爆发（ADM → DiT）。对自动驾驶主线而言，世界模型（<a href="fbocc.html">OccWorld 篇</a>）与占据预测里的生成式思路，其技术底座都可回溯到本支线。
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <li><b>本文</b>：Nichol A, Dhariwal P. Improved Denoising Diffusion Probabilistic Models. <i>ICML 2021</i>. arXiv:2102.09672.</li>
+    <li><b>前作</b>：Ho J, Jain A, Abbeel P. Denoising Diffusion Probabilistic Models. <i>NeurIPS 2020</i>. arXiv:2006.11239（<a href="ddpm.html">本系列 DDPM 篇</a>）。</li>
+    <li><b>后续</b>：ADM（2105.05233）· VDM（2107.00630）· GLIDE（2112.10741）· Progressive Distillation（2202.00512）· DALL·E 2（2204.06125）· Imagen（2205.11487）· EDM（2206.00364）· LDM（2112.10752）· P2（2204.00227）· Min-SNR（2303.09556）· SD3（2403.03206）。</li>
+    <li><b>代码</b>：<a href="https://github.com/openai/improved-diffusion" target="_blank" rel="noopener">官方 openai/improved-diffusion</a> · <a href="https://github.com/openai/guided-diffusion" target="_blank" rel="noopener">openai/guided-diffusion（ADM）</a></li>
+  </div>
+  <p>Improved DDPM 深度解读 · 论文精读系列第 58 篇（生成模型支线）</p>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- KaTeX & 代码高亮 ---------- */
+document.addEventListener('DOMContentLoaded', function(){
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+});
+
+/* ---------- 代码复制 ---------- */
+document.querySelectorAll('.copybtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var code = btn.closest('.codeblock').querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(function(){
+      btn.textContent = '✓ 已复制';
+      setTimeout(function(){ btn.textContent = '复制代码'; }, 1600);
+    });
+  });
+});
+
+/* ---------- 进度 & 导航高亮 ---------- */
+var progressBar = document.getElementById('progress');
+var navAs = document.querySelectorAll('#navlinks a');
+var secs = [];
+navAs.forEach(function(a){
+  var s = document.querySelector(a.getAttribute('href'));
+  if (s) secs.push({a: a, el: s});
+});
+function onScroll(){
+  var h = document.documentElement;
+  var p = h.scrollTop / (h.scrollHeight - h.clientHeight);
+  progressBar.style.width = (p * 100) + '%';
+  var cur = null;
+  secs.forEach(function(o){ if (o.el.getBoundingClientRect().top < 140) cur = o; });
+  navAs.forEach(function(a){ a.classList.remove('active'); });
+  if (cur) cur.a.classList.add('active');
+}
+window.addEventListener('scroll', onScroll);
+onScroll();
+
+/* ---------- 时间线展开 ---------- */
+document.querySelectorAll('.tl-item').forEach(function(it){
+  it.querySelector('.tl-head').addEventListener('click', function(){
+    it.classList.toggle('open');
+  });
+});
+
+/* ---------- 画布工具 ---------- */
+function fitCanvas(cv){
+  var dpr = window.devicePixelRatio || 1;
+  var r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx: ctx, W: r.width, H: r.height};
+}
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var ACC = '#2b4acb', WARM = '#c96a2b', PUR = '#7b3fb8', GRN = '#1e7f4f', RED = '#c0392b', FAINT = '#8a90a3', LINE = '#e6e1d4', INKSOFT = '#4a5168';
+
+/* ---------- 噪声表 ---------- */
+function abarLinearArr(T){
+  var scale = 1000 / T, b0 = 1e-4 * scale, b1 = 0.02 * scale;
+  var ab = new Float64Array(T + 1), prod = 1;
+  ab[0] = 1;
+  for (var i = 1; i <= T; i++){
+    var b = b0 + (b1 - b0) * (i - 1) / (T - 1);
+    prod *= (1 - b); ab[i] = prod;
+  }
+  return ab;
+}
+function abarCosineArr(T){
+  var s = 0.008, ab = new Float64Array(T + 1);
+  var f0 = Math.pow(Math.cos(s / (1 + s) * Math.PI / 2), 2);
+  for (var i = 0; i <= T; i++){
+    var u = i / T;
+    ab[i] = Math.pow(Math.cos((u + s) / (1 + s) * Math.PI / 2), 2) / f0;
+  }
+  return ab;
+}
+function betasFromAbar(ab){
+  var T = ab.length - 1, b = new Float64Array(T + 1);
+  for (var i = 1; i <= T; i++) b[i] = Math.min(1 - ab[i] / ab[i - 1], 0.999);
+  return b;
+}
+function axes(ctx, W, H, pad){
+  ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad, pad * 0.4); ctx.lineTo(pad, H - pad); ctx.lineTo(W - pad * 0.4, H - pad);
+  ctx.stroke();
+}
+function legend(ctx, items, x, y){
+  ctx.font = '12px -apple-system,"PingFang SC",sans-serif';
+  items.forEach(function(it, i){
+    ctx.strokeStyle = it.c; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x, y + i * 18); ctx.lineTo(x + 22, y + i * 18); ctx.stroke();
+    ctx.fillStyle = INKSOFT; ctx.fillText(it.t, x + 28, y + i * 18 + 4);
+  });
+}
+
+/* ==================== 演示 1：方差两极界 + v 插值 ==================== */
+(function(){
+  var cv = document.getElementById('vb-canvas'), cvr = document.getElementById('vb-ratio');
+  var vS = document.getElementById('vb-v'), TS = document.getElementById('vb-T');
+  var vV = document.getElementById('vb-vv'), TV = document.getElementById('vb-Tv');
+  var read = document.getElementById('vb-read');
+  var cache = {};
+  function getAB(T){ if (!cache[T]) cache[T] = abarLinearArr(T); return cache[T]; }
+  function draw(){
+    var T = +TS.value, v = +vS.value / 100;
+    vV.textContent = 'v = ' + v.toFixed(2); TV.textContent = 'T = ' + T;
+    var ab = getAB(T), betas = betasFromAbar(ab);
+    /* 主图：对数纵轴 */
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H, pad = 42;
+    ctx.clearRect(0, 0, W, H); axes(ctx, W, H, pad);
+    var lo = -6.5, hi = -0.4;
+    function Y(x){ return H - pad - (Math.log10(x) - lo) / (hi - lo) * (H - pad * 1.4); }
+    function X(u){ return pad + (Math.log10(u) + 3) / 3 * (W - pad * 1.4); }  /* log 横轴：展开 t≈0 区域 */
+    ctx.fillStyle = INKSOFT; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    [-6, -5, -4, -3, -2, -1].forEach(function(g){
+      ctx.fillText('1e' + g, 6, Y(Math.pow(10, g)) + 3);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(pad, Y(Math.pow(10, g))); ctx.lineTo(W - pad * 0.4, Y(Math.pow(10, g))); ctx.stroke();
+    });
+    [0.001, 0.01, 0.1, 1].forEach(function(g){
+      ctx.fillText(g === 1 ? '1' : '' + g, X(g) - 10, H - pad + 14);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(X(g), H - pad); ctx.lineTo(X(g), pad * 0.4); ctx.stroke();
+    });
+    ctx.fillText('t / T（log）→', W - 100, H - 12);
+    var N = 400, mid = Math.floor(T / 2);
+    var bt = [], btt = [];
+    for (var i = 1; i <= N; i++){
+      var u = Math.pow(10, -3 + 3 * i / N);
+      var t = Math.max(1, Math.round(u * T));
+      var bb = betas[t];
+      var btl = (1 - ab[t - 1]) / (1 - ab[t]) * bb;
+      bt.push([u, bb]); btt.push([u, Math.max(btl, 4e-7)]);
+    }
+    function line(pts, color, wd, dash){
+      ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      pts.forEach(function(p, i){ var x = X(p[0]), y = Y(p[1]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    line(bt, WARM, 2); line(btt, GRN, 2);
+    var sig = bt.map(function(p, i){ return [p[0], Math.exp(v * Math.log(p[1]) + (1 - v) * Math.log(btt[i][1]))]; });
+    line(sig, ACC, 3.2);
+    legend(ctx, [{c: WARM, t: '上界 β_t'}, {c: GRN, t: '下界 β̃_t'}, {c: ACC, t: 'Σ_θ（v 插值）'}], pad + 12, 22);
+    /* 读数 */
+    var bmid = betas[mid], btmid = Math.max((1 - ab[mid - 1]) / (1 - ab[mid]) * bmid, 1e-7);
+    var smid = Math.exp(v * Math.log(bmid) + (1 - v) * Math.log(btmid));
+    /* 比值≥0.95 的区间占比 */
+    var good = 0;
+    for (var k = 1; k <= T; k++){ if ((1 - ab[k - 1]) / (1 - ab[k]) >= 0.95) good++; }
+    read.innerHTML = 't = T/2 处：β_t = ' + bmid.toExponential(2) + '，β̃_t = ' + btmid.toExponential(2) +
+      '（比值 ' + (btmid / bmid).toFixed(3) + '），Σ_θ = <b>' + smid.toExponential(2) + '</b>。' +
+      '全序列中 β̃/β ≥ 0.95 的步数占比 <b>' + (100 * good / T).toFixed(1) + '%</b>——可行域确实很窄。';
+    /* 比值子图 */
+    var g = fitCanvas(cvr), c2 = g.ctx, W2 = g.W, H2 = g.H, p2 = 42;
+    c2.clearRect(0, 0, W2, H2); axes(c2, W2, H2, p2);
+    function X2(u){ return p2 + u * (W2 - p2 * 1.4); }
+    function Y2(r){ return H2 - p2 - r * (H2 - p2 * 1.4); }
+    c2.fillStyle = INKSOFT; c2.font = '11px -apple-system,"PingFang SC",sans-serif';
+    c2.fillText('β̃_t / β_t', 6, 16); c2.fillText('1.0', p2 - 26, Y2(1) + 3); c2.fillText('0', p2 - 14, Y2(0) + 3);
+    c2.fillText('t / T →', W2 - 70, H2 - 12);
+    [100, 1000, 10000].forEach(function(TT){
+      var ab2 = getAB(TT);
+      c2.strokeStyle = FAINT; c2.lineWidth = 1.2; c2.globalAlpha = 0.75;
+      c2.beginPath();
+      for (var j = 1; j <= 400; j++){
+        var t2 = Math.max(1, Math.round(j / 400 * TT));
+        var r = (1 - ab2[t2 - 1]) / (1 - ab2[t2]);
+        if (j === 1) c2.moveTo(X2(j / 400), Y2(r)); else c2.lineTo(X2(j / 400), Y2(r));
+      }
+      c2.stroke(); c2.globalAlpha = 1;
+    });
+    /* 当前 T 高亮 */
+    c2.strokeStyle = ACC; c2.lineWidth = 2.6; c2.beginPath();
+    for (var j2 = 1; j2 <= 400; j2++){
+      var t3 = Math.max(1, Math.round(j2 / 400 * T));
+      var r2 = (1 - ab[t3 - 1]) / (1 - ab[t3]);
+      if (j2 === 1) c2.moveTo(X2(j2 / 400), Y2(r2)); else c2.lineTo(X2(j2 / 400), Y2(r2));
+    }
+    c2.stroke();
+    legend(c2, [{c: FAINT, t: 'T = 100 / 1000 / 10000'}, {c: ACC, t: '当前 T = ' + T}], W2 - 300, 22);
+  }
+  vS.addEventListener('input', draw); TS.addEventListener('input', draw);
+  window.addEventListener('resize', draw);
+  draw();
+})();
+
+/* ==================== 演示 2：线性 vs 余弦 ==================== */
+(function(){
+  var T = 1000;
+  var abL = abarLinearArr(T), abC = abarCosineArr(T);
+  var cv = document.getElementById('cs-canvas'), cvs = document.getElementById('cs-skip');
+  var modeBtn = document.getElementById('cs-mode'), xS = document.getElementById('cs-x'), xV = document.getElementById('cs-xv');
+  var read = document.getElementById('cs-read');
+  var mode = 'signal';
+  /* Figure 4 示意数据（跳前缀比例% → FID） */
+  var linPts = [[0, 19], [10, 18.5], [20, 19], [30, 21], [40, 30], [50, 39]];
+  var cosPts = [[0, 19], [5, 23], [10, 27.5], [15, 45], [20, 64], [25, 92], [30, 125]];
+  function interp(pts, x){
+    for (var i = 1; i < pts.length; i++){
+      if (x <= pts[i][0]){
+        var a = pts[i - 1], b = pts[i], w = (x - a[0]) / (b[0] - a[0]);
+        return a[1] + w * (b[1] - a[1]);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+  function drawMain(){
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H, pad = 42;
+    ctx.clearRect(0, 0, W, H); axes(ctx, W, H, pad);
+    function X(u){ return pad + u * (W - pad * 1.4); }
+    ctx.fillStyle = INKSOFT; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    if (mode === 'signal'){
+      function Y(v){ return H - pad - v * (H - pad * 1.4); }
+      [0, 0.25, 0.5, 0.75, 1].forEach(function(g){
+        ctx.fillText(g.toFixed(2), 8, Y(g) + 3);
+        ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(pad, Y(g)); ctx.lineTo(W - pad * 0.4, Y(g)); ctx.stroke();
+      });
+      ctx.fillText('√ᾱ_t（信号占比）', pad, 16);
+      [[abL, ACC, '线性表'], [abC, GRN, '余弦表']].forEach(function(o){
+        ctx.strokeStyle = o[1]; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (var i = 0; i <= 400; i++){
+          var t = Math.round(i / 400 * T);
+          var x = X(i / 400), y = Y(Math.sqrt(o[0][t]));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+      legend(ctx, [{c: ACC, t: '线性表'}, {c: GRN, t: '余弦表（s = 0.008）'}], W - 210, 22);
+    } else {
+      var lo = -9, hi = 9;
+      function Y2(v){ return H - pad - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (H - pad * 1.4); }
+      [-8, -4, 0, 4, 8].forEach(function(g){
+        ctx.fillText(g, 14, Y2(g) + 3);
+        ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(pad, Y2(g)); ctx.lineTo(W - pad * 0.4, Y2(g)); ctx.stroke();
+      });
+      ctx.fillText('log-SNR(t)（截断显示）', pad, 16);
+      [[abL, ACC], [abC, GRN]].forEach(function(o){
+        ctx.strokeStyle = o[1]; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (var i = 1; i <= 400; i++){
+          var t = Math.max(1, Math.round(i / 400 * T));
+          var a = Math.max(o[0][t], 1e-9);
+          var v = Math.log(a / (1 - a));
+          var x = X(i / 400), y = Y2(v);
+          if (i === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+      legend(ctx, [{c: ACC, t: '线性表'}, {c: GRN, t: '余弦表'}], W - 160, 22);
+    }
+    ctx.fillStyle = INKSOFT; ctx.fillText('t / T →', W - 70, H - 12);
+  }
+  function drawSkip(){
+    var f = fitCanvas(cvs), ctx = f.ctx, W = f.W, H = f.H, pad = 42;
+    ctx.clearRect(0, 0, W, H); axes(ctx, W, H, pad);
+    var xmax = 50, ymax = 130;
+    function X(u){ return pad + u / xmax * (W - pad * 1.4); }
+    function Y(v){ return H - pad - v / ymax * (H - pad * 1.4); }
+    ctx.fillStyle = INKSOFT; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    [0, 30, 60, 90, 120].forEach(function(g){
+      ctx.fillText(g, 14, Y(g) + 3);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(pad, Y(g)); ctx.lineTo(W - pad * 0.4, Y(g)); ctx.stroke();
+    });
+    ctx.fillText('FID（示意）', pad, 16); ctx.fillText('跳过前缀 % →', W - 100, H - 12);
+    [[linPts, ACC], [cosPts, GRN]].forEach(function(o){
+      ctx.strokeStyle = o[1]; ctx.lineWidth = 2.5; ctx.beginPath();
+      o[0].forEach(function(p, i){ if (i === 0) ctx.moveTo(X(p[0]), Y(p[1])); else ctx.lineTo(X(p[0]), Y(p[1])); });
+      ctx.stroke();
+    });
+    legend(ctx, [{c: ACC, t: '线性表'}, {c: GRN, t: '余弦表'}], W - 170, 22);
+    var x = +xS.value; xV.textContent = x + '%';
+    [[linPts, ACC], [cosPts, GRN]].forEach(function(o){
+      var y = interp(o[0], x);
+      ctx.fillStyle = o[1]; ctx.beginPath(); ctx.arc(X(x), Y(y), 5, 0, 7); ctx.fill();
+      ctx.strokeStyle = o[1]; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(y)); ctx.stroke(); ctx.setLineDash([]);
+    });
+    var fl = interp(linPts, x), fc = interp(cosPts, x);
+    read.innerHTML = '跳过反向前缀 ' + x + '% 的步数：<b>线性表</b> FID ≈ ' + fl.toFixed(1) +
+      '（几乎不变，这些步本就是浪费）；<b style="color:' + GRN + '">余弦表</b> FID ≈ ' + fc.toFixed(1) +
+      '（迅速恶化，每步都有贡献）。另：末端信号 √(ᾱ_T)，线性表 = ' + Math.sqrt(abL[T]).toExponential(1) +
+      '，余弦表 = ' + Math.sqrt(abC[T]).toExponential(1) + '。';
+  }
+  modeBtn.addEventListener('click', function(){
+    mode = (mode === 'signal') ? 'logsnr' : 'signal';
+    modeBtn.textContent = (mode === 'signal') ? '切换 log-SNR 视图' : '切换信号占比视图';
+    drawMain();
+  });
+  xS.addEventListener('input', drawSkip);
+  window.addEventListener('resize', function(){ drawMain(); drawSkip(); });
+  drawMain(); drawSkip();
+})();
+</script>
+
+<script>
+/* ==================== 演示 3：重要性采样蒙特卡洛 ==================== */
+(function(){
+  var T = 1000, L = new Float64Array(T);
+  for (var t = 0; t < T; t++) L[t] = 2.6 * Math.exp(-t / 55) + 0.5 * Math.exp(-t / 300) + 0.008;
+  L[0] *= 6;   /* t=0 的离散化重建项远大于其余项（Figure 2） */
+  var TRUTH = 0, i;
+  for (i = 0; i < T; i++) TRUTH += L[i];
+  /* 解析单样本方差（用于读数） */
+  var sumL2 = 0; for (i = 0; i < T; i++) sumL2 += L[i] * L[i];
+  var varU = T * sumL2 - TRUTH * TRUTH;                 /* 均匀：Var(T·L_t) */
+  /* 理论最优 p ∝ L_t 的方差（重要性采样用 √E[L²] 逼近它） */
+  var varO = TRUTH * TRUTH - TRUTH * TRUTH;             /* p 恰好 ∝ L 时趋于 0 */
+  var cvT = document.getElementById('is-canvas'), cvC = document.getElementById('is-conv');
+  var runBtn = document.getElementById('is-run'), resetBtn = document.getElementById('is-reset');
+  var read = document.getElementById('is-read');
+  var seedBase = 20260216, running = false, trials = null, pArr = null;
+  function drawProfile(p){
+    var f = fitCanvas(cvT), ctx = f.ctx, W = f.W, H = f.H, pad = 42;
+    ctx.clearRect(0, 0, W, H); axes(ctx, W, H, pad);
+    var lo = -3, hi = 1.4;
+    function X(u){ return pad + u * (W - pad * 1.4); }
+    function Y(v){ return H - pad - (Math.log10(Math.max(v, 1e-3)) - lo) / (hi - lo) * (H - pad * 1.4); }
+    ctx.fillStyle = INKSOFT; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    [-3, -2, -1, 0, 1].forEach(function(g){
+      ctx.fillText('1e' + g, 6, Y(Math.pow(10, g)) + 3);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(pad, Y(Math.pow(10, g))); ctx.lineTo(W - pad * 0.4, Y(Math.pow(10, g))); ctx.stroke();
+    });
+    ctx.fillText('L_t（对数轴）', pad, 16); ctx.fillText('t →', W - 40, H - 12);
+    ctx.strokeStyle = ACC; ctx.lineWidth = 2.2; ctx.beginPath();
+    for (var k = 0; k < T; k++){
+      var x = X(k / T), y = Y(L[k]);
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    var items = [{c: ACC, t: 'VLB 逐项损失 L_t（仿真剖面）'}];
+    if (p){
+      var pmax = 0; for (var q = 0; q < T; q++) if (p[q] > pmax) pmax = p[q];
+      ctx.strokeStyle = PUR; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath();
+      for (var j = 0; j < T; j++){
+        var y2 = H - pad - (p[j] / pmax) * (H - pad * 1.4);
+        if (j === 0) ctx.moveTo(X(j / T), y2); else ctx.lineTo(X(j / T), y2);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      items.push({c: PUR, t: '采样密度 p_t（归一化）'});
+    }
+    legend(ctx, items, W - 250, 22);
+  }
+  function drawConv(){
+    var f = fitCanvas(cvC), ctx = f.ctx, W = f.W, H = f.H, pad = 46;
+    ctx.clearRect(0, 0, W, H); axes(ctx, W, H, pad);
+    var x0 = Math.log10(20), x1 = Math.log10(6000), ymax = 20;
+    function X(n){ return pad + (Math.log10(n) - x0) / (x1 - x0) * (W - pad * 1.4); }
+    function Y(e){ return H - pad - (Math.max(-ymax, Math.min(ymax, e)) + ymax) / (2 * ymax) * (H - pad * 1.4); }
+    ctx.fillStyle = INKSOFT; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    [-20, -10, 0, 10, 20].forEach(function(g){
+      ctx.fillText((g > 0 ? '+' : '') + g + '%', 4, Y(g) + 3);
+      ctx.strokeStyle = (g === 0) ? FAINT : LINE; ctx.beginPath(); ctx.moveTo(pad, Y(g)); ctx.lineTo(W - pad * 0.4, Y(g)); ctx.stroke();
+    });
+    ctx.fillText('NLL 估计相对误差', pad, 16); ctx.fillText('采样次数（log）→', W - 130, H - 12);
+    if (!trials) { legend(ctx, [{c: ACC, t: '均匀采样 ×3'}, {c: GRN, t: '重要性采样 ×3'}], W - 220, 22); return; }
+    trials.u.forEach(function(tr){
+      ctx.strokeStyle = ACC; ctx.globalAlpha = 0.85; ctx.lineWidth = 1.6; ctx.beginPath();
+      tr.forEach(function(pt, i2){ if (i2 === 0) ctx.moveTo(X(pt[0]), Y(pt[1])); else ctx.lineTo(X(pt[0]), Y(pt[1])); });
+      ctx.stroke();
+    });
+    trials.s.forEach(function(tr){
+      ctx.strokeStyle = GRN; ctx.globalAlpha = 0.95; ctx.lineWidth = 1.8; ctx.beginPath();
+      tr.forEach(function(pt, i2){ if (i2 === 0) ctx.moveTo(X(pt[0]), Y(pt[1])); else ctx.lineTo(X(pt[0]), Y(pt[1])); });
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    legend(ctx, [{c: ACC, t: '均匀采样 ×3'}, {c: GRN, t: '重要性采样 ×3'}], W - 220, 22);
+  }
+  function makeIS(rnd){
+    /* 试采 20000 次估计 √E[L_t²]；未被试采到的 t 给平均权重（对应 warmup 继续均匀采） */
+    var sumsq = new Float64Array(T), cnt = new Float64Array(T);
+    for (var i = 0; i < 20000; i++){ var t = Math.floor(rnd() * T); sumsq[t] += L[t] * L[t]; cnt[t]++; }
+    var w = new Float64Array(T), mx = 0, sumObs = 0, nObs = 0;
+    for (var q = 0; q < T; q++){
+      if (cnt[q] > 0){ w[q] = Math.sqrt(sumsq[q] / cnt[q]); sumObs += w[q]; nObs++; }
+      else w[q] = -1;
+      if (w[q] > mx) mx = w[q];
+    }
+    var meanW = sumObs / Math.max(nObs, 1);
+    var tot = 0;
+    for (q = 0; q < T; q++){
+      if (w[q] < 0) w[q] = meanW;
+      w[q] += 0.001 * mx; tot += w[q];
+    }
+    var p = new Float64Array(T), cdf = new Float64Array(T), acc = 0;
+    for (q = 0; q < T; q++){ p[q] = w[q] / tot; acc += p[q]; cdf[q] = acc; }
+    return {p: p, cdf: cdf};
+  }
+  function sampleIS(is, rnd){
+    var r = rnd(), lo = 0, hi = T - 1;
+    while (lo < hi){ var m = (lo + hi) >> 1; if (is.cdf[m] < r) lo = m + 1; else hi = m; }
+    return lo;
+  }
+  function run(){
+    if (running) return;
+    running = true; runBtn.classList.add('on'); runBtn.textContent = '估计中…';
+    var rnd = mulberry32(seedBase += 977);
+    var is = makeIS(rnd); pArr = is.p;
+    trials = {u: [[], [], []], s: [[], [], []]};
+    var sums = {u: [0, 0, 0], s: [0, 0, 0]}, n = 0;
+    var CHUNK = 40, MAXN = 6000;
+    function frame(){
+      for (var c = 0; c < CHUNK; c++){
+        n++;
+        for (var k = 0; k < 3; k++){
+          var tu = Math.floor(rnd() * T);
+          sums.u[k] += T * L[tu];
+          var ts = sampleIS(is, rnd);
+          sums.s[k] += L[ts] / is.p[ts];
+        }
+        if (n >= 20 && (n % 40 === 0 || n === 20)){
+          for (var k2 = 0; k2 < 3; k2++){
+            trials.u[k2].push([n, 100 * (sums.u[k2] / n - TRUTH) / TRUTH]);
+            trials.s[k2].push([n, 100 * (sums.s[k2] / n - TRUTH) / TRUTH]);
+          }
+        }
+      }
+      drawProfile(pArr); drawConv();
+      if (n < MAXN) requestAnimationFrame(frame);
+      else {
+        running = false; runBtn.classList.remove('on'); runBtn.textContent = '▶ 再跑一次';
+        var eu = trials.u.map(function(tr){ return tr[tr.length - 1][1].toFixed(2) + '%'; }).join(' / ');
+        var es = trials.s.map(function(tr){ return tr[tr.length - 1][1].toFixed(2) + '%'; }).join(' / ');
+        read.innerHTML = '真值 ΣL_t ≈ ' + TRUTH.toFixed(3) + '。6000 次采样后：均匀估计误差 ' + eu +
+          '，重要性采样误差 ' + es + '。单样本方差解析值：均匀 ≈ ' + varU.toExponential(2) +
+          '，重要性采样（试采估计 p）≈ ' + (function(){
+            var v = 0; for (var q = 0; q < T; q++) v += L[q] * L[q] / is.p[q];
+            return (v - TRUTH * TRUTH).toExponential(2);
+          })() + '，方差缩减约 <b>' + (varU / (function(){ var v = 0; for (var q2 = 0; q2 < T; q2++) v += L[q2] * L[q2] / is.p[q2]; return v - TRUTH * TRUTH; })()).toFixed(0) + '×</b>。';
+      }
+    }
+    frame();
+  }
+  runBtn.addEventListener('click', run);
+  resetBtn.addEventListener('click', function(){ trials = null; pArr = null; drawProfile(null); drawConv(); read.innerHTML = ''; });
+  window.addEventListener('resize', function(){ drawProfile(pArr); drawConv(); });
+  drawProfile(null); drawConv();
+  read.innerHTML = '单样本估计方差解析值：均匀采样 ≈ ' + varU.toExponential(2) +
+    '；理论最优（p_t ∝ L_t）≈ 0。本文用 √E[L_t²] 在线逼近最优分布，点击「开始估计」观看收敛差异。';
+})();
+
+/* ==================== 演示 4：FID vs 采样步数 ==================== */
+(function(){
+  var cv = document.getElementById('fs-canvas');
+  var tip = document.getElementById('chart-tip');
+  var logBtn = document.getElementById('fs-log');
+  var read = document.getElementById('fs-read');
+  var logY = false;
+  var series = [
+    {name: 'DDPM（固定方差）', c: ACC, dash: [], pts: [[10, 43.11], [20, 24.88], [50, 14.02], [100, 9.79], [1000, 3.17]], src: 'Resfusion 转引'},
+    {name: 'DDIM（确定性跳步）', c: PUR, dash: [5, 3], pts: [[10, 13.36], [20, 6.84], [50, 4.67], [100, 4.16], [1000, 4.04]], src: 'DDIM 论文 Table 1'},
+    {name: 'iDDPM（学习方差）', c: GRN, dash: [], pts: [[50, 5.09], [100, 4.63], [4000, 2.90]], src: 'BDDM 转引 · 复现 2.90'}
+  ];
+  function draw(){
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H, pad = 48;
+    ctx.clearRect(0, 0, W, H); axes(ctx, W, H, pad);
+    var x0 = Math.log10(8), x1 = Math.log10(4500);
+    function X(s){ return pad + (Math.log10(s) - x0) / (x1 - x0) * (W - pad * 1.4); }
+    var lo = logY ? Math.log10(2) : 0, hi = logY ? Math.log10(60) : 45;
+    function Y(v){
+      var t = logY ? (Math.log10(Math.max(v, 2)) - lo) / (hi - lo) : v / hi;
+      return H - pad - t * (H - pad * 1.4);
+    }
+    ctx.fillStyle = INKSOFT; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    [10, 25, 50, 100, 250, 500, 1000, 4000].forEach(function(g){
+      ctx.fillText(g, X(g) - 8, H - pad + 14);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(X(g), H - pad); ctx.lineTo(X(g), pad * 0.4); ctx.stroke();
+    });
+    (logY ? [2, 5, 10, 20, 50] : [0, 10, 20, 30, 40]).forEach(function(g){
+      ctx.fillText(g, 12, Y(g) + 3);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(pad, Y(g)); ctx.lineTo(W - pad * 0.4, Y(g)); ctx.stroke();
+    });
+    ctx.fillText('采样步数（log）→', W - 130, H - 12);
+    ctx.fillText('FID ↓', 16, 18);
+    series.forEach(function(s){
+      ctx.strokeStyle = s.c; ctx.lineWidth = 2.4; ctx.setLineDash(s.dash); ctx.beginPath();
+      s.pts.forEach(function(p, i){ if (i === 0) ctx.moveTo(X(p[0]), Y(p[1])); else ctx.lineTo(X(p[0]), Y(p[1])); });
+      ctx.stroke(); ctx.setLineDash([]);
+      s.pts.forEach(function(p){
+        ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 4.2, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 1.8, 0, 7); ctx.fill();
+      });
+    });
+    legend(ctx, series.map(function(s){ return {c: s.c, t: s.name}; }), W - 265, 22);
+    cv._geom = {X: X, Y: Y, pad: pad, W: W, H: H};
+  }
+  cv.addEventListener('mousemove', function(e){
+    var g = cv._geom; if (!g) return;
+    var r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    var best = null, bd = 30;
+    series.forEach(function(s){
+      s.pts.forEach(function(p){
+        var dx = g.X(p[0]) - mx, dy = g.Y(p[1]) - my, d = Math.sqrt(dx * dx + dy * dy);
+        if (d < bd){ bd = d; best = {s: s, p: p}; }
+      });
+    });
+    if (best){
+      tip.style.display = 'block';
+      tip.style.left = (e.clientX + 14) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+      tip.innerHTML = '<b>' + best.s.name + '</b><br>' + best.p[0] + ' 步 · FID ' + best.p[1] + '<br><span style="opacity:.75">' + best.s.src + '</span>';
+    } else tip.style.display = 'none';
+  });
+  cv.addEventListener('mouseleave', function(){ tip.style.display = 'none'; });
+  logBtn.addEventListener('click', function(){
+    logY = !logY;
+    logBtn.textContent = logY ? '切换线性纵轴' : '切换对数纵轴';
+    draw();
+  });
+  window.addEventListener('resize', draw);
+  draw();
+  read.innerHTML = '100 步处：<b>DDPM ≈ 9.8</b>（固定方差，尺度错误而崩溃）· <b>DDIM ≈ 4.16</b> · <b>iDDPM ≈ 4.63</b>（学习方差，随机跳步）；iDDPM 满血 4000 步 FID 2.90。' +
+    '论文 Figure 8 的结论：学习方差让 100 步采样接近最优；&lt;50 步时 DDIM 更优，≥50 步时本文随机采样更优。';
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

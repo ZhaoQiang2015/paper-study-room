@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用同一套双相机标定复现 DETR3D 参考点投影、PETR 射线反投影与 BEVFormer 柱状参考点，量化外参偏差。">
+  <title>多相机几何对照 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/lab.css">
+  <link rel="stylesheet" href="assets/multiview.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="experiments/multiview-fixture.js"></script>
+  <script defer src="assets/multiview-geometry.js"></script>
+  <script defer src="assets/multiview.js"></script>
+</head>
+<body data-page="lab">
+  <a class="study-skip" href="#content">跳到正文</a>
+  <header id="site-header"></header>
+  <main class="study-wrap inner-page mv-page" id="content">
+    <div class="study-crumb"><a href="lab.html">交互实验</a><span aria-hidden="true">/</span><span>多相机几何对照</span></div>
+    <div class="inner-heading mv-heading">
+      <h1>同一套标定，<br class="mv-line">三种几何操作</h1>
+      <p>从车体参考点到像素，从像素沿射线回到车体，再把 BEV 单元沿高度展开。用同一组数字核对 DETR3D、PETR 和 BEVFormer。</p>
+    </div>
+
+    <section class="lab-panel mv-workbench" aria-labelledby="mv-workbench">
+      <div class="lab-heading"><h2 id="mv-workbench">交互对照</h2><p id="mv-mode-note">从车体中的 5 个参考点出发，查看两台相机各自能采样的位置。</p></div>
+      <div class="mv-controls">
+        <fieldset class="mv-mode">
+          <legend class="study-sr">图解方法</legend>
+          <label><input type="radio" name="mv-method" value="detr3d" checked><span>DETR3D</span></label>
+          <label><input type="radio" name="mv-method" value="petr"><span>PETR</span></label>
+          <label><input type="radio" name="mv-method" value="bevformer"><span>BEVFormer</span></label>
+        </fieldset>
+        <div class="mv-adjust">
+          <label for="mv-yaw">左前相机外参偏航 <output for="mv-yaw" id="mv-yaw-value">0.0°</output></label>
+          <input type="range" id="mv-yaw" min="-3" max="3" step="0.1" value="0">
+          <div class="mv-buttons">
+            <button type="button" class="study-button secondary" id="mv-example">试 +0.5°</button>
+            <button type="button" class="study-button secondary" id="mv-reset">复位</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mv-plots">
+        <figure class="mv-plot mv-topview">
+          <div class="mv-plot-head"><strong>车体俯视</strong><span>米</span></div>
+          <canvas id="mv-world" width="620" height="560" role="img" aria-label="两台相机、参考点和相机视场的车体俯视图"></canvas>
+          <figcaption id="mv-world-caption">参考点位置与相机的水平视场。编号对应下方数值表。</figcaption>
+        </figure>
+        <div class="mv-image-views">
+          <figure class="mv-plot">
+            <div class="mv-plot-head"><strong>前相机</strong><span>640 × 360 px</span></div>
+            <canvas id="mv-front" width="640" height="360" role="img" aria-label="前相机像素平面"></canvas>
+          </figure>
+          <figure class="mv-plot">
+            <div class="mv-plot-head"><strong>左前相机</strong><span>640 × 360 px</span></div>
+            <canvas id="mv-left" width="640" height="360" role="img" aria-label="左前相机像素平面"></canvas>
+          </figure>
+        </div>
+      </div>
+      <p class="mv-legend" id="mv-legend">实心点是有效投影。空心点是 P0 在基准标定下的固定观测。</p>
+      <div class="mv-residuals">
+        <div><span>左前相机 P0 像素残差</span><output id="mv-pixel-error">0.000 px</output><small id="mv-pixel-delta">Δu = 0.000 px · Δv = 0.000 px</small></div>
+        <div><span>固定深度后的 P0 位置误差</span><output id="mv-position-error">0.00 cm</output><small id="mv-position-delta">Δx = 0.00 cm · Δy = 0.00 cm · Δz = 0.00 cm</small></div>
+      </div>
+      <p class="lab-note">滑杆只改变用来计算的左前相机外参。P0 的基准像素和反投影所用的基准深度保持固定。</p>
+    </section>
+
+    <section class="lab-panel" aria-labelledby="mv-calibration">
+      <div class="lab-heading"><h2 id="mv-calibration">坐标与相机标定</h2><p>使用列向量，T<sub>C←E</sub> 把车体点变到相机坐标。相机中心 c<sub>E</sub> 在车体系中给出，平移 t = −R c<sub>E</sub>。</p></div>
+      <dl class="mv-frames">
+        <div><dt>车体 E</dt><dd>x 向前，y 向左，z 向上。长度用米。</dd></div>
+        <div><dt>相机 C</dt><dd>X 向右，Y 向下，Z 沿光轴向前。深度 d 取 Z。</dd></div>
+        <div><dt>像素 I</dt><dd>左上角为原点，u 向右、v 向下。图像为 640 × 360 px。</dd></div>
+      </dl>
+      <details class="mv-details">
+        <summary>展开基准内参 K 与外参 T<sub>C←E</sub></summary>
+        <div class="mv-matrices">
+          <div><h3>共用内参 K</h3><pre><code>[400   0  320]
+[  0 400  180]
+[  0   0    1]</code></pre></div>
+          <div><h3>前相机 T<sub>C←E</sub></h3><pre><code>[0  -1   0   0  ]
+[0   0  -1   1.5]
+[1   0   0   0  ]
+[0   0   0   1  ]</code></pre><p>c<sub>E</sub> = (0, 0, 1.5) m，yaw = 0°</p></div>
+          <div><h3>左前相机 T<sub>C←E</sub></h3><pre><code>[0.6  -0.8   0  -0.2]
+[0     0    -1   1.5]
+[0.8   0.6   0  -1.1]
+[0     0     0   1  ]</code></pre><p>c<sub>E</sub> = (1, 0.5, 1.5) m，yaw ≈ 36.87°</p></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="lab-panel" aria-labelledby="mv-shapes">
+      <div class="lab-heading"><h2 id="mv-shapes">三种操作的张量与掩码</h2><p>实验统一用相机在第二轴的布局。B = 1、V = 2，标定为 K [B,V,3,3]、T [B,V,4,4]。像素输出保留原始 px 单位。</p></div>
+      <div class="mv-scroll" role="region" aria-label="三种方法的张量与掩码对照" tabindex="0">
+        <table class="mv-table">
+          <thead><tr><th scope="col">方法</th><th scope="col">输入</th><th scope="col">几何输出</th><th scope="col">实验掩码</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">DETR3D</th><td>3D 参考点 <code>[B,Q,3]</code><br>Q = 5</td><td>像素 <code>[B,V,Q,2]</code><br><code>[1,2,5,2]</code></td><td><code>[B,V,Q]</code><br>正深度且落在图像内</td></tr>
+            <tr><th scope="row">PETR</th><td>各相机像素 <code>[B,V,S,2]</code>，深度 <code>[D]</code><br>S = 2，D = 5</td><td>车体点 <code>[B,V,S,D,3]</code><br><code>[1,2,2,5,3]</code></td><td><code>[B,V,S,D]</code><br>合法像素与深度，反投影点落在 ROI</td></tr>
+            <tr><th scope="row">BEVFormer</th><td>BEV 横纵坐标 <code>[B,G,2]</code>，高度 <code>[Z]</code><br>G = 2，Z = 4</td><td>柱上点 <code>[B,G,Z,3]</code> → 像素 <code>[B,V,G,Z,2]</code><br><code>[1,2,2,4,2]</code></td><td><code>[B,V,G,Z]</code><br>逐相机、逐高度检查可见性</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lab-note">投影采用 Z<sub>C</sub> &gt; 10⁻⁵ m、0 &lt; u &lt; 640、0 &lt; v &lt; 360 的严格条件。等于边界的点被排除。表中 1 表示几何有效，实际遮挡需要额外信息。</p>
+    </section>
+
+    <section class="lab-panel" aria-labelledby="mv-outputs">
+      <div class="lab-heading"><h2 id="mv-outputs">基准预期与实时结果</h2><p>按「复位」恢复 0°。展开任一表格可看到滑杆当前数值，表内坐标保留三位小数。</p></div>
+      <details class="mv-details" open>
+        <summary>DETR3D 参考点投影</summary>
+        <p class="mv-equation"><code>p_C = R p_E + t</code>，<code>(u,v) = (f_x X_C / Z_C + c_x, f_y Y_C / Z_C + c_y)</code></p>
+        <p>基准下 P0 在前相机得到 (220, 230) px、深度 8 m，在左前相机得到 (504.615, 241.538) px、深度 6.5 m。P3 在两台相机后方，P4 在前相机的 u = 0 边界。</p>
+        <div class="mv-scroll" role="region" aria-label="逐相机参考点投影结果" tabindex="0">
+          <table class="mv-table mv-results">
+            <thead><tr><th scope="col">参考点</th><th scope="col">车体坐标 m</th><th scope="col">前相机 u、v / Z</th><th scope="col">左前相机 u、v / Z</th></tr></thead>
+            <tbody id="mv-query-results"></tbody>
+          </table>
+        </div>
+        <p class="lab-note">源码将预测参考点按 <code>pc_range</code> 还原为米，将像素转换到 [-1, 1] 后做双线性采样。<code>feature_sampling</code> 返回的掩码在 <code>[B,1,Q,V,1,1]</code> 上广播。</p>
+      </details>
+
+      <details class="mv-details">
+        <summary>PETR 射线反投影</summary>
+        <p class="mv-equation"><code>p_C = d K⁻¹[u,v,1]ᵀ</code>，<code>p_E = c_E + Rᵀ p_C</code></p>
+        <p>每台相机取 P0 的固定观测与主点两条射线，深度从 2、4、6.5、8、12 m 中取值。实验 ROI 为 x∈[0,16]、y∈[−8,8]、z∈[0,5] m，含边界。基准下前相机 d = 8 m 和左前相机 d = 6.5 m 都得到 (8, 2, 0.5) m。左前相机 P0 射线的 d = 12 m 候选低于 ROI。</p>
+        <div class="mv-scroll" role="region" aria-label="按射线与深度列出的三维反投影结果" tabindex="0">
+          <table class="mv-table mv-results">
+            <thead><tr><th scope="col">射线</th><th scope="col">d (m)</th><th scope="col">前相机反投影 (m)</th><th scope="col">左前相机反投影 (m)</th></tr></thead>
+            <tbody id="mv-ray-results"></tbody>
+          </table>
+        </div>
+        <p class="lab-note">源码 <code>position_embeding</code> 对特征网格每个位置构造深度候选，归一化前的坐标排布为 <code>[B,V,Wf,Hf,D,3]</code>。它统计 D×3 个坐标分量中归一化到 [0,1] 之外的个数，以大于 D/2 为阈值，再与 padding 掩码合并，得到像素掩码 <code>[B,V,Hf,Wf]</code>。源码掩码的 True 表示屏蔽。</p>
+      </details>
+
+      <details class="mv-details">
+        <summary>BEVFormer 柱状参考点</summary>
+        <p class="mv-equation"><code>(x,y) → (x,y,z_j) → (u_j,v_j)</code></p>
+        <p>柱 A 的 (x,y) 为 (8,2) m，柱 B 为 (4,5) m。高度依次取 0、0.5、1.5、5 m。基准下柱 A 的前相机掩码为 <code>[1,1,1,1]</code>，左前相机为 <code>[1,1,1,0]</code>。柱 B 分别为 <code>[0,0,0,0]</code> 和 <code>[1,1,1,0]</code>。柱 A 高度 0.5 m 就是 P0，两个方法的投影逐相机相等。</p>
+        <div class="mv-scroll" role="region" aria-label="柱状参考点逐高度投影结果" tabindex="0">
+          <table class="mv-table mv-results">
+            <thead><tr><th scope="col">BEV 柱</th><th scope="col">高度 (m)</th><th scope="col">前相机 u、v / Z</th><th scope="col">左前相机 u、v / Z</th></tr></thead>
+            <tbody id="mv-pillar-results"></tbody>
+          </table>
+        </div>
+        <p class="lab-note">源码 <code>point_sampling</code> 输出归一化坐标 <code>[V,B,G,Z,2]</code>、布尔掩码 <code>[V,B,G,Z]</code>供空间交叉注意力使用。实验选两根柱，模型的查询覆盖整个 BEV 网格。</p>
+      </details>
+    </section>
+
+    <section class="lab-panel" aria-labelledby="mv-reproduce">
+      <div class="lab-heading"><h2 id="mv-reproduce">命令行复现与定位接入</h2><p>Python 参考实现使用标准库，读入同一份标定数据，先核对 0° 基准，再计算指定的偏航偏差。</p></div>
+      <div class="mv-reproduce">
+        <div>
+          <h3>在 app 目录运行</h3>
+          <pre><code>python3 experiments/multiview_geometry.py
+python3 experiments/multiview_geometry.py --yaw-error 0.5
+python3 experiments/multiview_geometry.py --json</code></pre>
+          <p>+0.5° 的预期像素残差为 (+4.251, +0.251) px，反投影误差约 6.25 cm。相机顺序为前、左前。</p>
+          <p class="lab-related"><a href="experiments/multiview_geometry.py" download>Python 脚本</a><a href="experiments/multiview-fixture.js" download>共用标定数据</a></p>
+        </div>
+        <div>
+          <h3>替换成地图点和实车位姿</h3>
+          <ol>
+            <li>把合成车体点替换为地图点 P<sub>M</sub>。使用图像时间戳对应的自车位姿 T<sub>M←E</sub>(t)，组装 <code>T_C←M = T_C←E · inv(T_M←E)</code>。</li>
+            <li>用已关联的图像观测构造 <code>r = uv_pred − uv_obs</code>。先按相机筛掉深度与图像范围无效的样本，再分别记录水平、垂直残差。</li>
+            <li>在实车管线保留去畸变、缩放裁剪及有效图像尺寸。先冻结位姿、扫一个外参扰动，再单独改位姿或时间戳，比较逐相机残差差异。</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+    <section class="lab-panel" aria-labelledby="mv-sources">
+      <div class="lab-heading"><h2 id="mv-sources">原文与源码</h2></div>
+      <ul class="mv-sources">
+        <li><a href="detr3d.html">DETR3D 精读</a> <a href="https://proceedings.mlr.press/v164/wang22b/wang22b.pdf" target="_blank" rel="noopener">论文 §3 与图 2</a> <a href="https://github.com/WangYueFt/detr3d/blob/main/projects/mmdet3d_plugin/models/utils/detr3d_transformer.py#L381-L422" target="_blank" rel="noopener">feature_sampling</a></li>
+        <li><a href="petr.html">PETR 精读</a> <a href="https://www.ecva.net/papers/eccv_2022/papers_ECCV/papers/136870523.pdf" target="_blank" rel="noopener">论文 §3.2–3.3</a> <a href="https://github.com/megvii-research/PETR/blob/main/projects/mmdet3d_plugin/models/dense_heads/petr_head.py#L282-L327" target="_blank" rel="noopener">position_embeding</a></li>
+        <li><a href="bevformer.html">BEVFormer 精读</a> <a href="https://arxiv.org/pdf/2203.17270" target="_blank" rel="noopener">论文 §3.3 与式 (4)</a> <a href="https://github.com/fundamentalvision/BEVFormer/blob/master/projects/mmdet3d_plugin/bevformer/modules/encoder.py#L89-L149" target="_blank" rel="noopener">point_sampling</a></li>
+      </ul>
+    </section>
+    <noscript><p>启用 JavaScript 后可使用滑杆和实时结果。上方基准预期与 Python 命令可直接阅读。</p></noscript>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

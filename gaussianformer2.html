@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaussianFormer-2 深度解读：概率高斯叠加 · 论文精读 29</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="gaussianformer2">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 32 篇 · 3D 感知与 BEV 表示</div>
+<h1>GaussianFormer-2：少一个数量级的高斯——概率叠加如何重构 3D 占用</h1>
+<div class="en">GaussianFormer-2: Probabilistic Gaussian Superposition for Efficient 3D Occupancy Prediction</div>
+<div class="meta"><span class="chip">清华大学自动化系 × Phigent Robotics · Huang Yuanhui / Zheng Wenzhao / Zhou Jie / Lu Jiwen 等</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2412.04384" target="_blank">2412.04384</a> · 2024.12 → CVPR 2025</span><span class="chip">概率高斯叠加 · 分布初始化 · 3D 占用预测</span><span class="chip">系列 32 / 111 篇</span></div>
+<p class="abstract">一代 GaussianFormer（<a href="gaussianformer.html">第 29 篇</a>）把 3D 占用从稠密体素网格改写为「对象中心」的 3D 语义高斯集合，但它付出了粗放的成本：<b>144000</b> 个高斯里只有 <b>16.41%</b> 落在正确位置，平均离最近的占用体素 <b>3.07 m</b>，个体重叠率高达 <b>68.43%</b>——大量高斯被浪费在空区域，朴素叠加又让重叠区互相污染。GaussianFormer-2 的答案是一次视角转换：<b>把每个高斯从「一个点估计」重新解释为「邻域被占用的概率分布」</b>。几何上，占用概率按乘法聚合 \(o(\mathbf{x})=1-\prod_i(1-p_i(\mathbf{x}))\)，天然抑制重复计数；语义上，用<b>精确高斯混合模型（GMM）</b>归一化替代线性叠加，从原理上消除重叠污染；再配上<b>分布初始化模块</b>——学习像素对齐的占用分布而非表面深度，把高斯直接撒在非空区域。结果：仅用一代 <b>8.9%</b> 的高斯数（12800 个）就取得 nuScenes 占用 mIoU <b>20.08</b>，25600 个时 mIoU <b>20.33</b> / IoU <b>31.04</b>，反超一代的 19.10 / 29.83；同高斯数（25600）下更是一代 16.00 对二代 20.33 的碾压。效率同步改善：12800 高斯档 RTX 4090 上 <b>323 ms / 3041 MB</b>（一代 372 ms / 6229 MB）；小目标受益明显，bicycle IoU 13.4 vs 11.3、motorcycle 15.8 vs 13.8；KITTI-360 单目 SSC 上 mIoU 超一代 <b>7.6%</b>。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">8.9%</div><div class="k">高斯数仅为一代的比例（12800 vs 144000），mIoU 反而更高：20.08 vs 19.10</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">20.33 / 31.04</div><div class="k">nuScenes（SurroundOcc 标注）mIoU / IoU，25600 高斯档——同高斯数较一代 +4.33 mIoU</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">323 ms / 3.0 GB</div><div class="k">12800 高斯档延迟与显存（RTX 4090, bs=1）；一代 144000 高斯为 372 ms / 6229 MB</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">16.41% → 28.85%</div><div class="k">高斯位置正确率跃升；个体重叠率从 68.43% 压至 12.48%——概率建模的真实效果</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：一代 GaussianFormer 的高斯浪费</a></li>
+<li><a href="#s2">核心思想：高斯即「邻域被占」概率分布</a></li>
+<li><a href="#s3">架构：分布初始化 + 概率几何/语义双头</a></li>
+<li><a href="#s4">代码走读：概率高斯叠加前向</a></li>
+<li><a href="#s5">实验一：nuScenes 主结果与效率</a></li>
+<li><a href="#s6">实验二：消融、利用率与重叠率</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：一代 GaussianFormer 的高斯浪费</h2>
+<p>纯视觉 3D 占用预测的目标，是从环视图像直接重建车体周围每个体素的语义状态（17 类，含 empty）。这条线此前有两条主路：其一是<b>稠密网格表示</b>——TPVFormer（<a href="tpvformer.html">第 25 篇</a>）用三个正交平面、FB-BEV（<a href="fbbev.html">第 28 篇</a>）与 FB-OCC（<a href="fbocc.html">第 42 篇</a>）用 BEV 网格承载占用 logits，网格不可知场景结构，空区域与物体表面花同样的钱；其二是 GaussianFormer（<a href="gaussianformer.html">第 29 篇</a>，ECCV 2024）开启的<b>对象中心稀疏表示</b>——用一组带位置、尺度、旋转、不透明度与语义 logits 的 3D 高斯描述场景，查询体素只聚合邻域高斯，理论上算力只花在「有东西」的地方。</p>
+<p>但一代的高斯用法相当粗放，论文用一组统计把问题摆到了台面上（Table 4 变体对照）：</p>
+<ul>
+<li><b>位置浪费</b>：144000 个高斯中位置正确率仅 <b>16.41%</b>，高斯中心到最近占用体素的平均距离达 <b>3.07 m</b>——绝大多数高斯飘在空区域里「陪跑」；</li>
+<li><b>严重重叠</b>：整体重叠率 10.99%、个体重叠率高达 <b>68.43%</b>——多个高斯挤在同一片区域；</li>
+<li><b>朴素叠加污染</b>：一代把各高斯的贡献<b>直接线性相加</b>，重叠区的占用被重复计数、语义互相稀释，高斯越多、叠加越乱，形成「数量换精度」的恶性循环。</li>
+</ul>
+<p>换句话说，一代的高斯只是一团「会衰减的补丁」，彼此没有概率意义上的分工。GaussianFormer-2（清华自动化系与 Phigent Robotics，与一代同组、同仓库）把矛头对准这两点：<b>初始化</b>要让高斯出生在非空区域，<b>叠加</b>要有概率论的章法。论文 2024-12-05 挂上 arXiv，2025 年 6 月发表于 CVPR 2025（pp. 27477-27486），checkpoint 以 Prob-64/128/256 的名义与一代共用仓库发布（688 ★）。</p>
+<div class="callout"><b>一句话定位：</b>一代回答「高斯能不能表示占用」，二代回答「高斯怎样才能不浪费」——前者是表示的开山，后者是表示的效率重构，两者共用同一套 self-encoding / cross-attention 主干与 Gaussian-to-voxel splatting 出口。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：高斯即「邻域被占」概率分布</h2>
+<p>二代的第一个动作是<b>重新解释高斯的语义</b>。一代把第 \(i\) 个高斯在体素中心 \(\mathbf{x}\) 处的不透明度贡献当成一个可加项；二代则声明：每个高斯描述的是「其邻域被占用」这件事的<b>概率分布</b>：</p>
+$$
+p_i(\mathbf{x}) \;=\; \alpha_i \cdot \exp\!\Big(-\tfrac{1}{2}(\mathbf{x}-\boldsymbol{\mu}_i)^{\top}\boldsymbol{\Sigma}_i^{-1}(\mathbf{x}-\boldsymbol{\mu}_i)\Big)
+$$
+<p>其中 \(\boldsymbol{\mu}_i,\boldsymbol{\Sigma}_i,\alpha_i\) 分别是高斯的均值（位置）、协方差（由尺度和旋转参数化）与不透明度。\(p_i(\mathbf{x})\) 读作「体素 \(\mathbf{x}\) 因第 \(i\) 个高斯而被占用的概率」，取值天然落在 \([0,\alpha_i]\subseteq[0,1]\)，而不是一代那个可以无限累加的强度量。</p>
+<p>有了概率解释，<b>几何聚合</b>就应该按概率的「或」来做——体素被占，当且仅当至少一个邻近高斯覆盖它。假设各高斯独立，概率乘法给出：</p>
+$$
+o(\mathbf{x}) \;=\; 1-\prod_{i\in\mathcal{N}(\mathbf{x})}\big(1-p_i(\mathbf{x})\big)
+$$
+<p>这条式子有两个朴素叠加给不了的性质：其一，\(o(\mathbf{x})\in[0,1]\) 自带饱和——两个高斯重叠在同一处，占用概率不会突破 1，<b>重复计数从数学上被消除</b>；其二，空区域里即使堆再多 \(p_i\approx 0\) 的高斯也不会累积出假占用。消融里仅把朴素叠加换成这套概率建模，同高斯数下 mIoU 就从 16.00 提到 <b>19.61</b>——这是全论文最大单步增益。</p>
+<p><b>语义聚合</b>对应地换成<b>精确高斯混合模型（GMM）</b>：全体高斯构成一个混合分布，体素的语义是各高斯语义 logits \(s_i\) 在归一化权重下的期望：</p>
+$$
+c(\mathbf{x}) \;=\; \sum_{i\in\mathcal{N}(\mathbf{x})} w_i(\mathbf{x})\, s_i,
+\qquad
+w_i(\mathbf{x})=\frac{\alpha_i\,\mathcal{N}(\mathbf{x};\boldsymbol{\mu}_i,\boldsymbol{\Sigma}_i)}{\sum_{j}\alpha_j\,\mathcal{N}(\mathbf{x};\boldsymbol{\mu}_j,\boldsymbol{\Sigma}_j)}
+$$
+<p>归一化分母让「重叠」从污染源变成<b>竞争关系</b>：同一位置多个高斯的语义权重此消彼长，模型被迫学会分工——一个高斯管路面、一个高斯管车辆，而不是大家各说一遍再相加。这正是个体重叠率从 68.43% 降到 12.48% 的机制解释。</p>
+<p>第三个支柱是<b>分布初始化</b>：一代用深度估计把高斯放在「物体表面」，但占用关心的是「体素是否被填」——表面深度会把高斯拍在墙上，墙后空间无人认领。二代改为学习<b>像素对齐的占用分布</b>：图像特征经轻量初始化模块预测每条射线上的占用概率质量，再按分布把少量高斯撒进非空区域。消融显示这一换法值 +0.35 mIoU（分布初始化 20.32 vs 深度监督初始化 19.97），且已逼近 LiDAR 点云初始化的上限 21.17。</p>
+<div class="callout green"><b>与一代的最小 diff：</b>主干（self-encoding + deformable image cross-attention 多轮精炼）与出口（Gaussian-to-voxel splatting）原样保留；改动集中在「高斯从哪来」（分布初始化）与「高斯怎么合」（概率乘法 + GMM）。改动小、收益大，是这篇论文的优雅之处。</div>
+</section><section id="s3">
+<h2><span>03</span>架构：分布初始化 + 概率几何/语义双头</h2>
+<p>整体流水线五步，前两步是二代的新增与改写：</p>
+<ol>
+<li><b>图像编码</b>：多视角图像（nuScenes 6 相机，输入 900×1600）经 ResNet101-DCN 提多尺度特征；</li>
+<li><b>分布初始化</b>：轻量初始化模块学习「像素对齐的占用分布」——不回归表面深度，而是预测射线上各深度处的占用概率质量，据此在<b>非空区域</b>初始化 12800 / 25600 个高斯。这一步把高斯利用率从 16.41% 直接抬到 28.85%，代价是 143 ms 的额外延迟（见 §5、§7）；</li>
+<li><b>多轮精炼</b>：高斯集合经 self-encoding（高斯间自注意力）与 image cross-attention（deformable 采样图像特征）交替迭代，更新位置、尺度、旋转、不透明度与语义——与一代相同；</li>
+<li><b>概率双头</b>：几何头按概率乘法 \(o(\mathbf{x})=1-\prod_i(1-p_i(\mathbf{x}))\) 聚合出整体占用几何；语义头按精确 GMM 归一化计算语义分布，抑制不必要重叠；</li>
+<li><b>Gaussian-to-voxel splatting</b>：每个查询体素收集邻域高斯的概率贡献，输出 200×200×16 的体素级 3D 语义占用。</li>
+</ol>
+<div class="arch-fig"><img src="arch/gaussianformer2.svg" alt="GaussianFormer-2 架构图" style="width:100%"><div class="ac">图 1 · GaussianFormer-2 总览：分布初始化把高斯撒进非空区域，多轮精炼后由概率乘法几何头与 GMM 语义头聚合并 splat 成体素占用；虚线框为一代朴素叠加对照</div></div>
+<p>训练配置（§4.2）：nuScenes 输入分辨率 900×1600，20 epoch，batch size 8，AdamW、学习率 2e-4；评测使用 SurroundOcc 标注的占用真值，指标为逐类 IoU 的均值 mIoU 与整体 IoU。KITTI-360 上则以单目 SSC（SSCBench-KITTI-360）设置验证泛化。</p>
+<div class="callout"><b>为什么「概率」两个字值钱：</b>高斯表示的效率瓶颈从来不是「能不能表达」，而是「表达会不会互相打架」。概率乘法把重叠从加法噪声变成饱和函数，GMM 把语义从叠加变成竞争——两条式子共同保证：<b>高斯数量可以砍一个数量级，而表达能力不退化</b>。这正是「效率重构」的全部含义。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：概率高斯叠加前向</h2>
+<p>官方实现与一代共用仓库（huang-yh/GaussianFormer，二代 checkpoint 名 Prob-64/128/256）。下面骨架对应论文 Sec.3 的概率几何/语义聚合与分布初始化，为教学化简写。</p>
+<div class="codeblock"><div class="cb-head"><span>gf2_prob.py · 概率高斯叠加 + 分布初始化（教学化简写）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch, torch.nn as nn, torch.nn.functional as F
+
+def gauss_prob(x, mu, scale, rot, alpha):
+    """每个高斯 = 「邻域被占」的概率分布 p_i(x) ∈ [0, α_i]
+    x:[V,3] 体素中心  mu:[G,3]  scale:[G,3]  rot:[G,4]  alpha:[G,1]"""
+    d = x[:, None, :] - mu[None]                    # [V,G,3]
+    R = quat_to_mat(rot)                            # [G,3,3] 旋转
+    S = torch.diag_embed(scale.clamp_min(1e-3))     # [G,3,3] 尺度
+    Sigma = R @ S @ S.transpose(1, 2) @ R.transpose(1, 2)   # [G,3,3]
+    md = torch.einsum('vgi,gij,vgj->vg', d, torch.linalg.inv(Sigma), d)
+    return alpha.T[None] * torch.exp(-0.5 * md)     # [V,G] ∈ (0, α]
+
+def prob_union(p):
+    """几何头：概率乘法聚合  o(x) = 1 - Π(1 - p_i(x))，自带饱和"""
+    return 1.0 - torch.prod(1.0 - p.clamp(0, 1), dim=1)     # [V]
+
+def gmm_semantic(p, sem):
+    """语义头：精确 GMM 归一化，重叠区权重此消彼长（竞争而非相加）"""
+    w = p / p.sum(dim=1, keepdim=True).clamp_min(1e-6)      # [V,G]
+    return torch.einsum('vg,gc->vc', w, sem)                # [V,C]
+
+class GaussianFormer2(nn.Module):
+    def forward(self, imgs, voxel_centers):
+        feat = self.backbone_dcn(imgs)              # ResNet101-DCN 多尺度特征
+        # —— 分布初始化：像素对齐占用分布，非空区撒高斯（一代用表面深度）——
+        occ_dist = self.init_head(feat)             # 射线上的占用概率质量
+        mu, scale, rot, alpha, sem = sample_gaussians(occ_dist, n=12800)
+        # —— 多轮精炼：self-encoding + deformable cross-attention（同一代）——
+        for layer in self.layers:
+            g = layer.self_enc(mu, scale, rot, alpha, sem)
+            g = layer.img_cross_attn(g, feat)       # deformable 采样
+            mu, scale, rot, alpha, sem = layer.update(g)
+        # —— 概率叠加（本篇核心 diff：一代在这里直接相加）——
+        p = gauss_prob(voxel_centers, mu, scale, rot, alpha)   # [V,G]
+        occ  = prob_union(p)                        # 占用几何  [V]
+        cls  = gmm_semantic(p, sem)                 # 语义分布  [V,C]
+        return cls * occ.unsqueeze(-1)              # splatting 后的体素语义</code></pre></div>
+<p>注意两处「概率化」的落点：<code>prob_union</code> 用 \(\prod(1-p_i)\) 补集形式实现占用的「或」，任意高斯重叠都不会把 \(o(\mathbf{x})\) 推过 1；<code>gmm_semantic</code> 的归一化分母让同位高斯竞争权重——一代代码里这两处都是朴素的 <code>sum</code>，这也正是 68.43% 个体重叠率的代码源头。</p>
+</section><section id="s5">
+<h2><span>05</span>实验一：nuScenes 主结果与效率</h2>
+<p>主战场是 SurroundOcc 标注的 nuScenes 验证集（论文 Table 3 + GitHub model zoo）。三个对比维度——精度、高斯数、效率——二代全面占优：</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>方法</th><th class="num">高斯数</th><th class="num">mIoU ↑</th><th class="num">IoU ↑</th><th class="num">延迟</th><th class="num">显存</th><th>备注</th></tr>
+<tr><td>GaussianFormer（一代，<a href="gaussianformer.html">第 29 篇</a>）</td><td class="num">144000</td><td class="num">19.10</td><td class="num">29.83</td><td class="num">372 ms</td><td class="num">6229 MB</td><td>均匀初始化 + 朴素叠加</td></tr>
+<tr><td>GaussianFormer（同高斯数对照）</td><td class="num">25600</td><td class="num">16.00</td><td class="num">28.72</td><td class="num">—</td><td class="num">—</td><td>砍掉 82% 高斯即明显退化</td></tr>
+<tr><td>GaussianFormer-2</td><td class="num">12800</td><td class="num">20.08</td><td class="num">—</td><td class="num">323 ms</td><td class="num">3041 MB</td><td>高斯数为一代 8.9%，含初始化 143 ms</td></tr>
+<tr class="hl"><td><b>GaussianFormer-2</b></td><td class="num"><b>25600</b></td><td class="num"><b>20.33</b></td><td class="num"><b>31.04</b></td><td class="num">—</td><td class="num">—</td><td>同高斯数较一代 +4.33 mIoU / +2.32 IoU</td></tr>
+</table></div>
+<p>两组读数最值得记住：其一，<b>同高斯数对比</b>（25600）：一代 16.00 / 28.72 vs 二代 <b>20.33 / 31.04</b>——增益完全来自概率建模与初始化，而非堆料；其二，<b>效率对比</b>（RTX 4090, bs=1）：12800 高斯档 323 ms / 3041 MB，比一代（372 ms / 6229 MB）又快又省，即使算上初始化模块的 143 ms。小目标类别受益尤其明显（第三方复现表与论文 Table 1 同趋势）：<b>bicycle IoU 13.4 vs 11.3、motorcycle 15.8 vs 13.8</b>——细长物体正是「重叠污染」的重灾区。在 KITTI-360 单目 SSC（SSCBench-KITTI-360）上，二代 mIoU 超一代 <b>7.6%</b>（论文 §4.3），说明概率化不是 nuScenes 上的调参巧合。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 概率高斯叠加的占用重构</div><div class="ds">俯视 2D 切片：灰带为真值占用（L 形墙 + 车辆）。切换「朴素叠加 / 概率乘法」，观察重叠区（高斯交叉处）朴素求和如何重复计数、概率乘法如何饱和；右侧为沿剖线的占用曲线</div></div>
+<div class="demo-body">
+<div class="btn-row"><button id="gf2-naive">朴素叠加（一代）</button><button id="gf2-prob" class="on">概率乘法（本篇）</button><div class="dslider">高斯数<input type="range" id="gf2-n" min="8" max="64" value="28"><span class="dv" id="gf2-n-v">28</span></div></div>
+<canvas id="cv-gf2-occ" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="gf2-occ-msg"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融、利用率与重叠率</h2>
+<p>消融（论文 Table 4 及变体对照）干净拆出两个模块的独立贡献：</p>
+<ul>
+<li><b>概率建模（几何乘法 + GMM 语义）</b>：同 25600 高斯下 mIoU <b>16.00 → 19.61</b>，+3.61——全篇最大单步增益；</li>
+<li><b>分布初始化</b>：20.32，优于深度监督初始化的 19.97，逼近 LiDAR 点云初始化的上限 21.17——「按占用分布撒点」几乎追平「按真值点云撒点」；</li>
+<li><b>高斯利用率</b>：位置正确率 16.41% → <b>28.85%</b>，到最近占用体素距离 3.07 m → <b>1.24 m</b>；</li>
+<li><b>重叠率</b>：整体重叠 10.99% → <b>3.91%</b>，个体重叠 68.43% → <b>12.48%</b>——GMM 的竞争机制直接把「高斯挤成一团」治好了。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 高斯数量–mIoU 曲线：两代效率前沿</div><div class="ds">拖动滑杆选择高斯预算，对比两代模型的 mIoU（实心点为论文实读数：一代 25600→16.00 / 144000→19.10；二代 12800→20.08 / 25600→20.33；曲线为锚点间的示意插值）</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">高斯数（对数轴）<input type="range" id="gf2-k" min="0" max="100" value="35"><span class="dv" id="gf2-k-v">—</span></div></div>
+<canvas id="cv-gf2-curve" width="1040" height="360" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="gf2-curve-msg"></div>
+</div></div>
+</section><section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>仍是单帧模型</b>：二代解决的是「空间效率」，时序信息完全没碰——遮挡推理、运动物体的时序一致性都没有建模。同一周挂出的姊妹篇 GaussianWorld（<a href="gaussianworld.html">第 33 篇</a>）正是补这一块；</li>
+<li><b>初始化模块自身不便宜</b>：分布初始化引入约 <b>143 ms</b> 额外延迟（Table 3 括号内），12800 高斯档总延迟 323 ms，距离车载实时仍有量级差距——「省高斯」省的是精炼与 splatting，初始化成了新的瓶颈；</li>
+<li><b>评测面偏窄</b>：只在 SurroundOcc 标注的 nuScenes 与 SSCBench-KITTI-360 上验证，未报 Occ3D-nuScenes 等更通用基准，跨标注协议的普适性待考；</li>
+<li><b>独立性假设是近似</b>：概率乘法 \(1-\prod_i(1-p_i)\) 假设高斯间相互独立，强重叠区域（如密集车流）的相关性被忽略，理论建模仍是近似——重叠率降到 12.48% 后残差尚在；</li>
+<li><b>利用率天花板仍低</b>：28.85% 的位置正确率意味着七成高斯依旧在空区域附近徘徊，距离「每个高斯都有明确职守」的理想状态还很远。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线与系列脉络</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.08</div><div class="tl-title">Lift-Splat-Shoot：显式深度抬升的 BEV 开山</div></div><div class="tl-body"><p>「按深度把图像特征拍进 BEV」的源头，见 <a href="lss.html">第 17 篇</a>；其谱系合读见 <a href="lssfam.html">第 26 篇</a>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">稠密占用表示：TPVFormer / FB-BEV / FB-OCC</div></div><div class="tl-body"><p>三平面与 BEV 网格承载占用（<a href="tpvformer.html">第 25 篇</a>、<a href="fbbev.html">第 28 篇</a>、<a href="fbocc.html">第 42 篇</a>），是 GaussianFormer 系列对照的「稠密路线」。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.05</div><div class="tl-title">GaussianFormer：对象中心的 3D 语义高斯占用</div></div><div class="tl-body"><p>ECCV 2024，同组同仓库的前作（<a href="gaussianformer.html">第 29 篇</a>）：144000 高斯、mIoU 19.10，但利用率与重叠问题暴露。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12.05</div><div class="tl-title">GaussianFormer-2（本篇）：概率高斯叠加</div></div><div class="tl-body"><p>arXiv 2412.04384 → CVPR 2025。8.9% 高斯数反超一代，mIoU 20.33 / IoU 31.04（25600 高斯档）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12.13</div><div class="tl-title">GaussianWorld：高斯记忆的流式时序化</div></div><div class="tl-body"><p>同一周的姊妹篇（<a href="gaussianworld.html">第 33 篇</a>）：把单帧高斯占用改写为「以当前观测为条件的场景演化」，流式 mIoU 21.87。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12 → 2025</div><div class="tl-title">外溢：具身占用与流式 4D 预报</div></div><div class="tl-body"><p>同组同日挂出的 EmbodiedOcc（arXiv:2412.04380 → ICCV 2025）把高斯占用架构迁到具身单目在线场景；占用线整体从「当前帧重建」迈向「4D 预报」（对照 <a href="occworld.html">OccWorld 第 99 篇</a> 的体素世界模型路线）。</p></div></div>
+</div>
+<p>至此 BEV 组的「占用支线」形成完整对照组：稠密网格（<a href="tpvformer.html">第 25 篇</a> / <a href="fbbev.html">第 28 篇</a>）→ 对象中心高斯（<a href="gaussianformer.html">第 29 篇</a>）→ <b>概率化效率重构（本篇，第 32 篇）</b>→ 时序化世界模型（<a href="gaussianworld.html">第 33 篇</a>）——表示从「稠密」到「稀疏」再到「稀疏 × 概率 × 时序」，每一步都在回答同一件事：算力应该花在场景的哪里。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Huang, Y., Zheng, W., Thammatadatrakoon, A., Zhang, Y., Du, D., Zhou, J., Lu, J. <i>GaussianFormer-2: Probabilistic Gaussian Superposition for Efficient 3D Occupancy Prediction</i>. arXiv:2412.04384, 2024; CVPR 2025, pp. 27477-27486.（本页主角；代码与 checkpoint：github.com/huang-yh/GaussianFormer，Prob-64/128/256）</li>
+<li>Huang, Y., Zheng, W., Zhang, Y., Zhou, J., Lu, J. <i>GaussianFormer: Scene as Gaussians for Vision-Based 3D Semantic Occupancy Prediction</i>. ECCV 2024.（前作，<a href="gaussianformer.html">第 29 篇</a>）</li>
+<li>Zuo, S., Zheng, W., Huang, Y., Zhou, J., Lu, J. <i>GaussianWorld: Gaussian World Model for Streaming 3D Occupancy Prediction</i>. arXiv:2412.10373, 2024; CVPR 2025.（姊妹篇，<a href="gaussianworld.html">第 33 篇</a>）</li>
+<li>Wei, Y., et al. <i>SurroundOcc: Multi-Camera 3D Occupancy Prediction for Autonomous Driving</i>. ICCV 2023.（nuScenes 占用标注来源）</li>
+<li>Huang, Y., et al. <i>Tri-Perspective View for Vision-Based 3D Semantic Occupancy Prediction (TPVFormer)</i>. CVPR 2023.（稠密占用路线对照，<a href="tpvformer.html">第 25 篇</a>）</li>
+<li>Li, Z., et al. <i>FB-BEV: BEV Representation from Forward-Backward View Transformations</i>. ICCV 2023.（<a href="fbbev.html">第 28 篇</a>）</li>
+<li>Li, Z., et al. <i>FB-OCC: 3D Occupancy Prediction based on Forward-Backward View Transformation</i>. CVPRW 2023.（Table 1 同场对照，<a href="fbocc.html">第 42 篇</a>）</li>
+<li>Philion, J., Fidler, S. <i>Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D</i>. ECCV 2020.（<a href="lss.html">第 17 篇</a>）</li>
+<li>Liao, Y., Xie, J., Geiger, A. <i>KITTI-360: A Novel Dataset and Benchmarks for Urban Scene Understanding in 2D and 3D</i>. TPAMI 2022.（SSCBench-KITTI-360 单目 SSC 基准底集）</li>
+<li>第三方复现对照表（bicycle / motorcycle 小目标 IoU）：arXiv:2505.10685。</li>
+</ol>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ---------- 演示 1：概率高斯叠加的占用重构（俯视 2D 切片） ---------- */
+(function(){
+  const cv=document.getElementById('cv-gf2-occ'); if(!cv) return;
+  let mode='prob', NG=28;
+  const rng=mulberry32(20241205);
+  /* 真值占用：L 形墙 + 车辆椭圆（左上区域坐标） */
+  function gt(x,y){
+    const wall = (x>60&&x<84&&y>40&&y<280) || (x>60&&x<300&&y>256&&y<280);
+    const cx=300,cy=120,rx=46,ry=24;
+    const car=((x-cx)*(x-cx)/(rx*rx)+(y-cy)*(y-cy)/(ry*ry))<1;
+    return wall||car?1:0;
+  }
+  /* 沿占用结构撒高斯（分布初始化的理想化模拟），带少量偏离 */
+  const GALL=[];
+  (function(){
+    for(let i=0;i<14;i++){ const t=i/13; GALL.push({x:72+gauss(rng)*6, y:48+t*224+gauss(rng)*5, s:10+rng()*5, a:.55+rng()*.35}); }
+    for(let i=0;i<9;i++){ const t=i/8; GALL.push({x:70+t*222, y:268+gauss(rng)*5, s:10+rng()*5, a:.55+rng()*.35}); }
+    for(let i=0;i<9;i++){ const th=i/9*Math.PI*2; GALL.push({x:300+Math.cos(th)*40+gauss(rng)*4, y:120+Math.sin(th)*20+gauss(rng)*3, s:9+rng()*5, a:.55+rng()*.35}); }
+    /* 空区域漂移高斯（利用率不完美的残留） */
+    for(let i=0;i<14;i++){ GALL.push({x:110+rng()*300, y:150+rng()*90, s:8+rng()*4, a:.25+rng()*.25, stray:true}); }
+  })();
+  const GX=26, GY=44, GW=430, GH=310;
+  function field(nx,ny){
+    const out=new Float32Array(nx*ny);
+    for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++){
+      const x=GX+ix/nx*GW, y=GY+iy/ny*GH;
+      let acc = mode==='naive'?0:1;
+      for(let g=0;g<NG;g++){
+        const G=GALL[g], dx=x-G.x, dy=y-G.y;
+        const p=G.a*Math.exp(-(dx*dx+dy*dy)/(2*G.s*G.s));
+        if(mode==='naive') acc+=p; else acc*=(1-p);
+      }
+      out[iy*nx+ix]= mode==='naive'?Math.min(acc,1.6)/1.6 : 1-acc;
+    }
+    return out;
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const nx=86,ny=62, F=field(nx,ny);
+    const cw=GW/nx, ch=GH/ny;
+    for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++){
+      const v=F[iy*nx+ix]; if(v<0.02) continue;
+      ctx.fillStyle='rgba(30,127,79,'+(v*0.85).toFixed(3)+')';
+      ctx.fillRect(GX+ix*cw,GY+iy*ch,cw+0.5,ch+0.5);
+    }
+    /* 真值轮廓 */
+    ctx.strokeStyle='rgba(28,32,51,.55)'; ctx.setLineDash([5,4]); ctx.lineWidth=1.6;
+    ctx.strokeRect(60,40,24,240); ctx.strokeRect(60,256,240,24);
+    ctx.beginPath(); ctx.ellipse(300,120,46,24,0,0,Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+    /* 高斯椭圆 */
+    for(let g=0; g<NG; g++){
+      const G=GALL[g];
+      ctx.strokeStyle=G.stray?'rgba(192,57,43,.55)':'rgba(30,127,79,.8)';
+      ctx.lineWidth=1.1;
+      ctx.beginPath(); ctx.ellipse(G.x,G.y,G.s*1.6,G.s*1.6,0,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle=G.stray?'#c0392b':'#1e7f4f';
+      ctx.beginPath(); ctx.arc(G.x,G.y,1.6,0,Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(mode==='naive'?'朴素叠加：重叠区重复计数（颜色溢出饱和仍被低估差异）':'概率乘法：o=1-Π(1-pᵢ)，重叠区自动饱和 ≤1', GX, GY-12);
+    ctx.fillText('绿色=占用高斯 · 红色=空区漂移高斯', GX, GY+GH+20);
+    /* 右：剖线对比（穿过车辆重叠区 y=120） */
+    const px=W*0.52, pw=W-px-40, pT=64, pB=H-56;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(px,pT); ctx.lineTo(px,pB); ctx.lineTo(px+pw,pB); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='11.5px sans-serif';
+    ctx.fillText('剖线 y=120（穿过车辆区重叠高斯）', px, 30);
+    const X=t=>px+t*pw, Y=v=>pB-v/1.6*(pB-pT);
+    /* 真值阶梯 */
+    ctx.strokeStyle='rgba(28,32,51,.5)'; ctx.lineWidth=1.6; ctx.beginPath();
+    for(let i=0;i<=100;i++){ const x=GX+i/100*GW, v=gt(x,120); i===0?ctx.moveTo(X(i/100),Y(v)):ctx.lineTo(X(i/100),Y(v)); }
+    ctx.stroke();
+    function prof(m){
+      ctx.strokeStyle=m==='naive'?'#c96a2b':'#1e7f4f'; ctx.lineWidth=2.2; ctx.beginPath();
+      for(let i=0;i<=160;i++){
+        const x=GX+i/160*GW; let acc=m==='naive'?0:1;
+        for(let g=0;g<NG;g++){ const G=GALL[g],dx=x-G.x,dy=120-G.y;
+          const p=G.a*Math.exp(-(dx*dx+dy*dy)/(2*G.s*G.s));
+          if(m==='naive')acc+=p; else acc*=(1-p); }
+        const v=m==='naive'?acc:1-acc;
+        i===0?ctx.moveTo(X(i/160),Y(v)):ctx.lineTo(X(i/160),Y(v));
+      }
+      ctx.stroke();
+    }
+    if(mode==='naive'){prof('naive');}else{prof('prob');}
+    ctx.strokeStyle=INKSOFT; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(px,Y(1)); ctx.lineTo(px+pw,Y(1)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+    ctx.fillText('占用概率=1', px+4, Y(1)-5);
+    ctx.fillText('x →', px+pw-24, pB+18);
+    /* 读数 */
+    let peak=0; for(let i=0;i<=200;i++){ const x=GX+i/200*GW; let acc=mode==='naive'?0:1;
+      for(let g=0;g<NG;g++){ const G=GALL[g],dx=x-G.x,dy=120-G.y;
+        const p=G.a*Math.exp(-(dx*dx+dy*dy)/(2*G.s*G.s));
+        if(mode==='naive')acc+=p; else acc*=(1-p); }
+      const v=mode==='naive'?acc:1-acc; if(v>peak)peak=v; }
+    document.getElementById('gf2-occ-msg').textContent =
+      (mode==='naive'
+        ? '朴素叠加：剖线峰值 '+peak.toFixed(2)+' > 1——重叠区被重复计数，空区漂移高斯也会累出假占用；对应一代个体重叠率 68.43%。'
+        : '概率乘法：剖线峰值 '+Math.min(peak,1).toFixed(2)+' ≤ 1 自动饱和，重叠变竞争；对应本篇个体重叠率降至 12.48%，mIoU +3.61（16.00→19.61）。')
+      +'（当前高斯数 '+NG+'）';
+  }
+  document.getElementById('gf2-naive').onclick=function(){mode='naive';this.classList.add('on');document.getElementById('gf2-prob').classList.remove('on');draw();};
+  document.getElementById('gf2-prob').onclick=function(){mode='prob';this.classList.add('on');document.getElementById('gf2-naive').classList.remove('on');draw();};
+  document.getElementById('gf2-n').oninput=e=>{NG=+e.target.value;document.getElementById('gf2-n-v').textContent=NG;draw();};
+  draw();
+})();
+</script>
+<script>
+/* ---------- 演示 2：高斯数量–mIoU 效率前沿 ---------- */
+(function(){
+  const cv=document.getElementById('cv-gf2-curve'); if(!cv) return;
+  /* 论文实读锚点（Table 3 / README checkpoint 表） */
+  const A1=[[25600,16.00],[144000,19.10]];           /* 一代 */
+  const A2=[[12800,20.08],[25600,20.33]];            /* 二代 */
+  const LMIN=Math.log10(6400), LMAX=Math.log10(144000);
+  /* 锚点间的示意插值（log 数量轴 + 低端/高端单调延拓，明确标注非实测） */
+  function interp(A,n,lo,hi){
+    const l=Math.log10(n), l0=Math.log10(A[0][0]), l1=Math.log10(A[1][0]);
+    if(l<=l0) return lo+(A[0][1]-lo)*(l-LMIN)/(l0-LMIN);
+    if(l>=l1) return A[1][1]+(hi-A[1][1])*(1-Math.exp(-(l-l1)/0.25));
+    return A[0][1]+(A[1][1]-A[0][1])*(l-l0)/(l1-l0);
+  }
+  const f1=n=>interp(A1,n,12.5,19.6), f2=n=>interp(A2,n,17.5,20.8);
+  let budget=12800;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const L=56,Rt=40,Tp=34,B=H-52, gw=W-L-Rt-20;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(L,Tp); ctx.lineTo(L,B); ctx.lineTo(L+gw,B); ctx.stroke();
+    const X=n=>L+(Math.log10(n)-LMIN)/(LMAX-LMIN)*gw, Y=m=>B-(m-11)/(22-11)*(B-Tp);
+    [12,14,16,18,20,22].forEach(m=>{ ctx.strokeStyle='rgba(28,32,51,.06)'; ctx.beginPath(); ctx.moveTo(L,Y(m)); ctx.lineTo(L+gw,Y(m)); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='right'; ctx.fillText(m, L-8, Y(m)+3.5); });
+    [6400,12800,25600,51200,102400,144000].forEach(n=>{ ctx.fillStyle=INKSOFT; ctx.font='10px sans-serif'; ctx.textAlign='center';
+      ctx.fillText((n/1000)+'k', X(n), B+16); });
+    ctx.fillStyle=INK; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('mIoU ↑', L-40, Tp-8);
+    ctx.fillText('高斯数量（对数轴）', L+gw/2-40, B+34);
+    /* 曲线 */
+    function curve(f,color){
+      ctx.strokeStyle=color; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let i=0;i<=200;i++){ const n=Math.pow(10,LMIN+(LMAX-LMIN)*i/200);
+        i===0?ctx.moveTo(X(n),Y(f(n))):ctx.lineTo(X(n),Y(f(n))); }
+      ctx.stroke();
+    }
+    curve(f1,'#c96a2b'); curve(f2,'#1e7f4f');
+    /* 锚点 */
+    function dot(n,m,c,lab,dx,dy){ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(X(n),Y(m),4.5,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.fillStyle=INK; ctx.font='10.5px sans-serif'; ctx.textAlign='center'; ctx.fillText(lab, X(n)+dx, Y(m)+dy); }
+    dot(25600,16.00,'#c96a2b','一代 25.6k·16.00',-8,18);
+    dot(144000,19.10,'#c96a2b','一代 144k·19.10',-30,-10);
+    dot(12800,20.08,'#1e7f4f','二代 12.8k·20.08',14,-12);
+    dot(25600,20.33,'#1e7f4f','二代 25.6k·20.33',26,16);
+    /* 预算竖线 */
+    ctx.strokeStyle='#7b3fb8'; ctx.setLineDash([5,4]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(X(budget),Tp); ctx.lineTo(X(budget),B); ctx.stroke(); ctx.setLineDash([]);
+    const m1=f1(budget), m2=f2(budget);
+    ctx.fillStyle='#7b3fb8'; ctx.beginPath(); ctx.arc(X(budget),Y(m1),4,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(X(budget),Y(m2),4,0,Math.PI*2); ctx.fill();
+    ctx.font='10.5px sans-serif'; ctx.fillStyle='#7b3fb8'; ctx.textAlign='left';
+    ctx.fillText('预算 '+(budget/1000).toFixed(1)+'k', Math.min(X(budget)+8,L+gw-70), Tp+12);
+    /* 图例 */
+    ctx.fillStyle='#c96a2b'; ctx.fillRect(L+14,Tp+8,14,3); ctx.fillStyle=INKSOFT; ctx.fillText('GaussianFormer（一代）', L+34, Tp+14);
+    ctx.fillStyle='#1e7f4f'; ctx.fillRect(L+14,Tp+26,14,3); ctx.fillStyle=INKSOFT; ctx.fillText('GaussianFormer-2（本篇）', L+34, Tp+32);
+    document.getElementById('gf2-k-v').textContent=(budget/1000).toFixed(1)+'k';
+    document.getElementById('gf2-curve-msg').textContent =
+      '高斯预算 '+(budget/1000).toFixed(1)+'k：二代 ≈'+m2.toFixed(2)+' mIoU vs 一代 ≈'+m1.toFixed(2)+' mIoU（曲线为锚点示意插值，实心点为论文实读数）。'
+      +(Math.abs(budget-12800)<2000?' 12800 档恰为一代 144000 高斯的 8.9%，mIoU 却反超（20.08 vs 19.10）——「少一个数量级」的直观读法。':
+        Math.abs(budget-25600)<3000?' 同高斯数 25600 正面对比：16.00 vs 20.33，+4.33 mIoU 全部来自概率建模与分布初始化。':'');
+  }
+  document.getElementById('gf2-k').oninput=e=>{ const t=+e.target.value/100;
+    budget=Math.round(Math.pow(10,LMIN+(LMAX-LMIN)*t)/100)*100; draw(); };
+  budget=12800; draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

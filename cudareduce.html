@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Warp 规约、Block 规约与前缀和 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="cudareduce">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>Warp 规约、Block 规约与前缀和</h1><p><a href="topic.html?track=cuda">CUDA 专题</a></p></noscript>
+<section id="trees">
+  <h2>一次规约，三个通信范围</h2>
+  <p>规约把 N 个数合成一个结果。加法的单位元是 0。GPU 上先让每个线程沿 grid stride 在寄存器累积，接着 warp 内交换 lane 的部分和，最后 block 把各 warp 的和值合并。这个练习由 CPU 汇合各 block 的输出。若下一算子只在 GPU 读标量，可以再发一次内核或直接用 CUB <code>DeviceReduce</code>。</p>
+  <p>线程不够时它沿 <code>gridDim.x*blockDim.x</code> 处理更多输入。用 n=100003、128 个 block 与每 block 128 线程，每轮覆盖 16384 个输入位置，尾轮按 <code>i&lt;n</code> 检查。即使某个 lane 没有元素，也带单位元 0 进入规约。</p>
+</section>
+<section id="warp">
+  <h2>读代码 · 五轮 shuffle 怎样得到 lane 0 的和</h2>
+  <pre data-filename="cuda_practice.cu"><code class="language-cpp">__device__ int warp_sum(int value) {
+    for (int delta = WARP / 2; delta &gt; 0; delta /= 2) {
+        value += __shfl_down_sync(0xffffffffu, value, delta);
+    }
+    return value;
+}
+
+__global__ void reduce_blocks(const int* input, int n, int* partial) {
+    __shared__ int warp_totals[REDUCE_THREADS / WARP];
+    const int lane = threadIdx.x % WARP;
+    const int warp = threadIdx.x / WARP;
+    int total = 0;
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x;
+         i &lt; n; i += gridDim.x * blockDim.x) {
+        total += input[i];
+    }
+    total = warp_sum(total);
+    if (lane == 0) {
+        warp_totals[warp] = total;
+    }
+    __syncthreads();
+
+    if (warp == 0) {
+        const int value = lane &lt; REDUCE_THREADS / WARP ? warp_totals[lane] : 0;
+        const int block_sum = warp_sum(value);
+        if (lane == 0) {
+            partial[blockIdx.x] = block_sum;
+        }
+    }
+}</code></pre>
+  <p>在 32 lane 中，第一次把距离 16 的有效配对相加，然后逐轮把距离减到 1。最终只读 lane 0 的结果。每个 warp 写一个部分和到 shared memory，块屏障结束后，warp 0 再对四个数和其余 28 个 0 做相同的计算。</p>
+  <div class="layout-table table-scroll">
+    <table><caption>规约同步层次</caption><thead><tr><th scope="col">层次</th><th scope="col">保存位置</th><th scope="col">同步边界</th></tr></thead><tbody>
+      <tr><th scope="row">线程</th><td>寄存器，循环求和</td><td>程序顺序</td></tr>
+      <tr><th scope="row">Warp</th><td>用 shuffle 在寄存器间取值</td><td>同一掩码的 lane 执行同一条 shuffle</td></tr>
+      <tr><th scope="row">Block</th><td>一个 warp 写一个 shared slot</td><td>全部线程执行 <code>__syncthreads()</code></td></tr>
+      <tr><th scope="row">Grid</th><td>一个 block 写一个 global slot</td><td>内核完成后交给第二阶段</td></tr>
+    </tbody></table>
+  </div>
+  <p>此处的满掩码依赖启动尺寸为 128，且所有命名 lane 进入每次 shuffle。把 <code>if (i&lt;n)</code> 扩展到包住 shuffle 会破坏这个条件。部分 warp 需要按参与集合和合法来源 lane 改写。改成浮点加法时，树状累加与线性累加的顺序不同，需按误差容限或更高精度参考值比较。</p>
+</section>
+<section id="scan">
+  <h2>前缀和保留每个位置的累计值</h2>
+  <p>给输入 <code>[1,2,3,4,5]</code>，规约返回 15，inclusive scan 返回 <code>[1,3,6,10,15]</code>，exclusive scan 返回 <code>[0,1,3,6,10]</code>。exclusive scan 能把“这个点是否可见”的 0/1 标志转换成输出位置。例如 <code>[1,0,1,1]</code> 得到 <code>[0,1,1,2]</code>，仅三项有效点写到紧凑缓冲的 0、1、2。</p>
+  <pre data-filename="cuda_practice.cu"><code class="language-cpp">// CUB queries the scratch size before the operation is enqueued.
+void* scratch = nullptr;
+size_t scratch_bytes = 0;
+CUDA_CHECK(cub::DeviceScan::ExclusiveSum(scratch, scratch_bytes, device_in, device_scan, n));
+CUDA_CHECK(cudaMalloc(&amp;scratch, scratch_bytes));
+CUDA_CHECK(cub::DeviceScan::ExclusiveSum(scratch, scratch_bytes, device_in, device_scan, n));
+CUDA_CHECK(cudaMemcpy(scanned.data(), device_scan, n * sizeof(int), cudaMemcpyDeviceToHost));</code></pre>
+  <p>这段 CUB 调用先传空的临时缓冲查询大小，再按查询结果分配并入队。扫描还在用该内存时需保留它。库版本支持的接口可查本篇末尾文档。</p>
+</section>
+<section id="verify">
+  <h2>用尾巴长度和精确整数复核</h2>
+  <p>完整算例的 <code>input[i]=i%5+1</code>。预期规约为 <code>300006</code>，最后一个 exclusive 前缀为 <code>300003</code>，扫描首五项为 <code>[0,1,3,6,10]</code>。CUDA 程序逐位置与 CPU 累计值比较。也可先在任意 CPU 上运行 <code>math_checks.py</code> 查看确定性结果。</p>
+  <pre><code class="language-bash">./cuda_practice reduce
+compute-sanitizer --tool synccheck ./cuda_practice reduce</code></pre>
+  <p class="compute-actions"><a href="cudatranspose.html#verify">CUDA 编译命令</a><a href="experiments/compute/cuda_practice.cu" download>下载完整 CUDA 算例</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

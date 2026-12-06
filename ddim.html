@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DDIM 深度解读 · 把 1000 步采样压到 50 步（去噪扩散隐式模型）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+/* —— 本篇补充：codewrap 代码块与新版时间线（标记结构与系列一致，样式对齐模板） —— */
+.codewrap{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codewrap pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codewrap pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.codehead .dots i{display:block;width:11px;height:11px;border-radius:50%}
+.codehead .dots i:nth-child(1){background:#e35d5b}
+.codehead .dots i:nth-child(2){background:#e6b23c}
+.codehead .dots i:nth-child(3){background:#3dab63}
+.tl-item .tl-head{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 20px;cursor:pointer;transition:.18s;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-item .tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-item .tl-title{font-size:13.5px;color:var(--ink-faint);font-weight:600}
+.tl-item .tl-body{padding:0 10px}
+h2>span{margin-right:14px}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="ddim">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 56 篇 · 生成模型与扩散</div>
+<h1>DDIM：把 1000 步采样压到 50 步</h1>
+<div class="en">DDIM: Denoising Diffusion Implicit Models（Jiaming Song, Chenlin Meng, Stefano Ermon）</div>
+<div class="meta"><span class="chip">斯坦福大学 · ICLR 2021</span><span class="chip"><a href="https://arxiv.org/abs/2010.02502" target="_blank" rel="noopener">arXiv 2010.02502</a></span><span class="chip">非马尔可夫 · 确定性采样 · 隐空间插值</span><span class="chip">系列 56 / 111 篇</span></div>
+<p class="abstract">DDPM 生成一张图要沿马尔可夫链走完 1000 步去噪，慢得实用困难——在一张 2080 Ti 上采 5 万张 32×32 图像约需 20 小时，而 GAN 不到一分钟。DDIM 的关键发现是：<b>DDPM 的训练目标只约束前向过程的边缘分布</b> \(q(x_t\mid x_0)\)，联合分布 \(q(x_{1:T}\mid x_0)\) 内部藏着一整族未被约束的自由度。把前向过程从马尔可夫链推广为<b>非马尔可夫族</b>（由噪声向量 \(\sigma\) 参数化），训练目标逐字不变，逆向采样却能「跳步」：<b>同一份预训练权重，20–100 步即可逼近千步质量，加速 10–50 倍</b>。当 \(\eta=0\) 时采样完全确定，初始噪声 \(x_T\) 升格为承载高层语义的隐码——可直接做<b>隐空间插值与近无损重建</b>。DDIM 把「扩散采样」改写为「ODE 的欧拉离散」，是扩散加速研究的第一块基石。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">10–50×</div><div class="k">采样加速（20–100 步 ≈ 千步质量）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">η=0</div><div class="k">全确定性生成：同一 x_T 必得同一 x_0</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">1 份</div><div class="k">与 DDPM 共用训练目标与权重，零重训</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">ODE</div><div class="k">连接连续流视角：概率流 ODE 的欧拉法</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：DDPM 的千步之痛</a></li>
+      <li><a href="#s2">关键观察：损失只约束边缘分布</a></li>
+      <li><a href="#s3">非马尔可夫前向族与 DDIM 更新式（σ_t 参数化）</a></li>
+      <li><a href="#s4">η 插值：DDPM(η=1) ↔ DDIM(η=0)，与 ODE 的联系</a></li>
+      <li><a href="#s5">代码实现：三十行跳步采样循环</a></li>
+      <li><a href="#s6">实验：步数-FID 曲线、重建与插值、多样性保持</a></li>
+      <li><a href="#s7">局限：大步长下的误差累积，仍需数十步</a></li>
+      <li><a href="#s8">后续进展与总结：求解器、设计空间与蒸馏</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：DDPM 的千步之痛</h2>
+<p>DDPM（本站第 55 篇有专篇解读，见 <a href="ddpm.html">ddpm.html</a>）用一条固定的前向马尔可夫链把图像缓缓加成纯噪声：\(q(x_t\mid x_{t-1})=\mathcal{N}\big(\sqrt{\alpha_t/\alpha_{t-1}}\,x_{t-1},\,(1-\alpha_t/\alpha_{t-1})I\big)\)，再训练一个时序条件 U-Net \(\epsilon_\theta\) 逐步把噪声「擦」回图像。为什么非要 \(T=1000\) 这么多步？变分视角给出了答案：<b>只有每一步扰动足够小，真实的反向条件 \(q(x_{t-1}\mid x_t)\) 才近似高斯</b>，用高斯条件去建模它才不失真——步数是用「质量」换来的，砍步数等于直接拆掉这个近似前提。</p>
+<p>代价是惊人的。生成是<b>严格串行</b>的：一张图要按 \(x_T\to x_{T-1}\to\cdots\to x_0\) 顺序调用 1000 次 U-Net，无法并行。论文引言给出了一组被广泛引用的数字：</p>
+<div class="tblwrap"><table>
+<caption>表 0 · 采 5 万张图像的墙钟时间（NVIDIA 2080 Ti，论文 §1）</caption>
+<tr><th>模型</th><th>分辨率</th><th class="num">耗时</th><th>说明</th></tr>
+<tr><td>DDPM（T=1000）</td><td>32×32</td><td class="num">≈ 20 小时</td><td>每张图 1000 次网络前向</td></tr>
+<tr><td>GAN</td><td>32×32</td><td class="num">&lt; 1 分钟</td><td>单次前向，可大批量并行</td></tr>
+<tr><td>DDPM（T=1000）</td><td>256×256</td><td class="num">≈ 1000 小时</td><td>网络更大 × 步数不变，雪上加霜</td></tr>
+</table></div>
+<p>两条「朴素加速」路线都行不通：<b>训练时就用更少的步数</b>——变分近似变差，质量直接受损；<b>训练后隔步跳采</b>（strided sampling，每 \(T/S\) 步取一步更新）——反向条件的高斯近似在大步长下失效，FID 同样立刻崩掉（本文 §06 的实验表里，DDPM 采样方差 \(\hat{\sigma}\) 在 10 步时 FID 高达 367）。DDIM 要回答的问题因此非常锋利：</p>
+<div class="callout"><span class="t">问题重述</span>能否<b>完全不改动训练</b>（沿用 DDPM 的目标与权重），只重新设计采样过程，就把 1000 步压缩到几十步？DDIM 的答案是：能——因为训练目标从来没有约束过「采样链该怎么走」。</div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 450" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">DDIM：与 DDPM 同训练的非马尔可夫跳步采样</text><rect x="30" y="50" width="400" height="56" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="230.0" y="75.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">训练：与 DDPM 完全相同</text><text x="230.0" y="92.0" font-size="11" fill="#4a5168" text-anchor="middle">同一 ε_θ 网络、同一 ‖ε−ε_θ‖² 损失</text><rect x="30" y="130" width="900" height="100" rx="12" fill="#eef1fd" stroke="#e6e1d4" stroke-width="1.2"/><text x="42" y="150" font-size="11" font-weight="bold" fill="#2b4acb">DDPM 采样：逐步去噪，需 ~1000 步</text><rect x="60" y="165" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="110.0" y="191.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x_T</text><rect x="210" y="165" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="260.0" y="191.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x_{T-1}</text><rect x="360" y="165" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="410.0" y="191.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x_{T-2}</text><rect x="510" y="165" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="560.0" y="191.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">…</text><rect x="660" y="165" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="710.0" y="191.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x₁</text><rect x="810" y="165" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="860.0" y="191.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x₀</text><line x1="58" y1="187" x2="312" y2="187" stroke="#2b4acb" stroke-width="1.6" marker-end="url(#a)"/><line x1="208" y1="187" x2="462" y2="187" stroke="#2b4acb" stroke-width="1.6" marker-end="url(#a)"/><line x1="358" y1="187" x2="612" y2="187" stroke="#2b4acb" stroke-width="1.6" marker-end="url(#a)"/><line x1="508" y1="187" x2="762" y2="187" stroke="#2b4acb" stroke-width="1.6" marker-end="url(#a)"/><line x1="658" y1="187" x2="912" y2="187" stroke="#2b4acb" stroke-width="1.6" marker-end="url(#a)"/><rect x="30" y="260" width="900" height="130" rx="12" fill="#f1eaf9" stroke="#e6e1d4" stroke-width="1.2"/><text x="42" y="280" font-size="11" font-weight="bold" fill="#7b3fb8">DDIM 采样：非马尔可夫跳步（η=0 确定性）</text><rect x="60" y="305" width="100" height="44" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="110.0" y="331.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x_T</text><rect x="360" y="305" width="100" height="44" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="410.0" y="331.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x_{t}</text><rect x="660" y="305" width="100" height="44" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="710.0" y="331.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x_{t-k}</text><rect x="810" y="305" width="100" height="44" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="860.0" y="331.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">x̂₀</text><line x1="162" y1="327" x2="358" y2="327" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><line x1="462" y1="327" x2="658" y2="327" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><text x="260" y="316" font-size="11" fill="#7b3fb8" text-anchor="middle">跳步</text><line x1="762" y1="327" x2="808" y2="327" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><text x="260" y="370" font-size="11" fill="#7b3fb8" text-anchor="middle">先由 ε_θ 预测 x̂₀，再直接计算 x_{t-k}</text><text x="510" y="370" font-size="11" fill="#7b3fb8" text-anchor="middle">η=0 → 确定性采样，轨迹可复现</text><rect x="680" y="268" width="230" height="30" rx="10" fill="#ffffff" stroke="#c0392b" stroke-width="1.5"/><text x="795.0" y="287.5" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">1000 步 → 50 步：10× 加速</text><text x="480" y="424" font-size="11" fill="#4a5168" text-anchor="middle">关键洞察：DDIM 的采样过程不必是马尔可夫链，同一训练模型可直接跳步推理</text></svg>
+<figcaption>图 · DDIM 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>关键观察：损失只约束边缘分布</h2>
+<p>DDPM 化简后的训练目标（论文式 (5)，\(\gamma=\mathbf{1}\) 时即 Ho et al. 的 \(L_{\text{simple}}\)）是各时刻去噪误差的加权和：</p>
+<div class="formula"><div class="cap">式 (1) · DDPM 训练目标 \(L_\gamma\)</div>
+$$L_{\gamma}(\epsilon_\theta):=\sum_{t=1}^{T}\gamma_{t}\,\mathbb{E}_{x_0\sim q(x_0),\,\epsilon_t\sim\mathcal{N}(0,I)}\Big[\big\|\epsilon_\theta^{(t)}\big(\sqrt{\alpha_t}\,x_0+\sqrt{1-\alpha_t}\,\epsilon_t\big)-\epsilon_t\big\|_2^2\Big]$$
+<div class="formula-note"><p>本文沿用论文记号：\(\alpha_t\) 指 DDPM 文献中的累积量 \(\bar\alpha_t=\prod_{s\le t}(1-\beta_s)\)。注意求和里每一项只经过边缘分布 \(q(x_t\mid x_0)=\mathcal{N}\big(\sqrt{\alpha_t}x_0,(1-\alpha_t)I\big)\) 取期望——<b>联合分布 \(q(x_{1:T}\mid x_0)\) 从头到尾没有出现</b>。</p></div></div>
+<p>这就是全文的杠杆支点。训练目标只在说「<b>每个时刻 \(t\)，带噪样本的边缘分布该长什么样</b>」，至于这些时刻彼此之间用什么链式结构串起来——马尔可夫还是非马尔可夫、1000 步还是 50 步——目标函数一概不关心。而满足同一组边缘的联合分布有<b>无穷多个</b>：好比只知道每门课的期末成绩（边缘），课程之间的先修关系图（联合）有整整一族自由度可以随便画。</p>
+<p>DDIM 据此构造了一族由实向量 \(\sigma\in\mathbb{R}_{\geq 0}^{T}\) 索引的<b>非马尔可夫前向过程</b>（§03），并为它配套变分目标 \(J_\sigma\)。表面上每个 \(\sigma\) 都对应一个新模型、要重新训练——但论文的 Theorem 1 封死了这个担忧：</p>
+<div class="callout purple"><span class="t">Theorem 1（论文）</span>对任意 \(\sigma&gt;0\)，存在权重 \(\gamma\) 与常数 \(C\) 使得 \(J_\sigma = L_\gamma + C\)。而 \(L_\gamma\) 的最优解与 \(\gamma\) 无关（每一项独立取到全局最优），因此<b>所有 \(\sigma\) 共享同一个最优 \(\epsilon_\theta\)</b>——Ho et al. 训好的 DDPM 权重，直接就是整族生成过程的解，零重训。</div>
+<p>一句话总结 DDIM 的世界观：<b>训练锁定的是边缘，采样链是训练之后才可以自由挑选的「后验决定」</b>。同一个网络，昨天按马尔可夫链走 1000 步是 DDPM，今天按非马尔可夫链跳 50 步就是 DDIM——这不是近似技巧，而是目标函数本身许可的自由。</p>
+</section>
+<section id="s3"><h2><span>03</span>非马尔可夫前向族与 DDIM 更新式（σ_t 参数化）</h2>
+<h3><span class="no">3.1</span>一族共享边缘的联合分布</h3>
+<p>DDIM 把推断分布定义为（论文式 (6)(7)）：</p>
+<div class="formula"><div class="cap">式 (2) · 非马尔可夫前向族 \(\mathcal{Q}\)</div>
+$$q_\sigma(x_{1:T}\mid x_0):=q_\sigma(x_T\mid x_0)\prod_{t=2}^{T}q_\sigma(x_{t-1}\mid x_t,x_0)$$
+$$q_\sigma(x_{t-1}\mid x_t,x_0)=\mathcal{N}\Big(\sqrt{\alpha_{t-1}}\,x_0+\sqrt{1-\alpha_{t-1}-\sigma_t^2}\cdot\frac{x_t-\sqrt{\alpha_t}\,x_0}{\sqrt{1-\alpha_t}},\;\sigma_t^2 I\Big)$$
+<div class="formula-note"><p>与 DDPM 的关键差异：转移核 \(q_\sigma(x_{t-1}\mid x_t,x_0)\) <b>显式依赖 \(x_0\)</b>——图模型里多了一条 \(x_0\to x_{t-1}\) 的边，链不再是马尔可夫的。均值函数被刻意设计成：对 \(x_t\) 积分后恰好复现 DDPM 的边缘 \(q_\sigma(x_t\mid x_0)=\mathcal{N}(\sqrt{\alpha_t}x_0,(1-\alpha_t)I)\)（论文附录 Lemma 1）。\(\sigma\) 的大小控制前向的随机程度：\(\sigma\to 0\) 时，只要知道 \(x_t\) 与 \(x_0\)，\(x_{t-1}\) 就被唯一钉死。</p></div></div>
+<h3><span class="no">3.2</span>生成过程：先猜 x₀，再走反向条件</h3>
+<p>采样时 \(x_0\) 未知，DDIM 用网络先猜一版：由 \(x_t=\sqrt{\alpha_t}x_0+\sqrt{1-\alpha_t}\epsilon\) 反解出<b>去噪预测</b>（论文式 (9)）</p>
+$$\hat{x}_0=f_\theta^{(t)}(x_t):=\frac{x_t-\sqrt{1-\alpha_t}\,\epsilon_\theta^{(t)}(x_t)}{\sqrt{\alpha_t}}$$
+<p>再把 \(\hat x_0\) 代入式 (2) 的反向条件，得到大名鼎鼎的 DDIM 更新式（论文式 (12)）：</p>
+<div class="formula"><div class="cap">式 (3) · DDIM 生成更新（同一份 \(\epsilon_\theta\)，σ 任选）</div>
+$$x_{t-1}=\sqrt{\alpha_{t-1}}\underbrace{\Big(\frac{x_t-\sqrt{1-\alpha_t}\,\epsilon_\theta^{(t)}(x_t)}{\sqrt{\alpha_t}}\Big)}_{\text{预测的 } x_0}+\underbrace{\sqrt{1-\alpha_{t-1}-\sigma_t^2}\cdot\epsilon_\theta^{(t)}(x_t)}_{\text{指向 } x_t \text{ 的方向}}+\underbrace{\sigma_t\,\epsilon_t}_{\text{随机噪声}}\tag{3}$$
+<div class="formula-note"><p>三项各有明确角色：<b>预测的 \(x_0\)</b>（去噪终点）、<b>指向 \(x_t\) 的方向</b>（保持与当前噪声水平一致）、<b>随机噪声</b>（强度由 \(\sigma_t\) 控制）。\(\sigma_t=0\) 时第三项消失，整条生成链 \(x_T\to x_0\) 变成确定映射——这正是「隐式模型（implicit model）」名字的由来，如同 GAN：隐码进、样本出，中间没有随机性。</p></div></div>
+<h3><span class="no">3.3</span>σ_t 参数化与跳步加速</h3>
+<p>论文把 \(\sigma_t\) 用一个旋钮 \(\eta\geq 0\) 统一参数化（论文式 (16)）：</p>
+<div class="formula"><div class="cap">式 (4) · η 旋钮：在 DDPM 与 DDIM 之间连续插值</div>
+$$\sigma_{\tau_i}(\eta)=\eta\,\sqrt{\frac{1-\alpha_{\tau_{i-1}}}{1-\alpha_{\tau_i}}}\,\sqrt{1-\frac{\alpha_{\tau_i}}{\alpha_{\tau_{i-1}}}}$$
+<div class="formula-note"><p>\(\eta=1\)：前向过程退回马尔可夫，生成过程就是 DDPM（后验方差）；\(\eta=0\)：完全确定的 DDIM；中间的 \(\eta\) 在两者之间连续插值。<b>全是同一个网络，采样时现调。</b></p></div></div>
+<p>加速则来自另一个正交的自由度：既然训练只约束边缘，前向过程不必定义在全部 \(T\) 个变量上——任取长度 \(S\) 的递增子序列 \(\tau\subset[1,\dots,T]\)，令 \(q(x_{\tau_i}\mid x_0)\) 与原边缘匹配，生成过程就只需沿 \(\mathrm{reversed}(\tau)\) 走 \(S\) 步（论文 Figure 2，称 sampling trajectory）。更新式原样照搬，把 \(t-1\) 换成子序列里的前一个时刻 \(\tau_{i-1}\) 即可：</p>
+$$x_{\tau_{i-1}}=\sqrt{\alpha_{\tau_{i-1}}}\,\hat x_0+\sqrt{1-\alpha_{\tau_{i-1}}-\sigma_{\tau_i}^2}\,\epsilon_\theta(x_{\tau_i},\tau_i)+\sigma_{\tau_i}\,z$$
+<div class="callout green"><span class="t">为什么跳步不伤边缘</span>跳步不是「走捷径的近似」，而是换了一个边缘完全相同、联合结构不同的前向过程——每个被保留的时刻 \(\tau_i\)，其边缘分布与千步训练时严丝合缝。真正被近似掉的只有一件事：大步长下 \(\hat x_0\) 的预测误差会被放大（§07 局限的伏笔）。</div>
+</section>
+<section id="s4"><h2><span>04</span>η 插值：DDPM(η=1) ↔ DDIM(η=0)，与 ODE 的联系</h2>
+<p>式 (4) 让「采样的随机性」变成一个连续旋钮。三种取值的对比值得列清楚：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 同一权重下的三种生成过程</caption>
+<tr><th style="width:14%">取值</th><th style="width:26%">前向 / 生成过程</th><th>性质</th></tr>
+<tr class="hl"><td>\(\eta=0\)（DDIM）</td><td>前向确定（给定 \(x_0,x_t\)），生成完全确定</td><td>隐式模型：\(x_T\) 是唯一随机源，升格为可插值、可重建的<b>隐码</b>；短轨迹下质量最好</td></tr>
+<tr><td>\(0\lt\eta\lt 1\)</td><td>每步注入部分噪声</td><td>质量与多样性的折中；论文实验中 \(\eta=0.2\) 常略优于 0</td></tr>
+<tr><td>\(\eta=1\)（DDPM）</td><td>前向退回马尔可夫链</td><td>长轨迹（千步）下略优；短轨迹质量迅速崩塌</td></tr>
+</table></div>
+<h3><span class="no">4.1</span>从更新式到 ODE：DDIM 是欧拉法</h3>
+<p>把式 (3)（\(\sigma_t=0\)）移项整理，会得到一个惊人的形式（论文式 (13)）：</p>
+<div class="formula"><div class="cap">式 (5) · DDIM 迭代的「差分」形态</div>
+$$\frac{x_{t-\Delta t}}{\sqrt{\alpha_{t-\Delta t}}}=\frac{x_t}{\sqrt{\alpha_t}}+\Big(\sqrt{\frac{1-\alpha_{t-\Delta t}}{\alpha_{t-\Delta t}}}-\sqrt{\frac{1-\alpha_t}{\alpha_t}}\Big)\,\epsilon_\theta^{(t)}(x_t)$$
+<div class="formula-note"><p>重参数化 \(\bar x := x/\sqrt{\alpha}\)、\(\sigma(t):=\sqrt{1-\alpha}/\sqrt{\alpha}\)，左边是 \(\bar x\) 的增量、右边括号是 \(\sigma\) 的增量——这就是一个欧拉差分。</p></div></div>
+<p>令步长趋于零，即得常微分方程（论文式 (14)）：</p>
+<div class="formula"><div class="cap">式 (6) · DDIM 对应的连续极限</div>
+$$\mathrm{d}\bar{x}(t)=\epsilon_\theta^{(t)}\Big(\frac{\bar{x}(t)}{\sqrt{\sigma(t)^2+1}}\Big)\,\mathrm{d}\sigma(t),\qquad \bar x(T)\sim\mathcal{N}\big(0,\sigma(T)^2\big)$$
+<div class="formula-note"><p><b>DDIM 恰好是该 ODE 对 \(\sigma\) 做欧拉积分的离散化</b>。论文 Proposition 1 进一步证明：它与 Song et al. 同期工作（Score SDE，arXiv 2011.13456）中 VE-SDE 的「概率流 ODE（probability flow ODE）」等价——DDIM 从纯离散代数推出，Score SDE 从连续 SDE 推出，两条路在同一处汇合。区别只在离散化方式：DDIM 对 \(\mathrm{d}\sigma\) 取步长（对「时间」的缩放更不敏感），概率流 ODE 对 \(\mathrm{d}t\) 取步长，步数少时二者有差。</p></div></div>
+<p>ODE 视角立刻兑换成两个实际能力：<b>可逆编码</b>——把 ODE 反向积分，能从真实图像 \(x_0\) 解出它的隐码 \(x_T\)（DDPM 做不到，采样链步步随机）；<b>一致性（consistency）</b>——同一个 \(x_T\)，无论用 20 步还是 1000 步积分，终点的高层语义（姿势、脸型、构图）保持一致，只是细节精修程度不同，这正是 ODE 解由初值唯一决定的几何直觉。下面的演示用一维玩具把「为什么 DDIM 能跳步、DDPM 不能」画出来：</p>
+<div class="demo"><div class="demo-t">演示 1 · 同一个完美模型，两种采样轨迹（一维玩具）</div><div class="demo-s">蓝线为 DDIM(η=0)：每步落点严格钉在灰色虚线的「边缘均值流形」上，一步跨 20 个时间步也不偏航；橙线为 DDPM(η=1)：每步注入新噪声，轨迹是围绕流形的随机游走。切换步数 S 观察跳步幅度；点「换随机种子」——DDIM 纹丝不动（确定性），DDPM 整条路径改头换面。</div>
+<canvas id="cv-traj" width="960" height="400"></canvas>
+<div class="demo-btns">
+<button class="btn ghost" data-steps="10">S = 10 步</button><button class="btn ghost on" data-steps="50">S = 50 步</button><button class="btn ghost" data-steps="100">S = 100 步</button>
+<button class="btn ghost" id="btn-reseed">↻ 换随机种子（只影响 DDPM）</button>
+</div>
+<div class="demo-read" id="read-traj"></div>
+<div class="demo-note">一维玩具设定：真实数据 \(x_0=1.5\)，真实噪声 \(\epsilon=0.9\)，模型为「完美去噪器」（总能精确反推当前噪声），\(\beta\) 线性调度与 DDPM 相同（\(T=1000\)），跳步子序列等距。完美模型假设下两者终点都精确落在 1.5；真实网络有预测误差，DDPM 的涨落会进一步污染后续预测——「必须小步走」的结论只会更强。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：三十行跳步采样循环</h2>
+<p>DDIM 的工程之美在于：相对 DDPM 的采样器，改动只有<b>时间步子序列 + 一个更新式</b>，模型、训练脚本、checkpoint 全部原封不动。下面是论文官方实现（ermongroup/ddim）采样循环的精简版：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">ddim_sample.py · DDIM 跳步采样（与 DDPM 共用权重，零重训）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+
+@torch.no_grad()
+def ddim_sample(model, shape, alphas_cumprod, T=1000, S=50, eta=0.0, device="cuda"):
+    """DDIM 跳步采样循环
+    model:           预训练好的噪声预测网络 eps_theta(x_t, t)，与 DDPM 完全相同
+    alphas_cumprod:  训练时的 \bar alpha_t 查表 (长度 T)
+    S:               实际采样步数（论文 4.2 节的 dim(tau)），S &lt;&lt; T
+    eta:             随机性旋钮：0 = 完全确定的 DDIM，1 = 退回 DDPM
+    """
+    # ---- 1. 构造时间步子序列 tau（边缘仍与原训练边缘匹配，故无需重训）----
+    seq = torch.arange(0, T, T // S, device=device)        # 例: T=1000, S=50 -> [0, 20, ..., 980]
+    ab = alphas_cumprod.to(device)                         # \bar alpha_{tau_i}
+    ab_prev = torch.cat([torch.ones(1, device=device), ab[seq[:-1]]])  # \bar alpha_{tau_{i-1}}, 末步补 1
+
+    x = torch.randn(shape, device=device)                  # x_T ~ N(0, I)：DDIM 意义下的「隐码」
+    for i in range(len(seq) - 1, -1, -1):                  # 沿 reversed(tau) 只走 S 步 -> 加速 T/S 倍
+        t = seq[i]
+        a_t, a_prv = ab[t], ab_prev[i]
+
+        # ---- 2. 先猜干净图 x0（论文式 9）----
+        eps = model(x, t)                                  # 预测噪声 eps_theta(x_t, t)
+        x0_pred = (x - (1 - a_t).sqrt() * eps) / a_t.sqrt()
+        x0_pred = x0_pred.clamp(-1.0, 1.0)                 # 图像像素有界，钳制更稳
+
+        # ---- 3. sigma_t 参数化（论文式 16）----
+        sigma = eta * ((1 - a_prv) / (1 - a_t)).sqrt() * (1 - a_t / a_prv).sqrt()
+        c = (1 - a_prv - sigma ** 2).clamp(min=0).sqrt()   # 「指向 x_t 的方向」系数
+
+        # ---- 4. 更新式（论文式 12）：x0 预测 + 方向项 + 可选噪声 ----
+        noise = torch.randn_like(x) if (eta > 0 and i > 0) else 0.0
+        x = a_prv.sqrt() * x0_pred + c * eps + sigma * noise
+        # eta = 0 时整步无随机源：同一 x_T 必然得到同一 x_0（隐式模型）
+    return x</code></pre></div>
+<p>三个实现要点：其一，子序列 <code>seq</code> 等距构造即可（论文默认），官方代码另支持二次式（quadratic）排布让小 \(t\) 段更密；其二，<code>ab_prev</code> 在最后一步（\(\tau_0\to 0\)）补 \(\bar\alpha_0:=1\)，对应更新式里的 \(\alpha_0\) 约定；其三，\(\eta=0\) 时连 <code>randn_like</code> 都可以省掉——整条链除了初始 \(x_T\) 没有任何随机源，这正是「确定性」在代码层面的样子：一次前向 = 一次 ODE 欧拉步。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：步数-FID 曲线、重建与插值、多样性保持</h2>
+<p>实验设置极简而有力：每个数据集<b>只用一份</b> \(T=1000\)、\(L_{\mathbf 1}\) 目标训好的 DDPM 模型，采样时只改子序列长度 \(S=\dim(\tau)\) 与旋钮 \(\eta\)。核心结果（论文 Table 1，50k FID）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · CIFAR-10 / CelebA 生成质量（FID↓），同一权重、不同采样配置（论文 Table 1）</caption>
+<tr><th rowspan="2">η</th><th colspan="5" class="num">CIFAR-10 (32×32)，步数 S</th><th colspan="5" class="num">CelebA (64×64)，步数 S</th></tr>
+<tr><th class="num">10</th><th class="num">20</th><th class="num">50</th><th class="num">100</th><th class="num">1000</th><th class="num">10</th><th class="num">20</th><th class="num">50</th><th class="num">100</th><th class="num">1000</th></tr>
+<tr class="hl"><td><b>0.0（DDIM）</b></td><td class="num">13.36</td><td class="num">6.84</td><td class="num">4.67</td><td class="num">4.16</td><td class="num">4.04</td><td class="num">17.33</td><td class="num">13.73</td><td class="num">9.17</td><td class="num">6.53</td><td class="num">3.51</td></tr>
+<tr><td>0.2</td><td class="num">14.04</td><td class="num">7.11</td><td class="num">4.77</td><td class="num">4.25</td><td class="num">4.09</td><td class="num">17.66</td><td class="num">14.11</td><td class="num">9.51</td><td class="num">6.79</td><td class="num">3.64</td></tr>
+<tr><td>0.5</td><td class="num">16.66</td><td class="num">8.35</td><td class="num">5.25</td><td class="num">4.46</td><td class="num">4.29</td><td class="num">19.86</td><td class="num">16.06</td><td class="num">11.01</td><td class="num">8.09</td><td class="num">4.28</td></tr>
+<tr><td>1.0（DDPM）</td><td class="num">41.07</td><td class="num">18.36</td><td class="num">8.01</td><td class="num">5.78</td><td class="num">4.73</td><td class="num">33.12</td><td class="num">26.03</td><td class="num">18.48</td><td class="num">13.93</td><td class="num">5.98</td></tr>
+<tr><td>\(\hat\sigma\)（DDPM）</td><td class="num">367.43</td><td class="num">133.37</td><td class="num">32.72</td><td class="num">9.99</td><td class="num"><b>3.17</b></td><td class="num">299.71</td><td class="num">183.83</td><td class="num">71.71</td><td class="num">45.20</td><td class="num">3.26</td></tr>
+</table></div>
+<ul>
+<li><b>短轨迹下 DDIM 碾压 DDPM</b>：S=50 时 CIFAR-10 上 4.67 对 8.01，S=10 时 13.36 对 41.07；DDPM 官方采样方差 \(\hat\sigma\) 在短轨迹下直接崩到三位数——它「ill-suited for shorter trajectories」。</li>
+<li><b>10–50× 加速的出处</b>：DDIM 在 20–100 步内达到与千步模型相当的质量（论文 Figure 4 显示采样时间与轨迹长度严格线性）；CelebA 上 100 步 DDPM 的 FID ≈ 20 步 DDIM——同样质量，DDIM 省 5 倍。</li>
+<li><b>唯一例外</b>：S=1000 时 \(\hat\sigma\) 的 3.17 略优于 DDIM 的 4.04——步数管够时，适量随机性反而有利（§07 伏笔）。</li>
+</ul>
+<div class="demo"><div class="demo-t">演示 2 · 步数-FID 曲线与 η 旋钮</div><div class="demo-s">横轴为采样步数 S（10–1000，对数刻度），橙线是 DDPM（η=1），蓝线是当前 η 下的 DDIM。拖动 η 滑杆，蓝线在「确定性（短轨迹最优）」与「随机性（向 DDPM 退化）」之间连续变形；拖动 S 滑杆移动虚线游标，读数区给出该步数下两法的 FID 与相对千步的加速比。灰色虚线为 DDPM 完整千步采样（σ̂）的 FID 3.17。</div>
+<canvas id="cv-ddim" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">随机性 η <input type="range" id="sl-eta" min="0" max="100" value="0"><span class="dv" id="dv-eta">η = 0.00</span></span>
+<span class="dslider">步数 S <input type="range" id="sl-steps" min="100" max="300" value="170"><span class="dv" id="dv-steps">S = 50</span></span>
+</div>
+<div class="demo-read" id="read-ddim"></div>
+<div class="demo-note">曲线锚点为论文 Table 1 的 CIFAR-10 实测 FID（η ∈ {0, 0.2, 0.5, 1} 四行，S ∈ {10, 20, 50, 100, 1000}）；锚点之间在 log(S)–log(FID) 坐标内插值、η 方向分段线性（对数）插值，故 η=0/0.2/0.5/1 时曲线严格过实测点。σ̂ 行短轨迹 FID 过百，超出纵轴未画出。</div></div>
+<h3><span class="no">6.1</span>重建：x₀ → x_T → x̂₀ 近乎无损</h3>
+<p>把 ODE 反向积分，DDIM 能把真实图像编码为隐码 \(x_T\)，再从 \(x_T\) 解码重建——这是 Flow/VAE 式能力，DDPM 因链的随机性无法做到。CIFAR-10 测试集上的重建误差（论文 Table 2）随步数迅速下降：S=10 时 0.014，S=50 时 0.0023，S=100 时 0.0009，S≥500 后降至 0.0001——<b>性质上已接近 Neural ODE 与归一化流</b>。</p>
+<h3><span class="no">6.2</span>隐空间插值：x_T 是语义隐码</h3>
+<p>由于 \(q(x_T\mid x_0)\approx\mathcal{N}(0,I)\) 且高维高斯的范数高度集中，两个隐码之间用<b>球面线性插值（slerp）</b>\(x_T^{(\alpha)}=\frac{\sin((1-\alpha)\theta)}{\sin\theta}x_T^{(0)}+\frac{\sin(\alpha\theta)}{\sin\theta}x_T^{(1)}\) 混合，再经同一个确定性 DDIM 解码，得到的是语义平滑渐变的中间图像（人脸姿态、表情、光照连续过渡），而非 DDPM 那种「在图像空间附近插值」的叠影。一致性性质保证了：插值路径上每个点仍落在数据流形附近。</p>
+<h3><span class="no">6.3</span>多样性没有丢</h3>
+<p>「确定性」容易让人误以为多样性受损——并非如此：DDIM 的全部多样性来自初始隐码 \(x_T\sim\mathcal{N}(0,I)\)，与 GAN 的隐码机制同构。论文样本图（Figure 3）显示，相同步数下 DDIM 样本的多样性与视觉质量均优于同配置 DDPM；FID 本身即是分布层面（覆盖度）的度量，DDIM 在短轨迹下的低 FID 说明它保住的是整个生成分布，而非少数几个模态。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：大步长下的误差累积，仍需数十步</h2>
+<ul>
+<li><b>跳步是有代价的</b>：DDIM 是 ODE 的一阶欧拉离散，每步都假设 \(\hat x_0\) 预测在整个区间上不变；步长越大，\(\epsilon_\theta\) 的预测误差被放大得越厉害。CIFAR-10 上 S=10 时 FID 升到 13.36（S=50 的 2.9 倍），S&lt;10 后质量迅速劣化——「几十步」是一阶方法的地板，不是地基问题，后来由二阶/高阶求解器（DPM-Solver 系）击穿。</li>
+<li><b>离 GAN 的一次前向仍有两个数量级</b>：DDIM 把 1000 步压到 50 步，但 50 次串行 U-Net 前向的延迟对交互式应用依然偏高；「一步生成」要等蒸馏与一致性模型这条线（§08）。</li>
+<li><b>η 的最优值依赖 S，没有免费旋钮</b>：短轨迹 η=0 最优，千步时反而是带噪声的 \(\hat\sigma\)（3.17）优于 DDIM（4.04）——随机性在长链中起到「纠错」作用，η 需要按预算调参。</li>
+<li><b>边缘一致 ≠ 生成分布一致</b>：跳步 DDIM 对应的是另一个共享边缘与训练目标的生成过程，严格说它不再逼近原 DDPM 反向链的分布；论文用「同一目标、不同过程」为这一点正名，但它提醒我们：DDIM 的样本分布与 DDPM 并不相同，只是同样好。</li>
+<li><b>实验规模的时代局限</b>：验证止于 ≤256×256 的无条件生成，未触及后来的 latent diffusion、classifier-free guidance 与现代 schedule——这些组合下的最优实践由 EDM 与后续工作补齐。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：求解器、设计空间与蒸馏</h2>
+<p>DDIM 打开的「采样器设计空间」迅速成为扩散研究最稠密的方向之一。沿着本文的 ODE 视角，后续五年大致走出三条线：<b>更高阶的 ODE 求解器</b>（把一阶欧拉换成指数积分器/高阶方法）、<b>设计空间的系统厘清</b>（schedule、preconditioning、采样器解耦）、<b>把多步蒸馏成少步甚至一步</b>。</p>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.06 · DDPM</div>
+      <div class="tl-title">扩散模型开山，也埋下「千步」隐患</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2006.11239" target="_blank">arXiv 2006.11239</a>（NeurIPS 2020）：\(L_{\text{simple}}\) 目标 + T=1000 马尔可夫链，质量比肩 GAN、采样慢三个数量级。本站专篇：<a href="ddpm.html">ddpm.html</a>。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.10 · 本篇：DDIM</div>
+      <div class="tl-title">非马尔可夫 + 确定性采样，10–50× 加速</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2010.02502" target="_blank">arXiv 2010.02502</a>（ICLR 2021）：零重训、η 旋钮、隐空间插值与重建；官方代码 <a href="https://github.com/ermongroup/ddim" target="_blank">ermongroup/ddim</a>。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.01 · Score SDE（Song et al.）</div>
+      <div class="tl-title">连续时间统一框架，DDIM 的理论闭环</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2011.13456" target="_blank">arXiv 2011.13456</a>（ICLR 2021 杰出论文）：用 SDE 统一扩散与得分匹配，提出概率流 ODE；DDIM 被证明是其 VE-SDE 特例的欧拉离散（本篇 Proposition 1）——「DDIM 是 ODE 求解器」自此成为共识。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · DPM-Solver → DPM-Solver++</div>
+      <div class="tl-title">高阶求解器把步数打到 10–20</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2206.00927" target="_blank">arXiv 2206.00927</a>（NeurIPS 2022）利用 DDIM ODE 的半线性结构做指数积分器，10 余步即收敛；<a href="https://arxiv.org/abs/2211.01095" target="_blank">DPM-Solver++（arXiv 2211.01095）</a>支持阈值化与引导采样，成为 Stable Diffusion / diffusers 生态的默认采样器之一。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · EDM（Karras et al.）</div>
+      <div class="tl-title">厘清设计空间：schedule、preconditioning、采样器解耦</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2206.00364" target="_blank">arXiv 2206.00364</a>（NeurIPS 2022）：把扩散模型拆解为正交的设计轴并逐项优化，确定性二阶 Heun 采样在约 35 次函数评估内把 CIFAR-10 FID 推进到 2 以内——本文 η=0 的确定性路线在此被工程化到极致。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · Consistency Models</div>
+      <div class="tl-title">从「少步」到「一步」：蒸馏整条 ODE 轨迹</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2303.01469" target="_blank">arXiv 2303.01469</a>（ICML 2023）：训练一个网络把概率流 ODE 轨迹上任意点直接映射到终点，单步生成、两步即超蒸馏教师——ODE 视角从「加速采样」升格为「定义新模型」。本站专篇：<a href="cmfmdit.html">cmfmdit.html</a>（一致性模型 / Flow Matching / DiT）。</div>
+    </div>
+</div>
+<h3><span class="no">8.1</span>总结：DDIM 的三笔遗产</h3>
+<p>回看 DDIM，它的贡献可以浓缩为三句话。其一，<b>观念解放</b>：训练目标只锁边缘、不锁联合——采样链是训练之后仍可自由设计的空间，「训练与采样解耦」从此成为扩散研究的默认假设。其二，<b>确定性生成</b>：η=0 把扩散模型变成隐式模型，\(x_T\) 升格为语义隐码，插值、重建、反演（inversion）全部解锁——后来几乎所有「扩散编辑」工作的入口（DDIM inversion）都从这里走出。其三，<b>ODE 桥梁</b>：DDIM = 概率流 ODE 的欧拉离散，把「采样加速」这个工程问题翻译成「如何更快地积一个 ODE」这个数学问题——DPM-Solver 的高阶方法、EDM 的设计空间、一致性模型的轨迹蒸馏，都是这个翻译的直接后代。从这个意义上说，DDIM 不只是把 1000 步压到 50 步的技巧，而是给整个扩散加速领域画下了第一张地图。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Song, Meng &amp; Ermon. <a href="https://arxiv.org/abs/2010.02502" target="_blank">Denoising Diffusion Implicit Models（本篇）</a>. arXiv:2010.02502, ICLR 2021 · 官方代码 <a href="https://github.com/ermongroup/ddim" target="_blank">ermongroup/ddim</a>.</li>
+      <li>Ho, Jain &amp; Abbeel. <a href="https://arxiv.org/abs/2006.11239" target="_blank">Denoising Diffusion Probabilistic Models（DDPM）</a>. arXiv:2006.11239, NeurIPS 2020 · 本站精读 <a href="ddpm.html">ddpm.html</a>.</li>
+      <li>Song et al. <a href="https://arxiv.org/abs/2011.13456" target="_blank">Score-Based Generative Modeling through Stochastic Differential Equations（Score SDE）</a>. arXiv:2011.13456, ICLR 2021.</li>
+      <li>Lu et al. <a href="https://arxiv.org/abs/2206.00927" target="_blank">DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling</a>. arXiv:2206.00927, NeurIPS 2022 · <a href="https://arxiv.org/abs/2211.01095" target="_blank">DPM-Solver++</a>. arXiv:2211.01095.</li>
+      <li>Karras et al. <a href="https://arxiv.org/abs/2206.00364" target="_blank">Elucidating the Design Space of Diffusion-Based Generative Models（EDM）</a>. arXiv:2206.00364, NeurIPS 2022.</li>
+      <li>Song et al. <a href="https://arxiv.org/abs/2303.01469" target="_blank">Consistency Models</a>. arXiv:2303.01469, ICML 2023 · 本站精读 <a href="cmfmdit.html">cmfmdit.html</a>.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var wrap = btn.closest('.codewrap') || btn.closest('.codeblock');
+      var code = wrap.querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · DDIM 直线 vs DDPM 随机游走（一维玩具） ================= */
+(function(){
+  const cv=document.getElementById('cv-traj'); if(!cv) return;
+  const read=document.getElementById('read-traj');
+  /* 与 DDPM 相同的线性 beta 调度，T=1000 */
+  const T=1000, ab=new Float64Array(T);
+  (function(){ let p=1; for(let t=0;t<T;t++){ const beta=1e-4+(0.02-1e-4)*t/(T-1); p*=(1-beta); ab[t]=p; } })();
+  const X0=1.5, EPS=0.9;
+  const xT=Math.sqrt(ab[T-1])*X0+Math.sqrt(1-ab[T-1])*EPS;   /* ≈ 0.9095 */
+  const meanPath=function(t){ const a=(t>=1)?ab[t-1]:1; return Math.sqrt(a)*X0+Math.sqrt(1-a)*EPS; };
+  let S=50, seed=7;
+
+  function sample(eta, rng){
+    /* 子序列 tau_i = i*step（0-based 数组索引，对应时刻 t+1），与 Python 原型一致 */
+    const step=T/S, path=[[T, xT]];
+    let x=xT;
+    for(let i=S-1;i>=0;i--){
+      const aT=ab[i*step];                        /* \bar alpha_{tau_i} */
+      const aPrev=(i>0)?ab[(i-1)*step]:1;         /* \bar alpha_{tau_{i-1}}，末步补 1 */
+      /* 完美去噪器：精确反推当前有效噪声 */
+      const e=(x-Math.sqrt(aT)*X0)/Math.sqrt(1-aT);
+      const sigma=eta*Math.sqrt((1-aPrev)/(1-aT))*Math.sqrt(Math.max(1-aT/aPrev,0));
+      const z=(i>0&&eta>0)?gauss(rng):0;
+      x=Math.sqrt(aPrev)*X0+Math.sqrt(Math.max(1-aPrev-sigma*sigma,0))*e+sigma*z;
+      path.push([(i>0)?(i-1)*step+1:1, x]);
+    }
+    return path;
+  }
+
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const YMIN=-2.4, YMAX=3.0;
+    const X=function(t){ return M.l+iw*(1-(t-1)/(T-1)); };   /* 左: t=1000 噪声, 右: t=1 数据 */
+    const Y=function(v){ return M.t+ih*(1-(v-YMIN)/(YMAX-YMIN)); };
+    /* 坐标轴与网格 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    [1000,750,500,250,1].forEach(function(t){ ctx.fillText('t='+t, X(t), M.t+ih+17); });
+    ctx.textAlign='right';
+    for(let v=-2;v<=3;v++){ ctx.fillText(v.toFixed(0), M.l-9, Y(v)+4); ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke(); }
+    ctx.textAlign='left'; ctx.fillText('x 值', M.l+2, M.t-6);
+    ctx.textAlign='right'; ctx.fillText('去噪进程 →（左：纯噪声 t=1000，右：数据 t=1）', M.l+iw, M.t+ih+36);
+    /* 真实 x0 参考线 */
+    ctx.strokeStyle=GRN; ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(M.l,Y(X0)); ctx.lineTo(M.l+iw,Y(X0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    ctx.fillText('真实数据 x₀ = 1.5', M.l+8, Y(X0)-6);
+    /* 边缘均值流形（灰虚线） */
+    ctx.strokeStyle=FAINT; ctx.setLineDash([3,4]); ctx.lineWidth=1.4; ctx.beginPath();
+    for(let t=1000;t>=1;t-=4){ if(t===1000) ctx.moveTo(X(t),Y(meanPath(t))); else ctx.lineTo(X(t),Y(meanPath(t))); }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.fillText('边缘均值流形 m(t)=√ᾱ·x₀+√(1−ᾱ)·ε', M.l+8, M.t+16);
+    /* 两条轨迹 */
+    const pDDIM=sample(0.0, mulberry32(seed));
+    const pDDPM=sample(1.0, mulberry32(seed));
+    ctx.strokeStyle=WARM; ctx.lineWidth=1.8; ctx.beginPath();
+    pDDPM.forEach(function(p,i){ if(i===0) ctx.moveTo(X(p[0]),Y(p[1])); else ctx.lineTo(X(p[0]),Y(p[1])); });
+    ctx.stroke();
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.beginPath();
+    pDDIM.forEach(function(p,i){ if(i===0) ctx.moveTo(X(p[0]),Y(p[1])); else ctx.lineTo(X(p[0]),Y(p[1])); });
+    ctx.stroke();
+    ctx.fillStyle=ACC;
+    pDDIM.forEach(function(p){ ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),3,0,7); ctx.fill(); });
+    /* 终点标记 */
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(X(1),Y(pDDIM[pDDIM.length-1][1]),6,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const lx=M.l+iw-330, ly=M.t+16;
+    ctx.strokeStyle=ACC; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(lx,ly-4); ctx.lineTo(lx+22,ly-4); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('DDIM（η=0，确定性，钉在流形上）', lx+28, ly);
+    ctx.strokeStyle=WARM; ctx.lineWidth=2.4; ctx.beginPath(); ctx.moveTo(lx,ly+17); ctx.lineTo(lx+22,ly+17); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('DDPM（η=1，随机游走）', lx+28, ly+21);
+    return {ddim:pDDIM, ddpm:pDDPM};
+  }
+  function upd(){
+    const r=draw();
+    /* DDPM 中途涨落：相对流形的偏差标准差 */
+    let ss=0, n=0;
+    r.ddpm.forEach(function(p){ const d=p[1]-meanPath(p[0]); ss+=d*d; n++; });
+    const wob=Math.sqrt(ss/n);
+    read.innerHTML='S = <b>'+S+'</b> 步（步长 '+(T/S)+'）· 终点 x̂₀：DDIM <b style="color:'+ACC+'">'+r.ddim[r.ddim.length-1][1].toFixed(4)+'</b>（任意种子皆为此值）· DDPM <b style="color:'+WARM+'">'+r.ddpm[r.ddpm.length-1][1].toFixed(4)+'</b>（完美模型假设下相同）· DDPM 中途涨落 std ≈ <b style="color:'+WARM+'">'+wob.toFixed(2)+'</b> —— 涨落要靠小步消化，DDIM 则无此负担';
+  }
+  document.querySelectorAll('[data-steps]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-steps]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      S=+b.dataset.steps; upd();
+    });
+  });
+  document.getElementById('btn-reseed').addEventListener('click', function(){ seed=(seed*9301+49297)%233280; upd(); });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · 步数-FID 曲线与 η 旋钮（锚点=论文 Table 1 CIFAR-10） ================= */
+(function(){
+  const cv=document.getElementById('cv-ddim'); if(!cv) return;
+  const read=document.getElementById('read-ddim');
+  const slEta=document.getElementById('sl-eta'), dvEta=document.getElementById('dv-eta');
+  const slS=document.getElementById('sl-steps'), dvS=document.getElementById('dv-steps');
+  const SA=[10,20,50,100,1000], LS=SA.map(Math.log10);
+  const ROWS=[ /* [eta, FID@S anchors] 论文 Table 1 CIFAR-10 */
+    [0.0, [13.36, 6.84, 4.67, 4.16, 4.04]],
+    [0.2, [14.04, 7.11, 4.77, 4.25, 4.09]],
+    [0.5, [16.66, 8.35, 5.25, 4.46, 4.29]],
+    [1.0, [41.07, 18.36, 8.01, 5.78, 4.73]]
+  ];
+  function rowAt(r, logS){
+    for(let i=1;i<LS.length;i++){
+      if(logS<=LS[i]){
+        const w=(logS-LS[i-1])/(LS[i]-LS[i-1]);
+        return Math.exp((1-w)*Math.log(r[i-1])+w*Math.log(r[i]));
+      }
+    }
+    return r[r.length-1];
+  }
+  function fid(eta, S){
+    const x=Math.log10(S);
+    if(eta<=0) return rowAt(ROWS[0][1], x);
+    for(let k=1;k<ROWS.length;k++){
+      if(eta<=ROWS[k][0]){
+        const w=(eta-ROWS[k-1][0])/(ROWS[k][0]-ROWS[k-1][0]);
+        const a=rowAt(ROWS[k-1][1], x), b=rowAt(ROWS[k][1], x);
+        return Math.exp((1-w)*Math.log(a)+w*Math.log(b));
+      }
+    }
+    return rowAt(ROWS[ROWS.length-1][1], x);
+  }
+  let eta=0.0, S=50;
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const YMAX=45;
+    const X=function(s){ return M.l+iw*(Math.log10(s)-1)/2; };   /* 10..1000 */
+    const Y=function(f){ return M.t+ih*(1-f/YMAX); };
+    /* 轴与网格 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    [10,20,50,100,200,500,1000].forEach(function(s){ ctx.fillText(String(s), X(s), M.t+ih+17); });
+    ctx.textAlign='right';
+    [0,10,20,30,40].forEach(function(f){ ctx.fillText(String(f), M.l-9, Y(f)+4); ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(f)); ctx.lineTo(M.l+iw,Y(f)); ctx.stroke(); });
+    ctx.textAlign='left'; ctx.fillText('FID ↓', M.l+2, M.t-6);
+    ctx.textAlign='right'; ctx.fillText('采样步数 S（对数刻度）→', M.l+iw, M.t+ih+36);
+    /* DDPM 千步参考线（σ̂, FID 3.17） */
+    ctx.strokeStyle=FAINT; ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(M.l,Y(3.17)); ctx.lineTo(M.l+iw,Y(3.17)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    ctx.fillText('DDPM 完整 1000 步（σ̂）FID 3.17', M.l+8, Y(3.17)-6);
+    /* DDPM η=1 曲线（橙） */
+    ctx.strokeStyle=WARM; ctx.lineWidth=2.2; ctx.beginPath();
+    for(let i=0;i<=200;i++){ const s=Math.pow(10,1+2*i/200); if(i===0) ctx.moveTo(X(s),Y(fid(1.0,s))); else ctx.lineTo(X(s),Y(fid(1.0,s))); }
+    ctx.stroke();
+    ctx.fillStyle=WARM;
+    SA.forEach(function(s){ ctx.beginPath(); ctx.arc(X(s),Y(fid(1.0,s)),3,0,7); ctx.fill(); });
+    /* DDIM 当前 η 曲线（蓝） */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let i=0;i<=200;i++){ const s=Math.pow(10,1+2*i/200); if(i===0) ctx.moveTo(X(s),Y(fid(eta,s))); else ctx.lineTo(X(s),Y(fid(eta,s))); }
+    ctx.stroke();
+    ctx.fillStyle=ACC;
+    SA.forEach(function(s){ ctx.beginPath(); ctx.arc(X(s),Y(fid(eta,s)),3.4,0,7); ctx.fill(); });
+    /* 当前步数游标 */
+    ctx.strokeStyle=PUR; ctx.setLineDash([4,3]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(X(S),M.t); ctx.lineTo(X(S),M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+    const fE=fid(eta,S), f1=fid(1.0,S);
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(X(S),Y(fE),5,0,7); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.stroke();
+    ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(X(S),Y(f1),5,0,7); ctx.fill(); ctx.stroke();
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const lx=M.l+14, ly=M.t+18;
+    ctx.strokeStyle=ACC; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(lx,ly-4); ctx.lineTo(lx+22,ly-4); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('DDIM（η = '+eta.toFixed(2)+'）', lx+28, ly);
+    ctx.strokeStyle=WARM; ctx.lineWidth=2.4; ctx.beginPath(); ctx.moveTo(lx,ly+17); ctx.lineTo(lx+22,ly+17); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('DDPM（η = 1）', lx+28, ly+21);
+  }
+  function upd(){
+    dvEta.textContent='η = '+eta.toFixed(2);
+    dvS.textContent='S = '+S;
+    const fE=fid(eta,S), f1=fid(1.0,S), speedup=Math.round(1000/S);
+    read.innerHTML='S = <b>'+S+'</b> 步处：DDIM(η='+eta.toFixed(2)+') FID <b>'+fE.toFixed(2)+'</b> · DDPM(η=1) FID <b style="color:'+WARM+'">'+f1.toFixed(2)+'</b> · 相对千步加速 <b>'+speedup+'×</b> · 千步时 DDIM 4.04 / DDPM(σ̂) 3.17 —— '+(S>=500?'步数管够，随机性反而略占优':'短轨迹下确定性明显占优');
+    draw();
+  }
+  slEta.addEventListener('input', function(){ eta=+slEta.value/100; upd(); });
+  slS.addEventListener('input', function(){ S=Math.max(10, Math.round(Math.pow(10, +slS.value/100))); upd(); });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

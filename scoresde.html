@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Score SDE 深度解读 · 扩散与分数的统一场论</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px;margin-right:12px;vertical-align:middle}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.cap{font-size:13.5px;color:var(--ink-faint);margin:8px 0 14px;line-height:1.75;border-left:3px solid var(--line);padding-left:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots i{width:11px;height:11px;border-radius:50%}
+.codehead .dots i:nth-child(1){background:#e35d5b}
+.codehead .dots i:nth-child(2){background:#e6b23c}
+.codehead .dots i:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:16.5px;font-weight:700;color:var(--ink)}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft);padding:0 22px}
+.tl-item.open .tl-body{max-height:680px;padding:4px 22px 14px}
+.tl-body p{margin:10px 0 4px}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="scoresde">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 57 篇 · 生成模型与扩散</div>
+<h1>Score SDE：扩散与分数的「统一场论」</h1>
+<div class="en">Score-Based Generative Modeling through Stochastic Differential Equations</div>
+<div class="meta"><span class="chip">斯坦福 × Google Brain · ICLR 2021 杰出论文</span><span class="chip"><a href="https://arxiv.org/abs/2011.13456" target="_blank">arXiv 2011.13456</a></span><span class="chip">SDE 统一框架 · 概率流 ODE · PC 采样</span><span class="chip">系列 57 / 111 篇</span></div>
+<p class="abstract">分数匹配（SMLD/NCSN）与去噪扩散概率模型（DDPM）看似两条平行路线：一个沿噪声尺度做 Langevin 采样，一个沿马尔可夫链做变分推断。Song 等人的 Score SDE 证明：<b>它们只是同一个连续时间随机微分方程（SDE）的两种离散化</b>。前向加噪是一条把数据分布推向先验的 SDE；逆向生成是 Anderson 定理给出的<b>反向时间 SDE</b>，其中唯一未知的量正是分数 \(\nabla_x \log p_t(x)\)；更进一步，还存在一条与二者共享同一分数场、同一组边缘分布的确定性<b>概率流 ODE（probability flow ODE）</b>。统一视角立刻兑换成新工具：任意黑盒 SDE 求解器、Predictor-Corrector 采样器、可计算<b>精确似然</b>的 ODE 视角，以及无需重训的<b>可控生成</b>（图像修复、着色、类条件合成）——CIFAR-10 上当时创纪录的 IS 9.89 / FID 2.20 只是这套「统一场论」的副产品。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--warm)"><div class="v">杰出论文</div><div class="k">ICLR 2021 Outstanding Paper</div></div>
+<div class="hs"><div class="v">9.89 / 2.20</div><div class="k">CIFAR-10 IS / FID，当时 SOTA</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">2 → 1</div><div class="k">SMLD 与 DDPM 统一进一个框架</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">PC</div><div class="k">Predictor-Corrector 采样器</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：两条扩散路线的割裂</a></li>
+      <li><a href="#s2">连续化：前向 SDE（VE / VP / sub-VP）</a></li>
+      <li><a href="#s3">逆向 SDE 与 Anderson 定理</a></li>
+      <li><a href="#s4">概率流 ODE：同一分数的确定性流</a></li>
+      <li><a href="#s5">训练：去噪分数匹配与加权目标</a></li>
+      <li><a href="#s6">采样与代码实现：Euler-Maruyama 与 PC 采样器</a></li>
+      <li><a href="#s7">实验：CIFAR-10 主表、可控生成与似然对比</a></li>
+      <li><a href="#s8">局限、后续进展与总结</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：两条扩散路线的割裂</h2>
+<p>2019–2020 年，生成建模领域同时崛起了两个看起来毫不相干的家族。其一是 Song &amp; Ermon 的<b>分数匹配路线</b>（NCSN/SMLD，arXiv 1907.05600）：用 sliced score matching 训练一个噪声条件分数网络 \(s_\theta(x,\sigma)\approx\nabla_x\log p_\sigma(x)\)，采样时用退火 Langevin 动力学（annealed Langevin dynamics）沿一组递减的噪声尺度 \(\sigma_1 \gt \cdots \gt \sigma_L\) 逐级提纯。其二是 Sohl-Dickstein 开创、Ho 等人发扬的<b>扩散概率模型</b>（DDPM，arXiv 2006.11239）：构造一条 \(T\) 步的前向马尔可夫加噪链 \(q(x_t\mid x_{t-1})\)，学习其逆向转移 \(p_\theta(x_{t-1}\mid x_t)\)，采样时从纯噪声出发逐步去噪。</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 统一之前的两条路线：表面差异 vs 深层共性</caption>
+<tr><th style="width:20%">维度</th><th style="width:38%">SMLD / NCSN（分数匹配）</th><th>DDPM（扩散概率模型）</th></tr>
+<tr><td>加噪结构</td><td>高斯扰动 \(x+\sigma_i\varepsilon\)，噪声<b>尺度序列</b>，无均值收缩</td><td>马尔可夫链 \(x_t=\sqrt{\alpha_t}x_{t-1}+\sqrt{1-\alpha_t}\varepsilon\)，带均值收缩</td></tr>
+<tr><td>训练目标</td><td>（去噪）分数匹配，逐噪声尺度加权</td><td>变分下界（ELBO），可化简为噪声预测回归</td></tr>
+<tr><td>采样方式</td><td>退火 Langevin，每尺度多步 MCMC</td><td>祖先采样（ancestral sampling），每步一次网络调用</td></tr>
+<tr><td>时间观</td><td>离散噪声级别（数百至上千级）</td><td>离散扩散步（\(T=1000\)）</td></tr>
+<tr class="hl"><td>共同本质</td><td colspan="2">都在学习「带噪数据分布的分数」，都在用迭代方式逆转一个逐渐加噪的过程</td></tr>
+</table></div>
+<p>两条路线各自修补对方的短板：SMLD 样本质量高但采样昂贵、似然不可知；DDPM 训练稳定、有似然界但样本略逊。一个自然的问题是：<b>它们是不是同一件事的两个侧面？</b>Score SDE 的回答干脆利落——把离散步数推向无穷，加噪过程收敛为连续时间 SDE，SMLD 对应其中一种 SDE（VE）的离散化，DDPM 对应另一种（VP）。两个家族的差异，从「范式之争」降格为「选哪条 SDE、怎么离散化」的工程问题。</p>
+<div class="callout"><span class="t">为什么这篇论文重要</span>它不提出新的损失函数，也不堆新模块，而是给整个领域换了一套坐标系：从此「扩散模型 = SDE + 分数估计 + 数值求解器」。之后三年扩散模型的大部分进展——快速采样器、精确似然、可控生成、EDM 的设计空间梳理——都可以在这张坐标系里找到位置。</div>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 430" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="430" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">Score SDE：连续时间扩散与 Score 匹配</text>
+<rect x="40" y="64" width="150" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="115.0" y="92.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">数据 x₀</text>
+<text x="115.0" y="108.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">x₀ ~ p_data</text>
+<line x1="190" y1="96" x2="326" y2="96" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="326" y="64" width="264" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="458.0" y="92.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">前向 SDE（加噪）</text>
+<text x="458.0" y="108.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">dx = f(x,t)dt + g(t)dw</text>
+<line x1="590" y1="96" x2="696" y2="96" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="696" y="64" width="150" height="64" rx="10" fill="#f5f2ea" stroke="#4a5168" stroke-width="1.5"/>
+<text x="771.0" y="92.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">噪声 x_T</text>
+<text x="771.0" y="108.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">x_T ~ N(0,I)</text>
+<line x1="771" y1="128" x2="771" y2="236" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="36" y="196" width="888" height="224" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.2"/>
+<text x="52" y="220" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">反向采样（Reverse-time SDE + Predictor–Corrector）</text>
+<rect x="640" y="240" width="210" height="70" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="745.0" y="271.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">反向 SDE</text>
+<text x="745.0" y="287.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">dx=[f−g²·s_θ]dt+g·dw̄</text>
+<rect x="340" y="310" width="240" height="84" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="460.0" y="340.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">Score 网络 s_θ(x,t)</text>
+<text x="460.0" y="356.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">U-Net + 时间嵌入</text>
+<text x="460.0" y="372.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">≈ ∇_x log p_t(x)</text>
+<rect x="80" y="240" width="150" height="70" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="155.0" y="279.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">生成样本 x₀</text>
+<line x1="640" y1="275" x2="234" y2="275" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="580" y1="322" x2="700" y2="312" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="618" y="302" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">score</text>
+<rect x="640" y="340" width="210" height="52" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="745.0" y="370.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">Corrector：Langevin 校正</text>
+<line x1="745" y1="340" x2="745" y2="314" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ao)"/>
+<rect x="80" y="340" width="240" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="200.0" y="370.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">概率流 ODE（确定性采样）</text>
+<line x1="380" y1="352" x2="322" y2="364" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ap)"/>
+</svg>
+
+<figcaption>图 · Score SDE 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>连续化：前向 SDE（VE / VP / sub-VP）</h2>
+<p>设数据分布为 \(p_0\)。扩散模型的一般形式是：用一条<b>伊藤 SDE（Itô SDE）</b>把 \(x(0)\sim p_0\) 连续地推向一个易采样的先验 \(p_T\)（通常是标准高斯）：</p>
+<div class="formula"><div class="cap">式 (1) · 前向 SDE</div>
+$$dx = f(x,t)\,dt + g(t)\,dw,\qquad t\in[0,T] \tag{1}$$
+<div class="formula-note"><p>\(f(\cdot,t)\) 是漂移系数（drift），\(g(t)\) 是扩散系数（diffusion），\(w\) 是标准维纳过程（Wiener process）。记 \(p_t(x)\) 为该过程在时刻 \(t\) 的边缘密度，\(p_{0t}(x(t)\mid x(0))\) 为转移核。</p></div></div>
+<p>把 SMLD 的噪声序列 \(\{\sigma_i\}\) 与 DDPM 的系数 \(\{\beta_i\}\) 分别取连续极限，得到两条具体的 SDE；论文又新造了第三条（sub-VP）。三者前向转移核均可解析写出：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 三种前向 SDE：SMLD、DDPM 与论文新提出的 sub-VP</caption>
+<tr><th style="width:13%">名称</th><th style="width:27%">SDE（\(f,\ g\)）</th><th style="width:31%">转移核 \(p_{0t}(x(t)\mid x(0))\)</th><th>对应离散模型</th></tr>
+<tr><td><b>VE</b></td><td>\(dx=\sqrt{\tfrac{d\sigma^2(t)}{dt}}\,dw\)</td><td>\(\mathcal N\big(x(0),\ \sigma^2(t)I\big)\)</td><td>SMLD / NCSN 的连续极限；方差爆炸（variance exploding），均值不动</td></tr>
+<tr><td><b>VP</b></td><td>\(dx=-\tfrac12\beta(t)x\,dt+\sqrt{\beta(t)}\,dw\)</td><td>\(\mathcal N\big(x(0)e^{-\frac12\int_0^t\beta\,ds},\ \big[1-e^{-\int_0^t\beta\,ds}\big]I\big)\)</td><td>DDPM 的连续极限；方差保持（variance preserving），均值收缩到 0</td></tr>
+<tr><td><b>sub-VP</b></td><td>\(dx=-\tfrac12\beta(t)x\,dt+\sqrt{\beta(t)\big(1-e^{-2\int_0^t\beta\,ds}\big)}\,dw\)</td><td>\(\mathcal N\big(x(0)e^{-\frac12\int_0^t\beta\,ds},\ \big[1-e^{-\int_0^t\beta\,ds}\big]^2 I\big)\)</td><td>论文新构造：方差恒小于 VP，似然更优</td></tr>
+</table></div>
+<p>关键洞察在于：只要 \(f\) 关于 \(x\) 仿射，前向转移核就是<b>解析高斯</b>——均值与方差都有闭式表达（表 2 第三列）。这带来两个直接好处：训练时可以一步采样任意时刻 \(t\) 的带噪样本（无需逐步模拟）；训练目标里的条件分数 \(\nabla_{x(t)}\log p_{0t}(x(t)\mid x(0))\) 也有闭式解。本文的交互演示正是 VP-SDE 的一维翻版——拖动时间轴，看双峰分布如何被 OU 型漂移「拽」向原点、被扩散项「摊」成标准高斯：</p>
+<div class="demo"><div class="demo-t">演示 1 · 前向加噪 / 逆向生成：双峰 → 标准高斯 → 双峰</div><div class="demo-s">120 个 1D 样本（mulberry32 固定种子），初始为 ±2.5 的双峰分布（单峰 σ=0.6）。拖动时间滑杆观察 VP-SDE（取 β≡5，dx = −½βx dt + √β dw）下的边缘演化：蓝点为样本、曲线为解析边缘密度 \(p_t(x)\)。点「▶ 前向加噪」看数据融进噪声；点「◀ 逆向生成」看同一条路径从噪声走回双峰——逆向 SDE 正是要学习的对象。</div>
+<canvas id="cv-sde" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">扩散时间 t <input type="range" id="sl-t" min="0" max="1000" value="0"><span class="dv" id="dv-t">0.000</span></span>
+<button class="btn on" id="btn-fwd">▶ 前向加噪</button>
+<button class="btn ghost" id="btn-rev">◀ 逆向生成</button>
+</div>
+<div class="demo-read" id="read-sde"></div>
+<div class="demo-note">示意性演示：为让 t=1 时基本收敛到 \(\mathcal N(0,I)\)，取常数 \(\beta=5\)（论文实际用 \(\beta(t)=0.1+19.9t\)，定性行为相同）。逆向播放用的是同一批样本的边缘插值轨迹，真实逆向 SDE 的每条路径还会注入新的布朗噪声；但二者的<b>边缘分布</b>完全一致——这正是 Anderson 定理的内容。</div></div>
+</section>
+<section id="s3"><h2><span>03</span>逆向 SDE 与 Anderson 定理</h2>
+<p>生成的本质是「把式 (1) 倒着走」。这个问题在数学上有经典答案：Anderson（1982）证明，任何伊藤扩散的时间反演仍是伊藤扩散，其漂移项恰好补上「分数修正」：</p>
+<div class="formula"><div class="cap">式 (2) · 反向时间 SDE（Anderson 1982）</div>
+$$dx = \Big[f(x,t) - g(t)^2\,\nabla_x \log p_t(x)\Big]dt + g(t)\,d\bar w \tag{2}$$
+<div class="formula-note"><p>\(\bar w\) 是反向时间的维纳过程，\(dt\) 为负的无穷小时间步。整式中唯一未知的量是<b>对数密度的梯度——分数（score）</b> \(\nabla_x\log p_t(x)\)。只要用神经网络 \(s_\theta(x,t)\) 把它估出来，式 (2) 就变成一条可以完全数值求解的 SDE：从 \(x(T)\sim p_T\) 出发积分到 \(t=0\)，样本即服从 \(p_0\)。</p></div></div>
+<p>这个定理把统一解释讲完了：<b>SMLD 的退火 Langevin 是 VE 反向 SDE 的一种离散化，DDPM 的祖先采样是 VP 反向 SDE 的另一种离散化。</b>反过来说，连续化立刻释放出两个家族原本没有的自由度：</p>
+<ul>
+<li><b>任意数值求解器</b>：Euler-Maruyama、Milstein、Runge-Kutta 乃至自适应步长求解器都可以直接套用，步数与精度可自由权衡，不再被「训练用多少步、采样就用多少步」绑死；</li>
+<li><b>任意时刻的条件分布</b>：\(s_\theta(x,t)\) 是连续时间函数，采样网格可以密可以疏，还可以事后加密而无需重训；</li>
+<li><b>新的 SDE 设计空间</b>：sub-VP 就是「先有 SDE、后有离散模型」的产物——离散时代不可能凭空长出这样的链。</li>
+</ul>
+<div class="callout purple"><span class="t">分数：全场唯一的「力」</span>式 (2) 里，前向漂移 \(f\) 与扩散 \(g\) 都是人为选定的已知量，整张「生成地图」只由分数场 \(\nabla_x\log p_t(x)\) 决定。所以扩散模型一切问题的核心都可归结为一句话：<b>如何把分数估准、把这条反向 SDE 积快</b>。这也是标题「统一场论」的由来——分数就是统一两种路线的那个「场」。</div>
+</section>
+
+<section id="s4"><h2><span>04</span>概率流 ODE：同一分数的确定性流</h2>
+<p>论文最漂亮的一个结果是：每条前向 SDE 都伴随一条<b>确定性</b>的常微分方程，其解轨迹的边缘分布与 SDE 在所有时刻完全相同：</p>
+<div class="formula"><div class="cap">式 (3) · 概率流 ODE（probability flow ODE）</div>
+$$dx = \Big[f(x,t) - \tfrac{1}{2}g(t)^2\,\nabla_x\log p_t(x)\Big]dt \tag{3}$$
+<div class="formula-note"><p>对比式 (2)：扩散系数从 \(g^2\) 减半为 \(\tfrac12 g^2\)，随机项消失。直觉上，布朗运动对边缘密度的「摊平」作用恰好被分数漂移补回一半，使得确定性流与随机过程逐时刻同分布。DDIM 可以看作该 ODE 在 VP 情形下的一种一阶离散化。</p></div></div>
+<p>确定性带来三样 SDE 给不了的东西：</p>
+<h3><span class="no">4.1</span>精确似然</h3>
+<p>概率流 ODE 是一个连续归一化流（continuous normalizing flow, Neural ODE 家族）。对式 (3) 套用瞬时变量替换公式（instantaneous change of variables），对数密度沿轨迹的演化只依赖漂移的散度：</p>
+$$\frac{d\log p_t(x(t))}{dt} = -\nabla\cdot\Big[f(x,t)-\tfrac12 g(t)^2 s_\theta(x,t)\Big] \tag{4}$$
+<div class="cap">从 \(t=T\) 的先验 \(\log p_T\) 出发积分到 \(t=0\)，即得数据点的<b>精确对数似然</b>（实践中用 Skilling-Hutchinson 随机迹估计器逼近散度，避免 \(d^2\) 的 Jacobian 开销）。扩散模型由此第一次拥有了与归一化流同台竞技的似然口径——CIFAR-10 上达到 2.99 bits/dim（见第 7 节）。</div>
+<h3><span class="no">4.2</span>隐空间操纵与可控生成</h3>
+<p>ODE 建立了数据空间与先验空间之间的一一映射（可逆编码）：图像可以被确定性地编码进隐空间，在隐空间插值、做温度调节（temperature scaling），再解码回来。配合条件分数 \(\nabla_x\log p_t(x\mid y)=\nabla_x\log p_t(x)+\nabla_x\log p_t(y\mid x)\)，就能在<b>不重训无条件模型</b>的前提下做反问题求解——第 7 节的修复与着色正是把「已知区域/灰度图」当作 \(y\)，用一个外部前向模型 \(p_t(y\mid x)\) 引导反向采样。</p>
+<h3><span class="no">4.3</span>SDE 还是 ODE？</h3>
+<p>同一份分数权重，两条采样路径：SDE 采样器带随机性，配合 corrector 能不断「纠回」高概率区域，样本质量（FID）更好；ODE 采样器确定性、可用黑盒高阶求解器，函数评估次数（NFE）更少、且给出似然。论文的 PC 采样器正是「两者各取一段」的工程答案（第 6 节）。</p>
+</section>
+
+<section id="s5"><h2><span>05</span>训练：去噪分数匹配与加权目标</h2>
+<p>目标函数是把各时刻的分数匹配损失连续积分起来：</p>
+<div class="formula"><div class="cap">式 (5) · 连续时间加权分数匹配目标</div>
+$$\theta^*=\arg\min_\theta\ \mathbb E_{t\sim\mathcal U(0,T)}\Big\{\lambda(t)\,\mathbb E_{x(0)}\mathbb E_{x(t)\mid x(0)}\Big[\big\|s_\theta(x(t),t)-\nabla_{x(t)}\log p_{0t}\big(x(t)\mid x(0)\big)\big\|_2^2\Big]\Big\} \tag{5}$$
+<div class="formula-note"><p>内层用<b>去噪分数匹配</b>（denoising score matching, Vincent 2011）：以解析高斯核 \(p_{0t}\) 的条件分数为回归目标，避开不可知的真实边缘分数。表 2 的闭式转移核让「采样 \(t\) → 一步加噪 → 算目标分数」成为一次廉价操作。</p></div></div>
+<p>权重 \(\lambda(t)\) 的选择是连续化后的新问题。论文给出三条原则并落到同一取值：</p>
+<ul>
+<li><b>似然加权</b>：取 \(\lambda(t)=g(t)^2\) 时，式 (5) 恰好是模型似然的变分下界（ELBO）的负值——这是 DDPM 目标在连续时间的对应物，理论上最「正确」；</li>
+<li><b>感知加权</b>：SMLD/DDPM 实际使用、对样本质量更友好的加权近似为「各噪声尺度损失幅度均衡」，FID 更好但偏离似然最优；</li>
+<li><b>论文实践</b>：沿用 \(\lambda(t)=g(t)^2\) 训练所有 VE/VP/sub-VP 模型，保证目标与似然对齐，把质量差距交给更大的网络（NCSN++/DDPM++）与更好的采样器弥补。</li>
+</ul>
+<div class="callout warm"><span class="t">网络侧的配套升级</span>统一框架之外，论文还交付了两个更深的骨干：<b>NCSN++</b>（VE 用）与 <b>DDPM++</b>（VP 用）——在 U-Net 中加入 BigGAN 式残差块、上/下采样抗锯齿、更多注意力分辨率、以及 FiLM 式时间条件化。FID 2.20 的纪录是「框架 + 架构 + PC 采样器」三者的合力，而非单一创新。</div>
+</section>
+
+<section id="s6"><h2><span>06</span>采样与代码实现：Euler-Maruyama 与 PC 采样器</h2>
+<p>有了训练好的 \(s_\theta(x,t)\)，采样 = 数值求解式 (2) 或式 (3)。论文的默认配方是 <b>Predictor-Corrector（PC）采样器</b>：每个时间网格点，先用任意数值 SDE 求解器走一步（<b>Predictor</b>，如反向扩散离散化或 Euler-Maruyama），再用若干步分数条件下的 Langevin MCMC 把样本「拉」回当前时刻的高概率流形（<b>Corrector</b>）。Predictor 负责推进时间、Corrector 负责修正离散误差——纯离散时代的退火 Langevin 恰好是「Predictor 取恒等」的特例。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">pc_sampler.py · VP-SDE 离散化 + Euler-Maruyama 逆向 + 一步 Langevin 校正（PyTorch）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+
+# ---------- VP-SDE: dx = -1/2 * beta(t) * x dt + sqrt(beta(t)) dw ----------
+def beta(t, beta_min=0.1, beta_max=20.0):
+    """线性噪声日程（论文默认设置）"""
+    return beta_min + t * (beta_max - beta_min)
+
+def marginal(x0, t):
+    """前向转移核 p_{0t}: 一步加噪（训练/采样共用）
+    x_t | x_0 ~ N(mu * x0, std^2 I)"""
+    log_alpha = -0.5 * (0.1 * t + 0.5 * (20.0 - 0.1) * t ** 2)  # -1/2 * ∫ beta ds
+    mu  = torch.exp(log_alpha)          # 均值收缩系数
+    std = torch.sqrt(1 - torch.exp(2 * log_alpha))  # 解析标准差
+    return mu * x0 + std * torch.randn_like(x0), std
+
+@torch.no_grad()
+def euler_maruyama_step(x, t, dt, score_fn):
+    """逆向 SDE 的 Predictor 一步（式 2 的 Euler-Maruyama 离散化）"""
+    b = beta(t)
+    drift = -0.5 * b * x - b * score_fn(x, t)   # f - g^2 * s_theta
+    noise = torch.sqrt(b * dt) * torch.randn_like(x)
+    return x + drift * dt + noise               # 注意 dt < 0 (倒着走)
+
+@torch.no_grad()
+def langevin_corrector_step(x, t, score_fn, snr=0.16):
+    """Corrector 一步: 以当前时刻边缘 std 自适应步长的 Langevin"""
+    s = score_fn(x, t)
+    grad_norm = torch.norm(s.reshape(s.shape[0], -1), dim=-1).mean()
+    noise_norm = torch.sqrt(torch.tensor(x[0].numel()))
+    step_size = 2 * (snr * noise_norm / grad_norm) ** 2   # 论文式 (17)
+    x = x + step_size * s + torch.sqrt(2 * step_size) * torch.randn_like(x)
+    return x
+
+@torch.no_grad()
+def pc_sample(score_fn, shape, N=1000, n_corrector=1):
+    """完整 PC 采样: N 个时间网格, 每格 1 次 Predictor + 1 次 Corrector"""
+    x = torch.randn(shape)                     # x(T) ~ N(0, I) 先验
+    ts = torch.linspace(1.0, 1e-3, N)          # 均匀时间网格 T -> eps
+    for i in range(N - 1):
+        t, dt = ts[i], ts[i + 1] - ts[i]       # dt 为负
+        x = langevin_corrector_step(x, t, score_fn)   # C: 拉回高概率流形
+        x = euler_maruyama_step(x, t, dt, score_fn)   # P: 推进到 t+dt
+    return x</code></pre></div>
+<p>三个实现细节值得对照原文：其一，<b>时间网格取均匀、而非沿信噪比加权</b>——连续化后网格选择与训练解耦，可自由实验；其二，Corrector 的步长不是手调常数，而是按「噪声对信号范数之比」（signal-to-noise ratio, snr≈0.16）自适应设定，这正是 SMLD 时代退火 Langevin 的工程遗产；其三，若把 Predictor 换成式 (3) 的 ODE 并调用黑盒求解器（如 RK45），同一份权重立刻切换为<b>少步数、可算似然</b>的确定性采样——论文所有「一个模型、多个采样器」的对比表就是这样跑出来的。</p>
+</section>
+<section id="s7"><h2><span>07</span>实验：CIFAR-10 主表、可控生成与似然对比</h2>
+<h3><span class="no">7.1</span>CIFAR-10 无条件生成：当时双料 SOTA</h3>
+<div class="tblwrap"><table>
+<caption>表 3 · CIFAR-10 无条件生成（论文表 1 摘选，PC 采样、越深越好）</caption>
+<tr><th style="width:36%">模型（SDE 类型）</th><th class="num" style="width:16%">IS ↑</th><th class="num" style="width:16%">FID ↓</th><th>备注</th></tr>
+<tr><td>DDPM（Ho et al. 2020）</td><td class="num">9.46</td><td class="num">3.17</td><td>离散 VP 基线</td></tr>
+<tr><td>NCSNv2 / DDPM 改进版</td><td class="num">—</td><td class="num">≈8–11</td><td>统一前各家族最佳</td></tr>
+<tr><td>DDPM++ cont.（VP）</td><td class="num">9.68</td><td class="num">2.41</td><td>连续 VP + 深架构</td></tr>
+<tr><td>DDPM++ cont.（sub-VP）</td><td class="num">9.57</td><td class="num">2.41</td><td>新 SDE，同档质量、更好似然</td></tr>
+<tr class="hl"><td><b>NCSN++ cont.（deep, VE）</b></td><td class="num"><b>9.89</b></td><td class="num"><b>2.20</b></td><td>当时无条件 CIFAR-10 双料纪录</td></tr>
+</table></div>
+<p>两个观察：其一，<b>同架构下三种 SDE 的质量差距远小于架构本身的贡献</b>——统一框架让「选哪条 SDE」从信仰问题变成超参问题；其二，PC 采样器是免费的质量加成：同一权重下，「P only → PC」FID 普遍改善 0.5–1.0，而「C only」（退火 Langevin）质量最差，印证了 Predictor 推进 + Corrector 纠偏的分工逻辑。</p>
+<h3><span class="no">7.2</span>精确似然：与归一化流同台</h3>
+<div class="tblwrap"><table>
+<caption>表 4 · CIFAR-10 负对数似然（bits/dim，越低越好；uniform dequantization）</caption>
+<tr><th style="width:40%">模型</th><th class="num" style="width:18%">NLL ↓</th><th>类型</th></tr>
+<tr><td>FFJORD</td><td class="num">3.40</td><td>连续归一化流（前 SOTA）</td></tr>
+<tr><td>DDPM（离散 ELBO 口径）</td><td class="num">≤ 3.70</td><td>变分下界，非精确似然</td></tr>
+<tr><td>概率流 ODE（VP）</td><td class="num">3.07</td><td><b>精确</b>似然（式 4）</td></tr>
+<tr class="hl"><td><b>概率流 ODE（sub-VP）</b></td><td class="num"><b>2.99</b></td><td>精确似然，首次超越所有流模型</td></tr>
+</table></div>
+<p>sub-VP 的似然优势并非偶然：其方差恒小于 VP，相同边缘均值下「扰动更少」，从信息论直觉上更接近数据流形——这是「先设计 SDE、后收获性质」连续视角的第一次兑现。代价是 ODE 似然评估需要黑盒求解器全程积分（约百次 NFE + 迹估计），比采一张图贵得多。</p>
+<h3><span class="no">7.3</span>可控生成：不重训的反问题求解</h3>
+<p>用第 4.2 节的条件分数分解，论文在同一个无条件 CIFAR-10 / LSUN 模型上零样本完成三类任务：<b>图像修复</b>（inpainting，遮住 80% 像素仍能补全）、<b>图像着色</b>（灰度图恢复彩色，可给出多样解）、<b>类条件生成</b>（外挂一个时间相关的噪声分类器提供 \(\nabla_x\log p_t(y\mid x)\)）。这条「无条件预训练 + 条件推理」的范式后来被 DPS、Diffusion Posterior 系列工作发扬光大，成为扩散模型解反问题的标准姿势。</p>
+<div class="callout green"><span class="t">本节 takeaway</span>统一框架的收益按「采样质量（FID 2.20）、密度估计（NLL 2.99）、条件能力（免重训反问题）」三条战线同时兑现——这在离散时代需要三个不同模型才能做到。</div>
+</section>
+
+<section id="s8"><h2><span>08</span>局限、后续进展与总结</h2>
+<h3><span class="no">8.1</span>局限</h3>
+<ul>
+<li><b>采样依旧昂贵</b>：PC 采样达到 FID 2.20 需要约 1000 步网络评估，比 GAN 的单次前向慢三个数量级；ODE 求解器省步数但质量略降——「快且好」的采样器在 2021 年仍是开放问题；</li>
+<li><b>对超参与日程敏感</b>：\(\beta(t)\) 日程、时间网格、corrector 的 snr、求解器阶数彼此耦合，论文的经验配方缺乏系统的设计原则（这正是 EDM 后来要收拾的局面）；</li>
+<li><b>分数估计的硬区域</b>：\(t\to 0\) 时分数发散（数据位于低维流形上）、\(t\to T\) 时信号微弱，两端都是训练与采样的误差集中区；</li>
+<li><b>似然评估昂贵且有方差</b>：随机迹估计引入额外噪声，bits/dim 的小数点后两位并不稳固。</li>
+</ul>
+<h3><span class="no">8.2</span>后续进展时间线</h3>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.10 · DDIM</div>
+      <div class="tl-title">概率流 ODE 的离散先声</div></div>
+      <div class="tl-body"><p>Song et al. 的 <a href="https://arxiv.org/abs/2010.02502" target="_blank">arXiv 2010.02502</a> 提出非马尔可夫前向过程与确定性隐式采样，事后看正是 VP 概率流 ODE 的一阶离散化；「同一个分数、可选随机性大小」的洞察与 Score SDE 互为表里，并成为后来所有快速采样器的思想源头。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · EDM</div>
+      <div class="tl-title">厘清扩散模型的设计空间</div></div>
+      <div class="tl-body"><p>Karras et al. 的 <a href="https://arxiv.org/abs/2206.00364" target="_blank">arXiv 2206.00364</a> 把 Score SDE 的框架拆解为「前向过程参数化 / 预条件化 / 损失加权 / 采样器」四个正交维度，指出 VP/VE 之外的更优参数化（σ 参数化 + 二阶 Heun 求解器），把 CIFAR-10 FID 推进到 1.97 且采样步数降至约 35——本篇留下的「超参敏感」局限被系统性解决。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.09–10 · Rectified Flow / Flow Matching</div>
+      <div class="tl-title">抛开 SDE，直接学习 ODE 向量场</div></div>
+      <div class="tl-body"><p><a href="https://arxiv.org/abs/2209.03003" target="_blank">Rectified Flow（arXiv 2209.03003）</a>与 <a href="https://arxiv.org/abs/2210.02747" target="_blank">Flow Matching（arXiv 2210.02747）</a>顺着概率流 ODE 再进一步：既然生成本质是一条确定性流，何不直接回归连接两个分布的速度场、并用「拉直」技巧让轨迹接近直线以一步采样？这条路线后来成为 Stable Diffusion 3、众多机器人策略（如本系列 π0 的动作专家）的默认生成头。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021–2023 · 薛定谔桥与 Bridge 模型</div>
+      <div class="tl-title">端点从纯噪声推广到任意分布对</div></div>
+      <div class="tl-body"><p>Score SDE 的先验端固定为「好采样但无信息」的高斯；<a href="https://arxiv.org/abs/2106.01357" target="_blank">Diffusion Schrödinger Bridge（arXiv 2106.01357）</a>与后续 Bridge Matching / I2SB 等工作把两个端点都放开为任意分布，直接学习分布间的最优输运式扩散——图像翻译、恢复类任务不再需要绕道纯噪声。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · Consistency Models</div>
+      <div class="tl-title">把 ODE 轨迹蒸馏成一步映射</div></div>
+      <div class="tl-body"><p>Song et al. 的 <a href="https://arxiv.org/abs/2303.01469" target="_blank">arXiv 2303.01469</a> 直接学习概率流 ODE 轨迹上的「一致性函数」（轨迹上任意点映射回同一起点），把多步积分蒸馏成 1–2 步生成——概率流 ODE 从「采样工具」升格为「蒸馏目标」，接续本篇成为快速生成的另一条主线。</p></div>
+    </div>
+  </div>
+<h3><span class="no">8.3</span>总结</h3>
+<p>Score SDE 的贡献不在某个数字，而在一次<b>坐标系更换</b>：加噪 = 前向 SDE（式 1），生成 = 反向 SDE（式 2），确定性生成与似然 = 概率流 ODE（式 3），三者共享同一个可学习的分数场。SMLD 与 DDPM 之争就此消解，「扩散模型」作为一个统一领域正式命名。此后四年，采样器（DDIM/EDM）、训练目标（Flow Matching）、端点结构（Bridge）、蒸馏（Consistency）四路进展都可以写成这张坐标系里的一个切片。对今天的读者，重读这篇论文的最佳姿势不是记结论，而是记住它的方法论：<b>当你发现两个方法「殊途同归」时，去寻找那个把它们变成特例的更一般对象</b>——往往那就是下一个十年的框架。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Yang Song, Jascha Sohl-Dickstein, Diederik P. Kingma, Abhishek Kumar, Stefano Ermon, Ben Poole. <a href="https://arxiv.org/abs/2011.13456" target="_blank">Score-Based Generative Modeling through Stochastic Differential Equations</a>. ICLR 2021（杰出论文）. arXiv:2011.13456.</li>
+      <li>Yang Song, Stefano Ermon. <a href="https://arxiv.org/abs/1907.05600" target="_blank">Generative Modeling by Estimating Gradients of the Data Distribution（NCSN）</a>. NeurIPS 2019. arXiv:1907.05600.</li>
+      <li>Jonathan Ho, Ajay Jain, Pieter Abbeel. <a href="https://arxiv.org/abs/2006.11239" target="_blank">Denoising Diffusion Probabilistic Models（DDPM）</a>. NeurIPS 2020. arXiv:2006.11239.</li>
+      <li>Tero Karras, Miika Aittala, Timo Aila, Samuli Laine. <a href="https://arxiv.org/abs/2206.00364" target="_blank">Elucidating the Design Space of Diffusion-Based Generative Models（EDM）</a>. NeurIPS 2022. arXiv:2206.00364.</li>
+      <li>Yaron Lipman et al. <a href="https://arxiv.org/abs/2210.02747" target="_blank">Flow Matching for Generative Modeling</a>. ICLR 2023. arXiv:2210.02747.</li>
+      <li>Brian D. O. Anderson. <i>Reverse-time diffusion equation models</i>. Stochastic Processes and their Applications, 12(3):313–326, 1982（逆向扩散经典文献）.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 前向加噪 / 逆向生成（VP-SDE, β=5） ================= */
+(function(){
+  const cv=document.getElementById('cv-sde'); if(!cv) return;
+  const sl=document.getElementById('sl-t'), dv=document.getElementById('dv-t'),
+        read=document.getElementById('read-sde');
+  const BETA=5.0, MU=2.5, SIG2=0.36, NPTS=120;
+  /* 固定种子: 双峰初值 + 每条轨迹的噪声 */
+  const rng=mulberry32(20211345), rng2=mulberry32(2026), rng3=mulberry32(77);
+  const x0=[], z=[], jit=[];
+  for(let i=0;i<NPTS;i++){
+    const side=(i%2===0)?1:-1;
+    x0.push(side*MU + Math.sqrt(SIG2)*gauss(rng));
+    z.push(gauss(rng2));
+    jit.push(rng3());
+  }
+  let t=0, raf=null;
+  /* 边缘分布: 双峰各半, 峰位 ±MU·a, 单峰方差 SIG2·a² + (1−a²) */
+  function alpha(tt){ return Math.exp(-BETA*tt/2); }
+  function dens(x,tt){
+    const a=alpha(tt), m=MU*a, v=SIG2*a*a+(1-a*a), s=Math.sqrt(v);
+    const g=function(xx,mm){ return Math.exp(-0.5*(xx-mm)*(xx-mm)/(s*s))/(s*2.5066283); };
+    return 0.5*g(x,m)+0.5*g(x,-m);
+  }
+  function sampleVar(tt){
+    const a=alpha(tt); let m=0;
+    const xs=x0.map(function(x,i){ return a*x+Math.sqrt(1-a*a)*z[i]; });
+    xs.forEach(function(v){ m+=v; }); m/=NPTS;
+    let s=0; xs.forEach(function(v){ s+=(v-m)*(v-m); });
+    return [xs, s/NPTS, m];
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:22,b:52}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const XR=4.2, YR=1.05;
+    const X=function(x){ return M.l+iw*(x+XR)/(2*XR); };
+    const Y=function(y){ return M.t+ih*(1-y/YR); };
+    /* 网格与坐标 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let gx=-4;gx<=4;gx+=1){
+      ctx.fillText(String(gx), X(gx), M.t+ih+17);
+      if(gx!==0){ ctx.strokeStyle='#f0ede2'; ctx.beginPath(); ctx.moveTo(X(gx),M.t); ctx.lineTo(X(gx),M.t+ih); ctx.stroke(); }
+    }
+    ctx.textAlign='right';
+    for(let gy=0;gy<=1.001;gy+=0.25){
+      ctx.fillText(gy.toFixed(2), M.l-8, Y(gy)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(gy)); ctx.lineTo(M.l+iw,Y(gy)); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillStyle=FAINT;
+    ctx.fillText('边缘密度 p_t(x)', M.l+2, M.t-8);
+    ctx.textAlign='center'; ctx.fillText('x', M.l+iw/2, M.t+ih+38);
+    /* 目标: 标准高斯参考(虚线) */
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.2; ctx.setLineDash([5,4]); ctx.beginPath();
+    for(let px=0;px<=200;px++){
+      const x=-XR+2*XR*px/200, d=Math.exp(-0.5*x*x)/2.5066283;
+      if(px===0) ctx.moveTo(X(x),Y(d)); else ctx.lineTo(X(x),Y(d));
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.textAlign='left'; ctx.font='11px sans-serif';
+    ctx.fillText('虚线 = 目标先验 N(0,1)', M.l+iw-150, M.t+14);
+    /* 解析边缘密度曲线(实心填充) */
+    ctx.beginPath(); ctx.moveTo(X(-XR),Y(0));
+    for(let px=0;px<=300;px++){
+      const x=-XR+2*XR*px/300;
+      ctx.lineTo(X(x),Y(dens(x,t)));
+    }
+    ctx.lineTo(X(XR),Y(0)); ctx.closePath();
+    ctx.fillStyle='rgba(43,74,203,.13)'; ctx.fill();
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.2; ctx.beginPath();
+    for(let px=0;px<=300;px++){
+      const x=-XR+2*XR*px/300;
+      if(px===0) ctx.moveTo(X(x),Y(dens(x,t))); else ctx.lineTo(X(x),Y(dens(x,t)));
+    }
+    ctx.stroke();
+    /* 样本点(底部地毯图) */
+    const res=sampleVar(t), xs=res[0];
+    const baseY=M.t+ih-10;
+    xs.forEach(function(x,i){
+      const px2=Math.max(M.l+3, Math.min(M.l+iw-3, X(x)));
+      const py=baseY-2-jit[i]*26;
+      ctx.fillStyle=(x0[i]>0)?WARM:PUR;
+      ctx.globalAlpha=.8;
+      ctx.beginPath(); ctx.arc(px2,py,2.6,0,7); ctx.fill();
+      ctx.globalAlpha=1;
+    });
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('● 样本 (橙=右峰起源, 紫=左峰起源)', M.l+iw, M.t+ih-46);
+  }
+  function upd(){
+    dv.textContent=t.toFixed(3);
+    const a=alpha(t), res=sampleVar(t);
+    const tv=1+(SIG2+MU*MU-1)*a*a;
+    read.innerHTML='t = <b>'+t.toFixed(3)+'</b> · 收缩系数 e<sup>−βt/2</sup> = <b>'+a.toFixed(3)+'</b> · 理论峰位 ±<b>'+(MU*a).toFixed(3)+'</b> · 理论总方差 1+(σ²+μ²−1)e<sup>−βt</sup> = <b>'+tv.toFixed(3)+'</b> · 样本方差 = <b>'+res[1].toFixed(3)+'</b>'+(t>0.9?' · ≈ N(0,1) ✓':'');
+    draw();
+  }
+  function stop(){
+    if(raf){ cancelAnimationFrame(raf); raf=null; }
+    document.getElementById('btn-fwd').textContent='▶ 前向加噪';
+    document.getElementById('btn-rev').textContent='◀ 逆向生成';
+  }
+  function play(dir){
+    stop();
+    const tick=function(){
+      t+=dir*0.004;
+      if(t>=1){ t=1; stop(); }
+      if(t<=0){ t=0; stop(); }
+      sl.value=Math.round(t*1000); upd();
+      if(raf) raf=requestAnimationFrame(tick);
+    };
+    raf=requestAnimationFrame(tick);
+  }
+  sl.addEventListener('input', function(){ stop(); t=+sl.value/1000; upd(); });
+  document.getElementById('btn-fwd').addEventListener('click', function(){
+    if(t>=1){ t=0; sl.value=0; }
+    this.textContent='⏸ 加噪中…'; play(1);
+  });
+  document.getElementById('btn-rev').addEventListener('click', function(){
+    if(t<=0){ t=1; sl.value=1000; upd(); }
+    this.textContent='⏸ 生成中…'; play(-1);
+  });
+  window.addEventListener('resize', function(){ draw(); });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

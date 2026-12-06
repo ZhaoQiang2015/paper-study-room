@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL 精读 · TD3 与 SAC 连续控制（L9）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#9f1239; --accent-soft:#faf0f2;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* 窄屏演示卡片适配 */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="rlsac">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">RL 精读 · 第 9 篇 · 方法篇</div>
+<h1>TD3 与 SAC：连续动作空间里，驯服 max 的两种姿势</h1>
+<div class="en">Continuous Control with TD3 &amp; SAC：Clipped Double Q、目标策略平滑、延迟更新、最大熵与自动调温</div>
+<div class="meta"><span class="chip">DDPG → TD3 → SAC · Off-policy Actor-Critic</span><span class="chip"><a href="https://arxiv.org/abs/1802.09477" target="_blank">TD3 arXiv:1802.09477</a> · <a href="https://arxiv.org/abs/1801.01290" target="_blank">SAC arXiv:1801.01290</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">RL 9 / 13 篇</span></div>
+<p class="abstract">DQN 的核心动作是 \(\max_a Q(s,a)\)——离散动作空间里这是一次扫描，连续动作空间里却是一个<b>无法精确求解的优化问题</b>。DDPG 用「确定性策略网络直接输出动作」绕开了它，却被 Q 值的<b>过估计偏差</b>反复折磨；TD3 补上三剂药——截断双 Q（clipped double Q）、目标策略平滑（target policy smoothing）、延迟策略更新（delayed policy update），把 actor-critic 从「时灵时不灵」变成 MuJoCo 上的稳定基线；SAC 则换了一条路：在回报之外奖励<b>熵</b>，让策略保持随机性去探索，并用重参数化技巧让随机策略也能端到端求梯度，自动调温机制更把最难调的超参 \(\alpha\) 交给了优化器。本篇把 DDPG → TD3 → SAC 的演进拆成公式、代码与一个可拖动的过估计仿真，看懂连续控制为什么「细节即全部」。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#9f1239"><div class="v">1 个死结</div><div class="k">连续动作空间无法精确 max：DDPG 用策略网络近似它，误差随之而来</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">3 剂药</div><div class="k">TD3：截断双 Q · 目标策略平滑 · 延迟策略更新，专杀过估计与方差</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">+熵</div><div class="k">SAC 最大熵目标：回报之外按 α·H(π) 奖励策略保持随机，探索天然在线</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">自动 α</div><div class="k">SAC 把温度系数交给对偶优化（arXiv:1812.05905），最敏感超参免手调</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：连续动作为什么难</a></li>
+<li><a href="#s2">核心思想：DDPG 的继承与病灶</a></li>
+<li><a href="#s3">方法细节：TD3 三招与 SAC 全家桶</a></li>
+<li><a href="#s4">代码实战：SAC 更新核心骨架</a></li>
+<li><a href="#s5">实验与现象：过估计的可视化证据</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">发展脉络与下一步</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：连续动作为什么难</h2>
+<p>回看本系列的脉络：<a href="rldqn.html">第 3 篇 · DQN 家族</a>让 Q 学习走进高维状态空间，但它的动作侧始终停留在「枚举 + 取 max」——Atari 的手柄只有十几个离散动作，扫描一遍即可。<a href="rlpg.html">第 4 篇 · 策略梯度与 AC</a>直接对参数化策略求梯度，天然支持连续动作，但 REINFORCE/A3C 是 on-policy 的，样本效率低。<a href="rlppo.html">第 5 篇 · PPO</a>用 clip 目标稳住了 on-policy 训练，代价是每次更新都要重新采样。机器人关节力矩、方向盘转角、连续推力——这些真实世界的控制量都是连续向量，我们想要的算法是：<b>既能输出连续动作，又能像 DQN 一样 off-policy 吃回放缓冲区里的旧数据</b>。</p>
+<p>难点全部浓缩在一个算子上：Bellman 最优目标 \(y = r + \gamma \max_{a'} Q(s', a')\)。当 \(a'\) 是 \(\mathbb{R}^d\) 里的连续向量时，这个 max 是<b>对神经网络输入的非凸优化</b>，每步更新都要解一次，既算不动也不稳定。绕开它有三条主流路线：</p>
+<ul>
+<li><b>学一个「argmax 网络」</b>：再训练一个确定性策略 \(\mu_\theta(s)\) 专门逼近 \(\arg\max_a Q(s,a)\)——这就是 DPG/DDPG 的思路，max 变成一次前向传播；</li>
+<li><b>换目标函数</b>：不做硬 max，改成 soft max（对 \(\exp(Q/\alpha)\) 取 log-sum-exp），并让它有解析解——这就是 SAC 的最大熵框架，最优策略恰好是能量分布 \(\pi^* \propto \exp(Q/\alpha)\)；</li>
+<li><b>离散化或采样 max</b>：把连续动作粗离散，或用 CEM/随机射击采一批候选取 max（QT-Opt、以及 <a href="rlexplore.html">第 6 篇</a>里的 MPC 规划均属此类）——简单但精度与算力受限，本篇不展开。</li>
+</ul>
+<p>前两条路线的工程化代表就是本篇主角：<b>TD3</b>（2018，Fujimoto et al.，DDPG 的「修稳版」）与 <b>SAC</b>（2018，Haarnoja et al.，最大熵路线的集大成者）。它们至今仍是 MuJoCo 连续控制与大量机器人基线的默认选项，也是后续离线 RL 算法（如 <a href="rloffline.html">第 8 篇</a>提到的 TD3+BC）的直接母体。</p>
+<div class="callout"><div class="t">一句话总览</div>
+DDPG 把 DQN 的 max 换成策略网络前向传播，换来连续动作与 off-policy，却继承了甚至放大了 Q 的过估计；TD3 问「怎么把 DDPG 修稳」，答案是三剂正则；SAC 问「能不能从原理上不要硬 max」，答案是最大熵 + soft Bellman。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：DDPG 的继承与病灶</h2>
+<p>DDPG（Lillicrap et al.，arXiv:1509.02971）的配方可以理解为「DQN 三件套 + 一个 actor」：经验回放打破样本相关性，目标网络稳定 bootstrap，确定性策略 \(\mu_\theta\) 替代 argmax。其理论基础是 Silver et al. 2014 证明的<b>确定性策略梯度定理</b>：</p>
+<div class="formula"><div class="cap">确定性策略梯度（DPG）定理</div>
+$$\nabla_\theta J(\mu_\theta) \;=\; \mathbb{E}_{s \sim \rho^{\mu}}\Big[\, \nabla_a Q^{\mu}(s, a)\,\big|_{a = \mu_\theta(s)}\; \nabla_\theta \mu_\theta(s) \,\Big]$$
+<div class="formula-note"><p>\(\rho^\mu\) 是策略 \(\mu\) 诱导的折扣状态分布；\(Q^\mu\) 是当前策略的动作价值。妙处：它<b>不需要对动作积分</b>（随机策略梯度要对 \(\pi(a|s)\) 加权积分，连续空间做不到），只需在策略输出处取 Q 对 a 的梯度，沿链式法则回传给 \(\theta\)。工程含义：actor 朝「让 critic 打更高分」的方向挪一步——这也是为什么 critic 一旦虚高，actor 会立刻扑向虚高处。</p></div></div>
+<div class="arch-fig"><div class="af-t">DDPG / TD3 / SAC 共用的离策略 Actor-Critic 骨架</div>
+<svg viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="arr9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9f1239" fill-opacity=".65"/></marker></defs>
+<rect x="40" y="30" width="200" height="70" rx="12" fill="#fff" stroke="#4a5168" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="140" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">环境 env</text>
+<text x="140" y="80" text-anchor="middle" font-size="11.5" fill="#4a5168">s, r, s′, done</text>
+<rect x="400" y="30" width="220" height="70" rx="12" fill="#faf0f2" stroke="#9f1239" stroke-opacity=".55" stroke-width="1.5"/>
+<text x="510" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">Actor μθ(s) / πθ(·|s)</text>
+<text x="510" y="80" text-anchor="middle" font-size="11.5" fill="#4a5168">DDPG/TD3 确定性 · SAC 高斯+tanh</text>
+<rect x="740" y="30" width="220" height="70" rx="12" fill="#faf0f2" stroke="#9f1239" stroke-opacity=".55" stroke-width="1.5"/>
+<text x="850" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">Critic Qφ(s,a)</text>
+<text x="850" y="80" text-anchor="middle" font-size="11.5" fill="#4a5168">TD3/SAC：双网络 Q1、Q2 取 min</text>
+<rect x="300" y="150" width="400" height="64" rx="12" fill="#fff" stroke="#c96a2b" stroke-opacity=".6" stroke-width="1.5"/>
+<text x="500" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">回放缓冲区 D（off-policy 的根基）</text>
+<text x="500" y="198" text-anchor="middle" font-size="11.5" fill="#4a5168">百万级 (s,a,r,s′) 均匀采样成 batch</text>
+<rect x="60" y="250" width="400" height="60" rx="12" fill="#fff" stroke="#7b3fb8" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="260" y="274" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">目标网络 μ′, Q′（软更新 τ≈0.005）</text>
+<text x="260" y="296" text-anchor="middle" font-size="11.5" fill="#4a5168">θ′ ← τθ + (1−τ)θ′，冻结 bootstrap 目标</text>
+<rect x="560" y="250" width="400" height="60" rx="12" fill="#fff" stroke="#7b3fb8" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="760" y="274" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">损失：critic TD 误差 + actor 策略梯度</text>
+<text x="760" y="296" text-anchor="middle" font-size="11.5" fill="#4a5168">TD3：延迟 d=2 步才更新 actor 与目标网</text>
+<path d="M242,65 L394,65" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<path d="M622,65 L734,65" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<path d="M140,102 L140,180 L294,180" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<path d="M510,102 L510,144" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<path d="M850,102 L850,144" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<path d="M400,214 L300,244" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<path d="M620,214 L720,244" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr9)"/>
+<text x="318" y="122" text-anchor="middle" font-size="11.5" fill="#9f1239">a（连续向量）</text>
+<text x="686" y="122" text-anchor="middle" font-size="11.5" fill="#9f1239">动作价值打分</text>
+</svg>
+<figcaption>图 1：DDPG 家族通用骨架。环境交互数据进入回放缓冲区；actor 输出连续动作，critic 打分；目标网络软更新提供稳定的 bootstrap 目标。TD3 与 SAC 的差异全部在 critic 目标构造、actor 形式与更新节奏三处，骨架不变。</figcaption>
+</div>
+<h3><span class="no">2.1</span>病灶一：过估计偏差被 actor 定向放大</h3>
+<p><a href="rldqn.html">第 3 篇</a>讲过：max 对含噪估计有系统性正偏差（max of noisy estimates &gt; noisy estimate of max），Double DQN 用「选择、评估分家」缓解。DDPG 里问题更严重：actor 的更新方向<b>就是</b>让 Q 变大——它不再是无差别地碰到高估，而是<b>像优化器攻击对抗样本一样，专门搜索 critic 的高估区域</b>。TD3 论文的 MuJoCo 训练诊断显示：DDPG 的 Q 估计随训练持续上漂，真实回报却停滞甚至下降——曲线分家就是过估计的指纹；本篇第 5 节另用独立的含噪多动作 bandit 做机制示意，不把它冒充论文训练复现。</p>
+<h3><span class="no">2.2</span>病灶二：目标值的「函数近似误差」方差</h3>
+<p>bootstrap 目标 \(y = r + \gamma Q'(s', \mu'(s'))\) 由神经网络算出，本身是带噪的；而确定性 actor 是一条「尖峰」——它反复把动作推向 Q 面的同一个窄峰。如果 Q 面在尖峰附近坑坑洼洼（函数近似的固有波纹），目标值方差会被 γ 折扣链一路回传放大。TD3 的「目标策略平滑」正是针对它：给目标动作加一点截断噪声，逼 Q 在小邻域内平坦，等效于对目标值做了局部平均。</p>
+<div class="callout warm"><div class="t">为什么这一切在离散 DQN 里不致命</div>
+离散动作下 actor 不存在，max 是全局扫描：高估固然存在，但「被选中的高估动作」仍是真实动作之一，误差不集中；连续 actor-critic 中，actor 会持续输出 Q 面的人造尖峰点——误差被定向、持续、复合地注入 bootstrap 回路。这就是 TD3 三招全部围绕「修目标值」展开的原因。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：TD3 三招与 SAC 全家桶</h2>
+<h3><span class="no">3.1</span>TD3 第一招：截断双 Q（Clipped Double Q）</h3>
+<p>双 Q 学习维护两个独立估值 \(Q_{\phi_1}, Q_{\phi_2}\)。DDPG 语境下若照搬 Double DQN 的「选择用一张网、评估用另一张网」，实验中抑制过估计的效果不够强——因为两张网在同一个缓冲区上训练，关联太强，选择网络仍会挑到共同的高估。TD3 的做法更保守、也更有效：<b>两个 critic 各自独立算目标值，取较小的那个</b>：</p>
+<div class="formula"><div class="cap">TD3 的 critic 目标（三招全部体现在这两行里）</div>
+$$a' \;=\; \mathrm{clip}\Big(\mu_{\theta'}(s') + \mathrm{clip}(\epsilon,\,-c,\,c),\; a_{low},\; a_{high}\Big), \qquad \epsilon \sim \mathcal{N}(0, \sigma)$$
+$$y \;=\; r \;+\; \gamma\, (1 - d)\, \min_{i=1,2} Q_{\phi_i'}(s',\, a')$$
+<div class="formula-note"><p>\(\mu_{\theta'}\)、\(Q_{\phi_i'}\) 是目标网络；\(\epsilon\) 是目标策略平滑注入的噪声，\(\sigma\) 常取 0.2、截断范围 \(c\) 常取 0.5；\(d\) 是终止标志（episode 结束时不再 bootstrap）。取 min 制造「低估偏向」：无偏噪声下 min 略悲观，恰好对冲 max/actor 造成的高估——用一个小偏差打一个大偏差。</p></div></div>
+<h3><span class="no">3.2</span>TD3 第二、三招：目标策略平滑与延迟更新</h3>
+<ul>
+<li><b>目标策略平滑（target policy smoothing）</b>：上式中给目标动作加截断噪声再送入目标 critic。直觉：确定性 actor 会把动作钉在 Q 面尖峰上；让目标值在动作小邻域内取「平均高度」，critic 被迫学成局部平坦的曲面，尖峰被削平，bootstrap 目标的方差随之下降。它本质是一种针对动作维度的正则化（类似监督学习里的输入平滑）。</li>
+<li><b>延迟策略更新（delayed policy update）</b>：critic 每步都更新，actor 与所有目标网络每 \(d\) 步（论文取 \(d=2\)）才更新一次。动机：actor 的梯度方向由 critic 决定，critic 还充满误差时就频繁推 actor，等于把噪声当信号放大；等 critic 多收敛几步再动 actor，「先站稳，再迈步」。目标网络也随 actor 一起延迟，保证目标值用的是较新的 actor。</li>
+</ul>
+<h3><span class="no">3.3</span>SAC：把 max 换成 soft max 的最大熵框架</h3>
+<p>SAC 的出发点是修改回报本身——在每一步奖励上追加策略的熵奖励：</p>
+<div class="formula"><div class="cap">最大熵 RL 目标与 soft 价值函数</div>
+$$J(\pi) \;=\; \sum_{t} \mathbb{E}_{(s_t, a_t) \sim \rho_\pi}\Big[\, r(s_t, a_t) \;+\; \alpha\, \mathcal{H}\big(\pi(\cdot \mid s_t)\big) \,\Big]$$
+$$V(s) \;=\; \mathbb{E}_{a \sim \pi}\big[\, Q(s, a) - \alpha \log \pi(a \mid s) \,\big], \qquad Q(s, a) \;=\; r(s, a) + \gamma\, \mathbb{E}_{s'}\big[\, V(s') \,\big]$$
+<div class="formula-note"><p>\(\mathcal{H}(\pi(\cdot|s)) = \mathbb{E}_{a\sim\pi}[-\log\pi(a|s)]\) 是策略熵；温度 \(\alpha\) 权衡「拿奖励」与「保持随机」。\(\alpha \to 0\) 退化为标准 RL；\(\alpha\) 大则策略趋近均匀分布。注意 \(V(s)\) 的定义里没有 max——对策略分布取期望即可，连续空间用<b>一次采样</b>近似，这正是 SAC 绕开 max 的关键。</p></div></div>
+<p>在该框架下可以证明 soft 策略迭代收敛，且最优策略满足 \(\pi^*(a|s) \propto \exp\big(Q(s,a)/\alpha\big)\)。网络无法表示任意分布，于是把高斯策略向这个能量分布做投影——最小化 KL 散度：</p>
+<div class="formula"><div class="cap">SAC 的策略改进（KL 投影）与重参数化</div>
+$$\pi_{new} \;=\; \arg\min_{\pi'}\; \mathrm{D}_{KL}\Big( \pi'(\cdot \mid s) \;\Big\|\; \frac{\exp\big(Q(s,\cdot)/\alpha\big)}{Z(s)} \Big) \;=\; \arg\min_{\pi'}\; \mathbb{E}_{a \sim \pi'}\big[\, \alpha \log \pi'(a \mid s) - Q(s, a) \,\big]$$
+$$a \;=\; \tanh\big(\mu_\theta(s) + \sigma_\theta(s) \odot \xi\big), \qquad \xi \sim \mathcal{N}(0, I)$$
+<div class="formula-note"><p>配分函数 \(Z(s)\) 与 \(\pi'\) 无关，求梯度时消失，所以右侧的采样目标可直接优化。策略输出的动作经过 <b>重参数化</b>：噪声 \(\xi\) 从标准高斯外部注入，均值与标准差由网络给出——采样过程对 \(\theta\) 可导，策略梯度变成普通的反向传播（方差远小于分数函数估计）。tanh 挤压把动作限制到 \((-1,1)\)，再线性缩放到环境动作区间；相应的 log 概率要补 Jacobian 修正：\(\log \pi(a|s) = \log \mathcal{N}(u;\mu,\sigma) - \sum_i \log(1 - \tanh^2 u_i)\)，其中 \(u = \mu + \sigma\odot\xi\)。</p></div></div>
+<p>SAC 的 critic 同样用双 Q 取 min（沿用 clipped double Q 抑制过估计），目标值用 soft 价值：\(y = r + \gamma (1-d)\,\mathbb{E}_{a'\sim\pi}[ \min_i Q_{\phi_i'}(s',a') - \alpha \log \pi(a'|s') ]\)。</p>
+<h3><span class="no">3.4</span>自动调温：把 α 交给优化器</h3>
+<p>原版 SAC（1801.01290）里 \(\alpha\) 是手调超参，且对任务与奖励尺度极度敏感（坑 3）。改进版（arXiv:1812.05905）把它变成一个带约束的优化问题：要求策略熵不低于目标值 \(\bar{\mathcal{H}}\)，在此约束下最大化回报——对偶地，每步用解析梯度更新 \(\alpha\)：</p>
+<div class="formula"><div class="cap">温度的自动调节（目标：让熵贴着目标值走）</div>
+$$J(\alpha) \;=\; \mathbb{E}_{a_t \sim \pi}\big[\, -\alpha \log \pi(a_t \mid s_t) \;-\; \alpha\, \bar{\mathcal{H}} \,\big]$$
+<div class="formula-note"><p>熵高于目标时，\(-\log\pi\) 偏小，减小 \(\alpha\) 可降低损失——温度下降、策略更贪婪；熵不足时反向调节。目标熵取 \(\bar{\mathcal{H}} = -\dim(\mathcal{A})\)（动作维数的相反数），实践中几乎不用调。工程上优化 \(\log\alpha\) 以保证 \(\alpha &gt; 0\)。</p></div></div>
+<h3><span class="no">3.5</span>三代算法对照</h3>
+<div class="tblwrap"><table>
+<caption>DDPG / TD3 / SAC 机制对照（均为 off-policy actor-critic + 回放 + 目标网络）</caption>
+<thead><tr><th>维度</th><th>DDPG（2015）</th><th>TD3（2018）</th><th>SAC（2018）</th></tr></thead>
+<tbody>
+<tr><td>策略形式</td><td>确定性 μ(s)，行为时加 OU/高斯噪声探索</td><td>确定性 μ(s) + 平滑噪声；探索噪声与目标噪声分离</td><td>随机高斯 + tanh 挤压，策略自带探索</td></tr>
+<tr><td>解决 max</td><td>actor 前向传播近似 argmax</td><td>同 DDPG，但目标动作加噪平滑</td><td>无硬 max：soft 价值对 π 采样取期望</td></tr>
+<tr><td>过估计对策</td><td>无（Q 持续上漂）</td><td>双 Q 取 min</td><td>双 Q 取 min</td></tr>
+<tr><td>更新节奏</td><td>actor、critic 同步每步更新</td><td>actor 与目标网每 d=2 步延迟更新</td><td>每步更新；另有 α 的对偶更新</td></tr>
+<tr><td>探索来源</td><td>外部噪声进程，与策略脱节</td><td>外部噪声，幅度为超参</td><td>熵最大化内生驱动，α 自动控制探索强度</td></tr>
+<tr><td>敏感超参</td><td>噪声尺度、软更新 τ</td><td>策略噪声 σ、截断 c、延迟 d</td><td>奖励尺度（间接影响 α 平衡点）</td></tr>
+<tr><td>典型口碑</td><td>脆弱、难复现</td><td>稳定基线，超参不敏感</td><td>样本效率与鲁棒性俱佳，工程默认选项</td></tr>
+</tbody>
+</table></div>
+<p>选型直觉：确定性策略便于部署与解释、想要最小实现选 <b>TD3</b>；任务需要多模态探索（比如先学会多种解法再择优）、追求样本效率与稳定性选 <b>SAC</b>。两者都是后续工作的事实母体：离线 RL 的 TD3+BC 在 TD3 上加行为克隆正则（呼应 <a href="rloffline.html">第 8 篇</a>），大量机器人 RL 框架默认内置 SAC。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：SAC 更新核心骨架</h2>
+<p>下面是最小但完整的 SAC 单步更新（PyTorch 风格，约 45 行），覆盖本篇全部机制：双 Q 取 min、重参数化 + tanh 修正、soft 目标值、自动调温。TD3 版本只需把 actor 换成确定性网络、去掉熵项、加上延迟更新计数即可：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">sac_update.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch, torch.nn as nn, torch.distributions as D
+
+LOG_MIN, LOG_MAX = -5.0, 2.0          # log σ 数值截断，防止 std 爆炸/塌缩
+GAMMA, TAU, TARGET_H = 0.99, 0.005, -2.0   # 折扣 / 软更新 / 目标熵 = -dim(A)
+
+class Actor(nn.Module):
+    def __init__(self, sdim, adim):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(sdim, 256), nn.ReLU(),
+                                 nn.Linear(256, 256), nn.ReLU())
+        self.mu = nn.Linear(256, adim); self.log_std = nn.Linear(256, adim)
+
+    def sample(self, s):
+        """重参数化采样 + tanh 挤压 + Jacobian 修正后的 log π(a|s)"""
+        h = self.net(s)
+        mu = self.mu(h); log_std = self.log_std(h).clamp(LOG_MIN, LOG_MAX)
+        dist = D.Normal(mu, log_std.exp())
+        u = dist.rsample()                        # u = μ + σ·ξ, 对 θ 可导
+        a = torch.tanh(u)                         # 挤压到 (-1,1)
+        logp = dist.log_prob(u).sum(-1) \
+             - torch.log(1.0 - a.pow(2) + 1e-6).sum(-1)   # tanh 修正项
+        return a, logp
+
+# qs: 两个独立 critic 的 ModuleList; *_t: 对应目标网络
+def sac_step(batch, actor, qs, qs_t, opt_q, opt_pi, opt_alpha, log_alpha):
+    s, a, r, s2, done = batch                    # 全部来自回放缓冲区（off-policy）
+    with torch.no_grad():
+        a2, logp2 = actor.sample(s2)             # 对策略分布采样 —— 没有 max
+        q_next = torch.min(qs_t[0](s2, a2), qs_t[1](s2, a2))
+        y = r + GAMMA * (1 - done) * (q_next - log_alpha.exp() * logp2)
+    # ① 双 critic 各自向同一个 soft 目标回归
+    lq = sum((q(s, a) - y).pow(2).mean() for q in qs)
+    opt_q.zero_grad(); lq.backward(); opt_q.step()
+    # ② actor：最小化 α·logπ − min(Q1,Q2)（KL 投影的采样形式）
+    a_pi, logp = actor.sample(s)
+    q_pi = torch.min(qs[0](s, a_pi), qs[1](s, a_pi))
+    lpi = (log_alpha.exp().detach() * logp - q_pi).mean()
+    opt_pi.zero_grad(); lpi.backward(); opt_pi.step()
+    # ③ 自动调温：熵低则降温(α↑惩罚)，熵高则升温
+    l_alpha = -(log_alpha * (logp.detach() + TARGET_H)).mean()
+    opt_alpha.zero_grad(); l_alpha.backward(); opt_alpha.step()
+    # ④ 目标网络软更新（TD3 在此改为每 d 步且与 actor 同步）
+    with torch.no_grad():
+        for q, qt in zip(qs, qs_t):
+            for p, pt in zip(q.parameters(), qt.parameters()):
+                pt.mul_(1 - TAU).add_(TAU * p)
+    return lq.item(), lpi.item(), log_alpha.exp().item()</code></pre></div>
+<p>三处最易写错：<b>① tanh 修正</b>——漏掉 \(-\sum\log(1-\tanh^2 u_i)\) 会让 log 概率失真，熵与 α 全部错位（修正项里 \(1-\tanh^2 u_i\) 即 \(1-a_i^2\)，所以用挤压后的 a 计算即可）；<b>② detach 的位置</b>——actor 损失里的 \(\alpha\) 与 α 损失里的 \(\log\pi\) 都必须 detach，否则两个优化器互相串梯度；<b>③ 目标值里也有熵项</b>——soft 目标 \(y\) 中的 \(-\alpha\log\pi(a'|s')\) 经常被忘，漏掉它相当于暗中把 α 调成了 0。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验与现象：过估计的可视化证据</h2>
+<p>TD3 论文（arXiv:1802.09477）给出了两类关键证据。其一是训练诊断：Fig.1 在 MuJoCo 训练中对照「估计 Q」与「真实回报」——DDPG 的估计值持续上漂脱离真实表现，TD3 则明显收敛。下面用我们自己的确定性仿真拆解其中一个机制：<b>拖动噪声滑杆</b>，观察单 Q 的 max 如何系统性高估，而双 Q 先逐动作取 min、再跨动作取 max，如何显著压缩这份正偏差。它是独立的 bandit 机制示意，并非论文 MuJoCo 训练曲线的复现：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 过估计偏差：单 Q 的 max vs 截断双 Q 的 min</div><div class="ds">真值全为 0 的玩具 bandit 上自举更新 300 步——单 Q 的 max 把估计噪声转化为正偏差；min(Q1,Q2) 显著压缩过估计，但不保证最终统计量变成负数</div></div></div>
+<div class="demo-body">
+<canvas id="cv-oe" width="1040" height="450" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="oe-play" class="on">⏸ 暂停</button><button id="oe-replay">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">目标值噪声 σ</span><input type="range" id="oe-noise" min="5" max="60" value="25" step="1"><span class="sl-val" id="oe-noisev">σ = 0.25</span></div>
+<div class="legend"><span><i style="background:#9f1239"></i>单 Q：max_a Q（DDPG 式）</span><span><i style="background:#1e7f4f"></i>双 Q：max_a min(Q1,Q2)（TD3 式）</span><span><i style="background:#8a90a3"></i>真值 = 0（虚线）</span></div>
+<div class="demo-read msg" id="oe-msg"></div>
+<div class="demo-note">机制示意／确定性仿真：8 个动作、真值全 0、每步目标 = N(0, σ²)、学习率 0.1，16 个独立种子取平均（mulberry32 固定种子，刷新可复现）。绘图量是<b>先对每个动作取双 Q 的 min，再跨 8 个动作取 max</b>；单个动作的 min 期望为负，不代表跨动作再取 max 后也为负。因此本演示只要求双 Q 显著压缩单 Q 的正偏差，曲线仍可能保留小量正偏差。</div>
+</div>
+</div>
+<p>其二是 MuJoCo 基准。TD3 论文报告（Table 1，每任务 1M 时间步、10 种子下取试验内最大均值，HalfCheetah-v1 / Hopper-v1 / Walker2d-v1）：</p>
+<div class="tblwrap"><table>
+<caption>TD3 论文 MuJoCo 结果节选（arXiv:1802.09477 Table 1；数值为 max over trials，越高越好）</caption>
+<thead><tr><th>环境（v1，1M 步）</th><th class="num">TD3</th><th class="num">DDPG</th><th class="num">Our DDPG（作者复现基线）</th></tr></thead>
+<tbody>
+<tr><td>HalfCheetah</td><td class="num">9636.95</td><td class="num">3305.60</td><td class="num">8577.29</td></tr>
+<tr><td>Hopper</td><td class="num">3564.07</td><td class="num">2020.46</td><td class="num">1860.02</td></tr>
+<tr><td>Walker2d</td><td class="num">4682.82</td><td class="num">1843.85</td><td class="num">3098.11</td></tr>
+</tbody>
+</table></div>
+<p>两点解读：<b>① TD3 全面显著超越 DDPG</b>，且论文消融显示三招中 clipped double Q 贡献最大；<b>② 注意「Our DDPG」一列</b>——作者统一代码库复现的 DDPG 远好于原论文报告值，说明此类算法对实现细节极度敏感（这也是「比较论文数字先看代码基座」的经典案例）。SAC 论文（arXiv:1812.05905）在同一批任务上报告了与 TD3 相当或更优的最终性能，并强调<b>种子间方差更小、对超参更鲁棒</b>——这正来自熵正则带来的平滑目标。</p>
+<div class="callout green"><div class="t">读数字的三条纪律</div>
+① 区分「论文引用值」与「统一基座复现值」；② 连续控制的方差极大，少于 5 个种子的对比不足为凭；③ 最终分高 ≠ 样本效率高——SAC 的优势很大程度在前 30 万步的上升速度，读曲线比读表格更可靠。</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 动作越界靠环境截断，梯度悄悄死掉</div>
+<b>现象</b>：训练曲线前期正常、后期停滞，策略输出越来越贴动作边界。<b>根因</b>：朴素实现把无约束输出交给环境 clip——环境执行的是截断后的动作，actor 输出却可能继续越界，二者逐渐解耦；SAC 的实现若忘了 tanh 的 Jacobian 修正，log 概率失真同样把熵项带歪。<b>最佳实践</b>：动作一律过 tanh/squash 再线性映射到 \([a_{low}, a_{high}]\)；SAC 必须带 \(\sum\log(1-\tanh^2 u_i)\) 修正项；监控策略输出的边界占比作为健康指标。</div>
+<div class="callout red"><div class="t">坑 2 · 回放缓冲区太小或采样太「新」</div>
+<b>现象</b>：训练到一半性能突然崩塌（catastrophic forgetting 的 RL 版）。<b>根因</b>：off-policy 的稳定性建立在「数据分布足够宽」之上；小缓冲区让 critic 过拟合近期轨迹，价值面随策略漂移而漂移，bootstrap 目标变成移动靶。<b>最佳实践</b>：MuJoCo 规模任务缓冲区至少 1M 步（SAC/TD3 默认配置）；冷启动先用随机策略填满 5k–25k 步再训练；别把「只保留最新 N 步」当成通用做法。</div>
+<div class="callout red"><div class="t">坑 3 · SAC 固定 α 或乱设目标熵</div>
+<b>现象</b>：同一套代码换个任务就发散，或策略几乎变均匀分布、回报极低。<b>根因</b>：α 决定「熵奖励」在目标中的权重，而奖励尺度随任务变化——固定 α 等于赌每个任务的奖励尺度相同；α 过大时熵项主导，策略躺平成噪声。<b>最佳实践</b>：一律启用自动调温（arXiv:1812.05905 的对偶更新），目标熵取 \(-\dim(\mathcal{A})\)；若必须固定 α，先对奖励做归一化，再按「熵维持在目标熵附近」校准 α。</div>
+<div class="callout warm"><div class="t">坑 4 · TD3 的延迟步数与噪声参数随手改</div>
+<b>现象</b>：把延迟 d 从 2 改成 1 或 10，性能明显下滑还找不到原因。<b>根因</b>：d、策略噪声 σ、截断 c 三者是一个耦合系统——d=1 时 actor 追着未收敛的 critic 跑，d 过大则 actor 学习停滞；σ 大、c 大则平滑过度，Q 面被磨平丢失真实峰。<b>最佳实践</b>：论文默认组合（d=2, σ=0.2, c=0.5）在 MuJoCo 上鲁棒，先原样复现再小幅扫参；改 d 时同比例调整目标网络更新频率（两者绑定）。</div>
+<div class="callout warm"><div class="t">坑 5 · 用 on-policy 的思路评估 off-policy 算法</div>
+<b>现象</b>：训练回报看着不错，一关掉探索噪声做评估就崩。<b>根因</b>：训练时行为策略带探索噪声（TD3 在确定性动作上加高斯噪声、SAC 从随机策略采样），评估时换成确定性/均值动作等于换了一个策略。<b>最佳实践</b>：固定评估协议——TD3 评估用无噪声 μ(s)，SAC 评估用均值动作（或固定种子采样），每 5k 步评估 10 个 episode 取均值；训练曲线与评估曲线分开记录。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 新任务先跑 SAC + 自动 α 作基线，再考虑 TD3；② 永远画「估计 Q 均值」曲线——持续上漂就是过估计警报；③ 双 Q、目标网络、tanh 修正三件套缺一不可；④ 复现前先对表第 5 节的「统一基座」数字，别被原始论文的弱基线误导。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>对实现细节的敏感是「特性」而非意外</b>：连续控制算法的复现性争议由来已久——同一算法不同代码库（原始作者版、Stable-Baselines3、各家自研）结果差异显著；第 5 节的 Our DDPG 列说明，连论文作者都未能在原基线上复现原数字。读文献时应默认「数字随基座漂移」。</li>
+<li><b>与 PPO 的路线之争没有终局</b>：在大量 MuJoCo 任务上，调好的 <a href="rlppo.html">PPO</a>（on-policy）最终性能与 SAC 接近，代价是 5–10 倍的样本量。仿真便宜、并行充足时（如 Isaac Gym 万环境并行），PPO 的简单稳定反而更实用；样本昂贵（真机、慢仿真）时 SAC/TD3 的 off-policy 优势不可替代。选算法先看「采样成本」，不是先看论文分数。</li>
+<li><b>最大熵 ≠ 安全探索</b>：SAC 的随机探索仍是「无责试错」——真机场景下高斯噪声可能输出危险动作。真机连续控制通常还需要安全层（动作投影、CBF、约束 MDP），这不在 TD3/SAC 框架之内。</li>
+<li><b>双 Q 取 min 是补丁而非理论终点</b>：在函数近似与跨动作相关的真实训练中，min 可能把过估计压成过度保守的低估，同样会损害学习；第 5 节的 iid bandit 只展示「正偏差被压缩」，并不证明最终统计量必然为负。学术界对「多少个 Q、怎么聚合」尚无共识（REDQ 用 10 个 Q 随机取 2 个 min 换样本效率，TQC 用分位数分布截断）。截断双 Q 是性价比很高的工程折中，不是原理上唯一正确的答案。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+TD3 是「给 DDPG 打补丁打到稳」，SAC 是「从最大熵原理重写目标」；两者共享 off-policy actor-critic 骨架，区别在目标值怎么构造、探索从哪里来。理解它们的病灶（过估计、方差、超参敏感）比记住它们的分数更重要。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>发展脉络与下一步</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2014.06</div><div class="tl-title">DPG：确定性策略梯度定理</div></div><div class="tl-body"><p>Silver et al.（ICML 2014）证明确定性策略梯度定理：连续动作的 actor-critic 不再需要对动作积分，一次前向 + 一次链式法则即可得策略梯度——DDPG 的理论基石。</p><div class="kv"><span>ICML 2014</span><span>无需动作积分</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015.09</div><div class="tl-title">DDPG：DQN 三件套 + actor</div></div><div class="tl-body"><p>Lillicrap et al.（arXiv:1509.02971）把经验回放、目标网络搬进 actor-critic，端到端解决 20 余个 MuJoCo 连续控制任务——「深度 Q 学习连续化」的起点，也埋下了过估计与脆弱的伏笔。</p><div class="kv"><span>arXiv:1509.02971</span><span>ICLR 2016</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018.01 → 2018.12</div><div class="tl-title">SAC：最大熵框架与自动调温</div></div><div class="tl-body"><p>Haarnoja et al. 先给出最大熵 actor-critic（arXiv:1801.01290），同年底的扩展版（arXiv:1812.05905）加入自动温度调节，把最敏感的 α 变成对偶变量——SAC 由此成为连续控制的工程默认选项。</p><div class="kv"><span>arXiv:1801.01290</span><span>arXiv:1812.05905</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018.02 / 2018.04</div><div class="tl-title">TD3 与 D4PG：DDPG 的两路修缮</div></div><div class="tl-body"><p>TD3（arXiv:1802.09477）用三剂正则修稳 DDPG；DeepMind 的 D4PG（arXiv:1804.08617）则把分布式 critic（C51 式值分布）、优先回放与多 actor 并行引入 DDPG——「确定性策略 + 分布式价值 + 分布式采样」为 <a href="rldistributed.html">第 10 篇</a>的分布式 RL 埋下接口。</p><div class="kv"><span>arXiv:1802.09477</span><span>arXiv:1804.08617</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021.06</div><div class="tl-title">TD3+BC：连续控制进入离线时代</div></div><div class="tl-body"><p>TD3+BC（arXiv:2106.01360）在 TD3 的 actor 损失上加一项行为克隆正则，以不到 30 行改动拿下 D4RL 强基线——连续控制算法骨架与 <a href="rloffline.html">第 8 篇</a>离线 RL 的直接合流。</p><div class="kv"><span>arXiv:2106.01360</span><span>离线 RL</span></div></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">下一步</div><div class="tl-title">往哪里继续</div></div><div class="tl-body"><p>① 样本效率的下一个量级靠分布式：actor/learner 解耦、成百上千环境并行采样——正是 <a href="rldistributed.html">第 10 篇 · IMPALA 与分布式 RL</a> 的主题；② 连续控制 + 世界模型（Dreamer 系）见 <a href="rldreamer.html">第 11 篇</a>；③ 动手清单：用 Stable-Baselines3 各跑 30 万步 TD3 与 SAC，画出估计 Q 曲线验证本篇演示的现象。</p><div class="kv"><span>→ 分布式 RL</span><span>→ 世界模型</span></div></div></div>
+</div>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Fujimoto, van Hoof, Meger, 2018. <a href="https://arxiv.org/abs/1802.09477" target="_blank">Addressing Function Approximation Error in Actor-Critic Methods</a>（TD3，ICML 2018）——截断双 Q、目标策略平滑、延迟更新；本篇 MuJoCo 数字出处。</li>
+<li>Haarnoja et al., 2018. <a href="https://arxiv.org/abs/1801.01290" target="_blank">Soft Actor-Critic: Off-Policy Maximum Entropy Deep RL with a Stochastic Actor</a>（ICML 2018）——最大熵框架与重参数化。</li>
+<li>Haarnoja et al., 2018. <a href="https://arxiv.org/abs/1812.05905" target="_blank">Soft Actor-Critic Algorithms and Applications</a>——自动温度调节与完整工程配方；<a href="https://github.com/haarnoja/sac" target="_blank">官方代码</a>。</li>
+<li>Lillicrap et al., 2015. <a href="https://arxiv.org/abs/1509.02971" target="_blank">Continuous Control with Deep Reinforcement Learning</a>（DDPG，ICLR 2016）。</li>
+<li>Silver et al., 2014. <a href="https://proceedings.mlr.press/v32/silver14.html" target="_blank">Deterministic Policy Gradient Algorithms</a>（ICML 2014）——DPG 定理。</li>
+<li>Barth-Maron et al., 2018. <a href="https://arxiv.org/abs/1804.08617" target="_blank">Distributed Distributional Deterministic Policy Gradients</a>（D4PG，ICLR 2018）。</li>
+<li>Fujimoto &amp; Gu, 2021. <a href="https://arxiv.org/abs/2106.01360" target="_blank">A Minimalist Approach to Offline Reinforcement Learning</a>（TD3+BC，NeurIPS 2021）。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#9f1239', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE：过估计偏差 —— 单 Q max vs 截断双 Q min ================= */
+(function(){
+  const cv=document.getElementById('cv-oe'); if(!cv) return;
+  const msg=document.getElementById('oe-msg');
+  const A=8, RUNS=16, T=300, LR=0.1;   /* 8 动作 / 16 种子 / 300 步 / lr=0.1 */
+  let playing=true, t=0, lastTs=null, sigma=0.25;
+  let curveSingle=[], curveDouble=[];    /* 长度 T+1 的平均偏差曲线 */
+  /* 确定性仿真：目标值 y = ε, ε~N(0,σ²)；真值全 0。
+     单 Q：偏差 = max_a Q(a)；双 Q：偏差 = max_a min(Q1(a),Q2(a))（TD3 clipped double Q）。
+     手算（σ=0.25, lr=0.1）：每个 Q(a) 的平稳 std ≈ σ·sqrt(lr/(2-lr)) ≈ 0.057；
+     8 个独立样本的 max 期望 ≈ 1.42·std ≈ 0.081（正偏）。
+     注意：双 Q 曲线不是单个动作的 E[min(Q1,Q2)]，而是 max_a min(Q1(a),Q2(a))。
+     单动作 min 的期望虽约为 -0.564·std，跨 8 个 iid 动作再取 max 后仍可小幅为正。 */
+  function simulate(){
+    curveSingle=[0]; curveDouble=[0];
+    const accS=new Float64Array(T+1), accD=new Float64Array(T+1);
+    for(let r=0;r<RUNS;r++){
+      const rng=mulberry32(1000+r*17);
+      const q1=new Float64Array(A), q2=new Float64Array(A);
+      for(let s=1;s<=T;s++){
+        const a=Math.floor(rng()*A);
+        q1[a]+=LR*(gauss(rng)*sigma-q1[a]);          /* 每步随机动作回归噪声目标 */
+        const b=Math.floor(rng()*A);
+        q2[b]+=LR*(gauss(rng)*sigma-q2[b]);
+        let mS=-1e9, mD=-1e9;
+        for(let k=0;k<A;k++){
+          if(q1[k]>mS) mS=q1[k];
+          const mn=Math.min(q1[k],q2[k]);
+          if(mn>mD) mD=mn;
+        }
+        accS[s]+=mS/RUNS; accD[s]+=mD/RUNS;
+      }
+    }
+    for(let s=1;s<=T;s++){ curveSingle.push(accS[s]); curveDouble.push(accD[s]); }
+  }
+  const YMAX=0.5;
+  function x2px(i,x0,cw){ return x0+i/T*cw; }
+  function y2px(v,y0,ch){ return y0+ch*(1-(v+YMAX)/(2*YMAX)); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const x0=W*0.075, y0=H*0.10, cw=W*0.885, ch=H*0.74;
+    /* 网格与坐标 */
+    ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,y0+ch); ctx.lineTo(x0+cw,y0+ch); ctx.stroke();
+    ctx.setLineDash([6,5]); ctx.strokeStyle='#8a90a3'; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(x0,y2px(0,y0,ch)); ctx.lineTo(x0+cw,y2px(0,y0,ch)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(const s of [0,60,120,180,240,300]) ctx.fillText(s+' 步', x2px(s,x0,cw), y0+ch+16);
+    ctx.textAlign='right';
+    for(const v of [-0.4,-0.2,0,0.2,0.4]) ctx.fillText(v.toFixed(1), x0-8, y2px(v,y0,ch)+4);
+    ctx.save(); ctx.translate(x0-52,y0+ch/2); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('估计值 − 真值（偏差）',0,0); ctx.restore();
+    ctx.textAlign='left'; ctx.fillText('真值 = 0', x0+cw-70, y2px(0,y0,ch)+18);
+    /* 曲线按进度揭示 */
+    const n=Math.max(2,Math.floor((Math.min(t/6,1))*T));
+    function plot(curve,col,lw){
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.beginPath();
+      for(let i=0;i<=n;i++){
+        const px=x2px(i,x0,cw), py=y2px(Math.max(-YMAX,Math.min(YMAX,curve[i])),y0,ch);
+        if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+      /* 端点标签 */
+      const v=curve[n], nearRight=n>T*0.85;
+      ctx.fillStyle=col; ctx.font='700 11.5px sans-serif'; ctx.textAlign=nearRight?'right':'left';
+      ctx.fillText((v>=0?'+':'')+v.toFixed(3), x2px(n,x0,cw)+(nearRight?-8:6), y2px(Math.max(-YMAX+0.02,Math.min(YMAX-0.02,v)),y0,ch)+4);
+    }
+    plot(curveSingle,ACC,2.6);
+    plot(curveDouble,GRN,2.6);
+    /* 端点圆点 */
+    for(const [curve,col] of [[curveSingle,ACC],[curveDouble,GRN]]){
+      const v=curve[n];
+      ctx.fillStyle=col; ctx.beginPath();
+      ctx.arc(x2px(n,x0,cw), y2px(Math.max(-YMAX,Math.min(YMAX,v)),y0,ch), 4.5, 0, 7); ctx.fill();
+    }
+    const finS=curveSingle[n], finD=curveDouble[n];
+    msg.innerHTML='更新 <b>'+n+'</b> / '+T+' 步 · σ = <b>'+sigma.toFixed(2)+'</b>：'+
+      '单 Q 的 max 偏差 <b>'+(finS>=0?'+':'')+finS.toFixed(3)+'</b>（被噪声抬离真值 0）；'+
+      '双 Q 的 min 偏差 <b>'+(finD>=0?'+':'')+finD.toFixed(3)+'</b>（较单 Q 显著收敛；跨动作再取 max 后不保证为负）。'+
+      'σ 调大可观察单 Q 的正偏差如何被噪声放大，以及双 Q 对这份偏差的压缩。';
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing) t=Math.min(t+dt,6.2);
+    draw(); requestAnimationFrame(tick);
+  }
+  document.getElementById('oe-play').addEventListener('click',function(){
+    playing=!playing; this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing); });
+  document.getElementById('oe-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('oe-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  const sl=document.getElementById('oe-noise');
+  sl.addEventListener('input',function(){ sigma=+sl.value/100;
+    document.getElementById('oe-noisev').textContent='σ = '+sigma.toFixed(2); simulate(); });
+  window.addEventListener('resize',draw);
+  simulate(); requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

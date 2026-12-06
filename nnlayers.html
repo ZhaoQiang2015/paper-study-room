@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · nn 层与损失函数</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="nnlayers">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 4 篇 · 训练篇</div>
+<h1>nn 层与损失函数——从 Linear 到 CrossEntropyLoss</h1>
+<div class="en">Layers &amp; Loss Functions in torch.nn · Linear / Conv2d / Norm / Dropout / CrossEntropy（PyTorch 2.x）</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.nn</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/nn.html" target="_blank">torch.nn</a></span><span class="chip">上承 nn.Module · 下启 Data 数据管道</span><span class="chip">PyTorch 4 / 13 篇</span></div>
+<p class="abstract">训练篇的第一张牌：<b>层是带参数的可调用容器，损失是把模型输出标量化的目标函数</b>——两者都是 <code>nn.Module</code> 的子类，共享上一篇的注册与遍历机制。本篇把 torch.nn 里最高频的积木一次讲透：<code>nn.Linear</code> 的 \(y=xW^{\top}+b\)、<code>nn.Conv2d</code> 的输出尺寸公式、BatchNorm / LayerNorm / GroupNorm 三种归一化维度的本质差异、Dropout 的 train/eval 双面行为、ReLU / GELU / SiLU 激活族与 <code>nn.Embedding</code> 查表；损失侧拆解 <code>CrossEntropyLoss</code> 为何等于「LogSoftmax + NLL」的数值稳定融合、<code>BCEWithLogitsLoss</code> 为何比「Sigmoid + BCE」更抗 NaN，以及 <code>reduction</code> 三态与 label_smoothing 的正确打开方式——层决定模型能表达什么，损失决定模型被优化成什么。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">200+ 个</div><div class="k">torch.nn 预置层 / 激活 / 池化 / 损失类，全部继承 nn.Module</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">3 系归一化</div><div class="k">BatchNorm 按通道跨样本 · LayerNorm 按样本跨通道 · GroupNorm 折中</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 合 1</div><div class="k">CrossEntropyLoss = LogSoftmax + NLLLoss 的数值稳定融合实现</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">⌊(N+2P−K)/S⌋+1</div><div class="k">卷积输出尺寸公式：N 输入边长 · P 填充 · K 核 · S 步幅</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">模块定位：训练篇的第一张牌</a></li>
+<li><a href="#s2">核心概念：四组必背公式</a></li>
+<li><a href="#s3">API 全景：层、归一化、损失三张表</a></li>
+<li><a href="#s4">代码实战：一个 CNN 分类器的层栈与损失</a></li>
+<li><a href="#s5">可交互演示：卷积滑窗与输出尺寸</a></li>
+<li><a href="#s6">常见坑：损失与归一化的重灾区</a></li>
+<li><a href="#s7">与其它模块协作</a></li>
+<li><a href="#s8">小结与演进时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>模块定位：训练篇的第一张牌</h2>
+<p>基础篇解决了「参数归谁管」（<a href="nnmodule.html">第 3 篇 · nn.Module</a>），训练篇要解决的是「<b>用哪些预置积木把模型搭出来、用什么目标把它训起来</b>」。torch.nn 里的层与损失函数不是另一套体系——它们全都是 nn.Module 的子类：<code>nn.Linear</code> 内部注册了 <code>weight</code> 与 <code>bias</code> 两个 Parameter，<code>nn.BatchNorm2d</code> 额外注册了 <code>running_mean / running_var</code> 两个 buffer，<code>nn.CrossEntropyLoss</code> 则是一个「forward 返回标量」的 Module。上一篇的注册、遍历、迁移、序列化语义对它们全部原样适用。</p>
+<p>按功能可以把本篇地图画成四块：</p>
+<ul>
+<li><b>变换层</b>：Linear（全连接）、Conv2d / ConvTranspose2d（卷积与转置卷积）、Embedding（查表）——负责改变张量的形状与表示；</li>
+<li><b>稳定层</b>：BatchNorm / LayerNorm / GroupNorm、Dropout——不负责「表达」，负责让深度堆叠可训练、不过拟合；</li>
+<li><b>非线性</b>：ReLU / GELU / SiLU 激活族——没有它们，一百层 Linear 等价于一层 Linear；</li>
+<li><b>损失函数</b>：CrossEntropyLoss / MSELoss / BCEWithLogitsLoss——把「预测与目标的差距」压成一个标量，作为 <code>backward()</code> 的起点。</li>
+</ul>
+<div class="callout"><div class="t">一句话定位</div>
+层决定「模型能表达什么」（假设空间），损失决定「模型被优化成什么」（目标函数）。本篇之后的每一篇——数据管道、优化器、训练循环——都是在给这两样东西喂数据、调参数。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：四组必背公式</h2>
+<p><b>① 全连接层 nn.Linear</b>：对输入最后一维做仿射变换。注意权重形状是 <code>(out_features, in_features)</code>——存储的是 \(W\) 而非 \(W^{\top}\)，前向时做转置乘法：</p>
+<div class="formula"><div class="cap">nn.Linear 前向</div>
+$$y = xW^{\top} + b,\qquad W \in \mathbb{R}^{d_{\text{out}}\times d_{\text{in}}},\; b \in \mathbb{R}^{d_{\text{out}}}$$
+<div class="formula-note"><p>输入 \((*,\,d_{\text{in}})\) → 输出 \((*,\,d_{\text{out}})\)，前导维度任意（可处理 (B, T, d) 的序列批量）。参数量 \(d_{\text{out}}\times d_{\text{in}}+d_{\text{out}}\)。</p></div>
+</div>
+<p><b>② 卷积输出尺寸</b>：nn.Conv2d 每个空间维度独立计算（dilation=1 的常用情形）：</p>
+<div class="formula"><div class="cap">nn.Conv2d 输出边长（H、W 各算一次）</div>
+$$N_{\text{out}}=\left\lfloor\frac{N_{\text{in}}+2P-K}{S}\right\rfloor+1$$
+<div class="formula-note"><p>一般形式为 \(\lfloor (N_{\text{in}}+2P-D(K-1)-1)/S\rfloor+1\)（D 为空洞率）。输出通道数 = <code>out_channels</code>，与输入通道无关——每个输出通道都拥有一组 <code>(in_channels/groups, K, K)</code> 的核。7×7 输入、K=3：S=1,P=0 → 5×5；S=1,P=1 → 7×7；S=2,P=0 → 3×3；S=2,P=1 → 4×4（s5 演示可交互验证）。</p></div>
+</div>
+<p><b>③ Softmax 与交叉熵</b>：多分类损失的标准链路是 logits → softmax 概率 → 负对数似然。nn.CrossEntropyLoss 把三步融合为一个数值稳定的算子：</p>
+<div class="formula"><div class="cap">CrossEntropyLoss = LogSoftmax + NLLLoss</div>
+$$p_i=\frac{e^{z_i}}{\sum_{j=1}^{C}e^{z_j}},\qquad \mathcal{L}_{\text{CE}}=-\log p_y = -z_y + \log\sum_{j=1}^{C}e^{z_j}$$
+<div class="formula-note"><p>右式是 PyTorch 实际计算的形式：先对 logits 做 max-shift 再用 log-sum-exp，避免 \(e^{z}\) 溢出。<b>输入必须是未归一化的 logits</b>，目标默认是 (N,) 的 long 类别索引；label_smoothing=ε 时目标软化为 \(\tilde{y}_c=(1-\varepsilon)y_c+\varepsilon/C\)；weight 参数给第 c 类损失乘权重，应对类别不均衡。</p></div>
+</div>
+<p><b>④ BCEWithLogitsLoss</b>：二分类/多标签的稳定写法。把 sigmoid 与二元交叉熵融合，避免 \(\log 0\)：</p>
+<div class="formula"><div class="cap">BCEWithLogitsLoss（逐元素）</div>
+$$\ell(x,y)=-\big[\,y\log\sigma(x)+(1-y)\log\big(1-\sigma(x)\big)\,\big]$$
+<div class="formula-note"><p>直接写 <code>BCELoss(sigmoid(x), y)</code> 时，sigmoid 饱和到 0/1 后取 log 会产生 <b>NaN</b>；融合实现内部用 log-sum-exp 技巧在 logits 空间计算，任意大的 |x| 都不会溢出。<code>pos_weight</code> 给正例加权（等价于正例召回的代价系数）。</p></div>
+</div>
+</section>
+<section id="s3">
+<h2><span>03</span>API 全景：层、归一化、损失三张表</h2>
+<p>第一张表收编最高频的变换与正则层（PyTorch 2.x 签名，标注关键默认参数）：</p>
+<div class="tblwrap"><table>
+<caption>常用层速查（torch.nn，PyTorch 2.x）</caption>
+<thead><tr><th>层</th><th>作用</th><th>关键参数</th><th>形状变化</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>nn.Linear(in, out, bias=True)</code></td><td>仿射变换 y=xWᵀ+b</td><td>in_features / out_features</td><td>(*, in) → (*, out)</td></tr>
+<tr><td><code>nn.Conv2d(ci, co, K, stride=1, padding=0)</code></td><td>2D 卷积（互相关实现）</td><td>dilation / groups / bias / padding_mode</td><td>(B,ci,H,W) → (B,co,⌊(H+2P−K)/S⌋+1,…)</td></tr>
+<tr><td><code>nn.ConvTranspose2d(ci, co, K, stride=1)</code></td><td>转置卷积（学习上采样）</td><td>padding / output_padding / groups</td><td>H → (H−1)S−2P+K+OP</td></tr>
+<tr><td><code>nn.MaxPool2d(K, stride=None)</code> / <code>AvgPool2d</code></td><td>空间下采样</td><td>stride 默认=K；padding / ceil_mode</td><td>与卷积同公式（无通道参数）</td></tr>
+<tr><td><code>nn.AdaptiveAvgPool2d((1,1))</code></td><td>自适应池化到指定尺寸</td><td>output_size</td><td>(B,C,H,W) → (B,C,1,1)，GAP 标配</td></tr>
+<tr><td><code>nn.Embedding(num, dim, padding_idx=None)</code></td><td>词/ID 查表（等价 one-hot×W）</td><td>num_embeddings / embedding_dim / max_norm</td><td>(*) long → (*, dim)</td></tr>
+<tr><td><code>nn.Dropout(p=0.5)</code></td><td>训练期随机置零并 ×1/(1−p)</td><td>p；inplace</td><td>不变；<b>仅 train 模式生效</b></td></tr>
+<tr><td><code>nn.Flatten(start_dim=1)</code></td><td>展平前导维</td><td>start_dim / end_dim</td><td>(B,C,H,W) → (B,C·H·W)</td></tr>
+<tr><td><code>nn.ReLU / GELU / SiLU</code></td><td>逐元素非线性</td><td>GELU approximate='none'/'tanh'</td><td>不变</td></tr>
+</tbody>
+</table></div>
+<p>第二张表是<b>归一化三兄弟</b>——它们共享「减均值除方差、再仿射（weight+bias）」的形式，唯一但致命的差异是<b>在哪些维度上求统计量</b>：</p>
+<div class="tblwrap"><table>
+<caption>BatchNorm2d vs LayerNorm vs GroupNorm：归一化维度对比</caption>
+<thead><tr><th>层</th><th>统计维度（输入 (N,C,H,W)）</th><th>依赖 batch</th><th>train / eval 差异</th><th>典型场景</th></tr></thead>
+<tbody>
+<tr><td><code>nn.BatchNorm2d(C)</code></td><td>对每个通道 c，跨 N、H、W 求 μ/σ</td><td><b>强依赖</b>（小 batch 统计噪声大）</td><td>train 用 batch 统计并滑动更新 running；eval 用 running 统计</td><td>CNN 标配；大 batch 视觉训练</td></tr>
+<tr><td><code>nn.LayerNorm(shape)</code></td><td>对每个样本，在 normalized_shape 各维（通常 C 或 (C,H,W)）求 μ/σ</td><td>不依赖</td><td>无差异（无 running 统计）</td><td>Transformer / NLP 标配</td></tr>
+<tr><td><code>nn.GroupNorm(G, C)</code></td><td>对每个样本，把 C 分成 G 组，组内 (C/G,H,W) 求 μ/σ</td><td>不依赖</td><td>无差异</td><td>小 batch 检测/分割（GN=32 常用）；G=1 即 LayerNorm、G=C 即 InstanceNorm</td></tr>
+</tbody>
+</table></div>
+<p>第三张表是<b>损失函数</b>——全部继承 nn.Module，<code>reduction</code> 参数统一为三态：<code>'mean'</code>（默认，按样本平均）、<code>'sum'</code>（求和，梯度随 batch 线性放大）、<code>'none'</code>（返回逐样本损失，自己做加权/掩码）：</p>
+<div class="tblwrap"><table>
+<caption>损失函数速查（torch.nn，PyTorch 2.x）</caption>
+<thead><tr><th>损失</th><th>输入约定</th><th>关键参数</th><th>典型场景</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>nn.CrossEntropyLoss</code></td><td>logits (N,C) + 目标 (N,) long 索引（或概率目标）</td><td>weight / ignore_index / label_smoothing=0.0 / reduction</td><td>单标签多分类，<b>吃 raw logits</b></td></tr>
+<tr><td><code>nn.NLLLoss</code></td><td>log-prob (N,C) + (N,) long</td><td>同上</td><td>配合 log_softmax 手写 CE（一般用不上）</td></tr>
+<tr><td><code>nn.BCEWithLogitsLoss</code></td><td>logits 与 float 目标<b>同形</b>，逐元素独立</td><td>weight / pos_weight / reduction</td><td>二分类、多标签、像素级分割</td></tr>
+<tr><td><code>nn.MSELoss</code></td><td>预测与目标同形 float</td><td>reduction</td><td>回归；对离群点敏感（平方放大）</td></tr>
+<tr><td><code>nn.L1Loss</code> / <code>SmoothL1Loss(beta)</code></td><td>同 MSE</td><td>beta：|d|&lt;β 用 L2 否则 L1</td><td>鲁棒回归、检测框回归</td></tr>
+</tbody>
+</table></div>
+<p>选型口诀：<b>单标签分类</b> → CrossEntropyLoss（raw logits + long 目标）；<b>多标签/二分类</b> → BCEWithLogitsLoss（logits + float 目标）；<b>连续回归</b> → MSELoss 起步，离群点多换 SmoothL1Loss。归一化选型：CNN 大 batch 用 BatchNorm，序列/Transformer 用 LayerNorm，小 batch 视觉用 GroupNorm。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：一个 CNN 分类器的层栈与损失</h2>
+<p>真实可跑的 PyTorch 2.x：把 s3 的积木拼成一个小型 CNN，并演示三大损失与 reduction 三态的标准用法（注释逐行对应本篇知识点）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">cnn_losses.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+# ---------- 层栈：Conv → BN → 激活 → Pool → GAP → Linear ----------
+model = nn.Sequential(
+    nn.Conv2d(3, 32, kernel_size=3, padding=1),  # 32×32 输入，P=1 保持尺寸（⌊(32+2-3)/1⌋+1=32）
+    nn.BatchNorm2d(32),        # 通道维归一化：train 用 batch 统计，eval 用 running 统计
+    nn.ReLU(inplace=True),
+    nn.MaxPool2d(2),           # 32×32 → 16×16
+    nn.Conv2d(32, 64, 3, stride=2, padding=1),   # 16×16 → ⌊(16+2-3)/2⌋+1 = 8×8
+    nn.BatchNorm2d(64),
+    nn.GELU(),                 # Transformer 系首选的平滑激活
+    nn.AdaptiveAvgPool2d(1),   # 任意空间尺寸 → 1×1（全局平均池化）
+    nn.Flatten(),              # [B,64,1,1] → [B,64]
+    nn.Dropout(p=0.2),         # 仅 train 模式生效：训练期置零并 ×1/(1-p)，eval 恒等
+    nn.Linear(64, 10),         # y = xW^T + b，输出 raw logits
+)
+
+x = torch.randn(8, 3, 32, 32)
+logits = model(x)                      # [8,10] 未归一化 logits——不要手动 softmax！
+
+# ---------- 损失 1：CrossEntropyLoss = LogSoftmax + NLLLoss ----------
+target = torch.randint(0, 10, (8,))              # (N,) long 类别索引，不是 one-hot
+ce = nn.CrossEntropyLoss(label_smoothing=0.1)    # 软标签 y'=(1-ε)y+ε/C，抑制过自信
+cls_w = torch.tensor([2.0] + [1.0] * 9)          # 第 0 类加权 2 倍，应对类别不均衡
+ce_weighted = nn.CrossEntropyLoss(weight=cls_w)
+loss = ce(logits, target)                # reduction='mean'：按 batch 平均的标量
+loss.backward()                          # 标量损失是 autograd 回流的起点
+
+# ---------- 损失 2：reduction 三态 ----------
+per_sample = nn.CrossEntropyLoss(reduction="none")(logits, target)  # [8] 逐样本
+assert torch.allclose(per_sample.sum(),
+                      nn.CrossEntropyLoss(reduction="sum")(logits, target))
+# 'none' 的用途：难例加权（per_sample * w）、掩码剔除、自定义归一化
+
+# ---------- 损失 3：BCEWithLogitsLoss（二分类 / 多标签） ----------
+mlogits = torch.randn(8, 5)                      # 5 个相互独立的二分类
+mtarget = (torch.rand(8, 5) > 0.5).float()       # float 目标，与 logits 同形
+bce = nn.BCEWithLogitsLoss(pos_weight=torch.full((5,), 2.0))  # 正例加权提召回
+loss_bce = bce(mlogits, mtarget)                 # 内部 log-sum-exp，数值稳定，勿先 sigmoid
+
+# ---------- 回归：MSELoss 与 SmoothL1Loss ----------
+mse = nn.MSELoss()                       # mean((pred-target)^2)：离群点被平方放大
+huber = nn.SmoothL1Loss(beta=1.0)        # |d|<β 走 L2、否则走 L1：检测框回归标配
+loss_reg = mse(torch.randn(8, 4), torch.randn(8, 4))
+
+# ---------- 验证模式：eval + no_grad 双保险 ----------
+model.eval()                             # BN 切 running 统计、Dropout 变恒等
+with torch.no_grad():                    # 不建图，省显存
+    val_logits = model(x)</code></pre></div>
+<p>三个容易写错的细节：其一，<b>CrossEntropyLoss 的目标是 (N,) 的 long 索引</b>，one-hot 会报类型错（2.x 也接受与 logits 同形的 float 概率目标，用于蒸馏/软标签）；其二，<b>BCE 系的目标必须是 float 且与 logits 同形</b>，形状 (N,1) 对 (N,) 会触发广播陷阱——逐元素损失静默算错；其三，<code>nn.Embedding</code> 的输入是 long 索引张量、输出查表向量，本质是「可学习的查表」，等价于 one-hot 乘权重矩阵但省去了稀疏乘法。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>可交互演示：卷积滑窗与输出尺寸</h2>
+<p>nn.Conv2d 的本质就是「滑窗加权求和」：3×3 核在（padding 后的）输入上逐位置扫描，每个位置输出一个数。下面这个演示把整个过程逐格展开——观察输出特征图如何被逐格点亮、当前位置的加权和如何计算；切换 stride / padding，验证 s2 的输出尺寸公式：</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 3×3 卷积核扫过 7×7 输入：输出特征图逐格点亮</div><div class="ds">播放/单步观察滑窗与加权求和；按钮切换 stride=1/2、padding=0/1，输出尺寸按 ⌊(7+2P−3)/S⌋+1 实时变化（5/7/3/4 四种）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="cv2-play">▶ 播放</button><button id="cv2-step">单步 →</button><button id="cv2-reset">↺ 重置</button>
+<button id="cv2-s1" class="on">stride=1</button><button id="cv2-s2">stride=2</button>
+<button id="cv2-p0" class="on">padding=0</button><button id="cv2-p1">padding=1</button>
+</div>
+<canvas id="cv-conv" width="1040" height="500" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>当前卷积窗口 / 当前输出格</span><span><i style="background:#d8d2c2"></i>padding 补零格（虚线）</span><span><i style="background:#4a5168"></i>已写出的输出值（深浅 = 数值大小）</span></div>
+<div class="demo-read" id="cv2-msg"></div>
+<div class="demo-note">输入为固定种子的随机数（mulberry32 + gauss，教学演示用单通道、无 bias）；真实 nn.Conv2d 默认 random 初始化核，每个输出通道一组 (in_channels,K,K) 核，输出值再加 bias。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：损失与归一化的重灾区</h2>
+<div class="callout red"><div class="t">坑 1 · CrossEntropyLoss 之前手动 softmax：双重归一化</div>
+<code>loss = ce(F.softmax(logits, dim=1), target)</code> 不会立刻报错，但概率被归一化两次：logits 动态范围被压扁、梯度尺度错误，模型学不动或收敛到奇怪的解。CrossEntropyLoss 内部已含 LogSoftmax——<b>喂 raw logits，什么都别加</b>。推理时要概率再单独 softmax（且不参与 loss）。</div>
+<div class="callout red"><div class="t">坑 2 · Sigmoid + BCELoss：log(0) 的 NaN 定时炸弹</div>
+sigmoid 在 |x| 大时饱和到精确的 0 或 1，<code>BCELoss</code> 再取 log 即产生 <b>inf/NaN</b>，一次坏 batch 就把梯度全部污染。<code>nn.BCEWithLogitsLoss</code> 把 sigmoid 融进损失、在 logits 空间用 log-sum-exp 计算，数学等价但数值稳定——这是它存在的全部理由。多标签分类、像素级分割同理。</div>
+<div class="callout warm"><div class="t">坑 3 · BatchNorm 的 train/eval 与小 batch 失效</div>
+BN 训练时用<b>当前 batch</b> 的 μ/σ 并滑动更新 running 统计，eval 时用 running 统计——忘切 <code>model.eval()</code> 会让验证指标随 batch 组成随机漂移；batch 太小（如检测里 per-GPU 2 张图）时 batch 统计本身噪声巨大，BN 反而伤性能，应换 <b>GroupNorm / LayerNorm</b>（不依赖 batch），或多卡训练用 <code>SyncBatchNorm</code> 跨卡聚合统计。另一个暗坑：BN 层数改变时旧 state_dict 的 running_* 键失配（见第 3 篇 strict 坑）。</div>
+<div class="callout warm"><div class="t">坑 4 · Dropout 的模式依赖：忘记 eval 让推理结果「随机」</div>
+Dropout 是 <b>inverted dropout</b>：训练期以 p 置零并乘以 1/(1−p) 保持期望不变，eval 下是恒等映射（推理不需要再缩放——缩放已在训练期完成）。真正的坑是验证/部署时忘记 <code>model.eval()</code>：同一输入每次前向结果都不同，指标莫名抖动。反例是 MC Dropout——<b>故意</b>在推理时保持 train 模式做不确定性估计，那是特性不是 bug。</div>
+<div class="callout purple"><div class="t">坑 5 · 卷积尺寸算错：floor 除法与 ConvTranspose2d 的 output_padding</div>
+输出尺寸是<b>向下取整</b>的 ⌊(N+2P−K)/S⌋+1：7×7 输入、K=3、S=2、P=0 得到 3×3 而非 3.5 进位——多余的边界列被直接丢弃。反向上采样用 <code>ConvTranspose2d</code> 时输出为 (N−1)S−2P+K+output_padding：S=2 时奇偶尺寸无法同时覆盖，常用 <code>output_padding=1</code> 补回；且转置卷积容易产生「棋盘伪影」，生成模型里更稳的组合是 <b>Upsample + Conv2d</b>。</div>
+<div class="callout green"><div class="t">坑 6 · 目标类型与形状：long vs float、(N,) vs (N,1)</div>
+CrossEntropyLoss 的 target 要 <b>(N,) long 索引</b>（one-hot 报类型错；概率目标例外，需与 logits 同形 float）；BCEWithLogitsLoss 的 target 要 <b>float 且与 logits 同形</b>——(N,) 对 (N,1) 会广播成 (N,N) 静默算错；<code>nn.Embedding</code> 的输入必须 long（int32 会报错）。调 loss 报错/异常时，第一动作永远是 <code>print(logits.shape, target.shape, target.dtype)</code>。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与其它模块协作</h2>
+<ul>
+<li><b>站在 nn.Module 肩上（<a href="nnmodule.html">第 3 篇</a>）</b>：每层的 Parameter/buffer 都靠上篇的注册机制被 <code>parameters()</code> 收编、被 <code>state_dict</code> 保存；层的组合用 Sequential / ModuleList，初始化用 <code>model.apply(init_fn)</code> 按 isinstance 逐类型派发。</li>
+<li><b>损失是 Autograd 的起点（<a href="autograd.html">第 2 篇</a>）</b>：层负责建图，损失负责产出标量——<code>loss.backward()</code> 从这一个数出发沿图反传到每片权重；reduction='none' 保留逐样本损失，等价于自定义反传权重分配。</li>
+<li><b>交给优化器（第 6 篇预告）</b>：损失的标量尺度直接影响有效学习率——reduction='sum' 时梯度随 batch 线性放大，lr 要相应缩小；BN 层与 weight decay 的组合（BN 后层对参数尺度不变性）是优化器篇的经典议题。</li>
+<li><b>嵌入训练循环（第 7 篇预告）</b>：Dropout/BN 要求循环里严格 <code>model.train()</code> / <code>model.eval()</code> 成对出现；AMP 混合精度下 BCEWithLogitsLoss 等融合算子需在 float32 autocast 规则内运行。</li>
+<li><b>激活与归一化的时代选择</b>：CNN 系默认 ReLU + BatchNorm；Transformer 系默认 GELU + LayerNorm（pre-norm）；现代 ConvNeXt 把「GELU + LayerNorm + 大核卷积」移植回视觉——层的选择本身就是架构论文的主战场。</li>
+</ul>
+<div class="callout"><div class="t">块（block）思维</div>
+真实工程几乎不单层使用，而是把「Conv-BN-ReLU」「Linear-LayerNorm-GELU」封装成自定义 nn.Module 块再堆叠——ResNet 的 BasicBlock、Transformer 的 EncoderLayer 都是这个套路。本篇是积木，上篇是胶水，组合方式就是下一层抽象。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与演进时间线</h2>
+<p>本篇要点：Linear 是 \(y=xW^{\top}+b\) 的仿射层；Conv2d 输出尺寸按 ⌊(N+2P−K)/S⌋+1 逐维计算；BatchNorm / LayerNorm / GroupNorm 的差异只在统计维度；Dropout 是 train-only 的 inverted dropout；CrossEntropyLoss 融合 LogSoftmax+NLL、吃 raw logits；BCEWithLogitsLoss 用 log-sum-exp 消灭 NaN；reduction 三态控制损失的聚合方式。层的语义就这么多——难的是组合与排错。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">1958</div><div class="tl-title">感知机：线性层的起点</div></div><div class="tl-body"><p>Rosenblatt 感知机 = 线性加权 + 阈值激活；同期的最小二乘回归奠定了 MSE 类损失的原型——「仿射变换 + 标量目标」的骨架六十年未变。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">1989</div><div class="tl-title">LeNet：卷积层堆叠范式确立</div></div><div class="tl-body"><p>LeCun 用手写数字识别确立「Conv + 池化 + 全连接」的层堆叠结构，反向传播训练卷积核——nn.Conv2d 的滑窗语义自此定型。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2012–2015</div><div class="tl-title">ReLU / Dropout / BatchNorm：深度可训练三件套</div></div><div class="tl-body"><p>AlexNet（2012）让 ReLU 成为默认激活；Dropout（2012/2014）给出最简单的正则；BatchNorm（2015）用逐 batch 归一化解开深层优化；Inception 系同期引入 label smoothing——本篇 s6 的坑全部诞生于此。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016–2018</div><div class="tl-title">LayerNorm / GroupNorm 与平滑激活</div></div><div class="tl-body"><p>LayerNorm（2016）随 Transformer 成为序列建模标配；GroupNorm（2018）补齐小 batch 视觉；GELU（2016）与 SiLU/Swish（2017）证明平滑激活优于硬截断——归一化三兄弟格局成型。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇</div><div class="tl-title">nn 层与损失函数精读：积木、公式与坑</div></div><div class="tl-body"><p>四组必背公式（Linear / Conv 尺寸 / CE 融合 / BCE 稳定化）+ 三张速查表（层 / 归一化 / 损失）+ 六大常见坑——训练篇的弹药库就此备齐。</p><div class="kv"><span>raw logits 直接喂 CE</span><span>BN 看 batch · LN 看样本</span><span>reduction 三态</span><span>⌊(N+2P−K)/S⌋+1</span></div></div></div>
+</div>
+<p>下一站 <a href="dataloader.html">第 5 篇 · Data 数据管道</a>：层与损失已就位，还差一条能把数据高效喂进 GPU 的流水线——Dataset / DataLoader / Sampler / collate_fn。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/nn.html" target="_blank"><i>torch.nn 总览</i></a>——本篇全部层与损失类的完整目录与参数说明。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.Linear.html" target="_blank"><i>nn.Linear</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.Conv2d.html" target="_blank"><i>nn.Conv2d</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.ConvTranspose2d.html" target="_blank"><i>nn.ConvTranspose2d</i></a>——变换层形状公式与参数约定。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.BatchNorm2d.html" target="_blank"><i>nn.BatchNorm2d</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html" target="_blank"><i>nn.LayerNorm</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.GroupNorm.html" target="_blank"><i>nn.GroupNorm</i></a>——归一化统计维度与 momentum/eps 语义。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html" target="_blank"><i>nn.CrossEntropyLoss</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.BCEWithLogitsLoss.html" target="_blank"><i>nn.BCEWithLogitsLoss</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.MSELoss.html" target="_blank"><i>nn.MSELoss</i></a>——损失输入约定、label_smoothing、pos_weight 与 reduction 三态。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.Dropout.html" target="_blank"><i>nn.Dropout</i></a> · <a href="https://pytorch.org/docs/stable/generated/torch.nn.Embedding.html" target="_blank"><i>nn.Embedding</i></a>——inverted dropout 的 1/(1−p) 缩放与 padding_idx 语义。</li>
+<li>本系列前作：<a href="nnmodule.html">第 3 篇 · nn.Module 容器</a>；续作：<a href="dataloader.html">第 5 篇 · Data 数据管道</a>。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示：卷积滑窗动画（3×3 核扫过 7×7 输入，stride/padding 可切） ---------- */
+(function(){
+  const cv=document.getElementById('cv-conv'); if(!cv) return;
+  const msg=document.getElementById('cv2-msg');
+  const btnPlay=document.getElementById('cv2-play'),
+        btnStep=document.getElementById('cv2-step'),
+        btnReset=document.getElementById('cv2-reset'),
+        bS1=document.getElementById('cv2-s1'), bS2=document.getElementById('cv2-s2'),
+        bP0=document.getElementById('cv2-p0'), bP1=document.getElementById('cv2-p1');
+  const N=7, K=3;
+  let S=1, P=0, idx=-1, timer=null;
+  /* 固定种子输入：mulberry32 + gauss，保留 1 位小数 */
+  const rng=mulberry32(20241007), base=[];
+  for(let i=0;i<N*N;i++) base.push(Math.round(gauss(rng)*10)/10);
+  /* 固定 3×3 核（上下对称、中央加权，便于口算验证） */
+  const KER=[[0.5,1.0,0.5],[0.0,0.5,0.0],[-0.5,-1.0,-0.5]];
+  function outN(){ return Math.floor((N+2*P-K)/S)+1; }
+  function padGet(r,c){ const rr=r-P, cc=c-P; return (rr<0||rr>=N||cc<0||cc>=N)?0:base[rr*N+cc]; }
+  function convAt(r,c){
+    let s=0;
+    for(let i=0;i<K;i++) for(let j=0;j<K;j++) s+=padGet(r*S+i,c*S+j)*KER[i][j];
+    return Math.round(s*100)/100;
+  }
+  function fmt2(v){ return (Math.round(v*100)/100).toFixed(2); }
+  function stopTimer(){ if(timer){ clearInterval(timer); timer=null; } btnPlay.textContent='▶ 播放'; }
+  function syncBtns(){
+    bS1.classList.toggle('on',S===1); bS2.classList.toggle('on',S===2);
+    bP0.classList.toggle('on',P===0); bP1.classList.toggle('on',P===1);
+  }
+  function draw(){
+    const [ctx,W,Hc]=fitCanvas(cv);
+    const n=outN(), G=N+2*P;
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,Hc);
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('nn.Conv2d(1, 1, kernel_size=3, stride='+S+', padding='+P+', bias=False)', W*0.04, 26);
+    /* ---- 左侧：输入网格（含 padding 补零圈） ---- */
+    const cs=Math.min(36, W*0.40/G, (Hc-190)/G), x0=W*0.045, y0=74;
+    ctx.fillStyle=INKSOFT; ctx.font='700 12px sans-serif';
+    ctx.fillText('输入 '+N+'×'+N+(P>0?'（+padding='+P+' 补零圈，共 '+G+'×'+G+'）':''), x0, y0-14);
+    const wr=idx>=0?Math.floor(idx/n)*S:-1, wc=idx>=0?(idx%n)*S:-1;
+    for(let r=0;r<G;r++) for(let c=0;c<G;c++){
+      const halo=(r<P||r>=P+N||c<P||c>=P+N);
+      const inWin=(idx>=0&&r>=wr&&r<wr+K&&c>=wc&&c<wc+K);
+      const x=x0+c*cs, y=y0+r*cs;
+      ctx.fillStyle=inWin?'rgba(161,98,7,.20)':(halo?'#f4f1e8':'#ffffff');
+      ctx.fillRect(x,y,cs,cs);
+      ctx.strokeStyle=halo?'#c9c2b0':'#a8a190'; ctx.lineWidth=1;
+      ctx.setLineDash(halo?[4,3]:[]); ctx.strokeRect(x,y,cs,cs); ctx.setLineDash([]);
+      ctx.fillStyle=halo?'#b6b0a0':INK; ctx.font='10.5px monospace'; ctx.textAlign='center';
+      ctx.fillText(halo?'0':padGet(r,c).toFixed(1), x+cs/2, y+cs/2+3.5);
+    }
+    ctx.textAlign='left';
+    if(idx>=0){
+      ctx.strokeStyle=ACC; ctx.lineWidth=3;
+      ctx.strokeRect(x0+wc*cs, y0+wr*cs, K*cs, K*cs);
+    }
+    /* 卷积核小面板 */
+    const ky=y0+G*cs+18;
+    ctx.fillStyle=INKSOFT; ctx.font='700 12px sans-serif';
+    ctx.fillText('3×3 卷积核（固定权重）', x0, ky-6);
+    for(let i=0;i<K;i++) for(let j=0;j<K;j++){
+      const x=x0+j*30, y=ky+i*30;
+      ctx.fillStyle='rgba(161,98,7,.10)'; ctx.fillRect(x,y,30,30);
+      ctx.strokeStyle='#a8a190'; ctx.lineWidth=1; ctx.strokeRect(x,y,30,30);
+      ctx.fillStyle=INK; ctx.font='10.5px monospace'; ctx.textAlign='center';
+      ctx.fillText(KER[i][j].toFixed(1), x+15, y+19);
+    }
+    ctx.textAlign='left';
+    /* ---- 箭头 ---- */
+    const ax1=x0+G*cs+16, ax2=W*0.615-16, ay=y0+G*cs/2;
+    ctx.strokeStyle=FAINT; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(ax1,ay); ctx.lineTo(ax2,ay); ctx.stroke();
+    ctx.fillStyle=FAINT;
+    ctx.beginPath(); ctx.moveTo(ax2,ay); ctx.lineTo(ax2-10,ay-6); ctx.lineTo(ax2-10,ay+6); ctx.closePath(); ctx.fill();
+    /* ---- 右侧：输出特征图 ---- */
+    const os=Math.min(40, W*0.30/n), ox=W*0.615, oy=74;
+    ctx.fillStyle=INKSOFT; ctx.font='700 12px sans-serif';
+    ctx.fillText('输出 '+n+'×'+n+' 特征图', ox, oy-14);
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+      const k=r*n+c, x=ox+c*os, y=oy+r*os, v=convAt(r,c);
+      if(k<idx){
+        const a=Math.min(Math.abs(v)/4,0.75)+0.12;
+        ctx.fillStyle='rgba(74,81,104,'+a.toFixed(2)+')';
+      }else if(k===idx){
+        ctx.fillStyle='rgba(161,98,7,.16)';
+      }else{
+        ctx.fillStyle='#f4f1e8';
+      }
+      ctx.fillRect(x,y,os,os);
+      ctx.strokeStyle=(k===idx)?ACC:'#a8a190'; ctx.lineWidth=(k===idx)?3:1;
+      ctx.strokeRect(x,y,os,os);
+      if(k<=idx){
+        ctx.fillStyle=(k===idx)?ACC:'#fff';
+        if(k<idx && Math.abs(v)<0.6) ctx.fillStyle='#e8e4da';
+        ctx.font='700 11px monospace'; ctx.textAlign='center';
+        ctx.fillText(fmt2(v), x+os/2, y+os/2+4);
+        ctx.textAlign='left';
+      }
+    }
+    /* 输出尺寸公式面板 */
+    const fy=oy+n*os+20;
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#e6e1d4'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(ox,fy,W*0.345,86,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText('输出边长 = ⌊(N + 2P − K) / S⌋ + 1', ox+14, fy+24);
+    ctx.fillText('= ⌊(7 + 2×'+P+' − 3) / '+S+'⌋ + 1 = '+n, ox+14, fy+44);
+    ctx.fillStyle=ACC; ctx.font='700 12px sans-serif';
+    ctx.fillText('输出特征图：'+n+' × '+n+'（'+Math.floor(idx+1)+' / '+(n*n)+' 格已写出）', ox+14, fy+68);
+    /* ---- 消息行 ---- */
+    if(idx<0){
+      msg.innerHTML='点击 <b>▶ 播放</b>、<b>单步</b> 或直接<b>点击画布</b>开始扫描。当前配置 stride=<b>'+S+'</b>、padding=<b>'+P+'</b> → 输出 <b>'+n+'×'+n+'</b>（⌊(7+2×'+P+'−3)/'+S+'⌋+1 = '+n+'）。切换 stride/padding 会重置扫描。';
+    }else{
+      const r=Math.floor(idx/n), c=idx%n, v=convAt(r,c);
+      msg.innerHTML='步 <b>'+(idx+1)+' / '+(n*n)+'</b>：输出 O['+r+','+c+'] = 输入窗口（行 '+(r*S)+'–'+(r*S+K-1)+'，列 '+(c*S)+'–'+(c*S+K-1)+'，含补零）与 3×3 核逐元素相乘求和 = <b>'+fmt2(v)+'</b>。'+(idx===n*n-1?'扫描完成——整张 '+n+'×'+n+' 特征图已写出。':'');
+    }
+  }
+  function setIdx(i){ idx=Math.max(-1,Math.min(outN()*outN()-1,i)); if(idx>=outN()*outN()-1) stopTimer(); draw(); }
+  btnPlay.addEventListener('click',function(){
+    if(timer){ stopTimer(); return; }
+    if(idx>=outN()*outN()-1) idx=-1;
+    btnPlay.textContent='⏸ 暂停';
+    timer=setInterval(function(){ if(idx>=outN()*outN()-1){ stopTimer(); return; } setIdx(idx+1); },420);
+    draw();
+  });
+  btnStep.addEventListener('click',function(){ stopTimer(); setIdx(idx+1); });
+  btnReset.addEventListener('click',function(){ stopTimer(); setIdx(-1); });
+  cv.addEventListener('click',function(){ stopTimer(); setIdx(idx+1); });
+  function setS(v){ stopTimer(); S=v; idx=-1; syncBtns(); draw(); }
+  function setP(v){ stopTimer(); P=v; idx=-1; syncBtns(); draw(); }
+  bS1.addEventListener('click',function(){ setS(1); });
+  bS2.addEventListener('click',function(){ setS(2); });
+  bP0.addEventListener('click',function(){ setP(0); });
+  bP1.addEventListener('click',function(){ setP(1); });
+  syncBtns();
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

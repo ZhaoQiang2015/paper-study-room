@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PETR 深度解读 · Position Embedding Transformation for Multi-View 3D Object Detection</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033;--ink-soft:#4a5168;--ink-faint:#8a90a3;
+  --paper:#faf8f3;--card:#ffffff;--line:#e6e1d4;
+  --accent:#0f7b6c;--accent-soft:#e6f4f1;
+  --warm:#c96a2b;--warm-soft:#fdf1e7;
+  --green:#1e7f4f;--green-soft:#e9f5ee;
+  --purple:#7b3fb8;--purple-soft:#f4edfb;
+  --blue:#2b4acb;--blue-soft:#eef1fd;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#cdeae4}
+
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:8px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 48px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:42px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:19px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .tag{font-size:12px;font-family:var(--sans);color:var(--accent);background:var(--accent-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-left:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+
+.callout{background:var(--accent-soft);border:1px solid #bfe3da;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#173f38}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.blue{background:var(--blue-soft);border-color:#ccd6f8;color:#2c3557}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:300px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--ink-faint)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo svg{width:100%;height:auto}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#0a5f54;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.demo-note{font-size:14px;color:var(--ink-soft);margin-top:14px;line-height:1.8}
+.demo-note b{color:var(--accent)}
+
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.chartbox canvas{width:100%;display:block;cursor:crosshair}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.chart-note{font-size:13px;color:var(--ink-faint);margin-top:12px}
+
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(15,123,108,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:650px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:24px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:#c0392b}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+
+.cmp3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin:22px 0}
+.cmp3 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.cmp3 .card.hl{border-color:var(--accent);box-shadow:0 4px 16px rgba(15,123,108,.10)}
+.cmp3 .nm{font-family:var(--serif);font-weight:800;font-size:17px;margin-bottom:4px}
+.cmp3 .sub{font-size:12px;color:var(--warm);font-weight:700;margin-bottom:10px}
+.cmp3 p{font-size:13.5px;margin:6px 0}
+
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+
+@media(max-width:760px){
+  .hero h1{font-size:29px}
+  .hero h1 .en{font-size:14px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="petr">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="arch-tip"></div>
+<div id="chart-tip"></div>
+
+<nav data-legacy-nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand"><a class="back" href="detr.html">← DETR 篇</a><a class="back" href="dino.html">← DINO 篇</a>PETR <em>深度解读</em><a class="back" href="detr3d.html" style="margin-left:8px;margin-right:0">DETR3D 篇 →</a><a class="back" href="bevformer.html" style="margin-left:6px;margin-right:0">BEVFormer 篇 →</a><a class="back" href="uniad.html" style="margin-left:6px;margin-right:0">UniAD 篇 →</a><a class="back" href="streampetr.html" style="margin-left:6px;margin-right:0">StreamPETR 篇 →</a><a class="back" href="fbocc.html" style="margin-left:6px;margin-right:0">FB-OCC 篇 →</a></div>
+    <div class="navlinks" id="navlinks">
+      <a href="#sec-bg">背景与三种范式</a>
+      <a href="#sec-arch">整体架构</a>
+      <a href="#sec-coord">3D坐标生成</a>
+      <a href="#sec-pe">3D位置编码器</a>
+      <a href="#sec-decoder">Query与解码器</a>
+      <a href="#sec-code">代码实现</a>
+      <a href="#sec-exp">实验结果</a>
+      <a href="#sec-follow">后续进展</a>
+      <a href="#sec-sum">总结</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <span class="kicker">论文精读 · ECCV 2022 · 自动驾驶 3D 感知</span>
+  <h1>PETR：把 DETR 开进 3D 世界
+    <span class="en">PETR: Position Embedding Transformation for Multi-View 3D Object Detection</span>
+  </h1>
+  <div class="meta">
+    <span class="chip"><b>作者：</b>Yingfei Liu*, Tiancai Wang*, Xiangyu Zhang, Jian Sun</span>
+    <span class="chip"><b>机构：</b>旷视科技（MEGVII）</span>
+    <span class="chip"><b>发表：</b><a href="https://arxiv.org/abs/2203.05625" target="_blank" rel="noopener">arXiv:2203.05625</a> · 2022-03-10 · ECCV 2022</span>
+    <span class="chip"><b>代码：</b><a href="https://github.com/megvii-research/PETR" target="_blank" rel="noopener">github.com/megvii-research/PETR</a></span>
+  </div>
+  <div class="abstract">
+    <b>摘要精要：</b>PETR 将 <b>3D 坐标的位置信息编码进 2D 图像特征</b>，生成
+    <b>3D 位置感知特征（3D position-aware features）</b>——每个 2D 特征点对应一条
+    「相机射线」上一串采样点的 3D 坐标，经 MLP 变换为位置嵌入后与图像特征相加。
+    object query 直接在 3D 位置感知特征上做交叉注意力，输出 3D 检测结果，
+    <b>无需任何在线 2D→3D 投影与特征采样</b>。PETR 在 nuScenes 上取得
+    <b>50.4% NDS / 44.1% mAP</b> 的 SOTA 成绩并登顶榜单，
+    是<b>首个 NDS 突破 50% 的纯视觉方法</b>，成为后续 3D 感知研究简洁而强大的基线。
+  </div>
+
+  <div class="toc-mini">
+    <div class="t">本文导览（前置阅读：<a href="detr.html">DETR 篇</a>、<a href="dino.html">DINO 篇</a>）</div>
+    <ol>
+      <li><a href="#sec-bg">背景：多视角 3D 检测与 DETR / DETR3D / PETR 三种范式</a></li>
+      <li><a href="#sec-arch">整体架构：四大组件数据流</a></li>
+      <li><a href="#sec-coord">核心算法一：3D 坐标生成器（含射线采样交互演示）</a></li>
+      <li><a href="#sec-pe">核心算法二：3D 位置编码器与跨视角位置关联</a></li>
+      <li><a href="#sec-decoder">核心算法三：3D 锚点 Query 生成器与解码器</a></li>
+      <li><a href="#sec-code">PyTorch 代码级实现解析</a></li>
+      <li><a href="#sec-exp">实验结果：nuScenes 榜单与 NDS 指标</a></li>
+      <li><a href="#sec-follow">后续进展：PETRv2 → StreamPETR → Sparse4D → 部署量化</a></li>
+      <li><a href="#sec-sum">总结与启示</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<!-- ================= 01 背景 ================= -->
+<section id="sec-bg">
+  <div class="sec-no">SECTION 01</div>
+  <h2>背景：多视角 3D 检测的三条路线</h2>
+  <p>
+    自动驾驶车辆通常搭载 <b>N=6 个环视相机</b>（nuScenes 配置），3D 目标检测的任务是：
+    从这组 2D 图像直接预测目标在 3D 世界中的位置、尺寸、航向与速度。
+    相比昂贵的激光雷达方案，纯视觉方案成本低、语义丰富，但核心难题是——
+    <b>2D 图像特征与 3D 世界坐标之间没有天然对应关系</b>。围绕「如何建立 2D-3D 联系」，
+    DETR 系演化出三种范式：
+  </p>
+
+  <div class="cmp3">
+    <div class="card">
+      <div class="nm">DETR（2D）</div>
+      <div class="sub">2020 · 原始范式</div>
+      <p>object query 与带 <b>2D 位置编码</b>的图像特征交互，输出 2D 框。
+      特征里完全没有 3D 几何，无法直接做 3D 检测。</p>
+    </div>
+    <div class="card">
+      <div class="nm">DETR3D（2021）</div>
+      <div class="sub">3D→2D 反投影采样</div>
+      <p>query 预测 3D 参考点 → 用相机参数<b>投影回各视角图像</b> → 双线性采样 2D 特征 → 更新 query，
+      逐层迭代。是「top-down」的先驱，但存在三个问题：</p>
+      <p>① 参考点预测不准导致采样错位；② 每个 query 只采样局部点，<b>缺乏全局特征学习</b>；
+      ③ 在线投影 + 采样流程复杂，工程不友好。</p>
+      <p><a href="detr3d.html" style="color:var(--accent);text-decoration:none;font-weight:700">→ 阅读 DETR3D 专篇详解</a></p>
+    </div>
+    <div class="card hl">
+      <div class="nm">PETR（本文）</div>
+      <div class="sub">3D 位置嵌入变换 · ECCV 2022</div>
+      <p><b>反过来做</b>：不把 3D query 拉回 2D，而是预先把每个 2D 像素沿相机射线
+      在 3D 空间采样 D=64 个点，将其 3D 坐标编码为位置嵌入「注入」图像特征——
+      特征从此「知道自己在 3D 世界的哪条射线上」。</p>
+      <p>query 与特征在标准解码器中<b>全局</b>交互，无需任何在线几何运算。</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="t">一句话概括 PETR 的范式转移</span>
+    DETR3D 是「query 去找特征」（3D→2D 投影采样，特征视角不变）；
+    PETR 是「特征自带坐标」（把 3D 位置先验烘焙进特征，query 直接用）。
+    前者把几何放在采样器里，后者把几何放在<b>位置嵌入</b>里——这正是论文标题
+    「位置嵌入变换」的含义，也让 PETR 完整继承了 DETR 的简洁端到端结构。
+  </div>
+
+  <h3>nuScenes 评测体系速览</h3>
+  <p>
+    理解实验前需要两个指标：<b>mAP</b>（基于 BEV 平面中心距离阈值 {0.5, 1, 2, 4} 米的平均精度，
+    而非 2D 检测的 IoU）与 <b>NDS</b>（nuScenes Detection Score）——NDS 是 mAP 与五种
+    真阳性误差（平移 mATE、尺度 mASE、朝向 mAOE、速度 mAVE、属性 mAAE）的加权综合：
+  </p>
+  <div class="formula">
+    <div class="cap">公式 1 · nuScenes Detection Score</div>
+    $$ NDS = \frac{1}{10}\Big[ 5\,\mathrm{mAP} + \sum_{\mathrm{mTP} \in \mathbb{TP}} \big(1 - \min(1, \mathrm{mTP})\big) \Big] $$
+    <div class="formula-note">
+      NDS 把「检测准不准」与「位置/尺寸/朝向/速度估得好不好」打包成单一分数，是榜单排名依据。
+      <b>mAVE（速度误差）</b>值得特别注意：单帧图像几乎无法估计速度，PETR 的 mAVE 高达 0.81~0.92 m/s
+      ——这个短板正是后续 PETRv2 / StreamPETR 引入时序建模的直接动因。
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 架构 ================= -->
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 330" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">PETR：3D 位置嵌入与 2D 多视图特征融合的编码-解码</text><rect x="20" y="80" width="100" height="52" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="110.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多目图像 ×N</text><rect x="150" y="80" width="120" height="52" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="210.0" y="102.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">2D 骨干</text><text x="210.0" y="117.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">ResNet+FPN</text><rect x="300" y="80" width="120" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="360.0" y="110.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多视图 2D 特征</text><rect x="20" y="220" width="130" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="85.0" y="242.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">3D 坐标网格</text><text x="85.0" y="257.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">视锥点 (x,y,z,1)</text><rect x="180" y="220" width="90" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="225.0" y="250.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">MLP</text><rect x="300" y="220" width="120" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="360.0" y="250.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">3D 位置嵌入</text><rect x="460" y="150" width="110" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="515.0" y="176.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">特征融合</text><text x="515.0" y="191.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">2D 特征 + 3D PE</text><rect x="610" y="150" width="120" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="670.0" y="176.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Transformer 编码器</text><text x="670.0" y="191.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">全局自注意力</text><rect x="760" y="150" width="100" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="810.0" y="176.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Query 解码器</text><text x="810.0" y="191.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">×6 层</text><rect x="875" y="150" width="70" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="910.0" y="176.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">检测头</text><text x="910.0" y="191.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">3D 输出</text><polyline points="120,106 150,106" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="270,106 300,106" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="420,106 440,106 440,170 460,170" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="150,246 180,246" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="270,246 300,246" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="420,246 440,246 440,190 460,190" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="570,180 610,180" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="730,180 760,180" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="860,180 875,180" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><text x="235" y="300" text-anchor="middle" font-size="11" fill="#4a5168" font-family="ui-monospace,monospace">坐标经相机内外参变换</text><text x="515" y="235" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">逐位置相加</text></svg>
+<figcaption>图 · PETR 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-arch">
+  <div class="sec-no">SECTION 02</div>
+  <h2>整体架构：四大组件</h2>
+  <p>
+    PETR 的流水线：多视角图像 → 骨干提 2D 特征 → 3D 坐标生成器为每个像素生成一条
+    3D 射线采样点列 → 3D 位置编码器把坐标变嵌入、与图像特征相加 →
+    Transformer 解码器中 object query 与之全局交互 → 检测头输出 3D 框。悬停查看各模块：
+  </p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1000 420" id="arch-svg">
+      <defs>
+        <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8a90a3"/>
+        </marker>
+      </defs>
+      <!-- 多视角图像 -->
+      <g class="arch-node" data-tip="N=6 张环视图像（前、前左、前右、后、后左、后右），典型输入 1600×900 或 1408×512。">
+        <rect x="10" y="120" width="110" height="130" rx="10" fill="#e6f4f1" stroke="#0f7b6c" stroke-width="1.5"/>
+        <rect x="24" y="138" width="50" height="34" rx="3" fill="#7fc4b8"/>
+        <rect x="40" y="152" width="54" height="38" rx="3" fill="#a3d6cd"/>
+        <rect x="56" y="166" width="50" height="36" rx="3" fill="#c9e8e2"/>
+        <text x="65" y="230" text-anchor="middle" font-size="12" fill="#1c2033">环视图像 ×6</text>
+        <text x="65" y="272" text-anchor="middle" font-size="11" fill="#8a90a3">N×3×H×W</text>
+      </g>
+      <line x1="120" y1="185" x2="152" y2="185" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <!-- Backbone -->
+      <g class="arch-node" data-tip="骨干网络（ResNet-50/101、Swin、VoVNetV2）。C5 上采样与 C4 融合得到 P4 特征（1/16 分辨率）——PETR 不用多尺度 FPN，单尺度即可。">
+        <rect x="154" y="130" width="118" height="110" rx="10" fill="#e6f4f1" stroke="#0f7b6c" stroke-width="1.5"/>
+        <text x="213" y="172" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f7b6c">Backbone</text>
+        <text x="213" y="194" text-anchor="middle" font-size="11" fill="#1c2033">ResNet / Swin / V2-99</text>
+        <text x="213" y="214" text-anchor="middle" font-size="10.5" fill="#8a90a3">P4 特征 (1/16)</text>
+        <text x="213" y="262" text-anchor="middle" font-size="11" fill="#8a90a3">F^2d: N×C×HF×WF</text>
+      </g>
+      <!-- 2D features -->
+      <line x1="272" y1="170" x2="316" y2="150" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <!-- 3D coords generator -->
+      <g class="arch-node" data-tip="3D 坐标生成器：视锥空间离散为 WF×HF×D=64 的网格（深度按 LID 线性递增离散）；每个点 (u·d, v·d, d, 1) 经 K⁻¹ 反投影到 3D 世界坐标，再归一化到 [0,1]。所有视角的射线拼出 360° 全景。">
+        <rect x="318" y="40" width="200" height="110" rx="10" fill="#f4edfb" stroke="#7b3fb8" stroke-width="1.5"/>
+        <text x="418" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#7b3fb8">3D 坐标生成器</text>
+        <text x="418" y="88" text-anchor="middle" font-size="11" fill="#1c2033">视锥网格 WF×HF×D=64</text>
+        <text x="418" y="108" text-anchor="middle" font-size="11" fill="#1c2033">p³ᵈ = K⁻¹·(ud, vd, d, 1)</text>
+        <text x="418" y="130" text-anchor="middle" font-size="10.5" fill="#8a90a3">相机内外参 · 离线可算</text>
+      </g>
+      <line x1="213" y1="130" x2="300" y2="95" stroke="#8a90a3" stroke-width="1.5"/>
+      <line x1="300" y1="95" x2="314" y2="95" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <line x1="418" y1="150" x2="418" y2="206" stroke="#7b3fb8" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <!-- 3D position encoder -->
+      <g class="arch-node" data-tip="3D 位置编码器：3D 坐标（D×4 通道）经 MLP 变换为 3D 位置嵌入；2D 特征经 1×1 卷积降维后与 3D PE 逐元素相加，得到 3D 位置感知特征 F³ᵈ，展平后作为解码器的 key/value。">
+        <rect x="318" y="210" width="200" height="120" rx="10" fill="#f4edfb" stroke="#7b3fb8" stroke-width="1.5"/>
+        <text x="418" y="236" text-anchor="middle" font-size="13" font-weight="bold" fill="#7b3fb8">3D 位置编码器</text>
+        <text x="418" y="258" text-anchor="middle" font-size="11" fill="#1c2033">3D PE = MLP(坐标)</text>
+        <text x="418" y="278" text-anchor="middle" font-size="11" fill="#1c2033">F³ᵈ = Conv1×1(F²ᵈ) + 3D PE</text>
+        <text x="418" y="300" text-anchor="middle" font-size="10.5" fill="#8a90a3">逐元素相加 · 同视角对齐</text>
+      </g>
+      <line x1="272" y1="215" x2="314" y2="255" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <!-- decoder -->
+      <g class="arch-node" data-tip="Transformer 解码器（典型 6 层）：object query 与全部 6 个视角的 3D 位置感知特征做全局交叉注意力——无需投影、无需采样。query 由 3D 锚点经 MLP 生成。">
+        <rect x="580" y="150" width="160" height="140" rx="10" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+        <text x="660" y="176" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e7f4f">Decoder ×L</text>
+        <rect x="594" y="188" width="132" height="24" rx="5" fill="#fff" stroke="#1e7f4f" stroke-width="1"/>
+        <text x="660" y="204" text-anchor="middle" font-size="10.5" fill="#1c2033">Self-Attn (queries)</text>
+        <rect x="594" y="218" width="132" height="24" rx="5" fill="#fff" stroke="#0f7b6c" stroke-width="1"/>
+        <text x="660" y="234" text-anchor="middle" font-size="10.5" fill="#1c2033">Cross-Attn (F³ᵈ)</text>
+        <rect x="594" y="248" width="132" height="24" rx="5" fill="#fff" stroke="#1e7f4f" stroke-width="1"/>
+        <text x="660" y="264" text-anchor="middle" font-size="10.5" fill="#1c2033">FFN</text>
+        <text x="660" y="312" text-anchor="middle" font-size="12" fill="#1c2033">Transformer 解码器</text>
+        <text x="660" y="330" text-anchor="middle" font-size="11" fill="#8a90a3">全局交叉注意力</text>
+      </g>
+      <line x1="518" y1="265" x2="576" y2="230" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <!-- anchor query generator -->
+      <g class="arch-node" data-tip="Query 生成器：在 3D 世界空间初始化一组可学习锚点（[0,1]³ 均匀分布，M=900），经两层 MLP 生成初始 object query。消融表明：3D 锚点保证收敛；改用 DETR 式可学习 query 或 BEV 平面锚点均无法收敛到满意精度。">
+        <rect x="560" y="350" width="200" height="56" rx="8" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+        <text x="660" y="372" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#c96a2b">3D 锚点 Query 生成器</text>
+        <text x="660" y="390" text-anchor="middle" font-size="10.5" fill="#8a90a3">可学习锚点 ×900 → MLP → Q₀</text>
+      </g>
+      <line x1="660" y1="350" x2="660" y2="294" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr3)"/>
+      <!-- head -->
+      <g class="arch-node" data-tip="检测头：分类分支（Focal Loss）+ 回归分支（L1）。回归预测的是相对锚点坐标的偏移：中心偏移、尺寸、航向角 sin/cos、速度、属性。匈牙利匹配做一对一标签分配，无需 NMS。">
+        <rect x="800" y="150" width="185" height="140" rx="10" fill="#e6f4f1" stroke="#0f7b6c" stroke-width="1.5"/>
+        <text x="892" y="176" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f7b6c">3D 检测头</text>
+        <rect x="814" y="188" width="157" height="26" rx="5" fill="#fff" stroke="#0f7b6c" stroke-width="1"/>
+        <text x="892" y="205" text-anchor="middle" font-size="10.5" fill="#1c2033">分类（Focal Loss）</text>
+        <rect x="814" y="220" width="157" height="26" rx="5" fill="#fff" stroke="#0f7b6c" stroke-width="1"/>
+        <text x="892" y="237" text-anchor="middle" font-size="10.5" fill="#1c2033">回归（L1，相对锚点偏移）</text>
+        <rect x="814" y="252" width="157" height="26" rx="5" fill="#fff" stroke="#1c2033" stroke-width="1"/>
+        <text x="892" y="269" text-anchor="middle" font-size="10.5" fill="#1c2033">匈牙利匹配（无 NMS）</text>
+      </g>
+      <line x1="740" y1="220" x2="796" y2="220" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr3)"/>
+      <!-- camera params -->
+      <g class="arch-node" data-tip="相机内参与外参：建立 3D 世界空间到各相机视锥空间的变换。坐标生成完全离线、与图像内容无关——这是 PETR 与 DETR3D 的本质区别之一。">
+        <rect x="40" y="330" width="180" height="52" rx="8" fill="#fff" stroke="#1c2033" stroke-width="1.2"/>
+        <text x="130" y="352" text-anchor="middle" font-size="11.5" fill="#1c2033">相机内外参 Kᵢ</text>
+        <text x="130" y="370" text-anchor="middle" font-size="10.5" fill="#8a90a3">离线几何 · 与图像无关</text>
+      </g>
+      <line x1="130" y1="330" x2="130" y2="95" stroke="#8a90a3" stroke-width="1.2" stroke-dasharray="4,4"/>
+      <line x1="130" y1="95" x2="314" y2="95" stroke="#8a90a3" stroke-width="1.2" stroke-dasharray="4,4"/>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#e6f4f1;border:1px solid #0f7b6c"></i>特征 / 预测</span>
+      <span><i style="background:#f4edfb;border:1px solid #7b3fb8"></i>位置编码（PETR 核心）</span>
+      <span><i style="background:#e9f5ee;border:1px solid #1e7f4f"></i>Transformer</span>
+      <span><i style="background:#fdf1e7;border:1px solid #c96a2b"></i>Query 生成</span>
+      <span>💡 悬停模块查看说明</span>
+    </div>
+  </div>
+
+  <div class="callout blue">
+    <span class="t">与 DETR/DINO 的对照直觉</span>
+    如果说 DETR 教 2D 特征「知道自己在图像的哪个像素」，PETR 则教特征
+    「知道自己对应 3D 世界的哪条射线」。几何先验全部封装在位置嵌入里，
+    解码器原封不动沿用 DETR 结构——<b>改动极小，维度升级</b>。
+  </div>
+</section>
+<!-- ================= 03 3D 坐标生成器 ================= -->
+<section id="sec-coord">
+  <div class="sec-no">SECTION 03</div>
+  <h2>核心算法一：3D 坐标生成器</h2>
+
+  <h3>3.1 一个像素 = 一条射线 = 一串 3D 点</h3>
+  <p>
+    2D 图像丢失了深度：一个像素点对应 3D 世界中从相机光心出发的<b>一整条射线</b>。
+    PETR 的做法是把这条射线显式地「展开」——先将相机视锥空间离散为
+    \(W_F \times H_F \times D\) 的网格（深度方向按 <b>LID 线性递增离散</b>采 64 个点，
+    近处密、远处疏），每个网格点表示为齐次坐标 \(p_j^m=(u_j d_j,\ v_j d_j,\ d_j,\ 1)^\top\)，
+    再用相机变换矩阵反投影到 3D 世界：
+  </p>
+  <div class="formula">
+    <div class="cap">公式 2 · 反投影与归一化（论文公式 1、2）</div>
+    $$ p^{3d}_{i,j} = K_i^{-1}\, p^{m}_{j} $$
+    $$ x_{i,j} = \frac{x_{i,j} - x_{min}}{x_{max} - x_{min}}, \qquad y_{i,j} = \frac{y_{i,j} - y_{min}}{y_{max} - y_{min}}, \qquad z_{i,j} = \frac{z_{i,j} - z_{min}}{z_{max} - z_{min}} $$
+    <div class="formula-note">
+      <p>· \(K_i \in \mathbb{R}^{4\times4}\)：第 \(i\) 个视角「3D 世界 → 相机视锥」的变换矩阵（内外参复合）；</p>
+      <p>· 3D RoI 设为 \(X,Y \in [-61.2\text{m},\ 61.2\text{m}]\)、\(Z \in [-10\text{m},\ 10\text{m}]\)，归一化到 \([0,1]\)；</p>
+      <p>· 每个像素最终携带 \(D \times 4\) 维坐标描述（64 个深度点 × 4 维齐次坐标），
+        整理为 \(P^{3d}_i \in \mathbb{R}^{(D\times4)\times H_F\times W_F}\)；</p>
+      <p>· <b>关键性质：整套计算只依赖相机参数，离线即可完成，与图像内容无关。</b></p>
+    </div>
+  </div>
+
+  <h3>3.2 交互演示：点击像素，看它的 3D 射线 <span class="tag">可交互</span></h3>
+  <p>
+    左侧是前视相机的特征网格，<b>点击任意像素</b>，右侧鸟瞰图（BEV）会画出
+    该像素对应的相机射线以及沿射线的深度采样点（示意取 12 个，实际 D=64）。
+    注意观察：射线上近处采样密、远处疏（LID 离散化）；
+    点不同列的像素，射线方向随之改变——每个像素在 3D 中都有唯一确定的「射线坐标」。
+  </p>
+  <div class="demo">
+    <div style="display:flex;gap:26px;flex-wrap:wrap">
+      <div>
+        <svg viewBox="0 0 320 200" id="pixel-grid" style="width:320px;max-width:100%;cursor:crosshair;border:1px solid var(--line);border-radius:10px"></svg>
+        <div style="font-size:12.5px;color:var(--ink-faint);text-align:center;margin-top:6px">前视相机特征网格（点击选择像素）</div>
+      </div>
+      <div style="flex:1;min-width:340px">
+        <svg viewBox="0 0 460 300" id="bev-view" style="width:100%;border:1px solid var(--line);border-radius:10px"></svg>
+        <div style="font-size:12.5px;color:var(--ink-faint);text-align:center;margin-top:6px">鸟瞰图（BEV）：相机射线与深度采样点</div>
+      </div>
+    </div>
+    <div class="demo-note" id="ray-note">点击左侧网格中的像素，查看对应的 3D 射线。蓝点为沿射线的深度采样点，近密远疏。</div>
+  </div>
+
+  <div class="callout">
+    <span class="t">为什么「视锥 ↔ 3D 世界」是一一对应的</span>
+    视锥空间用 \((u, v, d)\) 三个独立坐标描述（像素位置 + 深度），与 3D 世界坐标
+    \((x, y, z)\) 维度相同，因此 \(K^{-1}\) 反投影是<b>一一映射</b>——这正是该设计数学上成立的原因。
+    多个视角的射线族在 3D 空间中交叠，覆盖 360° 全景，为跨视角位置关联奠定基础（见下一节）。
+  </div>
+</section>
+
+<!-- ================= 04 3D 位置编码器 ================= -->
+<section id="sec-pe">
+  <div class="sec-no">SECTION 04</div>
+  <h2>核心算法二：3D 位置编码器</h2>
+
+  <h3>4.1 把坐标「翻译」成神经网络听得懂的语言</h3>
+  <p>
+    原始 3D 坐标不能直接和图像特征相加（量纲、语义都不匹配）。3D 位置编码器把
+    \(D\times4\) 维的坐标描述经 <b>MLP</b> 映射为与特征同维的 <b>3D 位置嵌入（3D PE）</b>，
+    再与经 1×1 卷积降维的 2D 特征<b>逐元素相加</b>：
+  </p>
+  <div class="formula">
+    <div class="cap">公式 3 · 3D 位置感知特征的生成（论文公式 3）</div>
+    $$ F^{3d}_i = \psi\big(F^{2d}_i,\ P^{3d}_i\big) = \mathrm{Conv}_{1\times1}\big(F^{2d}_i\big) + \mathrm{MLP}\big(P^{3d}_i\big), \qquad i = 1, 2, \dots, N $$
+    <div class="formula-note">
+      <p>· 输出 \(F^{3d}_i \in \mathbb{R}^{C\times H_F\times W_F}\) 与输入特征同形状，但每个位置都「携带」了射线坐标；</p>
+      <p>· 展平后作为解码器交叉注意力的 <b>key / value</b>——query 与特征做注意力时，
+        匹配分数天然包含 3D 空间邻近性；</p>
+      <p>· 类似 NeRF/隐式表示中「坐标 → 网络」的思想，只是这里坐标编码作为先验<b>加性注入</b>特征。</p>
+    </div>
+  </div>
+
+  <h3>4.2 3D PE 学到了什么：跨视角位置关联</h3>
+  <p>
+    论文做了一个漂亮的分析实验：在前视图任选三个点（左、中、右），计算它们的 3D PE
+    与<b>全部六个视角</b>所有位置 PE 的相似度。结果——
+  </p>
+  <ul>
+    <li>与选中点<b>同一条 3D 射线附近</b>的区域相似度最高；</li>
+    <li><b>相邻视角</b>中空间上靠近该射线的区域也出现高响应：选前视图左侧点，
+      则<b>前左视图的右侧</b>区域响应最强——两视角在现实中正好看向同一片 3D 区域。</li>
+  </ul>
+  <div class="callout green">
+    <span class="t">这个实验说明了什么</span>
+    3D PE 隐式建立了<b>不同视角在 3D 空间中的位置相关性</b>。解码器里的交叉注意力因此能自动
+    「跨相机聚合」同一物体的特征：一辆车同时出现在前视与前左视中时，
+    两个视角的特征对该车 query 都有高注意力权重——多视角融合<b>无需显式拼接或采样，
+    在注意力中自然完成</b>。这正是 PETR 优于 DETR3D 逐点采样的结构性原因。
+  </div>
+  <div class="callout warm">
+    <span class="t">局限伏笔：位置嵌入与图像内容无关</span>
+    PETR 的 3D PE 完全由相机几何决定，不含任何图像语义（如深度线索）。
+    PETRv2 随后提出<b>特征引导位置编码器</b>，用图像特征生成注意力权重调制 3D PE：
+    \(PE^{3d}_i = \xi(F_i)\ast\psi(P_i)\)（\(\xi\) 为小 MLP + Sigmoid），让位置编码「看图说话」。
+  </div>
+</section>
+
+<!-- ================= 05 Query 与解码器 ================= -->
+<section id="sec-decoder">
+  <div class="sec-no">SECTION 05</div>
+  <h2>核心算法三：3D 锚点 Query 与解码器</h2>
+
+  <h3>5.1 Query 生成器：3D 锚点是收敛的关键</h3>
+  <p>
+    原版 DETR 直接用可学习参数做 query；DETR3D 由 query 预测参考点。
+    PETR 发现 3D 场景收敛更难，于是借鉴 Anchor-DETR 的思路：
+    <b>在 3D 世界空间初始化一组可学习锚点</b>（坐标从 [0,1] 均匀分布初始化，
+    对应归一化 RoI），经两层 MLP 生成初始 object query \(Q_0\)。
+  </p>
+  <div class="callout warm">
+    <span class="t">论文消融的三个关键发现</span>
+    ① <b>3D 空间锚点</b>：收敛正常，精度最佳；
+    ② <b>BEV 平面锚点</b>（z 固定）：无法取得满意性能——高度维度必须留给模型学习；
+    ③ <b>DETR 式纯可学习 query</b>（无空间锚点）：3D 场景下收敛失败。
+    3D 锚点提供了不可或缺的空间先验——与 2D 检测中 DAB-DETR「query 即锚框」的发现遥相呼应。
+  </div>
+
+  <h3>5.2 解码器与检测头</h3>
+  <div class="formula">
+    <div class="cap">公式 4 · 解码器逐层交互（论文公式 4）</div>
+    $$ Q_l = \Omega_l\big(F^{3d},\ Q_{l-1}\big), \qquad l = 1, \dots, L $$
+    <div class="formula-note">
+      \(\Omega_l\) 为标准 DETR 解码层（self-attention + cross-attention + FFN），
+      \(Q_l \in \mathbb{R}^{M\times C}\)（M=900 个 query）。交叉注意力的 key/value 来自
+      <b>全部 6 个视角展平后的 3D 位置感知特征</b>——每个 query 做全局注意力，
+      无投影、无采样。
+    </div>
+  </div>
+  <div class="formula">
+    <div class="cap">公式 5 · 训练损失（论文公式 5）：匈牙利匹配 + Focal + L1</div>
+    $$ L(y, \hat{y}) = \lambda_{cls} \cdot L_{cls}\big(c, \sigma(\hat{c})\big) + L_{reg}\big(b, \sigma(\hat{b})\big) $$
+    <div class="formula-note">
+      <p>· \(\sigma\)：匈牙利算法得到的一对一指派；\(\lambda_{cls}=2.0\)；</p>
+      <p>· 分类用 <b>Focal Loss</b>，回归用 <b>L1</b>——回归目标是<b>相对锚点坐标的偏移</b>，
+        包括中心偏移、尺寸、航向（sin/cos）、速度与属性；</p>
+      <p>· 与 DETR 一样：一对一匹配，<b>推理无 NMS</b>。</p>
+    </div>
+  </div>
+  <div class="callout">
+    <span class="t">训练配置速查</span>
+    AdamW（weight decay 0.01）、初始 lr \(2\times10^{-4}\)、cosine 退火；
+    <b>24 epoch</b>（2× schedule）、batch 8、8×V100；多尺度训练（短边 640~900，长边 ≤1600）；
+    3D 实例随机旋转 ±22.5° 增强；CBGS 类平衡采样；深度采样 D=64（LID）。
+  </div>
+</section>
+<!-- ================= 06 代码 ================= -->
+<section id="sec-code">
+  <div class="sec-no">SECTION 06</div>
+  <h2>PyTorch 代码级实现解析</h2>
+
+  <h3>6.1 3D 坐标生成：视锥网格 → 反投影 → 归一化</h3>
+  <div class="codeblock">
+    <div class="codehead">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="fname">petr_head.py — 3D 坐标生成（简化示意）</span>
+      <button class="copybtn">复制代码</button>
+    </div>
+    <pre><code class="language-python">def generate_3d_coords(lidar2img, feat_size, D=64):
+    """为每个像素生成射线上 D 个采样点的 3D 世界坐标"""
+    H, W = feat_size                     # 特征图尺寸 (1/16 分辨率)
+    N = lidar2img.shape[0]               # 相机数 = 6
+
+    # 1) 视锥网格: 像素坐标 (u, v) × 深度 d（LID 线性递增离散）
+    u = torch.arange(W).view(1, -1).expand(H, W)
+    v = torch.arange(H).view(-1, 1).expand(H, W)
+    d = lid_discretize(D)                # [D]，近密远疏
+    # 网格点齐次坐标: (u·d, v·d, d, 1)
+    frustum = torch.stack([u[None] * d.view(D, 1, 1),
+                           v[None] * d.view(D, 1, 1),
+                           d.view(D, 1, 1).expand(D, H, W),
+                           torch.ones(D, H, W)], dim=0)   # [4, D, H, W]
+
+    # 2) 反投影到 3D 世界: p3d = K⁻¹ @ p_frustum
+    K_inv = torch.inverse(lidar2img)     # [N, 4, 4]
+    coords = K_inv @ frustum.view(1, 4, -1)   # [N, 4, D*H*W]
+    coords = coords.view(N, 4, D, H, W)
+
+    # 3) RoI 归一化到 [0,1]：X/Y ∈ ±61.2m, Z ∈ ±10m
+    coords = (coords[..., :3] - ROI_MIN) / (ROI_MAX - ROI_MIN)
+    return coords                        # [N, 3(→D×4 整理), D, H, W]</code></pre>
+  </div>
+
+  <h3>6.2 3D 位置编码器：MLP + 逐元素相加</h3>
+  <div class="codeblock">
+    <div class="codehead">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="fname">petr_head.py — 3D position encoder</span>
+      <button class="copybtn">复制代码</button>
+    </div>
+    <pre><code class="language-python">class PositionEncoder3D(nn.Module):
+    """3D 坐标 → 3D 位置嵌入 → 与 2D 特征相加"""
+    def __init__(self, in_ch=2048, embed_ch=256, D=64):
+        super().__init__()
+        self.reduce = nn.Conv2d(in_ch, embed_ch, kernel_size=1)
+        self.pe_mlp = nn.Sequential(              # 坐标 (D×4) → 嵌入
+            nn.Linear(D * 4, embed_ch),
+            nn.ReLU(inplace=True),
+            nn.Linear(embed_ch, embed_ch))
+
+    def forward(self, feat2d, coords3d):
+        # feat2d:  [B·N, 2048, H, W]
+        # coords3d:[B·N, H, W, D*4]（整理后）
+        feat = self.reduce(feat2d)                # [B·N, 256, H, W]
+        pe3d = self.pe_mlp(coords3d)              # [B·N, H, W, 256]
+        feat3d = feat + pe3d.permute(0, 3, 1, 2)  # 逐元素相加
+        # 展平 → 解码器交叉注意力的 key / value
+        return feat3d.flatten(2).permute(2, 0, 1) # [N·H·W, B, 256]</code></pre>
+  </div>
+
+  <h3>6.3 锚点 Query 生成与解码交互</h3>
+  <div class="codeblock">
+    <div class="codehead">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="fname">petr_head.py — query generator + decoder</span>
+      <button class="copybtn">复制代码</button>
+    </div>
+    <pre><code class="language-python">class PETRHead(nn.Module):
+    def __init__(self, num_query=900, embed_ch=256, num_layers=6):
+        super().__init__()
+        # 3D 锚点：可学习参数，[0,1]³ 均匀初始化（归一化 RoI）
+        self.anchor_points = nn.Parameter(torch.rand(num_query, 3))
+        self.query_mlp = nn.Sequential(           # 锚点坐标 → 初始 query
+            nn.Linear(3, embed_ch),
+            nn.ReLU(inplace=True),
+            nn.Linear(embed_ch, embed_ch))
+        self.decoder = TransformerDecoder(num_layers)  # 标准 DETR 解码层
+        self.cls_branch = nn.Linear(embed_ch, NUM_CLASSES)
+        self.reg_branch = MLP(embed_ch, embed_ch, code_size=10, num_layers=3)
+
+    def forward(self, feat3d):
+        query = self.query_mlp(self.anchor_points)     # [900, 256]
+        query = query.unsqueeze(1)                     # [900, B, 256]
+        # 与全部 6 视角的 3D 位置感知特征做全局交叉注意力
+        for layer in self.decoder.layers:
+            query = layer(query, key=feat3d, value=feat3d)
+        # 检测头：分类 + 相对锚点的 3D 框偏移回归
+        out_cls = self.cls_branch(query)               # 类别（Focal 监督）
+        out_reg = self.reg_branch(query)               # Δxyz, 尺寸, sin/cos, 速度
+        out_reg[..., :3] += self.anchor_points         # 锚点 + 偏移 = 3D 中心
+        return out_cls, out_reg    # 匈牙利匹配监督，推理无 NMS</code></pre>
+  </div>
+</section>
+
+<!-- ================= 07 实验 ================= -->
+<section id="sec-exp">
+  <div class="sec-no">SECTION 07</div>
+  <h2>实验结果</h2>
+
+  <h3>7.1 nuScenes 验证集：全面领先纯视觉方法</h3>
+  <div class="tblwrap">
+    <table>
+      <caption>表 1 · nuScenes val（† 表示骨干经 FCOS3D 初始化；NDS/mAP 为百分比）</caption>
+      <tr><th>方法</th><th>骨干</th><th>输入尺寸</th><th class="num">NDS↑</th><th class="num">mAP↑</th><th class="num">mAVE↓</th><th>类型</th></tr>
+      <tr><td>CenterNet</td><td>DLA</td><td>—</td><td class="num">32.8</td><td class="num">30.6</td><td class="num">1.426</td><td>单目</td></tr>
+      <tr><td>FCOS3D</td><td>Res-101</td><td>1600×900</td><td class="num">41.5</td><td class="num">34.3</td><td class="num">1.292</td><td>单目</td></tr>
+      <tr><td>PGD</td><td>Res-101</td><td>1600×900</td><td class="num">42.8</td><td class="num">36.9</td><td class="num">1.268</td><td>单目（显式深度监督）</td></tr>
+      <tr><td>BEVDet</td><td>Swin-T</td><td>1408×512</td><td class="num">41.7</td><td class="num">34.9</td><td class="num">0.914</td><td>BEV 范式</td></tr>
+      <tr><td>DETR3D †</td><td>Res-101</td><td>1600×900</td><td class="num">43.4</td><td class="num">34.9</td><td class="num">0.842</td><td>3D→2D 采样</td></tr>
+      <tr class="hl"><td><b>PETR †</b></td><td>Res-101</td><td>1408×512</td><td class="num"><b>44.1</b></td><td class="num"><b>36.6</b></td><td class="num">0.834</td><td>3D 位置嵌入</td></tr>
+      <tr class="hl"><td><b>PETR †</b></td><td>Res-101</td><td>1600×900</td><td class="num"><b>44.2</b></td><td class="num"><b>37.0</b></td><td class="num">0.865</td><td>3D 位置嵌入</td></tr>
+    </table>
+  </div>
+  <p>
+    同设定公平对比：PETR 比 DETR3D 高 <b>0.8% NDS</b>、比 BEVDet 高 <b>1.4% NDS</b>；
+    比单目最强 PGD 高 <b>1.4% NDS</b>（PGD 用了显式深度监督，PETR 没有用任何深度标签）。
+    <b>测试集</b>上：VoVNetV2 骨干 + 外部数据，PETR 达 <b>50.4% NDS / 44.1% mAP</b>，
+    登顶 nuScenes 榜单——<b>纯视觉方法首次突破 50% NDS</b>；
+    同尺寸设定下比 BEVDet 高 3.6% mAP / 1.8% NDS。
+  </p>
+
+  <h3>7.2 要点分析</h3>
+  <div class="abla">
+    <div class="card"><div class="delta up">50.4 NDS</div><div class="lbl">测试集成绩：首个 NDS 突破 50 的纯视觉方法，登顶 nuScenes 榜单</div></div>
+    <div class="card"><div class="delta up">+0.8 / +1.4</div><div class="lbl">同设定下对 DETR3D / BEVDet 的 NDS 领先幅度</div></div>
+    <div class="card"><div class="delta down">收敛更慢</div><div class="lbl">训练初期收敛慢于 DETR3D（全局注意力无局部先验），需 24 epoch 充分收敛</div></div>
+    <div class="card"><div class="delta down">mAVE ≈ 0.86</div><div class="lbl">单帧输入无法估计速度——最大短板，直接催生 PETRv2 / StreamPETR 的时序建模</div></div>
+    <div class="card"><div class="delta up">3D 锚点</div><div class="lbl">消融证实：3D 锚点保证收敛；BEV 锚点与纯可学习 query 均失败或不佳</div></div>
+    <div class="card"><div class="delta up">跨视角 PE</div><div class="lbl">3D PE 相似度分析证实：嵌入隐式建立了不同视角间的 3D 空间位置关联</div></div>
+  </div>
+</section>
+
+<!-- ================= 08 后续进展 ================= -->
+<section id="sec-follow">
+  <div class="sec-no">SECTION 08</div>
+  <h2>后续进展：从单帧到流式，从精度到部署</h2>
+  <p>
+    PETR 之后，nuScenes 纯视觉 3D 检测的 NDS 在三年内从 50 推到 70+。
+    下图是测试集 NDS 演进（悬停查看设定），主线清晰可见——
+    <b>时序建模（PETRv2 → StreamPETR）贡献了最大跃升</b>：
+  </p>
+
+  <div class="chartbox">
+    <canvas id="nds-chart" height="400"></canvas>
+    <div class="chart-note">nuScenes 测试集 NDS（相机-only 路线）。RoPETR-e 含 TTA；StreamPETR-ViT 用 ViT-L 骨干。数值取自各论文与官方榜单。</div>
+  </div>
+
+  <h3>演进时间线 <span class="tag">点击展开</span></h3>
+  <div class="timeline" id="timeline">
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2021.10</span><span class="tl-name">DETR3D</span>
+          <span class="tl-brief">前驱：3D→2D 反投影采样</span>
+        </div>
+        <div class="tl-body">
+          <p>把 DETR 引入多视角 3D 检测的开山之作：query 预测 3D 参考点，投影回图像采样特征。
+          nuScenes test 47.9 NDS。其「逐点采样」的局限由 PETR 以位置嵌入方式解决。</p>
+          <div class="kv"><span>47.9 NDS (test)</span><span>top-down 先驱</span></div>
+          <a href="https://arxiv.org/abs/2110.06922" target="_blank">arXiv:2110.06922 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2022.03</span><span class="tl-name">BEVFormer</span>
+          <span class="tl-brief">并行的稠密 BEV 路线</span>
+        </div>
+        <div class="tl-body">
+          <p>与 PETR 同期的另一条主流路线：稠密 BEV query + 时空可变形注意力，
+          显式构建 BEV 特征图（利于分割/建图等稠密任务）。test 56.9 NDS / 48.1 mAP。
+          此后「稀疏 query（PETR 系）vs 稠密 BEV（BEVFormer 系）」两条路线长期并驾齐驱、互相借鉴。</p>
+          <div class="kv"><span>56.9 NDS (test)</span><span>稠密 BEV</span></div>
+          <a href="https://arxiv.org/abs/2203.17270" target="_blank">arXiv:2203.17270 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2022.06</span><span class="tl-name">PETRv2</span>
+          <span class="tl-brief">时序建模 + 特征引导位置编码</span>
+        </div>
+        <div class="tl-body">
+          <p>官方续作。① <b>时序对齐的 3D PE</b>：历史帧 3D 坐标经自车位姿变换到当前帧坐标系，
+          无需显式特征对齐即实现时序融合；② <b>特征引导位置编码器</b>：3D PE 由图像特征经 Sigmoid 加权，
+          引入视觉先验；③ 扩展 BEV 分割头。test 58.2 NDS / 49.0 mAP（较 PETR +8.3 NDS），
+          mAVE 从 0.808 降至 0.343 m/s。</p>
+          <div class="kv"><span>58.2 NDS (test)</span><span>时序对齐</span><span>mAVE −57%</span></div>
+          <a href="https://arxiv.org/abs/2206.01256" target="_blank">arXiv:2206.01256 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2022.11</span><span class="tl-name">Sparse4D 系列</span>
+          <span class="tl-brief">4D 关键点稀疏采样</span>
+        </div>
+        <div class="tl-body">
+          <p>地平线。为每个 3D 锚框分配多个 4D 关键点（多视角 × 多尺度 × 多时刻），
+          层级化融合稀疏采样特征，绕开稠密 BEV 变换。v1 test 59.5 NDS；
+          <b>Sparse4Dv3</b>（2023.11）叠加解耦注意力、时序去噪等辅助任务，test 65.6 NDS / 57.0 mAP，
+          并支持端到端 3D 跟踪（49.0 AMOTA）。</p>
+          <div class="kv"><span>v3: 65.6 NDS (test)</span><span>检测+跟踪</span></div>
+          <a href="https://arxiv.org/abs/2211.10581" target="_blank">arXiv:2211.10581 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2022.12</span><span class="tl-name">Focal-PETR 等提效工作</span>
+          <span class="tl-brief">前景引导 · token 缩减</span>
+        </div>
+        <div class="tl-body">
+          <p>针对全局交叉注意力成本高的问题，用前景显著性引导 token 筛选，大幅降低解码器计算量，
+          为车载实时部署探路。同期 MV2D 用 2D 检测器生成 object query，PolarFormer 引入极坐标 BEV。</p>
+          <div class="kv"><span>效率优化</span><span>工程导向</span></div>
+          <a href="https://arxiv.org/abs/2212.05505" target="_blank">arXiv:2212.05505 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2023.03</span><span class="tl-name">StreamPETR</span>
+          <span class="tl-brief">object-centric 流式时序 · 比肩 LiDAR</span>
+        </div>
+        <div class="tl-body">
+          <p>把「目标 query 本身」作为跨帧记忆载体：逐帧传播稀疏 query，配运动感知层归一化（MLN）
+          解耦自车运动与目标运动。代价几乎为零（&lt;5% 延迟），收益巨大：较单帧 PETR +8.1 mAP。
+          ViT-L 版 test <b>67.6 NDS / 62.0 mAP / 65.3 AMOTA</b>——<b>首个性能比肩激光雷达
+          CenterPoint（67.3 NDS）的在线纯视觉方法</b>；R50 轻量版 31.7 FPS 达 44.9 mAP。</p>
+          <div class="kv"><span>67.6 NDS (test)</span><span>流式记忆</span><span>31.7 FPS</span></div>
+          <a href="https://arxiv.org/abs/2303.11926" target="_blank">arXiv:2303.11926 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2023–2024</span><span class="tl-name">精度与场景扩展群</span>
+          <span class="tl-brief">SparseBEV · Far3D · HoP · RayDN</span>
+        </div>
+        <div class="tl-body">
+          <p>SparseBEV（test 62.7 NDS）以尺度自适应注意力推进稀疏路线；Far3D 把感知范围扩到 150m
+          远距场景；HoP 探索长时序历史预测；RayDN 用深度先验校正射线去噪提升定位。
+          PETR 骨架在各类场景中证明通用性。</p>
+          <div class="kv"><span>150m 远距</span><span>长时序</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2025</span><span class="tl-name">Q-PETR / FQ-PETR</span>
+          <span class="tl-brief">INT8 量化 · 车载部署</span>
+        </div>
+        <div class="tl-body">
+          <p>直面落地难题：PETR 直接 INT8 量化会暴跌（mAP −58.2%），因为 3D PE 激活范围（±130）
+          与图像特征（≈0 附近）动态范围严重不匹配。Q-PETR 重设计位置编码模块 + 自适应量化策略，
+          <b>标准 8-bit PTQ 下掉点 &lt;1%，推理 2× 加速、显存 3× 节省</b>，泛化到整个 PETR 家族。</p>
+          <div class="kv"><span>掉点 &lt;1%</span><span>2× 加速</span><span>车规部署</span></div>
+          <a href="https://arxiv.org/abs/2502.15488" target="_blank">arXiv:2502.15488 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2025</span><span class="tl-name">RoPETR</span>
+          <span class="tl-brief">旋转位置编码注入 3D 感知</span>
+        </div>
+        <div class="tl-body">
+          <p>把 LLM 中大火的 RoPE（旋转位置编码）扩展到多视角 3D 检测：用旋转操作编码空间与时序关系，
+          与 StreamPETR 流式解码器天然互补。val 61.4 NDS（V2-99，320×800），
+          增强版 RoPETR-e test <b>70.9 NDS / 64.8 mAP</b>（含 TTA）刷新纪录——
+          位置编码创新仍是 PETR 谱系的活力源泉。</p>
+          <div class="kv"><span>70.9 NDS (test)</span><span>RoPE × 3D</span></div>
+          <a href="https://arxiv.org/abs/2504.12643" target="_blank">arXiv:2504.12643 ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 09 总结 ================= -->
+<section id="sec-sum">
+  <div class="sec-no">SECTION 09</div>
+  <h2>总结与启示</h2>
+  <div class="callout green">
+    <span class="t">PETR 的三点历史定位</span>
+    ① <b>范式确立</b>：「3D 坐标 → 位置嵌入 → 注入 2D 特征」让 DETR 框架无缝升入 3D，
+    稀疏 query 路线由此与稠密 BEV 路线分庭抗礼；
+    ② <b>性能破壁</b>：首个 NDS 突破 50% 的纯视觉方法，让「相机替代激光雷达」从愿景变成可量化的竞争；
+    ③ <b>基线长青</b>：从 PETRv2 的时序对齐到 StreamPETR 的流式记忆、Q-PETR 的车规量化，
+    PETR 的坐标嵌入机制始终是后续创新的「插座」。
+  </div>
+  <p><b>设计哲学上值得带走的三个想法：</b></p>
+  <ul>
+    <li><b>把几何放进位置嵌入，而不是放进采样器</b>——几何先验一旦进入特征，后续所有模块都能免费使用，且保持端到端可微；</li>
+    <li><b>一一映射是好设计的数学前提</b>——视锥空间 (u,v,d) 与 3D 世界 (x,y,z) 同维对应，反投影才成立；升维设计先检查映射性质；</li>
+    <li><b>短板即路线图</b>——单帧 mAVE 短板 → 时序建模（PETRv2/StreamPETR）；内容无关 PE → 特征引导 PE；显存算力 → 量化重构。读 PETR 谱系就是读一部「问题驱动的演化史」。</li>
+  </ul>
+  <p>
+    至此本系列三篇构成完整脉络：<a href="detr.html" style="color:var(--accent)">DETR</a> 确立集合预测范式（2D）→
+    <a href="dino.html" style="color:var(--accent)">DINO</a> 收口训练方法论（收敛+精度登顶）→
+    <b>PETR</b> 把同一套思想升维到 3D 自动驾驶感知，并沿时序、远距、部署持续演化至今。
+  </p>
+</section>
+</main>
+
+<footer>
+  <ol class="refs" style="list-style:none">
+    <li><b>主要参考文献</b></li>
+    <li>[1] Liu Y., Wang T., Zhang X., Sun J. PETR: Position Embedding Transformation for Multi-View 3D Object Detection. ECCV 2022. <a href="https://arxiv.org/abs/2203.05625" target="_blank">arXiv:2203.05625</a></li>
+    <li>[2] Wang Y. et al. DETR3D: 3D Object Detection from Multi-view Images via 3D-to-2D Queries. CoRL 2021. <a href="https://arxiv.org/abs/2110.06922" target="_blank">arXiv:2110.06922</a></li>
+    <li>[3] Li Z. et al. BEVFormer. ECCV 2022. <a href="https://arxiv.org/abs/2203.17270" target="_blank">arXiv:2203.17270</a></li>
+    <li>[4] Liu Y. et al. PETRv2: A Unified Framework for 3D Perception from Multi-Camera Images. ICCV 2023. <a href="https://arxiv.org/abs/2206.01256" target="_blank">arXiv:2206.01256</a></li>
+    <li>[5] Lin X. et al. Sparse4D. 2022. <a href="https://arxiv.org/abs/2211.10581" target="_blank">arXiv:2211.10581</a></li>
+    <li>[6] Wang S. et al. StreamPETR. ICCV 2023. <a href="https://arxiv.org/abs/2303.11926" target="_blank">arXiv:2303.11926</a></li>
+    <li>[7] Wang S. et al. Focal-PETR. 2022. <a href="https://arxiv.org/abs/2212.05505" target="_blank">arXiv:2212.05505</a></li>
+    <li>[8] Yu J. et al. Q-PETR. 2025. <a href="https://arxiv.org/abs/2502.15488" target="_blank">arXiv:2502.15488</a></li>
+    <li>[9] Ji F. et al. RoPETR. 2025. <a href="https://arxiv.org/abs/2504.12643" target="_blank">arXiv:2504.12643</a></li>
+  </ol>
+  PETR 深度解读 · 交互式论文精读页面 · <a href="detr.html">DETR 篇</a> · <a href="dino.html">DINO 篇</a>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- KaTeX & 高亮 ---------- */
+document.addEventListener('DOMContentLoaded', function(){
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+});
+
+/* ---------- 复制 ---------- */
+document.querySelectorAll('.copybtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var code = btn.closest('.codeblock').querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(function(){
+      btn.textContent = '✓ 已复制';
+      setTimeout(function(){ btn.textContent = '复制代码'; }, 1600);
+    });
+  });
+});
+
+/* ---------- 进度 & 导航 ---------- */
+var progressBar = document.getElementById('progress');
+var navAs = document.querySelectorAll('#navlinks a');
+var sections = Array.prototype.map.call(navAs, function(a){ return document.querySelector(a.getAttribute('href')); });
+window.addEventListener('scroll', function(){
+  var h = document.documentElement;
+  progressBar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  var idx = -1;
+  sections.forEach(function(s, i){ if (s && s.getBoundingClientRect().top < 120) idx = i; });
+  navAs.forEach(function(a, i){ a.classList.toggle('active', i === idx); });
+}, {passive:true});
+
+/* ---------- 架构 tooltip ---------- */
+var archTip = document.getElementById('arch-tip');
+document.querySelectorAll('#arch-svg .arch-node').forEach(function(node){
+  node.addEventListener('mousemove', function(e){
+    archTip.textContent = node.getAttribute('data-tip');
+    archTip.style.opacity = 1;
+    var x = e.clientX + 14, y = e.clientY + 14;
+    if (x + 310 > window.innerWidth) x = e.clientX - 300;
+    archTip.style.left = x + 'px';
+    archTip.style.top = y + 'px';
+  });
+  node.addEventListener('mouseleave', function(){ archTip.style.opacity = 0; });
+});
+
+/* ---------- 射线采样演示 ---------- */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var grid = document.getElementById('pixel-grid');
+  var bev = document.getElementById('bev-view');
+  var note = document.getElementById('ray-note');
+  var COLS = 16, ROWS = 10, CW = 20, CH = 20;
+  // 像素网格
+  for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++){
+    var cell = document.createElementNS(NS, 'rect');
+    cell.setAttribute('x', c*CW); cell.setAttribute('y', r*CH);
+    cell.setAttribute('width', CW); cell.setAttribute('height', CH);
+    cell.setAttribute('fill', (r+c)%2 ? '#f2efe6' : '#faf8f3');
+    cell.setAttribute('stroke', '#e6e1d4'); cell.setAttribute('stroke-width', '0.6');
+    cell.dataset.col = c; cell.dataset.row = r;
+    grid.appendChild(cell);
+  }
+  // BEV 静态元素：六相机 FOV 楔形 + 自车
+  var CX = 230, CY = 155;   // BEV 中心（自车）
+  var CAMS = [
+    {name:'前', ang:-90, fov:70},
+    {name:'前右', ang:-35, fov:70},
+    {name:'后右', ang:35, fov:70},
+    {name:'后', ang:90, fov:70},
+    {name:'后左', ang:145, fov:70},
+    {name:'前左', ang:-145, fov:70}
+  ];
+  CAMS.forEach(function(cam){
+    var a1 = (cam.ang - cam.fov/2) * Math.PI/180;
+    var a2 = (cam.ang + cam.fov/2) * Math.PI/180;
+    var R = 120;
+    var d = 'M'+CX+','+CY +
+      ' L'+(CX+R*Math.cos(a1))+','+(CY+R*Math.sin(a1)) +
+      ' A'+R+','+R+' 0 0 1 '+(CX+R*Math.cos(a2))+','+(CY+R*Math.sin(a2)) + ' Z';
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', cam.name === '前' ? '#e6f4f1' : '#f5f2ea');
+    p.setAttribute('stroke', '#d8d2c2'); p.setAttribute('stroke-width', '0.8');
+    bev.appendChild(p);
+  });
+  // 自车
+  var ego = document.createElementNS(NS, 'rect');
+  ego.setAttribute('x', CX-10); ego.setAttribute('y', CY-18);
+  ego.setAttribute('width', 20); ego.setAttribute('height', 36);
+  ego.setAttribute('rx', 5); ego.setAttribute('fill', '#1c2033');
+  bev.appendChild(ego);
+  var et = document.createElementNS(NS, 'text');
+  et.setAttribute('x', CX); et.setAttribute('y', CY+34);
+  et.setAttribute('text-anchor', 'middle'); et.setAttribute('font-size', '10');
+  et.setAttribute('fill', '#8a90a3'); et.textContent = '自车';
+  bev.appendChild(et);
+  var rayLayer = document.createElementNS(NS, 'g');
+  bev.appendChild(rayLayer);
+
+  function drawRay(col, row){
+    rayLayer.innerHTML = '';
+    // 前相机在自车前部；列 → 前 FOV 内的水平角
+    var fx = CX, fy = CY - 20;
+    var fov = 70 * Math.PI/180;
+    var theta = -Math.PI/2 - fov/2 + (col + 0.5)/COLS * fov;  // -90° 为正前
+    var R = 210;
+    var ex = fx + R*Math.cos(theta), ey = fy + R*Math.sin(theta);
+    var ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', fx); ln.setAttribute('y1', fy);
+    ln.setAttribute('x2', ex); ln.setAttribute('y2', ey);
+    ln.setAttribute('stroke', '#0f7b6c'); ln.setAttribute('stroke-width', '1.8');
+    rayLayer.appendChild(ln);
+    // LID 采样点：近密远疏（t^1.6）
+    var NSAMP = 12;
+    for (var i = 1; i <= NSAMP; i++){
+      var t = Math.pow(i/NSAMP, 1.6);
+      var px = fx + R*t*Math.cos(theta), py = fy + R*t*Math.sin(theta);
+      var dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('cx', px); dot.setAttribute('cy', py);
+      dot.setAttribute('r', 4.2);
+      dot.setAttribute('fill', '#2b6fe8'); dot.setAttribute('opacity', '0');
+      dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', '1.5');
+      var ti = document.createElementNS(NS, 'title');
+      ti.textContent = '深度采样点 ' + i + '/12（示意，实际 D=64）';
+      dot.appendChild(ti);
+      rayLayer.appendChild(dot);
+      (function(dd, k){ setTimeout(function(){ dd.setAttribute('opacity','0.92'); }, k*60); })(dot, i);
+    }
+    var deg = ((theta + Math.PI/2) * 180/Math.PI).toFixed(1);
+    note.innerHTML = '已选像素 <b>(列 '+(col+1)+', 行 '+(row+1)+')</b>：对应前视 FOV 内水平角 <b>'+deg+'°</b> 的相机射线。'+
+      '蓝色采样点<b>近密远疏</b>（LID 离散化）——每个点都有确定 3D 坐标，经 MLP 编码后与该像素特征相加。'+
+      '同一物体的相邻视角射线在 3D 空间交叠，交叉注意力即可完成跨视角融合。';
+  }
+  grid.addEventListener('click', function(e){
+    var t = e.target;
+    if (t.tagName !== 'rect') return;
+    grid.querySelectorAll('rect').forEach(function(r2){
+      if (r2.dataset.col !== undefined){
+        var c = +r2.dataset.col, r3 = +r2.dataset.row;
+        r2.setAttribute('fill', (c+r3)%2 ? '#f2efe6' : '#faf8f3');
+      }
+    });
+    t.setAttribute('fill', '#0f7b6c');
+    drawRay(+t.dataset.col, +t.dataset.row);
+  });
+  // 默认选中中间像素
+  var dc = grid.children[(ROWS/2-1)*COLS + COLS/2];
+  if (dc){ dc.setAttribute('fill', '#0f7b6c'); drawRay(COLS/2, ROWS/2-1); }
+})();
+
+/* ---------- 时间线展开 ---------- */
+document.querySelectorAll('.tl-card').forEach(function(card){
+  card.addEventListener('click', function(){
+    card.parentElement.classList.toggle('open');
+  });
+});
+
+/* ---------- nuScenes test NDS 演进图 ---------- */
+(function(){
+  var data = [
+    {x:2021.78, nds:47.9, name:'DETR3D', note:'3D→2D 采样 · R101 系'},
+    {x:2022.19, nds:50.4, name:'PETR', note:'本文 · V2-99 · 首个 >50 纯视觉'},
+    {x:2022.35, nds:56.9, name:'BEVFormer', note:'稠密 BEV · V2-99'},
+    {x:2022.45, nds:58.2, name:'PETRv2', note:'时序对齐 3D PE · V2-99'},
+    {x:2022.87, nds:59.5, name:'Sparse4D', note:'4D 关键点稀疏采样 · V2-99'},
+    {x:2023.10, nds:62.7, name:'SparseBEV', note:'尺度自适应稀疏注意力 · V2-99'},
+    {x:2023.21, nds:63.6, name:'StreamPETR (V2-99)', note:'object-centric 流式时序'},
+    {x:2023.40, nds:67.6, name:'StreamPETR (ViT-L)', note:'比肩 LiDAR CenterPoint'},
+    {x:2023.86, nds:65.6, name:'Sparse4Dv3', note:'+端到端跟踪 · V2-99'},
+    {x:2025.28, nds:70.9, name:'RoPETR-e', note:'RoPE 3D · 高分辨率+TTA'}
+  ];
+  var cv = document.getElementById('nds-chart');
+  var tip = document.getElementById('chart-tip');
+  var pts = [];
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var W = cv.clientWidth, H = 400;
+    cv.width = W*dpr; cv.height = H*dpr; cv.style.height = H+'px';
+    var ctx = cv.getContext('2d');
+    ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
+    var padL=52, padR=30, padT=28, padB=46;
+    var xMin=2021.5, xMax=2025.6, yMin=44, yMax=73;
+    function X(v){ return padL + (v-xMin)/(xMax-xMin)*(W-padL-padR); }
+    function Y(v){ return H-padB - (v-yMin)/(yMax-yMin)*(H-padT-padB); }
+    ctx.strokeStyle='#e6e1d4'; ctx.fillStyle='#8a90a3'; ctx.font='11px sans-serif'; ctx.lineWidth=1;
+    ctx.textAlign='right';
+    for (var v=45; v<=70; v+=5){
+      ctx.beginPath(); ctx.moveTo(padL,Y(v)); ctx.lineTo(W-padR,Y(v)); ctx.stroke();
+      ctx.fillText(v, padL-8, Y(v)+4);
+    }
+    ctx.textAlign='center';
+    [2022,2023,2024,2025].forEach(function(yr){ ctx.fillText(yr+' 年', X(yr+0.5), H-padB+20); });
+    ctx.strokeStyle='#1c2033'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(padL,padT-6); ctx.lineTo(padL,H-padB); ctx.lineTo(W-padR,H-padB); ctx.stroke();
+    // PETR 谱系主线
+    var line = [data[0],data[1],data[3],data[6],data[7],data[9]];
+    ctx.strokeStyle='#0f7b6c'; ctx.lineWidth=2; ctx.setLineDash([6,5]);
+    ctx.beginPath();
+    line.forEach(function(d,i){ if(i===0) ctx.moveTo(X(d.x),Y(d.nds)); else ctx.lineTo(X(d.x),Y(d.nds)); });
+    ctx.stroke(); ctx.setLineDash([]);
+    pts = [];
+    data.forEach(function(d){
+      var cx=X(d.x), cy=Y(d.nds);
+      var isPetr = /PETR|DETR3D/.test(d.name);
+      ctx.beginPath(); ctx.arc(cx,cy,isPetr?7:5.5,0,Math.PI*2);
+      ctx.fillStyle = isPetr ? '#0f7b6c' : '#c96a2b';
+      ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2.2; ctx.stroke();
+      ctx.fillStyle='#1c2033'; ctx.font='bold 11.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(d.nds.toFixed(1), cx, cy-12);
+      pts.push({x:cx,y:cy,d:d});
+    });
+  }
+  draw();
+  window.addEventListener('resize', draw);
+  cv.addEventListener('mousemove', function(e){
+    var r = cv.getBoundingClientRect();
+    var mx = e.clientX-r.left, my = e.clientY-r.top;
+    var hit = null;
+    pts.forEach(function(p){ if (Math.hypot(p.x-mx,p.y-my)<13) hit=p; });
+    if (hit){
+      tip.innerHTML = '<b>'+hit.d.name+'</b><br>test NDS：'+hit.d.nds.toFixed(1)+'%<br>'+hit.d.note;
+      tip.style.opacity = 1;
+      tip.style.left = Math.min(e.clientX+14, window.innerWidth-260)+'px';
+      tip.style.top = (e.clientY+14)+'px';
+      cv.style.cursor='pointer';
+    } else { tip.style.opacity=0; cv.style.cursor='crosshair'; }
+  });
+  cv.addEventListener('mouseleave', function(){ tip.style.opacity=0; });
+})();
+</script>
+  
+<footer id="site-footer"></footer>
+</body>
+</html>

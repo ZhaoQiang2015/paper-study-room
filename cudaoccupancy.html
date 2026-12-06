@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · Occupancy 与寄存器</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* 窄屏演示卡片适配 */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudaoccupancy">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 9 篇 · 进阶篇</div>
+<h1>Occupancy 与寄存器——SM 的座位表，先算清再谈快慢</h1>
+<div class="en">Theoretical &amp; Achieved Occupancy · Register Allocation Granularity · __launch_bounds__ · Spill to Local Memory</div>
+<div class="meta"><span class="chip">CUDA C++ · SM 资源预算</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#features-and-technical-specifications" target="_blank">官方文档</a></span><span class="chip">难度 ★★★☆☆</span><span class="chip">CUDA 9 / 13 篇</span></div>
+<p class="abstract">L1-L8 你已经会写、会调、会选型；从本篇开始，进阶篇把「为什么快」下沉到硬件资源层。Occupancy（占用率）是 SM 资源预算的第一课：<b>同一个 SM 上能同时驻留多少个 warp</b>，由线程块配置、寄存器用量、共享内存用量三方竞标决定，而寄存器还按「分配粒度」取整收费。本篇把 theoretical 与 achieved occupancy 的口径、三类限制项的算术、__launch_bounds__ 与编译器的寄存器谈判、spill 落进 local memory 的代价逐一讲清，并用一个滑杆演示让你亲手把 SM「住满」或「住空」。记住结论：<b>occupancy 是手段不是目标</b>——高占用率不等于高性能。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">64</div><div class="k">教学档 SM 最大驻留 warp 数（2048 线程，sm_80/90 档位）</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">32</div><div class="k">教学档 SM 最大驻留 block 数——块数上限常被忽略</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">65536</div><div class="k">教学档 SM 的 32-bit 寄存器总数，按粒度取整分配</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">≠</div><div class="k">occupancy 高 ≠ 性能高：延迟隐藏够用的点才是甜点</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：从 Roofline 下沉到 SM 资源预算</a></li>
+<li><a href="#s2">核心概念：占用率口径与三类限制项</a></li>
+<li><a href="#s3">细节：寄存器粒度、__launch_bounds__ 与 spill</a></li>
+<li><a href="#s4">代码走读：查询与约束占用率</a></li>
+<li><a href="#s5">交互演示：三方竞标，谁是限制项</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">局限与可移植性边界</a></li>
+<li><a href="#s8">系列脉络与下一步</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：从 Roofline 下沉到 SM 资源预算</h2>
+<p>回顾来路：<a href="cudathreads.html">L2</a> 把 grid / block / warp 的层次立了起来，<a href="cudagemm.html">L4</a> 用 shared 内存的 tile 复用打赢了 GEMM，<a href="cudaperf.html">L7</a> 用 Roofline 给所有 kernel 定了位，<a href="cudaeco.html">L8</a> 则收束到生态选型。进阶篇 L9-L13 的任务是继续下沉：L8 的结尾我们站在「生态」的高度，接下来五篇要钻回硅片内部——<b>占用率、Tensor Core、异步流水线、Graph、Cluster</b>，回答同一个问题的五个切面：硬件到底凭什么跑得快。</p>
+<p>Occupancy 是这场下沉的第一站，因为它是「看得见的预算表」。一个常见困惑是：同一个 kernel，把 block 从 128 线程改成 256 线程，性能有时涨、有时跌、有时纹丝不动。答案就藏在 SM 的三笔账里：<b>寄存器堆有多大、shared 内存有多少、warp 槽位有几个</b>。这三笔账决定了同时能驻留多少个 block，也就是多少个 warp 在排队等发射——而「排队的人够多」是隐藏内存延迟的必要条件（不充分条件，本篇第 3 节展开）。</p>
+<div class="callout"><div class="t">心智模型：SM 是一间教室</div>
+把 SM 想成一间教室：座位（warp 槽位）固定 64 个；每个学生要占一张课桌（寄存器）；每组还要领一块白板（shared 内存）。学校规定：教室最多同时进 32 个学习小组（block 上限）。你想多开几个小组并行自习，就得问三样东西还够不够——座位、课桌、白板。<b>任何一样先耗尽，教室就再也进不来新小组</b>，哪怕另外两样还很宽裕。Occupancy 计算，就是找出「谁先耗尽」。</div>
+<p>先立一个贯穿全篇的约定：文中的硬件数字（64 warp / 32 block / 65536 寄存器 / 164 KB shared 每 SM）是<b>教学档参数</b>，取自 sm_80/sm_90 档位的公开规格（CUDA C++ Programming Guide 的 Compute Capability 表），用于讲清机制；具体型号请以 <code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code> 与 Nsight Compute 的实测为准，本篇不做任何实测宣称。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：占用率口径与三类限制项</h2>
+<p>先把口径钉死。CUDA 语境下有两种 occupancy，混淆它们是很多误判的根源：</p>
+<ul>
+<li><b>Theoretical occupancy（理论占用率）</b>：纯静态账——给定 kernel 的资源声明（每线程寄存器数、每 block shared 用量、block 线程数）与硬件上限，算出每个 SM <i>最多</i>能驻留多少 warp。它是上限，不问你实际跑了多少 block；</li>
+<li><b>Achieved occupancy（实际占用率）</b>：动态事实——kernel 运行期间 SM 上<i>真正平均驻留</i>的 warp 数占比，由 Nsight Compute 的 <code>sm__warps_active.avg.pct_of_peak_sustained_active</code> 一类的计数器给出。grid 太小、尾部效应（tail effect）、早退出的 block 都会让它低于理论值。</li>
+</ul>
+<div class="formula"><div class="cap">理论占用率的定义与三类限制（每 SM 视角）</div>
+$$B_{\text{active}}=\min\big(B_{\text{thr}},\;B_{\text{reg}},\;B_{\text{smem}},\;B_{\text{hw}}\big),\qquad \eta_{\text{theo}}=\frac{B_{\text{active}}\cdot (T/32)}{W_{\max}}$$
+<div class="formula-note"><p>其中 \(B_{\text{active}}\) 为每 SM 实际能驻留的 block 数；\(T\) 为每 block 线程数（故 \(T/32\) 是每 block 的 warp 数）；\(W_{\max}=64\) 为 SM 最大 warp 槽位（教学档）；\(B_{\text{hw}}=32\) 为硬件 block 数上限。三个竞标者分别为：</p>
+<p>\(B_{\text{thr}}=\lfloor T_{\max}/T\rfloor\)（线程数限制，\(T_{\max}=2048\)）；\(B_{\text{reg}}=\lfloor R_{\text{SM}}/R_{\text{block}}\rfloor\)（寄存器限制，\(R_{\text{SM}}=65536\)）；\(B_{\text{smem}}=\lfloor S_{\text{SM}}/S_{\text{block}}\rfloor\)（shared 限制，\(S_{\text{SM}}=164\ \mathrm{KB}\)，\(S_{\text{block}}=0\) 时视为无穷大不占预算）。寄存器账要按粒度取整，见第 3 节。</p></div></div>
+<p>三类限制里，<b>寄存器</b>通常是最隐蔽的杀手：它不像 block 线程数那样是你显式写的，也不像 shared 那样一眼能看到 <code>__shared__</code> 声明——每线程用多少寄存器是编译器在 <code>ptxas</code> 阶段替你决定的，只有 <code>--resource-usage</code>（或 <code>-Xptxas -v</code>）编译日志与 Nsight Compute 会告诉你真相。一个「顺手多写了几个局部数组」的改动，可能让每线程寄存器从 32 涨到 40，驻留 block 数应声砍半。</p>
+<div class="arch-fig"><div class="af-t">FIG 1 · SM 资源竞标示意</div>
+<svg viewBox="0 0 980 430" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,monospace">
+<defs><marker id="oc-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+<rect x="20" y="30" width="430" height="360" rx="14" fill="#fdfcf8" stroke="#166534" stroke-width="2"/>
+<text x="40" y="62" font-size="15" font-weight="700" fill="#166534">SM（教学档：sm_80 风格参数）</text>
+<rect x="44" y="82" width="382" height="76" rx="8" fill="#edf5ec" stroke="#166534"/>
+<text x="60" y="108" font-size="12.5" fill="#1c2033">warp 槽位：64 个（= 2048 线程）</text>
+<text x="60" y="130" font-size="11.5" fill="#4a5168">B_thr = ⌊2048 / T⌋，且 ≤ 32 blocks（硬件上限）</text>
+<rect x="44" y="172" width="382" height="76" rx="8" fill="#fdf1e7" stroke="#c96a2b"/>
+<text x="60" y="198" font-size="12.5" fill="#1c2033">寄存器堆：65536 × 32-bit</text>
+<text x="60" y="220" font-size="11.5" fill="#4a5168">B_reg = ⌊65536 / R_block⌋，R_block 按 warp 粒度取整</text>
+<rect x="44" y="262" width="382" height="76" rx="8" fill="#f4edfb" stroke="#7b3fb8"/>
+<text x="60" y="288" font-size="12.5" fill="#1c2033">shared 内存：164 KB（可配置档位）</text>
+<text x="60" y="310" font-size="11.5" fill="#4a5168">B_smem = ⌊164 KB / S_block⌋（S_block=0 不占预算）</text>
+<line x1="235" y1="338" x2="235" y2="360" stroke="#4a5168" stroke-width="1.6" marker-end="url(#oc-arr)"/>
+<text x="235" y="380" font-size="12.5" font-weight="700" fill="#1c2033" text-anchor="middle">B_active = min(三者, 32)</text>
+<rect x="520" y="30" width="440" height="360" rx="14" fill="#fdfcf8" stroke="#4a5168"/>
+<text x="545" y="62" font-size="15" font-weight="700" fill="#1c2033">示例：T=256，r=40 regs，S=16 KB</text>
+<g font-size="12.5" fill="#4a5168">
+<text x="545" y="96">B_thr = ⌊2048/256⌋ = 8</text>
+<text x="545" y="122">B_reg = ⌊65536 / (⌈40×32⌉_256 × 8)⌋ = 6 ← 限制项</text>
+<text x="545" y="148">B_smem = ⌊164/16⌋ = 10</text>
+<text x="545" y="174">B_hw = 32（不占优）</text>
+</g>
+<line x1="545" y1="196" x2="935" y2="196" stroke="#e6e1d4"/>
+<text x="545" y="226" font-size="13" font-weight="700" fill="#166534">B_active = 6 blocks × 8 warps = 48 warps</text>
+<text x="545" y="252" font-size="13" font-weight="700" fill="#166534">η_theo = 48 / 64 = 75%</text>
+<text x="545" y="286" font-size="11.5" fill="#4a5168">寄存器先耗尽：r 从 40 → 32 即可放出 8 blocks</text>
+<text x="545" y="308" font-size="11.5" fill="#4a5168">→ 100% 理论占用率（是否更快？见第 3 节）</text>
+<rect x="545" y="330" width="380" height="34" rx="8" fill="#edf5ec"/>
+<text x="735" y="352" font-size="12" fill="#1c2033" text-anchor="middle">记住：min 之外的两项再宽裕也无济于事</text>
+</svg>
+<figcaption>图 1 · SM 资源竞标模型：线程数、寄存器、shared 内存与硬件 block 上限四方竞标，min 决定驻留 block 数。示例为教学参数（非实测），重点是「谁先耗尽」的排查顺序——这正是第 5 节交互演示要让你亲手体会的。</figcaption></div>
+<div class="tblwrap"><table>
+<caption>三类限制项对照（教学档参数，机制示意）</caption>
+<thead><tr><th>限制项</th><th>你的控制手段</th><th>取整/对齐规则</th><th>常见症状</th></tr></thead>
+<tbody>
+<tr><td>线程 / block 数</td><td>启动配置 <code>&lt;&lt;&lt;grid, T&gt;&gt;&gt;</code></td><td>warp 为最小调度单位（32 线程）</td><td>T 太大时 B_thr 骤降，尾部块浪费</td></tr>
+<tr class="hl"><td>寄存器</td><td>编译器决定；<code>__launch_bounds__</code> / <code>-maxrregcount</code> 施压</td><td>按 warp 粒度取整（教学档 256 regs/warp）</td><td>改一行代码，occupancy 莫名腰斩</td></tr>
+<tr><td>shared 内存</td><td><code>__shared__</code> 静态声明 / 动态 shared 大小</td><td>按分配粒度（KB 级）取整，含运行时预留</td><td>tile 开大一号，block 数掉一档</td></tr>
+</tbody>
+</table></div>
+<div class="callout green"><div class="t">排查顺序口诀</div>
+occupancy 不对时，按「寄存器 → shared → block 上限」的顺序排查：寄存器最隐蔽、shared 最直观、block 上限最容易被忘。工具上，编译期看 <code>-Xptxas -v</code> 的资源报告，运行期用 <code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code>（第 4 节代码）与 Nsight Compute 的 Occupancy 页签交叉验证。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>细节：寄存器粒度、__launch_bounds__ 与 spill</h2>
+<h3><span class="no">3.1</span>寄存器分配粒度：为什么估算总差一点</h3>
+<p>寄存器不是「按个」分配的。硬件以 <b>warp</b> 为单位发放寄存器，并且每 warp 的寄存器数向上取整到<b>分配粒度（allocation granularity）</b>的整数倍——教学档取 256 regs/warp（即每线程 8 regs 一档，32 线程 × 8 = 256）。于是每 block 的寄存器账单是：</p>
+<div class="formula"><div class="cap">每 block 寄存器账单（教学档粒度 g = 256 regs/warp）</div>
+$$R_{\text{warp}}=\left\lceil \frac{r \times 32}{g} \right\rceil \cdot g,\qquad R_{\text{block}}=R_{\text{warp}}\cdot \frac{T}{32},\qquad B_{\text{reg}}=\left\lfloor \frac{65536}{R_{\text{block}}} \right\rfloor$$
+<div class="formula-note"><p>\(r\) 为编译器报告的每线程寄存器数；\(T\) 为每 block 线程数；\(g\) 为每 warp 分配粒度。例：\(r=33\) 时，\(33\times 32=1056\) 取整到 \(1280\)（5 档），比「线性估算」的 1056 多收 21%——这就是为什么手算常与工具差一两个 block。不同架构粒度不同，真实数字以 ptxas 报告与 Nsight Compute 为准；本式是<b>机制示意</b>。</p></div></div>
+<h3><span class="no">3.2</span>__launch_bounds__：与编译器的寄存器谈判</h3>
+<p><code>__launch_bounds__(maxThreadsPerBlock, minBlocksPerMultiprocessor)</code> 是程序员向编译器下的「军令状」：第一参数承诺启动时 block 不会超过多少线程（编译器据此拒绝非法启动并做优化假设）；第二参数要求<b>至少</b>能驻留多少个 block——编译器会为此压缩寄存器用量，直到满足或压不动为止。谈判的代价是：<b>压出来的寄存器额度不够时，超出的部分 spill（溢出）到 local memory</b>。</p>
+<h3><span class="no">3.3</span>Spill 与 local memory：名字叫 local，住在 DRAM</h3>
+<p>Local memory 是最名不副实的内存：它叫「local」，物理上却在<b>显存（DRAM）</b>里，走 L1/L2 缓存。寄存器 spill、放不下的局部数组、动态索引的局部数组都会落到这里。ptxas 报告里的 <code>stack frame</code> / <code>spill stores / spill loads</code> 就是证据。一次 spill load 的延迟与一次普通 global load 同量级——如果你是为了抬 occupancy 而压寄存器，结果可能是「warp 多了，但每个 warp 都在等 DRAM」，得不偿失。这正是下一小节的核心观点。</p>
+<h3><span class="no">3.4</span>Occupancy ≠ 性能</h3>
+<p>占用率的全部意义是<b>隐藏延迟</b>：一个 warp 等内存时，调度器切换到另一个就绪 warp 继续发射。但如果 kernel 本身靠指令级并行（ILP）就能填满发射槽（典型如 <a href="cudagemm.html">L4</a> 的 GEMM 内层，单线程连续发多条独立 FMA），低 occupancy 也能打满算力——Vasily Volkov 的著名报告 <i>Better Performance at Lower Occupancy</i>（GTC 2010）讲的就是这件事。反过来，对带宽饥渴的 streaming kernel，occupancy 从 50% 抬到 100% 常常只换来个位数提升，因为 DRAM 带宽早就饱和了。<b>甜点原则：把 occupancy 抬到「足够隐藏你的主导延迟」即可，然后用 ncu 验证，不要为 100% 而 100%。</b></p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：查询与约束占用率</h2>
+<p>下面的骨架演示三件事：<code>__launch_bounds__</code> 的写法、运行时查询理论占用率的标准 API、以及读取 spill 信息的姿势（编译期 <code>-Xptxas -v</code>）。代码为可读骨架，省略错误处理宏的细节实现：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">occupancy_demo.cu（教学骨架）</span><button class="copybtn">复制</button></div><pre><code class="language-cpp">#include &lt;cstdio&gt;
+#include &lt;cuda_runtime.h&gt;
+
+// __launch_bounds__: 承诺 T ≤ 256；要求每 SM 至少驻留 4 个 block
+// → 编译器把每线程寄存器压到 ≤ 65536/(4×256) = 64，压不动就 spill
+__global__ void __launch_bounds__(256, 4)
+saxpy_like(const float* __restrict__ x, float* __restrict__ y,
+           float a, int n)
+{
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) y[i] = a * x[i] + y[i];   // 简单 kernel：寄存器需求本来很小
+}
+
+int main() {
+    int dev = 0;
+    cudaDeviceProp prop;
+    cudaGetDeviceProperties(&amp;prop, dev);
+    printf("SM 数 %d, 每 SM 最大驻留线程 %d, 寄存器 %zu/SM\n",
+           prop.multiProcessorCount,
+           prop.maxThreadsPerMultiProcessor,
+           (size_t)prop.regsPerMultiprocessor);
+
+    // 标准查询：给定 kernel + T + 动态 shared，理论可驻留多少 block/SM
+    int numBlocks = 0;
+    const int T = 256, dynSmem = 0;
+    cudaOccupancyMaxActiveBlocksPerMultiprocessor(
+        &amp;numBlocks, saxpy_like, T, dynSmem);
+    int warps = numBlocks * (T / 32);
+    int maxWarps = prop.maxThreadsPerMultiProcessor / 32;
+    printf("理论驻留 %d blocks/SM = %d warps → 理论占用率 %.1f%%\n",
+           numBlocks, warps, 100.0 * warps / maxWarps);
+
+    // grid 也要给够：gridDim ≥ SM 数 × B_active，否则 achieved 必然低于理论
+    int n = 1 &lt;&lt; 24;
+    dim3 grid((n + T - 1) / T);
+    saxpy_like&lt;&lt;&lt;grid, T&gt;&gt;&gt;(nullptr, nullptr, 2.0f, n);  // 示意，实参略
+    return 0;
+}
+// 编译：nvcc -Xptxas -v occupancy_demo.cu
+// 看输出：Used N registers, 0 bytes stack frame, 0 bytes spill stores/loads
+// 若出现 spill：要么放宽 __launch_bounds__ 第二参数，要么精简局部变量</code></pre></div>
+<p>三个细节值得盯住：① 查询 API 返回的是<b>理论</b>值——它不知道你的 grid 只有 8 个 block 而 GPU 有上百个 SM；② <code>__launch_bounds__</code> 的两个参数可只给第一个（第二参数缺省即「不施压」）；③ spill 信息只在<b>编译期</b>可见，运行时 ncu 的 <code>local memory</code> 相关指标可交叉确认。与 <a href="cudaperf.html">L7</a> 的方法论衔接：先编译期报告 → 再 ncu achieved occupancy → 最后才谈调参。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：三方竞标，谁是限制项</h2>
+<p>下面把第 2 节的公式做成可玩的预算表：拖动<b>每 block 线程数 T、每线程寄存器 r、每 block shared</b>三个滑杆，左图实时显示三个竞标者各自允许的 block 数（刻度到硬件上限 32），右侧仪表盘给出理论占用率与 64 个 warp 槽位的占用图，<b>最先耗尽的资源以高亮标出</b>。两个预设按钮分别复现「寄存器受限」与「shared 受限」的经典场景：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · SM 资源竞标与理论占用率计算器</div><div class="ds">机制示意 · 确定性计算。硬件参数为教学档（64 warps / 32 blocks / 65536 regs / 164 KB shared 每 SM，仿 sm_80 公开规格，非实测）</div></div></div>
+<div class="demo-body">
+<canvas id="cv-occ" width="1040" height="480" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="slide-wrap"><span class="sl-lab">每 block 线程 T</span><input type="range" id="oc-t" min="64" max="1024" step="32" value="256"><span class="sl-val" id="oc-tv">256</span></div>
+<div class="slide-wrap"><span class="sl-lab">每线程寄存器 r</span><input type="range" id="oc-r" min="8" max="128" step="1" value="40"><span class="sl-val" id="oc-rv">40</span></div>
+<div class="slide-wrap"><span class="sl-lab">每 block shared (KB)</span><input type="range" id="oc-s" min="0" max="96" step="4" value="16"><span class="sl-val" id="oc-sv">16 KB</span></div>
+<div class="btn-row">
+<button id="oc-pre1">预设：寄存器受限</button><button id="oc-pre2">预设：shared 受限</button><button id="oc-pre3">预设：均衡满分</button>
+</div>
+<div class="legend"><span><i style="background:#166534"></i>当前限制项（min）</span><span><i style="background:#c96a2b"></i>寄存器限制 B_reg</span><span><i style="background:#7b3fb8"></i>shared 限制 B_smem</span><span><i style="background:#4a5168"></i>线程限制 B_thr</span></div>
+<div class="demo-read msg" id="oc-msg"></div>
+<div class="demo-note">教学模型：寄存器按 warp 粒度 256 regs 取整；shared 假设零取整开销；真实 GPU 另有运行时 shared 预留（约 1 KB/block 量级）与更细的粒度表——以 cudaOccupancyMaxActiveBlocksPerMultiprocessor 为准。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 现象：occupancy 只有 33%，但 kernel 反而更快</div>
+<b>根因</b>：把 occupancy 当成 KPI 去优化。对 ILP 充足或寄存器压力换 ILP 的 kernel（更多寄存器 = 更多展开 = 更少指令），低占用率+高单 warp 效率是更优点。<b>最佳实践</b>：occupancy 只作诊断量不作目标；任何「抬 occupancy」的改动都以 ncu 的 <code>sm__throughput</code> 与实测耗时裁决。</div>
+<div class="callout red"><div class="t">坑 2 · 现象：加了 __launch_bounds__(256, 8) 后性能暴跌</div>
+<b>根因</b>：第二参数 8 要求 8 blocks × 256 线程 = 2048 线程驻留，编译器被迫把每线程寄存器压到 32，压不下的部分 spill 到 local memory（DRAM），每 warp 都在等显存。<b>最佳实践</b>：第二参数从小往大试（如 2、3、4），每档看 <code>-Xptxas -v</code> 是否出现 spill stores/loads；出现 spill 立即回退；永远不要为了占用率接受 spill。</div>
+<div class="callout warm"><div class="t">坑 3 · 现象：手算 occupancy 与 ncu / 查询 API 总差一两个 block</div>
+<b>根因</b>：忽略了<b>寄存器分配粒度</b>与 shared 的运行时预留。33 regs 与 40 regs 在线性估算下差 20%，在 256 regs/warp 粒度下可能同属一档也可能跨档，结论完全不同。<b>最佳实践</b>：估算只用于定位「谁是限制项」，精确数字一律交给 <code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code>；跨架构移植时重新查表，粒度随架构变化。</div>
+<div class="callout warm"><div class="t">坑 4 · 现象：理论占用率 100%，ncu 的 achieved 却只有 40%</div>
+<b>根因</b>：理论与实际是两本账。grid 太小（block 总数 &lt; SM 数 × B_active）、负载不均导致尾部效应、block 提前退出都会拉低 achieved。<b>最佳实践</b>：先确认 grid 供给充足（gridDim ≥ SM 数 × 理论驻留数）；负载不均的 kernel 用更小的 block 减小尾部；achieved 低而理论高时查调度问题，不要回头压寄存器。</div>
+<div class="callout warm"><div class="t">坑 5 · 现象：kernel 里声明了一个局部数组，occupancy 神秘腰斩</div>
+<b>根因</b>：带运行时动态下标的局部数组无法放进寄存器，整体落入 local memory；同时编译器为寻址多分配寄存器，双重打击。<b>最佳实践</b>：局部数组只用编译期常量下标并完全展开（<code>#pragma unroll</code>）；需要线程私有的大数组时，认真考虑是否该放进 shared 由全 block 共享（衔接 <a href="cudagemm.html">L4</a> 的 tile 思想）。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 编译常开 <code>-Xptxas -v</code>，把 regs/spill 当 CI 指标盯住；② 调 launch 配置时三滑杆一起想（T、寄存器、shared），别只拧一个；③ 理论值用 API 算、实际值用 ncu 看，两本账分开记；④ 记住甜点原则——occupancy 够用即止。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与可移植性边界</h2>
+<p>本篇的数字框架有三条明确边界，跨过边界就要重新查证：</p>
+<ul>
+<li><b>教学参数 ≠ 你的 GPU</b>：64 warps / 32 blocks / 65536 regs / 164 KB shared 是 sm_80/sm_90 档位的公开规格用于演示机制；更早架构（如 sm_60/61 的 64 KB shared、不同寄存器粒度表）数字不同，<b>跨架构第一件事是重查 Compute Capability 表</b>；</li>
+<li><b>占用率模型的盲区</b>：min-公式只算了三类显式资源，没有覆盖 warp 调度器发射带宽、指令缓存、L1/纹理路径等隐性瓶颈——所以它是「必要预算表」而非「性能预测器」，性能结论永远回到 <a href="cudaperf.html">L7</a> 的测量闭环；</li>
+<li><b>编译器的不确定性</b>：寄存器分配是 ptxas 的启发式结果，随 CUDA 版本、优化档位、甚至无关代码改动而漂移。依赖精确寄存器数的假设很脆弱，__launch_bounds__ 是约束而非保证（压不动时编译器宁可 spill）。</li>
+</ul>
+<p>可移植性建议：把「理论占用率查询」做成启动期断言（grid 供给是否充足），而不是把数字写死在代码里；性能敏感 kernel 为不同架构保留 2-3 组启动参数，用环境变量或编译期宏切换。</p>
+</section>
+<section id="s8">
+<h2><span>08</span>系列脉络与下一步</h2>
+<p>本篇回答了「一个 SM 能住多少 warp」；但住进来的 warp 算什么、怎么算得快，是下一篇的主题。占位先记住一句话：<b>occupancy 决定了延迟隐藏的上限，而 <a href="cudatensorcore.html">L10 Tensor Core</a> 决定了单个 warp 一次能吃掉多少计算</b>——两者相乘，才是 SM 的真实吞吐。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">早期 CUDA</div><div class="tl-title">CUDA Occupancy Calculator（官方电子表格）</div></div><div class="tl-body"><p>NVIDIA 随工具链发布的 Excel 表：输入 compute capability、寄存器、shared、block 尺寸，输出理论占用率曲线——「min-公式」的最早官方形态，至今思路未变，只是工具换了代。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">GTC 2010</div><div class="tl-title">Vasily Volkov：Better Performance at Lower Occupancy</div></div><div class="tl-body"><p>打破「占用率越高越好」迷思的里程碑报告：用 ILP（每线程更多独立指令）替代 TLP（更多 warp）隐藏延迟，GEMM 在低占用率下反而登顶。本篇第 3.4 节的思想源头。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2012</div><div class="tl-title">Kepler：每线程 255 寄存器上限与 __launch_bounds__ 成熟</div></div><div class="tl-body"><p>sm_35 把每线程寄存器上限提到 255，「寄存器换 ILP」空间大开；__launch_bounds__ 双参数语义在此后架构中稳定下来，成为程序员与编译器谈判的标准接口。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018-</div><div class="tl-title">Nsight Compute 取代电子表格：achieved occupancy 成为一等指标</div></div><div class="tl-body"><p>ncu 的 Occupancy 页签并排展示 theoretical 与 achieved，配合 <code>sm__warps_active</code> 计数器与 source 级归因，occupancy 分析从「填表」进入「测量闭环」（衔接 <a href="cudaperf.html">L7</a> 的工具链）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020 / 2022</div><div class="tl-title">Ampere → Hopper：shared 档位与 block 上限的博弈继续</div></div><div class="tl-body"><p>sm_80 提供可配置 shared/L1 档位（最大 164 KB/SM），sm_90 进一步加大到 228 KB 并引入 cluster 共享（<a href="cudacluster.html">L13</a>）——shared 限制项的权重持续上升，而「谁先耗尽」的排查逻辑一以贯之。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">下一步</div><div class="tl-title">L10 · Tensor Core 与 MMA</div></div><div class="tl-body"><p>住满了 warp，接下来让每个 warp 一条指令算完一小块矩阵乘：<a href="cudatensorcore.html">L10</a> 讲 WMMA fragment、m16n8k16 与 half 输入 float 累加的完整机制。</p><div class="kv"><span>warp 级矩阵乘</span><span>fragment 所有权</span><span>架构 shape 约束</span></div></div></div>
+</div>
+<p>小结：occupancy 是预算表不是成绩单。会算 min-公式、看得懂 ptxas 报告、分得清 theoretical 与 achieved，你就拥有了进阶篇后续所有篇章（Tensor Core 喂数据、流水线占 shared、cluster 抢资源）的资源视角。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#features-and-technical-specifications" target="_blank">CUDA C++ Programming Guide · Features and Technical Specifications</a>——各 Compute Capability 的 warp/block/寄存器/shared 上限表（本篇教学参数出处）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#cuda-occupancy" target="_blank">CUDA C++ Programming Guide · CUDA Occupancy</a>——cudaOccupancyMaxActiveBlocksPerMultiprocessor 与占用率计算。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank">CUDA C++ Best Practices Guide</a>——occupancy 与性能的权衡建议。</li>
+<li>Vasily Volkov, GTC 2010：<a href="https://www.nvidia.com/content/GTC-2010/pdfs/2238_GTC2010.pdf" target="_blank">Better Performance at Lower Occupancy</a>——ILP 替代 TLP 的经典报告。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/nsight-compute/NsightCompute/index.html" target="_blank">Nsight Compute 文档</a>——achieved occupancy 计数器与 Occupancy 页签。</li>
+<li>NVIDIA 官方样例：<a href="https://github.com/NVIDIA/cuda-samples" target="_blank">cuda-samples 仓库</a>——Simple Occupancy 等官方示例。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：SM 资源竞标与理论占用率 ================= */
+(function(){
+  const cv=document.getElementById('cv-occ'); if(!cv) return;
+  const msg=document.getElementById('oc-msg');
+  const $=function(id){return document.getElementById(id);};
+  /* 教学档 SM 参数（仿 sm_80 公开规格，机制示意，非实测） */
+  const MAX_THREADS=2048, MAX_WARPS=64, MAX_BLOCKS=32, REGS=65536, SMEM_KB=164, GRAN=256;
+  function compute(){
+    const T=+$('oc-t').value, r=+$('oc-r').value, sk=+$('oc-s').value;
+    const wpb=T/32;
+    const Bthr=Math.min(Math.floor(MAX_THREADS/T), MAX_BLOCKS);
+    const Rwarp=Math.ceil(r*32/GRAN)*GRAN;        // 每 warp 寄存器，按粒度取整
+    const Rblock=Rwarp*wpb;
+    const Breg=Math.floor(REGS/Rblock);
+    const Bsmem=(sk===0)?999:Math.floor(SMEM_KB/sk);
+    const B=Math.min(Bthr,Breg,Bsmem);
+    return {T:T,r:r,sk:sk,wpb:wpb,Bthr:Bthr,Breg:Breg,Bsmem:Bsmem,B:B,
+            warps:B*wpb, occ:B*wpb/MAX_WARPS, Rwarp:Rwarp, Rblock:Rblock};
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const st=compute();
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    ctx.textBaseline='alphabetic';
+    /* ---------- 左：三条竞标柱 ---------- */
+    const lx=W*0.045, lw=W*0.52, bx=lx+128, bw=lw-140;
+    const rows=[
+      {name:'线程限制 B_thr', v:st.Bthr, c:'#4a5168', note:'min(⌊2048/T⌋, 32)'},
+      {name:'寄存器限制 B_reg', v:st.Breg, c:'#c96a2b', note:'⌊65536/R_block⌋'},
+      {name:'shared 限制 B_smem', v:Math.min(st.Bsmem,99), c:'#7b3fb8', note:st.sk===0?'未使用 shared':'⌊164 KB/S_block⌋'}
+    ];
+    const limiter=Math.min(st.Bthr,st.Breg,Math.min(st.Bsmem,999));
+    ctx.fillStyle='#1c2033'; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('三方竞标：各自允许的 block 数 / SM（刻度到硬件上限 32）', lx, 26);
+    const rowY=[64,142,220], bh=44;
+    for(let i=0;i<3;i++){
+      const R=rows[i], y=rowY[i];
+      const isLim=(R.v===limiter);
+      ctx.fillStyle='#1c2033'; ctx.font=(isLim?'700 ':'')+'12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(R.name, lx, y+bh/2-2);
+      ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif';
+      ctx.fillText(R.note, lx, y+bh/2+15);
+      /* 刻度 0..32 */
+      ctx.strokeStyle='rgba(28,32,51,.12)'; ctx.lineWidth=1;
+      for(let g=0;g<=32;g+=8){
+        const gx=bx+bw*g/32;
+        ctx.beginPath(); ctx.moveTo(gx,y-6); ctx.lineTo(gx,y+bh+6); ctx.stroke();
+        ctx.fillStyle='#8a90a3'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(String(g), gx, y+bh+20);
+      }
+      const wbar=bw*Math.min(R.v,32)/32;
+      ctx.fillStyle=isLim? ACC : R.c;
+      ctx.globalAlpha=isLim?1:0.45;
+      ctx.beginPath(); ctx.roundRect(bx,y,wbar,bh,6); ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.strokeStyle=R.c; ctx.lineWidth=isLim?2:1;
+      ctx.beginPath(); ctx.roundRect(bx,y,Math.max(wbar,2),bh,6); ctx.stroke();
+      ctx.fillStyle=isLim? ACC : '#1c2033'; ctx.font='700 14px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(String(R.v)+(isLim?' ← min':''), bx+Math.max(wbar,2)+8, y+bh/2+5);
+    }
+    /* 硬件上限参考线 */
+    ctx.setLineDash([5,4]); ctx.strokeStyle='#c0392b'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(bx+bw, 54); ctx.lineTo(bx+bw, 286); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#c0392b'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('硬件上限 32', bx+bw, 300);
+    /* ---------- 右：占用率仪表 + warp 槽位 ---------- */
+    const rx=W*0.63, rw=W*0.335;
+    ctx.fillStyle='#1c2033'; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('理论占用率 η = 驻留 warps / 64', rx, 26);
+    /* 仪表条 */
+    const gy=52, gh=34;
+    ctx.fillStyle='#f0ede4'; ctx.beginPath(); ctx.roundRect(rx,gy,rw,gh,8); ctx.fill();
+    const gw=rw*Math.min(st.occ,1);
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.roundRect(rx,gy,Math.max(gw,3),gh,8); ctx.fill();
+    ctx.strokeStyle='rgba(28,32,51,.25)'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(rx,gy,rw,gh,8); ctx.stroke();
+    for(let p=0;p<=100;p+=25){
+      const px=rx+rw*p/100;
+      ctx.strokeStyle='rgba(28,32,51,.2)';
+      ctx.beginPath(); ctx.moveTo(px,gy+gh+2); ctx.lineTo(px,gy+gh+8); ctx.stroke();
+      ctx.fillStyle='#8a90a3'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(p+'%', px, gy+gh+20);
+    }
+    ctx.fillStyle='#fff'; ctx.font='700 14px sans-serif'; ctx.textAlign='center';
+    if(st.occ>0.12) ctx.fillText(Math.round(st.occ*100)+'%', rx+gw/2, gy+gh/2+5);
+    /* warp 槽位 8×8 */
+    const cell=22, gap=6, gw0=rx+8, gy0=150;
+    ctx.fillStyle='#1c2033'; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('warp 槽位占用图（每格 = 1 warp）', rx, gy0-14);
+    for(let i=0;i<64;i++){
+      const cx0=gw0+(i%8)*(cell+gap), cy0=gy0+Math.floor(i/8)*(cell+gap);
+      const filled=i<st.warps;
+      ctx.fillStyle=filled? ACC : 'rgba(28,32,51,.07)';
+      ctx.strokeStyle=filled? ACC : 'rgba(28,32,51,.25)';
+      ctx.lineWidth=1;
+      ctx.beginPath(); ctx.roundRect(cx0,cy0,cell,cell,4); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle='#4a5168'; ctx.font='600 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(st.warps+' / 64 warps 驻留（'+st.B+' blocks × '+st.wpb+' warps）', rx, gy0+8*(cell+gap)+18);
+    /* ---------- 状态行 ---------- */
+    const names=['线程数','寄存器','shared'];
+    const limIdx=[st.Bthr,st.Breg,st.Bsmem].indexOf(limiter);
+    msg.innerHTML='当前配置：T=<b>'+st.T+'</b>，r=<b>'+st.r+'</b> regs/thread（每 warp 取整到 <b>'+st.Rwarp+'</b> regs，每 block 计 <b>'+st.Rblock.toLocaleString()+'</b> regs），shared=<b>'+st.sk+' KB</b>/block'
+      +'<br>B_thr=<b>'+st.Bthr+'</b>，B_reg=<b>'+st.Breg+'</b>，B_smem=<b>'+(st.sk===0?'∞':st.Bsmem)+'</b> → B_active = <b>'+st.B+'</b> blocks/SM'
+      +'<br>理论占用率 η = '+st.warps+'/64 = <b>'+Math.round(st.occ*100)+'%</b>；限制项：<b>'+names[limIdx]+'</b>'
+      +(st.occ>=1?' —— 已满座（是否更快仍要实测）':'');
+  }
+  function syncLabels(){
+    $('oc-tv').textContent=$('oc-t').value;
+    $('oc-rv').textContent=$('oc-r').value;
+    $('oc-sv').textContent=$('oc-s').value+' KB';
+  }
+  ['oc-t','oc-r','oc-s'].forEach(function(id){
+    $(id).addEventListener('input',function(){ syncLabels(); draw(); });
+  });
+  function preset(T,r,s){
+    $('oc-t').value=T; $('oc-r').value=r; $('oc-s').value=s; syncLabels(); draw();
+  }
+  $('oc-pre1').addEventListener('click',function(){ preset(256,40,16); });   // B_reg=6 限制
+  $('oc-pre2').addEventListener('click',function(){ preset(128,24,48); });   // B_smem=3 限制
+  $('oc-pre3').addEventListener('click',function(){ preset(256,32,8); });    // B=8 → 100%
+  window.addEventListener('resize',draw);
+  syncLabels(); draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

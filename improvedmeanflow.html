@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iMF 深度解读：改进平均流与 Fastforward 范式 · 论文精读 第 70 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#f1ebfc;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="improvedmeanflow">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 70 篇 · 生成模型与扩散</div>
+<h1>iMF：把 MeanFlow 的两处「内伤」改成标准回归——1-NFE FID 1.72</h1>
+<div class="en">Improved Mean Flows: On the Challenges of Fastforward Generative Models</div>
+<div class="meta"><span class="chip">CMU · MIT · Adobe · Geng Zhengyang / Lu Yiyang / Kaiming He 等 · CVPR 2026</span><span class="chip"><a href="https://arxiv.org/abs/2512.02012" target="_blank">arXiv 2512.02012</a></span><span class="chip">v-loss 重参数化 · CFG 条件化 · in-context conditioning</span><span class="chip">系列 70 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">生成模型与扩散方向 · arXiv 2025-12-01 / CVPR 2026 · 官方 JAX 仓库 imeanflow · PyTorch 社区复现 haidog-yaqub/MeanFlow</div>
+<p class="abstract"><a href="meanflow.html">MeanFlow（第 66 篇）</a>用「平均速度」把一步生成从蒸馏技巧变成可直训范式，但留下了两处内伤：训练目标里的 JVP 项依赖<b>网络自身</b>（loss 高方差、难降），CFG 引导尺度在训练前<b>被写死</b>（推理期失去调节自由）。iMF（Improved Mean Flows，何恺明团队 CMU + MIT + Adobe，CVPR 2026）逐一对症：把目标等价重写为对<b>瞬时速度 \(v\) 的标准回归</b>、由预测平均速度 \(u\) 的网络重参数化导出，回归目标从此与网络无关；把引导尺度 \(\omega\) 变成<b>显式条件输入</b>，测试时任意调节且保持 1-NFE；再以 <b>in-context conditioning</b> 取代 adaLN-Zero，模型更小（XL/2 仅 610M vs 原 676M）反而更强。完全从零训练、不蒸馏、不借预训练对齐，ImageNet 256×256 上 <b>1-NFE FID 1.72</b>——相对 MeanFlow 的 3.43 提升 50%，把 fastforward 生成真正立为独立范式。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">1.72</div><div class="k">ImageNet 256×256 1-NFE FID（iMF-XL/2，从零训练）——一步直训生成新 SOTA</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">−50%</div><div class="k">相对 MeanFlow-XL/2 的 3.43（<a href="meanflow.html">第 66 篇</a>）；2-NFE 进一步到 1.54</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">610M</div><div class="k">iMF-XL/2 参数量——in-context 条件化取代 adaLN-Zero，比 MF-XL/2（676M）约小 10% 反而更强</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">6.17→4.09</div><div class="k">B/2 消融链：+v-loss 5.68 → +CFG 条件化 4.57 → +in-context 4.09，教科书式逐步拆解</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：MeanFlow 留下的两处内伤</a></li>
+<li><a href="#s2">核心思想：v-loss 重参数化 + 引导条件化</a></li>
+<li><a href="#s3">方法细节：恒等式、JVP 输入与 in-context 条件</a></li>
+<li><a href="#s4">代码走读：imf_train.py 最小骨架</a></li>
+<li><a href="#s5">实验：1.72 FID 与系统级对比</a></li>
+<li><a href="#s6">消融链与工程细节</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：MeanFlow 留下的两处内伤</h2>
+<p>先把前情接上。扩散/流模型的采样本质是解 ODE：网络学<b>瞬时速度</b> \(v\)，采样器像欧拉法一样小步积分——<a href="ddim.html">DDIM（第 56 篇）</a>、<a href="scoresde.html">Score SDE（第 57 篇）</a>、<a href="edm.html">EDM（第 60 篇）</a>一路把求解器与设计空间磨到极致，步数从上千压到几十。再往下就是「fastforward」派：让网络直接学<b>跨大步的映射</b>——<a href="cmfmdit.html">Consistency Models（第 61 篇）</a>约束轨迹端点一致，Shortcut 学半步递推，IMM 做矩匹配。<a href="meanflow.html">MeanFlow（第 66 篇）</a>的切入点最干净：定义<b>平均速度</b> \(u\) = 位移 ÷ 区间，再用 MeanFlow 恒等式 \(u = v - (t-r)\,\frac{du}{dt}\) 把「不可积的平均」变成「可训的目标」，从零训出 1-NFE FID 3.43。</p>
+<p>但 MeanFlow 的训练目标里藏着两处内伤，iMF 的摘要把它们点得很透：</p>
+<ul>
+<li><b>内伤一：目标依赖网络自身</b>。MeanFlow 的回归目标 \(u_{tgt} = (\varepsilon - x) - (t-r)\,\mathrm{JVP}(u_\theta; \varepsilon - x)\) 中，JVP 的切向量直接用了条件速度 \(\varepsilon - x\)（单个样本的噪声方向）而非边际速度——JVP 是「Jacobian × 向量」，切向量的方差会被 Jacobian 放大；更根本的是，目标函数经由 \(u_\theta\) 自身构造，<b>网络一动目标就动</b>，不是标准回归。论文图 3 的实测：只看 \(t \neq r\) 的样本，原版 MF 的训练 loss <b>高方差且几乎不降</b>。</li>
+<li><b>内伤二：CFG 尺度被写死</b>。原 MeanFlow 把引导场 \(\omega v(\cdot|\mathbf{c}) + (1-\omega)v(\cdot)\) 在<b>训练前</b>用固定 \(\omega\) 折进目标，换来 1-NFE 采样；但论文图 4 显示最优 \(\omega\) 随模型容量、训练时长、NFE 都在漂移——训练前冻结一个值，等于开局就认输。</li>
+</ul>
+<div class="callout"><div class="t">iMF 的两味药</div>
+对第一处：把 MeanFlow 恒等式<b>移项</b>——\(v = u + (t-r)\frac{du}{dt}\)，让网络重参数化出的复合函数 \(V_\theta\) 去回归<b>已知的</b>瞬时速度 \((\varepsilon - x)\)，且 JVP 的切向量改用网络自估的边际速度 \(v_\theta\)，目标与网络解耦；对第二处：把 \(\omega\)（连同 CFG 区间）做成<b>条件输入</b>，训练时随机采样、推理时任意调节，仍是一步生成。两处改动都「不大」，合起来把 1-NFE FID 从 3.43 砍到 1.72。</div>
+<p>这篇在系列里的位置特殊：它是本站第一次「续集式」精读——前作 <a href="meanflow.html">MeanFlow（第 66 篇）</a>讲清了平均速度的定义与恒等式，本篇默认读者已掌握，直接进入「诊断—开方—验证」的改进叙事。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：v-loss 重参数化 + 引导条件化</h2>
+<p>iMF 的命名是 <b>fastforward generative models</b>（快进生成模型）——论文把这个家族（Consistency / Shortcut / IMM / MeanFlow）抽象为「把 ODE 加速显式写进训练目标」的一类方法，并认为 MeanFlow 是其中形式最干净的，值得把它的内伤治成范式。治疗分三步，对应三个设计：</p>
+<div class="tblwrap"><table>
+<caption>表 0 · iMF 的三步改造总览（据论文 §4 归纳）</caption>
+<tr><th>改造</th><th>针对的内伤</th><th>做法</th><th>B/2 消融收益（1-NFE FID，w/ CFG）</th></tr>
+<tr class="hl"><td>① v-loss 重参数化</td><td>目标依赖网络、loss 高方差</td><td>目标改为瞬时速度 \((\varepsilon-x)\)；JVP 切向量用网络自估 \(v_\theta\)</td><td>6.17 → 5.68</td></tr>
+<tr class="hl"><td>② CFG 条件化</td><td>引导尺度训练前写死</td><td>\(\omega\)（与 CFG 区间 \(t_{min},t_{max}\)）作为条件 token 输入，训练时随机采样</td><td>5.68 → 4.57</td></tr>
+<tr class="hl"><td>③ in-context conditioning</td><td>adaLN-Zero 参数重、异构条件糅在一起</td><td>条件全部变成序列 token（类 8 个、其余各 4 个），与图像 token 拼接</td><td>4.57 → 4.09（参数 133M → 89M）</td></tr>
+</table></div>
+<p>三步之间的逻辑是递进的：①把「学什么」改对（标准回归）；②把「引导怎么办」改活（条件化）；③是被②逼出来的架构答案——条件从 2 个（\(r,t\)）膨胀到 5+ 个（\(r,t,\mathbf{c},\omega,t_{min},t_{max}\)），adaLN-Zero 那种「所有条件 embedding 相加再缩放」的单点注入扛不住异构条件，干脆全部摊成序列 token 交给自注意力，顺带省掉 adaLN-Zero 的约 1/3 参数。这条「目标 → 机制 → 架构」的链条，是论文读起来最顺的地方。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：恒等式、JVP 输入与 in-context 条件</h2>
+<p>沿用前作记号：流路径 \(z_t = (1-t)x + t\varepsilon\)，瞬时速度的回归目标是边际速度 \(v(z_t) = \mathbb{E}[\,\varepsilon - x \mid z_t\,]\)；平均速度定义为区间 \([r,t]\) 上的积分均值：</p>
+<div class="formula"><div class="cap">平均速度定义与 MeanFlow 恒等式（前作式 (3)(4)）</div>
+$$u(z_t, r, t) \;=\; \frac{1}{t-r}\int_{r}^{t} v(z_\tau, \tau)\, d\tau,\qquad u(z_t) \;=\; v(z_t) \;-\; (t-r)\,\frac{d}{dt}\,u(z_t)$$
+<div class="formula-note"><p>全导数沿流线展开为 JVP：\(\frac{du}{dt} = \partial_z u \cdot v + \partial_t u \triangleq \mathrm{JVP}(u; v)\)。前作把恒等式写成 \(u_{tgt}\) 的构造式去回归 \(u\)（u-loss）；iMF 的关键一步是<b>移项</b>——把 \(v\) 放到左边。</p></div></div>
+<div class="formula"><div class="cap">iMF 重写：v-loss 经 u-预测重参数化（论文式 (8)(9)(12)）</div>
+$$v(z_t) = u(z_t) + (t-r)\,\frac{d}{dt}u(z_t) \;\;\Longrightarrow\;\; V_\theta \triangleq u_\theta(z_t) + (t-r)\,\mathrm{JVP}_{\mathrm{sg}}\big(u_\theta;\, v_\theta\big),\qquad \mathcal{L} = \mathbb{E}\,\big\|\,V_\theta - (\varepsilon - x)\,\big\|^2$$
+<div class="formula-note"><p>\(\mathrm{sg}\) 为 stop-gradient。两处与原版不同：<b>回归目标</b>从含网络的 \(u_{tgt}\) 换成与网络无关的 \((\varepsilon-x)\)；<b>JVP 切向量</b>从单样本条件速度 \(\varepsilon - x\) 换成网络自估的边际速度 \(v_\theta\)——方差更小，且复合函数 \(V_\theta\) 的合法输入只剩 \(z_t\)。\(v_\theta\) 的零成本实现是边界条件 \(v_\theta(z_t) \equiv u_\theta(z_t, r{=}t, t)\)（\(r \to t\) 时平均速度退化为瞬时速度），也可用辅助 v-head 进一步增强。</p></div></div>
+<p>这一重写的效果是「视角转换」级别的：原版 MF 是「u-loss 经 u_θ 参数化」，目标里嵌着网络；iMF 是「v-loss 经 u_θ 重参数化」——形式上回到 <a href="edm.html">EDM（第 60 篇）</a>式的标准流匹配回归，只是预测函数从 \(v_\theta\) 换成了复合的 \(V_\theta\)。stop-gradient 的角色也随之改变：原版它在<b>目标</b>侧（制造表象目标），iMF 里它在<b>预测函数</b>内部（去掉会引入高阶梯度，论文实测保留更稳）。</p>
+<p>引导侧，原 MeanFlow 在训练前把 CFG 场 \(v_{\mathrm{cfg}} = \omega\,v(\cdot|\mathbf{c}) + (1-\omega)\,v(\cdot)\) 用固定 \(\omega\) 折进目标；iMF 让网络直接吃 \(\omega\)：</p>
+<div class="formula"><div class="cap">CFG 尺度条件化与单步采样（论文式 (15)）</div>
+$$V_\theta(\cdot \mid \mathbf{c}, \omega) \;\triangleq\; u_\theta(z_t \mid \mathbf{c}, \omega) + (t-r)\,\mathrm{JVP}_{\mathrm{sg}},\qquad z_0 = z_1 - u_\theta\big(z_1 \mid \mathbf{c}, \omega\big),\;\; (r,t)=(0,1)$$
+<div class="formula-note"><p>训练时 \(\omega\) 从给定分布随机采样（区间外等价 \(\omega=1\) 即无引导）；推理时一次前向、任意调 \(\omega\)——1-NFE 不变。进一步把 CFG 区间的端点 \(t_{min}, t_{max}\) 也条件化（合记 \(\Omega = \{\omega, t_{min}, t_{max}\}\)），可在一步模型上启用「CFG interval」技巧，这是消融里 5.68 → 4.57 的主要来源。</p></div></div>
+<p>条件从 \((r,t)\) 膨胀到 \((r,t,\mathbf{c},\Omega)\) 后，iMF 放弃 adaLN-Zero，改用 <b>in-context conditioning</b>：每类条件变成<b>多个</b>可学习 token（类标签 8 个，其余条件各 4 个），与图像 latent token 沿序列轴拼接，交给标准自注意力块处理。DiT 当年试过单 token 的 in-context 条件并不如 adaLN-Zero，iMF 的发现是「token 给够，差距就消失」——而省掉 adaLN-Zero 直接砍掉约 1/3 参数（B 档 133M → 89M）。这与 <a href="zimage.html">Z-Image（第 69 篇）</a>的「条件即前缀 token」单流哲学异曲同工：<b>条件不需要特殊通道，序列就是通用接口</b>。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 瞬时速度 v vs 平均速度 u：20 步小碎步 vs 一步直达</div><div class="ds">2D 玩具旋涡速度场。紫色粒子沿瞬时速度 v 走 20 步小碎步（动画）；橙色箭头是平均速度 u 的一步位移（u = 位移 ÷ 区间，定义上零误差直达终点）；红色虚线是「用起点瞬时速度 × 区间」的朴素一步——区间越大误差越大。拖动滑杆改区间 Δt，观察弧长、弦长与误差的关系</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="imf-play">播放</button><button id="imf-reset">重播</button>
+<div class="dslider">区间 Δt<input type="range" id="imf-dt" min="20" max="300" value="120"><span class="dv" id="imf-dt-v">1.20</span></div>
+</div>
+<canvas id="cv-imf" width="1040" height="560" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>真实流线（精细积分参考）</span><span><i style="background:#7b5cd6"></i>瞬时速度 v：20 步欧拉积分</span><span><i style="background:#c96a2b"></i>平均速度 u：一步直达（定义零误差）</span><span><i style="background:#c0392b"></i>朴素一步 v(z₁)·Δt（误差随区间增大）</span></div>
+<div class="demo-read" id="imf-msg"></div>
+</div></div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：imf_train.py 最小骨架</h2>
+<p>按论文 Algorithm 1 改写的 PyTorch 风格训练循环（示意代码；官方为 JAX 仓库 imeanflow，PyTorch 复现见 haidog-yaqub/MeanFlow）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">imf_train.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">def</span> <span class="fn">train_step</span>(model, x, c):
+    <span class="cm"># --- 采样时间对与噪声；CFG 尺度 ω 与区间也作为条件随机采样 ---</span>
+    t, r   = sample_t_r()                       <span class="cm"># 两时刻独立采样后排序，r &lt; t</span>
+    eps    = torch.randn_like(x)
+    z      = (<span class="num">1</span> - t) * x + t * eps             <span class="cm"># 线性流路径上的带噪样本</span>
+    omega  = sample_cfg_scale()                 <span class="cm"># 引导尺度 → 条件（原版 MF 训练前写死）</span>
+    tmin, tmax = sample_cfg_interval()          <span class="cm"># CFG 区间 → 条件（Ω = {ω, tmin, tmax}）</span>
+
+    <span class="cm"># --- iMF 的核心：v-loss 经 u-预测重参数化（论文 Alg.1） ---</span>
+    v      = model(z, r=t, t=t, c=c, w=omega)   <span class="cm"># 边界条件 v_θ = u_θ(r=t)：零额外参数</span>
+    u, dudt = torch.func.jvp(
+        <span class="kw">lambda</span> zz, rr, tt: model(zz, r=rr, t=tt, c=c, w=omega),
+        (z, r, t), (v, <span class="num">0.0</span>, <span class="num">1.0</span>))              <span class="cm"># JVP：切向量用 v_θ（非 ε−x！）</span>
+    V      = u + (t - r) * dudt.detach()        <span class="cm"># sg 在预测函数内部（非目标侧）</span>
+    error  = V - (eps - x)                      <span class="cm"># 目标是与网络无关的瞬时速度</span>
+    loss   = adaptive_metric(error)             <span class="cm"># 自适应加权回归</span>
+    <span class="kw">return</span> loss
+
+<span class="cm"># --- 条件注入：in-context conditioning，无 adaLN-Zero ---</span>
+<span class="kw">class</span> <span class="fn">IMFDiT</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.cls_tok  = nn.Parameter(torch.randn(<span class="num">8</span>, D))  <span class="cm"># 类标签：8 个条件 token</span>
+        self.time_tok = nn.Parameter(torch.randn(<span class="num">4</span>, D))  <span class="cm"># 每个时刻：4 个 token</span>
+        self.guide_tok= nn.Parameter(torch.randn(<span class="num">4</span>, D))  <span class="cm"># ω / tmin / tmax：各 4 个</span>
+        self.blocks   = nn.ModuleList([PlainBlock(D) <span class="kw">for</span> _ <span class="kw">in</span> range(N)])
+        <span class="cm"># 注意：没有 adaLN-Zero → 省约 1/3 参数（B 档 133M → 89M）</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, z, r, t, c, w):
+        tok = [self.cls_tok + cls_emb(c), self.time_tok + te(r),
+               self.time_tok + te(t), self.guide_tok + te(w)]
+        seq = torch.cat(tok + [patchify(z)], dim=<span class="num">1</span>)  <span class="cm"># 条件 token 与图像 token 拼接</span>
+        <span class="kw">for</span> blk <span class="kw">in</span> self.blocks: seq = blk(seq)         <span class="cm"># 标准自注意力处理一切</span>
+        <span class="kw">return</span> unpatchify(seq[:, -Z_LEN:])
+
+<span class="cm"># --- 推理：1-NFE，ω 任意可调 ---</span>
+z1 = torch.randn(shape)
+z0 = z1 - model(z1, r=<span class="num">0</span>, t=<span class="num">1</span>, c=label, w=omega_test)   <span class="cm"># 一步位移直达</span></code></pre></div>
+<p>对照原版 MeanFlow 的训练循环，改动就两行却处处是讲究：<code>torch.func.jvp</code> 的切向量从 <code>(eps - x, 0, 1)</code> 换成 <code>(v, 0, 1)</code>——v 来自网络自身在 \(r=t\) 边界的预测，方差远小于单样本噪声方向，loss 曲线应声变稳；<code>V</code> 里的 <code>detach()</code> 移到了预测函数内部，回归目标 <code>(eps - x)</code> 则干干净净与网络无关。条件侧 <code>w=omega</code> 一路传进网络——训练时随机采样，推理时任意指定，1-NFE 的形式一步不变。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：1.72 FID 与系统级对比</h2>
+<p>实验协议与前作完全对齐：ImageNet 256×256 类条件生成，VAE latent（32×32×4）上训练，<b>全部从零训练</b>、FID-50K 评测，主协议为最难的 1-NFE。主结果一句话：<b>iMF-XL/2 以 610M 参数拿到 1-NFE FID 1.72，比 MeanFlow-XL/2 的 3.43 相对提升 50%，参数反而少约 10%</b>。</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 与原版 MeanFlow 的四档系统对比（论文 Tab.2，ImageNet 256×256，1-NFE，从零训练）</caption>
+<tr><th>模型</th><th class="num">参数</th><th class="num">1-NFE FID ↓</th><th class="num">IS ↑</th></tr>
+<tr><td>MF-B/2（<a href="meanflow.html">第 66 篇</a>）</td><td class="num">131M</td><td class="num">6.17</td><td class="num">208.0</td></tr>
+<tr><td>MF-M/2</td><td class="num">308M</td><td class="num">5.01</td><td class="num">252.0</td></tr>
+<tr><td>MF-L/2</td><td class="num">459M</td><td class="num">3.84</td><td class="num">250.9</td></tr>
+<tr><td>MF-XL/2</td><td class="num">676M</td><td class="num">3.43</td><td class="num">247.5</td></tr>
+<tr class="hl"><td>iMF-B/2（本篇）</td><td class="num">89M</td><td class="num">3.39</td><td class="num">255.3</td></tr>
+<tr class="hl"><td>iMF-M/2</td><td class="num">174M</td><td class="num">2.27</td><td class="num">257.7</td></tr>
+<tr class="hl"><td>iMF-L/2</td><td class="num">409M</td><td class="num">1.86</td><td class="num">276.6</td></tr>
+<tr class="hl"><td>iMF-XL/2</td><td class="num">610M</td><td class="num">1.72</td><td class="num">282.0</td></tr>
+</table></div>
+<p>逐档读：iMF-B/2 用 89M 就打过 MF-XL/2 的 676M（3.39 vs 3.43）——<b>最小的 iMF 赢过最大的 MF</b>；论文也提醒，由于 adaLN-Zero 被移除，两家的 B/M/L/XL 已无法严格同参对齐，档位名主要作参照（L/XL 档 iMF 仍小约 10%）。放到整个 fastforward 家族与多步方法里看（论文 Tab.3 节选）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 系统级对比节选（论文 Tab.3，ImageNet 256×256；×2 表示 CFG 使 NFE 翻倍）</caption>
+<tr><th>类别</th><th>方法</th><th class="num">参数</th><th class="num">NFE</th><th class="num">FID ↓</th></tr>
+<tr><td rowspan="4">1-NFE 从零直训</td><td>Shortcut-XL/2</td><td class="num">675M</td><td class="num">1</td><td class="num">10.60</td></tr>
+<tr><td>MeanFlow-XL/2（<a href="meanflow.html">第 66 篇</a>）</td><td class="num">676M</td><td class="num">1</td><td class="num">3.43</td></tr>
+<tr><td>α-Flow-XL/2+</td><td class="num">676M</td><td class="num">1</td><td class="num">2.58</td></tr>
+<tr class="hl"><td>iMF-XL/2（本篇）</td><td class="num">610M</td><td class="num">1</td><td class="num">1.72</td></tr>
+<tr><td rowspan="2">2-NFE 从零直训</td><td>IMM-XL/2</td><td class="num">675M</td><td class="num">1×2</td><td class="num">7.77</td></tr>
+<tr class="hl"><td>iMF-XL/2（本篇）</td><td class="num">610M</td><td class="num">2</td><td class="num">1.54</td></tr>
+<tr><td>1-NFE 蒸馏系</td><td>DMF-XL/2+（蒸馏对照）</td><td class="num">675M</td><td class="num">1</td><td class="num">2.16</td></tr>
+<tr><td rowspan="2">多步扩散参照</td><td>DiT-XL/2</td><td class="num">675M</td><td class="num">250×2</td><td class="num">2.27</td></tr>
+<tr><td>SiT-XL/2</td><td class="num">675M</td><td class="num">250×2</td><td class="num">2.06</td></tr>
+</table></div>
+<p>三个值得记住的读法：其一，<b>1-NFE 直训的第一名第一次反超蒸馏系</b>——iMF 的 1.72 优于需要预训练教师的 DMF-XL/2+（2.16），「从零直训打不过蒸馏」的成见被打破；其二，<b>一步 iMF 已经赢过 250×2 步的 DiT-XL/2</b>（1.72 vs 2.27），步数优势被追平为质量劣势；其三，2-NFE 的 1.54 继续逼近多步 SOTA 梯队（SiT-XL/2 2.06），差距进入个位数百分比的量级。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>消融链与工程细节</h2>
+<p>论文的消融（Tab.1，统一 MF-B/2 骨架、240 epoch、1-NFE、w/ CFG）是一条教科书式的因果链，每一步只动一个变量：</p>
+<div class="tblwrap"><table>
+<caption>表 3 · iMF 消融链（论文 Tab.1 与 Fig.6，B/2 骨架，1-NFE FID w/ CFG）</caption>
+<tr><th>步骤</th><th>改动</th><th class="num">FID ↓</th><th>备注</th></tr>
+<tr><td>基线</td><td>原版 MeanFlow-B/2</td><td class="num">6.17</td><td>前作公开设置原样复现</td></tr>
+<tr class="hl"><td>+ v-loss</td><td>目标重写为瞬时速度回归（aux v-head 变体）</td><td class="num">5.68</td><td>边界条件变体 5.97；w/o CFG 时从 32.69 → 29.42 / 30.76</td></tr>
+<tr class="hl"><td>+ CFG 条件化</td><td>Ω = {ω, t_min, t_max} 全部条件化</td><td class="num">4.57</td><td>仅 ω 条件化为 5.52；区间条件贡献 1.11</td></tr>
+<tr class="hl"><td>+ in-context</td><td>多 token 条件拼接，移除 adaLN-Zero</td><td class="num">4.09</td><td>参数 133M → 89M（−1/3）</td></tr>
+<tr><td>后续</td><td>+ SwiGLU / RMSNorm / RoPE；+ 长训 640 epoch</td><td class="num">3.82 → 3.39</td><td>通用 Transformer 改良与训练时长红利</td></tr>
+</table></div>
+<p>工程细节与常见坑（现象 → 根因 → 最佳实践）：</p>
+<ul>
+<li><b>现象：换 v-loss 后 loss 仍偶发尖峰</b> → 根因：\(t = r\) 的样本 JVP 项系数 \((t-r)\) 为零、退化为普通流匹配，与 \(t \neq r\) 样本的梯度尺度不同 → 最佳实践：论文分析 loss 时只看 \(t \neq r\) 样本；两类的采样比例需要调平，时间对 \((r,t)\) 沿用 lognorm 采样再排序。</li>
+<li><b>现象：去掉 stop-gradient 想「更端到端」反而训崩</b> → 根因：iMF 里 sg 位于预测函数内部，去掉后梯度要穿过 JVP 的 Jacobian，引入对 θ 的高阶项 → 最佳实践：保留 \(\mathrm{JVP}_{\mathrm{sg}}\)；sg 的位置（目标侧 vs 预测侧）是两代方法最微妙的分界，改写代码时极易放错。</li>
+<li><b>现象：v-head 辅助变体收益不稳定</b> → 根因：aux head 增加训练期容量，但 B 档小模型上边界条件（\(v_\theta \equiv u_\theta(r{=}t)\)）已足够；容量大的模型才吃得到 head 红利 → 最佳实践：小模型先用零成本的边界条件变体，XL 档再考虑 aux head（推理期 head 不保留，无额外开销）。</li>
+<li><b>现象：ω 条件化后低引导区间质量差</b> → 根因：训练时 ω 的采样分布决定了各引导档位的曝光量 → 最佳实践：按推理常用区间加权采样 ω；论文顺带发现多档位训练提升了泛化——推理设 \(\omega=1\)（无 CFG）时 FID 从 30.76 降到 20.95。</li>
+</ul>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>仍是类条件 ImageNet 的「实验室范式」</b>。全部结果在 ImageNet 256×256 类条件生成上取得；文本到图像、高分辨率、与 <a href="sd3.html">SD3（第 63 篇）</a>/<a href="zimage.html">Z-Image（第 69 篇）</a>式工业管线的结合尚未验证——「fastforward 独立范式」目前只在最干净的赛道上成立。</li>
+<li><b>与多步最强者仍有差距</b>。1.72 反超了 DiT/SiT 的 250×2，但同表多步组的 LightningDiT-XL/2（1.35）、RAE+DiT（1.13）仍领先；1-NFE 的物理上限在哪里，论文没有回答。</li>
+<li><b>JVP 的训练税没有消失</b>。v-loss 重写改善了优化性质，但每次训练迭代仍需一次 JVP（前向-反向混合）——前作实测约 +16% 墙钟开销，本篇未宣称降低；切向量改由网络预测后，JVP 计算图对实现正确性更敏感（PyTorch 复现社区的 issue 多集中于此）。</li>
+<li><b>复现链路分层</b>。官方代码为 JAX（仓库 imeanflow）；社区常用的是 PyTorch 复现（haidog-yaqub/MeanFlow）。本文数字以 arXiv v1（2025-12-01）/ CVPR 2026 论文为准，第三方复现读数可能因实现细节浮动。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页所有 FID/IS/参数量均取自 arXiv 2512.02012（v1）正文 Tab.1–3，消融链 6.17 → 5.68 → 4.57 → 4.09 为 B/2 骨架 w/ CFG 口径；与前作 <a href="meanflow.html">MeanFlow（第 66 篇）</a>的对比为同协议系统级比较。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>iMF 把「步数压缩」这条线推进到一个新阶段：此前每代方法都在修求解器或修蒸馏（<a href="ddim.html">DDIM 第 56 篇</a>、<a href="scoresde.html">Score SDE 第 57 篇</a>、<a href="edm.html">EDM 第 60 篇</a>、<a href="cmfmdit.html">CM 第 61 篇</a>），MeanFlow 第一次给出可直训的一步框架，iMF 则把这个框架的「内伤」修成标准件——目标标准（v-loss）、机制灵活（CFG 条件化）、架构精简（in-context）。同期 AlphaFlow、Decoupled MeanFlow 等并行改进与 iMF 正交（论文 §2 明确划分），fastforward 家族正在形成一个可组合的设计空间。下一步阅读：直训一步的架构侧延伸可看 <a href="zimage.html">Z-Image（第 69 篇）</a>的 8 步蒸馏工程，视频侧的步数压缩看 <a href="wan22.html">Wan2.2（第 67 篇）</a>与 <a href="ltx2.html">LTX-2（第 71 篇）</a>。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2021</div><div class="tl-title">求解器时代：DDIM / Score SDE</div></div><div class="tl-body"><p><a href="ddim.html">DDIM（第 56 篇）</a>确定性跳步、<a href="scoresde.html">Score SDE（第 57 篇）</a>统一 ODE 视角——步数从 1000 压到 50 级，再往下求解器失效。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">EDM：设计空间厘清</div></div><div class="tl-body"><p><a href="edm.html">EDM（第 60 篇）</a>把采样器、预条件、噪声调度拆成可组合的设计轴，成为后续一切 fastforward 方法的通用语言。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">Fastforward 家族成形</div></div><div class="tl-body"><p><a href="cmfmdit.html">Consistency Models（第 61 篇）</a>的端点一致性、Shortcut 的半步递推、IMM 的矩匹配——「大步跨越」写进训练目标，但多依赖课程或特殊参数化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.05</div><div class="tl-title">MeanFlow：平均速度直训一步</div></div><div class="tl-body"><p><a href="meanflow.html">MeanFlow（第 66 篇）</a>用恒等式把平均速度变成可训目标，从零 1-NFE FID 3.43；但目标依赖网络自身、CFG 尺度写死。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.12</div><div class="tl-title">iMF：把内伤改成标准件（本篇）</div></div><div class="tl-body"><p>v-loss 重参数化（目标与网络解耦）+ CFG 尺度条件化（测试时任意调）+ in-context 条件化（−1/3 参数）：1-NFE FID 1.72 @ 610M，反超蒸馏系 DMF 的 2.16。</p><div class="kv"><span>v-loss 重参数化</span><span>CFG 条件化</span><span>in-context 条件</span><span>零蒸馏直训</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">范式独立之后</div></div><div class="tl-body"><p>CVPR 2026 正式发表；社区 PyTorch 复现与 T2I / 视频侧迁移（AlphaFlow、Decoupled MeanFlow 等正交路线）进行中——fastforward 从「加速技巧」成为独立研究范式。</p></div></div>
+</div>
+<p>一句话总结：MeanFlow 发明了平均速度，iMF 治好了它的内伤——当回归目标重新变得「标准」，一步生成第一次在不借任何教师的情况下，站到了蒸馏系与多步方法的同一张牌桌上。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Geng, Z., Lu, Y., Wu, Z., Shechtman, E., Kolter, J. Z., He, K. <i>Improved Mean Flows: On the Challenges of Fastforward Generative Models</i>. CVPR 2026. arXiv:2512.02012（v1 2025-12-01）.（本页主角，即 iMF）</li>
+<li>Geng, Z., Deng, M., Bai, X., Kolter, J. Z., He, K. <i>Mean Flows for One-step Generative Modeling</i>. NeurIPS 2025. arXiv:2505.13447.（直系前作，<a href="meanflow.html">第 66 篇</a>）</li>
+<li>Song, Y., Dhariwal, P., Chen, M., Sutskever, I. <i>Consistency Models</i>. ICML 2023. arXiv:2303.01469.（fastforward 家族源点，<a href="cmfmdit.html">第 61 篇</a>）</li>
+<li>Frans, K., Hafner, D., Levine, S., Abbeel, P. <i>One Step Diffusion via Shortcut Models</i>. ICLR 2025. arXiv:2410.12557.（同族对照，1-NFE FID 10.60）</li>
+<li>Zhou, L., Song, J., Vahdat, A., et al. <i>Inductive Moment Matching</i>. ICML 2025. arXiv:2503.07565.（同族对照，IMM）</li>
+<li>Karras, T., Aittala, M., Aila, T., Laine, S. <i>Elucidating the Design Space of Diffusion-Based Generative Models</i>. NeurIPS 2022. arXiv:2206.00364.（标准回归视角来源，<a href="edm.html">第 60 篇</a>）</li>
+<li>Lipman, Y., Chen, R. T. Q., Ben-Hamu, H., et al. <i>Flow Matching for Generative Modeling</i>. ICLR 2023. arXiv:2210.02747.（v-loss 与条件速度场的理论底座）</li>
+<li>Ho, J., Salimans, T. <i>Classifier-Free Diffusion Guidance</i>. NeurIPS 2021 Workshop. arXiv:2207.12598.（CFG 机制来源；Kynkäänniemi et al. 2024 的 CFG interval 技巧为 Ω 条件化所吸纳）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+
+/* ---------- 演示：瞬时速度 vs 平均速度（2D 旋涡玩具场） ---------- */
+(function(){
+  const cv=document.getElementById('cv-imf'); if(!cv) return;
+  const msg=document.getElementById('imf-msg');
+  const slider=document.getElementById('imf-dt'), dtV=document.getElementById('imf-dt-v');
+  const playBtn=document.getElementById('imf-play'), resetBtn=document.getElementById('imf-reset');
+  let playing=false, phase=0, lastT=0;
+  /* 玩具场：旋转 + 轻微内吸（纯解析，无随机） v = (-(y-cy), x-cx)*1.2 + (c-p)*0.25 */
+  function vel(p){
+    return [ -(p[1])*1.2 - p[0]*0.25, (p[0])*1.2 - p[1]*0.25 ];
+  }
+  function rk4(p, h){
+    const k1=vel(p);
+    const k2=vel([p[0]+k1[0]*h/2, p[1]+k1[1]*h/2]);
+    const k3=vel([p[0]+k2[0]*h/2, p[1]+k2[1]*h/2]);
+    const k4=vel([p[0]+k3[0]*h,   p[1]+k3[1]*h]);
+    return [p[0]+h*(k1[0]+2*k2[0]+2*k3[0]+k4[0])/6, p[1]+h*(k1[1]+2*k2[1]+2*k3[1]+k4[1])/6];
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const dt=(+slider.value)/100;           /* 区间 Δt ∈ [0.2, 3.0] */
+    dtV.textContent=dt.toFixed(2);
+    const side=Math.min(W*0.86, H*0.80), cx=W*0.5, cy=H*0.53;
+    function X(x){ return cx + x*side; } function Y(y){ return cy + y*side; }
+    /* 网格速度场箭头 */
+    ctx.strokeStyle='rgba(138,144,163,.45)'; ctx.fillStyle='rgba(138,144,163,.6)'; ctx.lineWidth=1;
+    for(let gx=-3;gx<=3;gx++) for(let gy=-2;gy<=2;gy++){
+      const p=[gx*0.11, gy*0.14], v=vel(p), L=Math.hypot(v[0],v[1]);
+      if(L<1e-4) continue;
+      const s=0.028/L, x1=X(p[0]), y1=Y(p[1]), x2=X(p[0]+v[0]*s), y2=Y(p[1]+v[1]*s);
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      const a=Math.atan2(y2-y1,x2-x1);
+      ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-4*Math.cos(a-0.4), y2-4*Math.sin(a-0.4));
+      ctx.lineTo(x2-4*Math.cos(a+0.4), y2-4*Math.sin(a+0.4)); ctx.closePath(); ctx.fill();
+    }
+    /* 真实流线（RK4 精细积分 400 步） */
+    const p0=[0.30, 0.0];
+    let p=[p0[0],p0[1]]; const truth=[p0]; let arcLen=0;
+    for(let i=0;i<400;i++){ const q=rk4(p, dt/400); arcLen+=Math.hypot(q[0]-p[0],q[1]-p[1]); p=q; truth.push(p); }
+    const pe=truth[truth.length-1];
+    ctx.strokeStyle='#c9c4b8'; ctx.lineWidth=2; ctx.beginPath();
+    truth.forEach(function(q,k){ if(k===0)ctx.moveTo(X(q[0]),Y(q[1])); else ctx.lineTo(X(q[0]),Y(q[1])); });
+    ctx.stroke();
+    /* 瞬时速度 20 步欧拉 */
+    let e=[p0[0],p0[1]]; const steps=[p0];
+    for(let i=0;i<20;i++){ const v=vel(e); e=[e[0]+v[0]*dt/20, e[1]+v[1]*dt/20]; steps.push([e[0],e[1]]); }
+    const peul=steps[steps.length-1];
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.beginPath();
+    steps.forEach(function(q,k){ if(k===0)ctx.moveTo(X(q[0]),Y(q[1])); else ctx.lineTo(X(q[0]),Y(q[1])); });
+    ctx.stroke();
+    /* 平均速度 u：一步直达（位移/区间，定义零误差） */
+    const ux=(pe[0]-p0[0])/dt, uy=(pe[1]-p0[1])/dt;
+    ctx.strokeStyle='#c96a2b'; ctx.lineWidth=3; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(X(p0[0]),Y(p0[1])); ctx.lineTo(X(pe[0]),Y(pe[1])); ctx.stroke();
+    let a=Math.atan2(Y(pe[1])-Y(p0[1]), X(pe[0])-X(p0[0]));
+    ctx.fillStyle='#c96a2b'; ctx.beginPath();
+    ctx.moveTo(X(pe[0]),Y(pe[1]));
+    ctx.lineTo(X(pe[0])-12*Math.cos(a-0.35), Y(pe[1])-12*Math.sin(a-0.35));
+    ctx.lineTo(X(pe[0])-12*Math.cos(a+0.35), Y(pe[1])-12*Math.sin(a+0.35));
+    ctx.closePath(); ctx.fill();
+    /* 朴素一步：v(p0)·Δt（红虚线） */
+    const v0=vel(p0), pn=[p0[0]+v0[0]*dt, p0[1]+v0[1]*dt];
+    ctx.strokeStyle='#c0392b'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(X(p0[0]),Y(p0[1])); ctx.lineTo(X(pn[0]),Y(pn[1])); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(X(pn[0]),Y(pn[1]),4.5,0,7); ctx.fill();
+    /* 起点终点标记 */
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(X(p0[0]),Y(p0[1]),5,0,7); ctx.fill();
+    ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('z₁ 起点', X(p0[0])+9, Y(p0[1])-8);
+    ctx.fillStyle='#c96a2b'; ctx.fillText('u·Δt 一步直达', X(pe[0])+9, Y(pe[1])-8);
+    ctx.fillStyle='#c0392b'; ctx.fillText('v·Δt 朴素一步', X(pn[0])+9, Y(pn[1])+14);
+    /* 动画：紫色粒子 20 步小碎步；橙色粒子最后一步直达 */
+    if(playing || phase>0){
+      const ph=phase%1;
+      /* 紫：沿 20 步路径走完前 80% 周期 */
+      const f1=Math.min(ph/0.8,1)*(steps.length-1);
+      const i1=Math.floor(f1), fr=f1-i1;
+      const s1=steps[i1], s2=steps[Math.min(i1+1,steps.length-1)];
+      ctx.fillStyle=ACC; ctx.beginPath();
+      ctx.arc(X(s1[0]+(s2[0]-s1[0])*fr), Y(s1[1]+(s2[1]-s1[1])*fr), 6, 0, 7); ctx.fill();
+      /* 橙：最后 20% 周期一步位移 */
+      if(ph>0.8){
+        const f2=(ph-0.8)/0.2;
+        ctx.fillStyle='#c96a2b'; ctx.beginPath();
+        ctx.arc(X(p0[0]+(pe[0]-p0[0])*f2), Y(p0[1]+(pe[1]-p0[1])*f2), 6.5, 0, 7); ctx.fill();
+      }
+    }
+    /* 状态行 */
+    const chord=Math.hypot(pe[0]-p0[0], pe[1]-p0[1]);
+    const errN=Math.hypot(pn[0]-pe[0], pn[1]-pe[1]);
+    const errE=Math.hypot(peul[0]-pe[0], peul[1]-pe[1]);
+    msg.innerHTML='区间 Δt=<b>'+dt.toFixed(2)+'</b> · 真实弧长 ≈<b>'+arcLen.toFixed(3)+'</b> · 弦长（|u|·Δt）≈<b>'+chord.toFixed(3)+'</b>'
+      +' · 朴素一步 v(z₁)·Δt 端点误差 ≈<b>'+errN.toFixed(3)+'</b>（随 Δt 增大而恶化）'
+      +' · 20 步欧拉离散误差 ≈'+errE.toFixed(4)+' · 平均速度一步误差 =<b>0（u 的定义即位移 ÷ 区间）</b>'
+      +'<br>iMF 的要点：平均速度 u 由网络直接输出、一步直达；训练时它经恒等式重参数化为对瞬时速度 v 的标准回归——v 已知，u 可训。';
+  }
+  playBtn.addEventListener('click',function(){ playing=!playing; playBtn.textContent=playing?'暂停':'播放'; if(playing&&phase%1===0)phase=0.001; });
+  resetBtn.addEventListener('click',function(){ phase=0; playing=false; playBtn.textContent='播放'; draw(); });
+  slider.addEventListener('input',draw);
+  function tick(t){
+    const d=Math.min(0.05,(t-lastT)/1000||0); lastT=t;
+    if(playing){ phase+=d/2.8; }
+    draw(); requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

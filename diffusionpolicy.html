@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diffusion Policy 深度解读：动作即生成——把机器人控制重写为条件去噪 · 论文精读 70</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#b23b3b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="diffusionpolicy">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 82 篇 · 机器人基础模型</div>
+<h1>Diffusion Policy：动作即生成——把机器人控制重写为条件去噪</h1>
+<div class="en">Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</div>
+<div class="meta"><span class="chip">Columbia / TRI / MIT · RSS 2023</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2303.04137" target="_blank">2303.04137</a></span><span class="chip">代码与权重开源 · IJRR 2024 扩展版</span><span class="chip">系列 82 / 111 篇</span></div>
+<p class="abstract">在 π0 的 flow-matching 动作头（<a href="pi0.html">第 77 篇</a>）和 GR00T N1 的 System 1（<a href="groot.html">第 84 篇</a>）成为标配之前，有一篇论文最先回答了一个根本问题：<b>为什么「预测动作」这件事，本质上是生成问题而不是回归问题？</b>人类示范的动作序列天然多模态——抓杯子可以从左也可以从右——用 L2 回归学行为克隆，等于逼模型输出所有模式的<b>加权平均</b>，也就是「从斜 45° 抓空气」。Diffusion Policy 的解法是把动作序列预测重构为<b>以观测为条件的去噪扩散过程</b>：从纯噪声出发，逐步去噪出一段完整的动作轨迹。这一重构同时换来四份礼物：多模态动作分布的忠实表达、动作块（action chunk）带来的时序一致性、receding-horizon 闭环的鲁棒性、以及高维动作空间的稳定训练。在 12 个任务、4 个 benchmark 上较前 SOTA <b>平均提升 46.9%</b>，一举把「扩散」从图像生成领域推进到机器人控制的主航道——它是今天几乎所有 VLA 动作头的直系技术祖先。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">+46.9%</div><div class="k">12 任务 4 benchmark 上较前 SOTA 的平均相对提升</div></div>
+<div class="hs"><div class="v">2 种</div><div class="k">去噪网络实现：时序 CNN（FiLM 条件）与 Transformer</div></div>
+<div class="hs"><div class="v">K 步</div><div class="k">DDPM 条件去噪出整段动作块，天然表达多峰动作分布</div></div>
+<div class="hs"><div class="v">滚动</div><div class="k">Receding-horizon：预测一段、执行前 H 步、立刻重规划</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：行为克隆的「平均坍缩」与轨迹预测三难</a></li>
+<li><a href="#s2">核心思想：动作序列 = 条件去噪扩散</a></li>
+<li><a href="#s3">架构与训练：CNN / Transformer 两种去噪骨干</a></li>
+<li><a href="#s4">代码走读：diffusion_policy 核心骨架</a></li>
+<li><a href="#s5">实验一：12 任务 4 benchmark，平均 +46.9%</a></li>
+<li><a href="#s6">实验二：多模态分布与 receding-horizon 消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：行为克隆的「平均坍缩」与轨迹预测三难</h2>
+<p>2022 年前后，机器人学习的教科书做法是<b>行为克隆</b>（Behavior Cloning, BC）：收集人类遥操作示范 \(\{(o_t, a_t)\}\)，用监督学习回归 \(\pi_\theta(o)\to a\)。RT-1（<a href="rt1.html">第 72 篇</a>）用 13 万条真机 episode 把这条路线推到规模化的极限，证明了「数据够多就能干活」。但 BC 有一个深埋在地基里的数学缺陷：<b>真实动作分布是多模态的，而回归只能学到它的均值</b>。</p>
+<p>多模态从何而来？同一个任务存在多条等价解法——抓杯子可以左绕也可以右绕，推 T 形块可以先推左边也可以先推右边；不同示范者的习惯不同；同一示范者在犹豫、停顿、换手的瞬间，动作分布本身就是多峰的。L2 损失下，模型的最优解是条件期望 \(\mathbb{E}[a\mid o]\)：把所有模式平均成一个「哪里都不像」的动作。轻则轨迹绕远，重则卡住不动——比如推块任务里，模型在两块之间来回摆动，一个也推不到位。这就是所谓的<b>平均坍缩</b>（mode averaging），后来 π 系称之为「训练数据越杂，行为越平庸」的同源问题（参见 <a href="pi07.html">第 81 篇</a>对同一现象的上下文化解法）。</p>
+<p>社区并非没有尝试绕过均值回归：<b>离散化</b>（RT-1/RT-2 把动作分箱成 256 类）把回归变分类，但牺牲了精度且维度灾难；<b>GMM/MDN</b> 头拟合多峰，但峰数固定、训练不稳；<b>BeT</b> 用 k-means 离散中心 + 连续残差，<b>IBC</b>（Implicit Behavioral Cloning）干脆把策略改写成能量模型 \(E_\theta(o,a)\)，用对比学习打分——表达力够了，但推理要在动作空间反复采样打分，负样本工程极为脆弱。另一边，Diffuser（Janner et al., 2022）已经把扩散模型用于离线 RL 的轨迹规划，证明了「扩散可以生成动力学一致的长程轨迹」，但它是开环规划器，不解决闭环视觉控制。</p>
+<div class="callout warm"><div class="t">三个必须同时满足的要求</div>
+一个可用的动作生成器需要：① <b>表达多模态</b>——能忠实建模多峰分布而不坍缩到均值；② <b>适配高维动作空间</b>——双臂 14+ 维、动作块展开后上百维；③ <b>稳定训练</b>——不能像 GAN 那样模式崩溃、也不能像 IBC 那样依赖脆弱的负采样。在 Diffusion Policy 之前，没有任何方法同时做到这三点；这正是扩散模型在图像领域（DDPM，<a href="ddpm.html">第 55 篇</a>）已经被验证的能力画像。</div>
+<p>此外还有一个工程层面的矛盾：逐帧独立预测动作，模型没有时序承诺（temporal consistency），闭环时容易抖动、被微小扰动带偏；而一次性预测很长的开环轨迹又无法应对真实世界的扰动。Diffusion Policy 的答案是经典的<b>滚动时域控制</b>（receding horizon）思想与扩散生成的嫁接——这是下一节的主题。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：动作序列 = 条件去噪扩散</h2>
+<p>Diffusion Policy 只做了一件概念上极为干净的事：<b>把策略 \(\pi(a\mid o)\) 改写为条件概率分布 \(p(A_t\mid O_t)\) 的采样器</b>，其中 \(A_t=(a_t,a_{t+1},\dots,a_{t+T_p-1})\) 是未来一段完整动作块，\(O_t\) 是最近几步观测（图像 + 本体状态）。采样过程就是从 DDPM（<a href="ddpm.html">第 55 篇</a>）照搬的条件去噪马尔可夫链：</p>
+<div class="formula"><div class="cap">条件去噪动作生成</div>
+$$A_t^{k-1}=\alpha\Big(A_t^k-\gamma\,\epsilon_\theta\big(O_t,\,A_t^k,\,k\big)+\mathcal{N}(0,\sigma^2 I)\Big),\qquad A_t^K\sim\mathcal{N}(0,I)$$</div>
+<p>从纯噪声 \(A_t^K\) 出发，去噪网络 \(\epsilon_\theta\) 在观测条件 \(O_t\) 引导下迭代 \(K\) 步，最终得到一条干净、连贯、且<b>从多模态分布中采出单一模式</b>的动作序列 \(A_t^0\)。与图像扩散唯一的区别是「数据」换成了动作块、「条件」换成了观测。</p>
+<p>这一形式同时解开了第一节的三个死结：</p>
+<ul>
+<li><b>多模态表达</b>：扩散模型以 score matching 学习分布的梯度场，多峰分布有多少个模式就能表达多少个——这是与 GAN 的关键区别（GAN 直接学采样映射，容易模式崩溃，参见 <a href="gan.html">第 62 篇</a>）；</li>
+<li><b>高维动作空间</b>：扩散在图像（数万维像素）上早已证明可扩展性，动作块的百维空间对它而言是小场面；</li>
+<li><b>稳定训练</b>：去噪目标就是一个加权 L2 回归（见下式），没有对抗、没有负样本、没有模式崩溃——训练曲线和 BC 一样平稳。</li>
+</ul>
+<div class="formula"><div class="cap">训练目标：条件噪声回归</div>
+$$\mathcal{L}=\mathbb{E}_{(O_t,A_t^0)\sim\mathcal{D},\,k,\,\epsilon}\Big[\,\big\|\,\epsilon-\epsilon_\theta\big(O_t,\;\sqrt{\bar\alpha_k}\,A_t^0+\sqrt{1-\bar\alpha_k}\,\epsilon,\;k\big)\,\big\|^2\,\Big]$$</div>
+<p>闭环控制则嫁接了 MPC 的 receding-horizon 思想：每个控制周期，用最新观测 \(O_t\) 去噪出完整预测 \(A_t\)，但<b>只执行前 \(T_a\) 步</b>，然后立刻重新观测、重新去噪。预测时域 \(T_p\) 提供时序承诺与动作平滑，执行时域 \(T_a &lt; T_p\) 保证对环境扰动的闭环响应——「想远一点，走一小步，边走边改」。论文发现这个结构还顺带解决了视觉策略的一个老毛病：动作块内模型可以「承诺」一个模式，不会被中途的观测噪声拽去另一个模式。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 多模态动作分布的去噪过程</div><div class="ds">动作空间中散布 400 个噪声样本，拖动扩散步数 K，看它们如何在观测条件下聚集到三个合法模式；对照行为克隆的均值坍缩</div></div>
+<div class="demo-body">
+<div class="btn-row" id="dn-btns">
+<button data-dn="play">▶ 播放去噪</button><button data-dn="reset">↺ 重置噪声</button><button data-dn="bc" class="">叠加行为克隆均值</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">扩散步 k</span><input type="range" id="dn-k" min="100" max="0" value="100"><span class="sl-val" id="dn-kv">k=100</span></div>
+<canvas id="cv-denoise" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#b23b3b"></i>扩散采样粒子（收敛到三个模式）</span><span><i style="background:#8a90a3"></i>合法动作模式（数据流形）</span><span><i style="background:#c0392b"></i>BC 回归均值（落在低密度区）</span></div>
+<div class="demo-read" id="dn-read"></div>
+</div>
+</div>
+<p>注意演示中的一个细节：去噪早期（\(k\) 大）粒子群仍然覆盖多个模式，<b>模式选择发生在去噪中后段</b>——这正是扩散「先全局后细节」的生成特性。对机器人而言，这意味着同一个策略网络在不同随机种子下会自然采出不同解法，多样性是免费的副产品，而不是需要额外工程设计的目标。</p>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构与训练：CNN / Transformer 两种去噪骨干</h2>
+<p>Diffusion Policy 给出两种 \(\epsilon_\theta\) 实现，视觉编码与条件注入方式相同，差别只在去噪骨干：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 460" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="aw" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker></defs>
+<text x="480" y="26" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">Diffusion Policy：观测条件下的动作块去噪 + Receding-Horizon 闭环</text>
+<rect x="30" y="48" width="230" height="70" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="145" y="72" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">观测序列 O_t（最近 T_o 步）</text>
+<text x="145" y="90" font-size="11" fill="#4a5168" text-anchor="middle">多目 RGB 图像 + 本体状态</text>
+<text x="145" y="106" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">T_o=2 帧</text>
+<rect x="30" y="140" width="230" height="64" rx="10" fill="#f5f2ea" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="145" y="164" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">视觉编码器（每目 ResNet-18）</text>
+<text x="145" y="181" font-size="11" fill="#4a5168" text-anchor="middle">GroupNorm + Spatial Softmax</text>
+<text x="145" y="196" font-size="11" fill="#4a5168" text-anchor="middle">端到端随策略联合训练</text>
+<rect x="310" y="70" width="180" height="58" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="400" y="94" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">观测特征 c</text>
+<text x="400" y="111" font-size="11" fill="#4a5168" text-anchor="middle">拼接全部观测 → 条件向量</text>
+<rect x="310" y="180" width="340" height="120" rx="12" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="322" y="200" font-size="11" font-weight="bold" fill="#7b3fb8">去噪网络 ε_θ(A^k, k | c) —— 两种骨干</text>
+<rect x="330" y="212" width="145" height="72" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="402" y="233" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">时序 CNN（推荐）</text>
+<text x="402" y="250" font-size="10.5" fill="#4a5168" text-anchor="middle">1D U-Net 沿时间卷积</text>
+<text x="402" y="265" font-size="10.5" fill="#4a5168" text-anchor="middle">FiLM 注入条件 c 与步 k</text>
+<text x="402" y="279" font-size="10.5" fill="#4a5168" text-anchor="middle">过冲少 · 训练稳</text>
+<rect x="485" y="212" width="145" height="72" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="557" y="233" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">Transformer</text>
+<text x="557" y="250" font-size="10.5" fill="#4a5168" text-anchor="middle">causal mask + minGPT 式</text>
+<text x="557" y="265" font-size="10.5" fill="#4a5168" text-anchor="middle">c 作为条件 token</text>
+<text x="557" y="279" font-size="10.5" fill="#4a5168" text-anchor="middle">表达力强 · 需精调</text>
+<rect x="700" y="60" width="230" height="64" rx="10" fill="#fbfaf6" stroke="#8a90a3" stroke-width="1.4" stroke-dasharray="5,4"/>
+<text x="815" y="84" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">噪声动作块 A^K ~ N(0,I)</text>
+<text x="815" y="101" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">shape = (T_p, D_action)</text>
+<text x="815" y="116" font-size="11" fill="#4a5168" text-anchor="middle">T_p=16 步预测时域</text>
+<rect x="700" y="160" width="230" height="52" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="815" y="181" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">DDPM 迭代去噪 K 步</text>
+<text x="815" y="198" font-size="11" fill="#4a5168" text-anchor="middle">A^K → A^{K-1} → … → A^0</text>
+<rect x="700" y="240" width="230" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="815" y="263" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">干净动作块 A^0</text>
+<text x="815" y="280" font-size="11" fill="#4a5168" text-anchor="middle">时序一致 · 单一模式</text>
+<text x="815" y="295" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">执行前 T_a=8 步</text>
+<rect x="310" y="330" width="620" height="52" rx="10" fill="#fbfaf6" stroke="#1e7f4f" stroke-width="1.2" stroke-dasharray="6,4"/>
+<text x="620" y="352" font-size="12" font-weight="bold" fill="#1e7f4f" text-anchor="middle">Receding-Horizon 闭环：执行 T_a 步后重新观测 O_{t+T_a}，重新去噪规划</text>
+<text x="620" y="370" font-size="11" fill="#4a5168" text-anchor="middle">想远一点（T_p），走一小步（T_a），边走边改——时序承诺 × 闭环响应</text>
+<line x1="145" y1="118" x2="145" y2="136" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#aw)"/>
+<line x1="260" y1="172" x2="356" y2="132" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="400" y1="128" x2="400" y2="206" stroke="#4a5168" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<path d="M490,99 C560,99 620,220 700,186" fill="none" stroke="#8a90a3" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#a)"/>
+<line x1="650" y1="240" x2="696" y2="186" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="815" y1="124" x2="815" y2="156" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="815" y1="212" x2="815" y2="236" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M310,356 C180,356 120,340 90,300 L90,124" fill="none" stroke="#1e7f4f" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="96" y="330" font-size="10.5" fill="#1e7f4f" text-anchor="start">重新观测</text>
+<text x="480" y="412" font-size="11" fill="#8a90a3" text-anchor="middle">训练：对示范动作块按扩散步 k 加噪 → 回归噪声 ε；EMA 维护网络权重；与观测编码端到端联合优化</text>
+<text x="480" y="432" font-size="11" fill="#4a5168" text-anchor="middle">推理：K 步去噪约 0.1s 级 → 执行 T_a 步（10Hz 控制节奏内完成重规划）</text>
+<text x="480" y="450" font-size="11" fill="#c96a2b" text-anchor="middle">实线＝前向数据流；紫线＝去噪循环；绿虚线＝闭环重规划路径</text>
+</svg>
+<figcaption>图 · Diffusion Policy 方法总览——据论文 §III–IV 与官方代码结构重绘的示意图；模块划分按原文归纳，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>视觉编码</b>：每个相机一支 ResNet-18（BatchNorm 换成 GroupNorm 以适配小 batch），Spatial Softmax 取代全局池化保留空间信息，端到端与去噪网络联合训练——论文强调视觉编码<b>不做预训练</b>、从零学起效果反而最好；</li>
+<li><b>CNN 骨干（默认推荐）</b>：ConditionalUnet1D 沿时间轴做 1D 卷积，条件 \(c\) 与扩散步 \(k\) 通过 FiLM（逐通道缩放+偏移）注入每一层——卷积的局部平滑先验天然抑制高频抖动，对超参数不敏感；</li>
+<li><b>Transformer 骨干</b>：minGPT 式因果 Transformer，条件作为额外 token；表达力更强但在部分任务上对调参敏感、容易过拟合高频动作分量，论文建议默认用 CNN，只有长时域需求时再考虑 Transformer；</li>
+<li><b>训练稳定三件套</b>：EMA（指数滑动平均）维护推理用权重、动作/观测归一化到 \([-1,1]\)、DDPM 余弦/平方根噪声调度。</li>
+</ul>
+<p>超参上有一个反直觉发现：<b>观测时域 \(T_o=2\) 就够了</b>——更长的观测历史不但无益，还会让视觉策略对示范者习惯过拟合（论文称之为对 "demonstrator style" 的记忆）。而预测时域 \(T_p=16\)、执行时域 \(T_a=8\) 的组合在响应性与平滑性之间取得平衡。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：diffusion_policy 核心骨架</h2>
+<p>官方实现（github.com/real-stanford/diffusion_policy，Columbia REAL 实验室出品， robotics 社区复用率最高的策略代码库之一）的最小骨架，按真实类名与默认配置重建（示意精简版）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">diffusion_policy.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">DiffusionUnetHybridImagePolicy</span>(nn.Module):
+    <span class="cm"># 官方默认：horizon=16, n_obs_steps=2, n_action_steps=8, K=100 (DDPM)</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, shape_meta, noise_scheduler):
+        self.obs_enc = MultiImageObsEncoder(       <span class="cm"># 每目 ResNet-18(GN)+SpatialSoftmax</span>
+            shape_meta=shape_meta, rgb_model=resnet18(group_norm=<span class="kw">True</span>))
+        self.model   = ConditionalUnet1D(          <span class="cm"># 时序 CNN 去噪骨干</span>
+            input_dim=action_dim, global_cond_dim=obs_feat_dim * <span class="num">2</span>,  <span class="cm"># T_o=2 拼接</span>
+            diffusion_step_embed_dim=<span class="num">256</span>, down_dims=[<span class="num">256</span>,<span class="num">512</span>,<span class="num">1024</span>])
+        self.ema     = EMAModel(self)              <span class="cm"># 推理用滑动平均权重</span>
+        self.sched   = noise_scheduler             <span class="cm"># DDPMScheduler, K=100</span>
+
+    <span class="kw">def</span> <span class="fn">conditional_sample</span>(self, obs):
+        <span class="cm"># 去噪网络以「全局条件」方式工作：c 一次算好，K 步复用</span>
+        c = self.obs_enc(obs).flatten(<span class="num">1</span>)          <span class="cm"># (B, T_o*feat) → FiLM 条件</span>
+        A = torch.randn(B, <span class="num">16</span>, action_dim)         <span class="cm"># A^K ~ N(0, I)，整段动作块</span>
+        <span class="kw">for</span> k <span class="kw">in</span> self.sched.timesteps:             <span class="cm"># K → 0 逐步去噪</span>
+            eps   = self.model(A, k, global_cond=c)
+            A     = self.sched.step(eps, k, A).prev_sample
+        <span class="kw">return</span> A                                   <span class="cm"># (B, 16, D) 干净动作块</span>
+
+    <span class="kw">def</span> <span class="fn">predict_action</span>(self, obs):
+        A = self.ema.averaged_model.conditional_sample(obs[-<span class="num">2</span>:])  <span class="cm"># T_o=2</span>
+        <span class="kw">return</span> A[:, :<span class="num">8</span>]                             <span class="cm"># 只取前 T_a=8 步执行</span>
+
+<span class="cm"># ---------- 训练 ----------</span>
+<span class="kw">for</span> nobs, naction <span class="kw">in</span> loader:                     <span class="cm"># 归一化到 [-1, 1]</span>
+    c   = policy.obs_enc(nobs).flatten(<span class="num">1</span>)          <span class="cm"># 观测条件（视觉从零训练）</span>
+    k   = randint(<span class="num">0</span>, <span class="num">100</span>, (B,))                    <span class="cm"># 随机扩散步</span>
+    eps = torch.randn_like(naction)
+    A_k = sched.add_noise(naction, eps, k)         <span class="cm"># 一步跳算 A^k</span>
+    loss = mse(policy.model(A_k, k, global_cond=c), eps)   <span class="cm"># 噪声回归</span>
+    ema.step(policy)                               <span class="cm"># 维护 EMA 权重</span>
+
+<span class="cm"># ---------- 闭环部署：receding horizon ----------</span>
+<span class="kw">while</span> <span class="kw">not</span> done:
+    act_chunk = policy.predict_action(get_obs())   <span class="cm"># 去噪 K 步 ~0.1s</span>
+    <span class="kw">for</span> a <span class="kw">in</span> act_chunk:                            <span class="cm"># 连续执行 8 步，不重规划</span>
+        env.step(a)</code></pre></div>
+<p>三个值得细读的工程决定：其一，<b>条件一次算好、K 步复用</b>——视觉编码在去噪循环外只跑一次，K 步去噪只涉及轻量的 1D U-Net，这是 0.1 秒级推理的关键；其二，<b>EMA 权重是默认路径</b>，论文消融里不用 EMA 成功率明显下滑；其三，<b>预测 16 步只执行 8 步</b>——后半段预测充当「承诺缓冲」，让前 8 步在去噪时已经看到了「之后要去哪」，轨迹自然平滑。这套模板后来被无数工作原样继承：从 <a href="octo.html">第 75 篇</a> Octo 的扩散头到 <a href="pi0.html">第 77 篇</a> π0 的动作专家，都能看到同一骨架的影子。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>实验一：12 任务 4 benchmark，平均 +46.9%</h2>
+<p>主实验覆盖 4 个 benchmark 共 12 个任务，仿真与真机兼有，基线包括 LSTM-GMM、IBC、BeT、BC-RNN（robomimic 官方最强 BC）以及各 benchmark 的原始 SOTA：</p>
+<div class="tblwrap"><table>
+<caption>主结果结构（按论文 Table 1–2 归纳；数字以论文为准）</caption>
+<tr><th>Benchmark</th><th>任务</th><th>模态/观测</th><th>最强基线</th><th>Diffusion Policy 结论</th></tr>
+<tr><td>Robomimic</td><td>Lift / Can / Square / Transport / Tool Hang（×状态与图像两版）</td><td>低维 + 视觉</td><td>BC-RNN</td><td>全任务超越或持平，视觉版优势更大</td></tr>
+<tr><td>Push-T</td><td>把 T 形块推到目标位姿（仿真 + 真机）</td><td>视觉为主</td><td>IBC / 前 SOTA</td><td>精度与鲁棒性显著提升，真机同样成立</td></tr>
+<tr class="hl"><td>Multimodal Block Pushing</td><td>两块任选其一推到目标（多模态探针任务）</td><td>低维 + 视觉</td><td>IBC / BeT</td><td>唯一能稳定覆盖双模式的方法</td></tr>
+<tr><td>Franka Kitchen</td><td>长时域多阶段厨房操作（最多 7 个子目标）</td><td>低维 + 视觉</td><td>原始 benchmark SOTA</td><td>完成子目标数显著领先</td></tr>
+</table></div>
+<p>汇总 12 个任务，Diffusion Policy 较此前各任务 SOTA <b>平均相对提升 46.9%</b>——注意这是「对每个任务的最强已知结果」取平均，而不是对同一个基线：换句话说，它赢的不是某一个方法，而是整个文献。多模态推块任务最能说明问题：LSTM-GMM 与 BC-RNN 在两模式之间平均化、几乎必败；IBC 有表达力但受困于负采样不稳；只有扩散策略在两模式上都稳定成功。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · Receding-Horizon 滚动规划条</div><div class="ds">拖动时间游标：观测窗（T_o=2）滑动 → 去噪出 16 步预测 → 只执行前 8 步 → 下一轮重规划</div></div>
+<div class="demo-body">
+<div class="btn-row" id="rh-btns">
+<button data-rh="play">▶ 自动滚动</button><button data-rh="reset">↺ 回到起点</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">控制周期</span><input type="range" id="rh-t" min="0" max="4" value="0" step="1"><span class="sl-val" id="rh-tv">cycle 0</span></div>
+<canvas id="cv-horizon" width="1040" height="330" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>观测窗 O_t（T_o=2）</span><span><i style="background:#b23b3b"></i>本轮执行的动作（T_a=8）</span><span><i style="background:#8a90a3"></i>预测但不执行（承诺缓冲）</span><span><i style="background:#1e7f4f"></i>已落盘执行的历史</span></div>
+<div class="demo-read" id="rh-read"></div>
+</div>
+</div>
+<p>真机实验（Push-T 实体任务）进一步验证了仿真结论：视觉扩散策略对光照变化、相机轻微移动、T 块初始位姿扰动都保持高成功率，而逐帧 BC 基线在扰动下频繁「失忆」。论文把这归功于动作块的时序承诺：模型一旦在去噪中「选定」一个推法，8 步之内不会被观测噪声带偏。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：多模态分布与关键设计消融</h2>
+<p>论文的第二个实验部分是一组设计探针，逐个回答「为什么必须这样做」：</p>
+<ul>
+<li><b>动作块 vs 单步</b>：去掉动作块（\(T_p=1\)）性能显著下降——扩散的优势很大程度上来自「整段生成」带来的时序一致性，而不是单步分布建模；</li>
+<li><b>观测时域 \(T_o\)</b>：从 1 加到 2 有提升，再加反而掉点——长观测窗助长对示范风格的过拟合；</li>
+<li><b>骨干选择</b>：CNN 在多数任务上稳定优于 Transformer；Transformer 对超参更敏感；</li>
+<li><b>视觉编码</b>：端到端从零训练的 ResNet-18 优于冻结的预训练视觉特征（R3M 等），且 Spatial Softmax 优于全局平均池化；</li>
+<li><b>采样步数</b>：推理去噪步数可以从 100 大幅压缩（换 DDIM 采样，<a href="ddim.html">第 56 篇</a>）而成功率几乎不变——为后来的实时化改进（如 DiffusionDrive 的截断扩散，<a href="diffusiondrive.html">第 47 篇</a>）留足了空间。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 多模态推块：模式覆盖对比</div><div class="ds">两个可推方块、两个目标槽。从两个策略各采 60 条动作——BC 均值坍缩到中间穿帮，Diffusion Policy 双模式全覆盖</div></div>
+<div class="demo-body">
+<div class="btn-row" id="mm-btns">
+<button data-mm="bc" class="on">行为克隆（L2 回归）</button><button data-mm="dp">Diffusion Policy</button>
+</div>
+<canvas id="cv-mmode" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#b23b3b"></i>采样轨迹终点</span><span><i style="background:#e9f4ee;border:1px solid #1e7f4f"></i>目标槽 A / B</span></div>
+<div class="demo-read" id="mm-read"></div>
+</div>
+</div>
+<p>这个玩具实验正是 Multimodal Block Pushing benchmark 的抽象：当两个模式在动作空间里「分居两侧」，均值落在两者之间的禁区。扩散策略的样本则依数据频率分配到两个模式上——<b>分布的形状被忠实保留</b>，这就是 46.9% 提升背后最本质的机制。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>推理延迟</b>。K=100 步去噪 ~0.1s，对 10Hz 推块够用，但对 50Hz+ 的高动态任务（抛接、行走）太慢。DDIM/一致性蒸馏/流匹配等加速是后续三年的主线之一（π0 用 flow matching 5 步去噪，<a href="pi0.html">第 77 篇</a>）。</li>
+<li><b>没有语言条件</b>。原版 Diffusion Policy 是单任务策略——没有指令跟随能力，每个任务一个 checkpoint。语言条件化由 Octo（<a href="octo.html">第 75 篇</a>）、Diffusion-BC 后续工作补上。</li>
+<li><b>真机评测规模有限</b>。主论文的真机验证集中在 Push-T 等少量任务，46.9% 的大头来自仿真 benchmark；「仿真提升能否等比例迁移到真机」在当时是合理的质疑，后续被大量第三方复现与真机采用（ALOHA、Mobile ALOHA、UMI 等）逐步消解。</li>
+<li><b>长时域与层级</b>。16 步预测时域对分钟级任务（Kitchen 全序列）仍然太短，论文依赖子目标的顺序完成而非真正的层级规划。</li>
+<li><b>多模态≠可操控</b>。扩散忠实采样多模态分布，但「想让它走哪个模式」没有接口——这正是 π0.7（<a href="pi07.html">第 81 篇</a>）后来用上下文条件补上的维度。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+Diffusion Policy 是 RSS 2023 会议论文（IJRR 2024 扩展版增加了更多真机实验与分析），代码、权重、数据全开源，第三方复现充分——是机器人领域少见的「结果可信度极高」的论文。本页数字以 arXiv 2303.04137（v5，IJRR 版）与官方仓库为准。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>回看三年，Diffusion Policy 是「扩散/流匹配动作生成」这条主航道公认的开闸之作。它之后，动作头的设计空间被迅速打开：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.06</div><div class="tl-title">DDPM：去噪扩散概率模型</div></div><div class="tl-body"><p>扩散生成的奠基工作：前向加噪马尔可夫链 + 噪声回归训练（<a href="ddpm.html">第 55 篇</a>）；随后 DDIM（<a href="ddim.html">第 56 篇</a>）与 Score-SDE（<a href="scoresde.html">第 57 篇</a>）打通采样加速与连续视角。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.05</div><div class="tl-title">Diffuser：扩散做离线 RL 轨迹规划</div></div><div class="tl-body"><p>Janner et al. 把扩散用于生成长程状态-动作轨迹并做引导采样——「扩散可以生成动力学一致的序列」的先声，但开环、非视觉。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.03</div><div class="tl-title">Diffusion Policy：动作块去噪 + Receding Horizon（本篇）</div></div><div class="tl-body"><p>把策略重写为观测条件的去噪扩散：多模态表达、时序一致、训练稳定三者兼得，12 任务平均 +46.9%。</p><div class="kv"><span>DDPM 动作块生成</span><span>CNN / Transformer 双骨干</span><span>receding-horizon 闭环</span><span>代码权重全开源</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">扩散动作头的社区大爆发</div></div><div class="tl-body"><p>UMI（手持数据收集 + 扩散策略）、ALOHA 系（双臂模仿）、Octo 的扩散动作头（<a href="octo.html">第 75 篇</a>）、Diffusion-BC、3D Diffusion Policy（DP3）——同一骨架被移植到各种本体与观测模态。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.10</div><div class="tl-title">π0：Flow Matching 动作专家</div></div><div class="tl-body"><p>把扩散换成 flow matching（直线插值、5 步采样），动作专家缩小到 300M、50Hz 输出——Diffusion Policy 的「生成式动作头」思想与 VLM 预训练的合体（<a href="pi0.html">第 77 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.11</div><div class="tl-title">DiffusionDrive：截断扩散做实时规划</div></div><div class="tl-body"><p>自动驾驶侧的同构演进：锚点截断扩散把去噪压到 2 步，多模态规划首次满足车载实时（<a href="diffusiondrive.html">第 47 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.03</div><div class="tl-title">GR00T N1：System 1 = DiT Flow-Matching 动作模块</div></div><div class="tl-body"><p>人形 VLA 的「快系统」直接沿用 Diffusion Policy 的范式：VLM 提供条件 latent，DiT 去噪出 120Hz 动作块（<a href="groot.html">第 84 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：更快、更长、可操控的生成式动作头</div></div><div class="tl-body"><p>一致性蒸馏把去噪压到 1–2 步；层级化把生成时域推向分钟级；上下文条件（<a href="pi07.html">第 81 篇</a>）让多模态从「忠实采样」变成「按需选择」。</p></div></div>
+</div>
+<p>如果要给本篇在系列里定位：它是 <b>π 系专栏最大的上游缺口</b>——π0 的动作头、GR00T 的 System 1、Octo 的扩散解码器，本质上都是「Diffusion Policy 骨架 + 各自时代的加速与条件化改造」。读懂本篇，后面每一个 VLA 的动作头都只是变奏。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Chi, C., Xu, Z., Feng, S., Cousineau, E., Du, Y., Burchfiel, B., Tedrake, R., Song, S. <i>Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</i>. RSS 2023; IJRR 2024 扩展版, arXiv:2303.04137.（本页主角）</li>
+<li>官方代码与数据：<i>github.com/real-stanford/diffusion_policy</i>（REAL 实验室，含全部 benchmark 训练配置与 checkpoint）。</li>
+<li>Ho, J., Jain, A., Abbeel, P. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.（扩散框架，<a href="ddpm.html">第 55 篇</a>）</li>
+<li>Song, J., Meng, C., Ermon, S. <i>Denoising Diffusion Implicit Models</i>. ICLR 2021.（采样加速，<a href="ddim.html">第 56 篇</a>）；Song, Y., et al. <i>Score-Based Generative Modeling through SDEs</i>. ICLR 2021.（<a href="scoresde.html">第 57 篇</a>）</li>
+<li>Florence, P., et al. <i>Implicit Behavioral Cloning</i>. CoRL 2021.（能量模型路线的主要对照）</li>
+<li>Shafiullah, N., Cui, Z., Altanzaya, A., Pinto, L. <i>Behavior Transformers: Cloning k modes with one stone</i>. NeurIPS 2022.（离散中心+残差路线）</li>
+<li>Janner, M., Du, Y., Tenenbaum, J., Levine, S. <i>Planning with Diffusion for Flexible Behavior Synthesis</i>. ICML 2022.（扩散轨迹规划先声）</li>
+<li>Mandlekar, A., et al. <i>What Matters in Learning from Offline Human Demonstrations for Robot Manipulation</i>. CoRL 2021.（robomimic benchmark 与 BC-RNN 基线）</li>
+<li>Black, K., et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. 2024.（flow-matching 动作头的直系后裔，<a href="pi0.html">第 77 篇</a>）</li>
+<li>NVIDIA. <i>GR00T N1: An Open Foundation Model for Generalist Humanoid Robots</i>. arXiv:2503.14734, 2025.（System 1 动作模块的继承者，<a href="groot.html">第 84 篇</a>）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：多模态动作分布去噪 ---------- */
+(function(){
+  const cv=document.getElementById('cv-denoise'); if(!cv) return;
+  const read=document.getElementById('dn-read'), slider=document.getElementById('dn-k'), kv=document.getElementById('dn-kv');
+  const rng=mulberry32(52);
+  const N=400;
+  const MODES=[[0.24,0.32],[0.52,0.74],[0.78,0.30]];   /* 三个合法模式（归一化动作空间） */
+  const MW=[0.4,0.35,0.25];
+  let parts=[], showBC=false, playing=false, raf=null;
+  function reset(){
+    parts=[];
+    for(let i=0;i<N;i++){
+      const r=rng(); let m=0, acc=0;
+      for(let j=0;j<3;j++){ acc+=MW[j]; if(r<=acc){ m=j; break; } }
+      parts.push({x0:rng(), y0:rng(),                       /* 纯噪声起点 */
+                  xt:MODES[m][0]+gauss(rng)*0.028, yt:MODES[m][1]+gauss(rng)*0.028, m:m});
+    }
+  }
+  reset();
+  /* 去噪进度 → 粒子位置：线性插值 + 残余噪声（模拟 sqrt 调度） */
+  function pos(p, prog){
+    const mix=prog*prog*(3-2*prog);
+    const jit=(1-mix)*0.05;
+    return [p.x0+(p.xt-p.x0)*mix+jit*Math.sin(p.x0*40+prog*9),
+            p.y0+(p.yt-p.y0)*mix+jit*Math.cos(p.y0*40+prog*9)];
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const k=+slider.value, prog=1-k/100;
+    /* 模式流形 */
+    MODES.forEach(function(m,i){
+      const x=m[0]*W, y=m[1]*H;
+      ctx.fillStyle='rgba(178,59,59,0.08)'; ctx.strokeStyle='rgba(178,59,59,0.45)'; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.ellipse(x,y,W*0.055,H*0.09,0,0,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('模式 '+(i+1), x, y+H*0.09+16);
+    });
+    /* BC 均值点 */
+    if(showBC){
+      const mx=(MODES[0][0]*MW[0]+MODES[1][0]*MW[1]+MODES[2][0]*MW[2])*W;
+      const my=(MODES[0][1]*MW[0]+MODES[1][1]*MW[1]+MODES[2][1]*MW[2])*H;
+      ctx.strokeStyle='#c0392b'; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.moveTo(mx-11,my-11); ctx.lineTo(mx+11,my+11);
+      ctx.moveTo(mx+11,my-11); ctx.lineTo(mx-11,my+11); ctx.stroke();
+      ctx.fillStyle='#c0392b'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('BC 均值 E[a|o]（低密度区）', mx+16, my-14);
+    }
+    /* 粒子 */
+    parts.forEach(function(p){
+      const q=pos(p,prog);
+      ctx.fillStyle= showBC? 'rgba(138,144,163,0.5)' : 'rgba(178,59,59,0.62)';
+      ctx.beginPath(); ctx.arc(q[0]*W,q[1]*H,2.6,0,7); ctx.fill();
+    });
+    /* 噪声水平条 */
+    ctx.fillStyle='#e6e1d4'; ctx.beginPath(); ctx.roundRect(W*0.06,H*0.90,W*0.88,10,5); ctx.fill();
+    ctx.fillStyle='#b23b3b'; ctx.beginPath(); ctx.roundRect(W*0.06,H*0.90,W*0.88*prog,10,5); ctx.fill();
+    ctx.fillStyle=INK; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('去噪进度 '+(Math.round(prog*100))+'%  ·  k = '+k, W*0.06, H*0.90-8);
+  }
+  function upd(){
+    const k=+slider.value;
+    kv.textContent='k='+k;
+    read.innerHTML = k>70 ? '<b>k='+k+'（早期）</b>：样本接近纯噪声，全局结构尚未形成——扩散先在「哪里都行」的噪声海上确定大方向。'
+      : k>30 ? '<b>k='+k+'（中期）</b>：模式选择发生——粒子开始向三个合法模式分化，禁区逐渐排空。'
+      : '<b>k='+k+'（后期）</b>：样本落定到各自模式，按数据频率 40/35/25 分配——多峰分布被忠实保留，而 BC 只能输出均值。';
+    draw();
+  }
+  slider.addEventListener('input', function(){ stop(); upd(); });
+  function stop(){ playing=false; if(raf) cancelAnimationFrame(raf); raf=null;
+    document.querySelector('[data-dn="play"]').textContent='▶ 播放去噪'; }
+  document.querySelector('[data-dn="play"]').addEventListener('click', function(){
+    if(playing){ stop(); return; }
+    playing=true; this.textContent='⏸ 暂停';
+    (function tick(){ if(!playing) return;
+      let v=+slider.value-1; if(v<0){ stop(); return; }
+      slider.value=v; upd(); raf=requestAnimationFrame(function(){ setTimeout(tick,55); });
+    })();
+  });
+  document.querySelector('[data-dn="reset"]').addEventListener('click', function(){ stop(); slider.value=100; reset(); upd(); });
+  document.querySelector('[data-dn="bc"]').addEventListener('click', function(){
+    showBC=!showBC; this.classList.toggle('on',showBC); draw(); });
+  upd();
+})();
+/* ---------- 演示 2：Receding-Horizon 滚动规划 ---------- */
+(function(){
+  const cv=document.getElementById('cv-horizon'); if(!cv) return;
+  const read=document.getElementById('rh-read'), slider=document.getElementById('rh-t'), tv=document.getElementById('rh-tv');
+  const TP=16, TA=8, TO=2, NSTEP=40;
+  let playing=false, raf=null;
+  const MSG=[
+    'cycle 0：观测最近 2 帧 → 去噪出 16 步动作块 → 只执行前 8 步（红），后 8 步作为「承诺缓冲」丢弃。',
+    'cycle 1：执行完 8 步后重新观测。注意新预测（灰）与上轮缓冲并不相同——模型根据最新状态「边走边改」。',
+    'cycle 2：闭环响应——若 T 块被扰动推偏，本轮去噪出的动作块会整体修正方向。',
+    'cycle 3：绿色是已落盘的执行历史。时序承诺（块内 8 步不被打断）让轨迹保持平滑。',
+    'cycle 4：滚动继续前进——「想 16 步，走 8 步」就是 Diffusion Policy 的全部控制哲学。'];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const c=+slider.value, gx=W*0.05, gw=W*0.90, cell=gw/NSTEP;
+    const y0=H*0.22, rh=H*0.30;
+    const executed=c*TA;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('动作时间轴（共 '+NSTEP+' 步，当前第 '+executed+' 步已执行）', gx, y0-26);
+    for(let i=0;i<NSTEP;i++){
+      const x=gx+cell*i;
+      let fill='#fbfaf6', stroke=LINE;
+      if(i<executed){ fill='#e9f4ee'; stroke=GRN; }
+      else if(i<executed+TA){ fill='rgba(178,59,59,0.85)'; stroke='#b23b3b'; }
+      else if(i<executed+TP){ fill='rgba(138,144,163,0.30)'; stroke='#8a90a3'; }
+      ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.roundRect(x+1,y0,cell-2,rh,4); ctx.fill(); ctx.stroke();
+    }
+    /* 观测窗 */
+    const ox=gx+cell*(executed-TO);
+    ctx.strokeStyle=WARM; ctx.lineWidth=2.4; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.roundRect(ox-3,y0-8,cell*TO+6,rh+16,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=WARM; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('观测窗 O_t (T_o=2)', ox+cell*TO/2, y0-14);
+    /* 标注 */
+    ctx.fillStyle='#b23b3b'; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('执行 T_a=8', gx+cell*(executed+TA/2), y0+rh+18);
+    if(executed+TP<=NSTEP){
+      ctx.fillStyle=FAINT;
+      ctx.fillText('预测缓冲（丢弃）', gx+cell*(executed+TA+ (TP-TA)/2), y0+rh+18);
+    }
+    /* 箭头：重规划 */
+    ctx.strokeStyle=GRN; ctx.lineWidth=1.8; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(gx+cell*(executed+TA), y0+rh+34);
+    ctx.lineTo(gx+cell*(executed+TA), y0+rh+52); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='11.5px sans-serif';
+    ctx.fillText('重新观测 + 重新去噪', gx+cell*(executed+TA), y0+rh+66);
+    /* 底部公式 */
+    ctx.fillStyle=INKSOFT; ctx.font='12px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('predict 16 → execute 8 → re-observe → re-denoise', gx, H*0.92);
+  }
+  function upd(){ const c=+slider.value; tv.textContent='cycle '+c; read.innerHTML=MSG[c]; draw(); }
+  slider.addEventListener('input', function(){ stop(); upd(); });
+  function stop(){ playing=false; if(raf) cancelAnimationFrame(raf); raf=null;
+    document.querySelector('[data-rh="play"]').textContent='▶ 自动滚动'; }
+  document.querySelector('[data-rh="play"]').addEventListener('click', function(){
+    if(playing){ stop(); return; }
+    playing=true; this.textContent='⏸ 暂停';
+    (function tick(){ if(!playing) return;
+      let v=+slider.value+1; if(v>4){ stop(); return; }
+      slider.value=v; upd(); raf=requestAnimationFrame(function(){ setTimeout(tick,1100); });
+    })();
+  });
+  document.querySelector('[data-rh="reset"]').addEventListener('click', function(){ stop(); slider.value=0; upd(); });
+  upd();
+})();
+/* ---------- 演示 3：多模态推块 模式覆盖 ---------- */
+(function(){
+  const cv=document.getElementById('cv-mmode'); if(!cv) return;
+  const read=document.getElementById('mm-read');
+  let mode='bc';
+  const rng=mulberry32(77), N=60;
+  /* 两个目标槽位置（归一化） */
+  const TA_=[0.78,0.28], TB=[0.78,0.72], START=[0.16,0.50];
+  function samples(){
+    const out=[];
+    for(let i=0;i<N;i++){
+      let x,y,ok;
+      if(mode==='bc'){
+        /* 均值坍缩：挤在两个模式中间的禁区 */
+        x=0.55+gauss(rng)*0.05; y=0.50+gauss(rng)*0.05; ok=false;
+      }else{
+        const t=rng()<0.55?TA_:TB;
+        x=t[0]+gauss(rng)*0.035; y=t[1]+gauss(rng)*0.035; ok=true;
+      }
+      out.push({x:x,y:y,ok:ok,bend:(mode==='bc'?0:(y<0.5?-1:1))*(0.10+rng()*0.10)});
+    }
+    return out;
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const S=samples();
+    /* 桌面与起点 */
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(START[0]*W,START[1]*H,8,0,7); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('机械臂', START[0]*W, START[1]*H+26);
+    /* 目标槽 */
+    [TA_,TB].forEach(function(t,i){
+      ctx.fillStyle='#e9f4ee'; ctx.strokeStyle=GRN; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.roundRect(t[0]*W-30,t[1]*H-30,60,60,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=GRN; ctx.font='700 13px sans-serif';
+      ctx.fillText('目标槽 '+(i?'B':'A'), t[0]*W, t[1]*H+52);
+    });
+    /* 两个方块 */
+    [[0.45,0.34],[0.45,0.66]].forEach(function(b,i){
+      ctx.fillStyle='#f5f2ea'; ctx.strokeStyle=INKSOFT; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.roundRect(b[0]*W-16,b[1]*H-16,32,32,6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+      ctx.fillText('方块 '+(i+1), b[0]*W, b[1]*H+34);
+    });
+    /* 采样轨迹 */
+    let hit=0;
+    S.forEach(function(p){
+      const x0=START[0]*W, y0=START[1]*H, x1=p.x*W, y1=p.y*H;
+      const mx=(x0+x1)/2, my=(y0+y1)/2+p.bend*H;
+      ctx.strokeStyle= p.ok? 'rgba(30,127,79,0.35)' : 'rgba(192,57,43,0.30)';
+      ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.moveTo(x0,y0); ctx.quadraticCurveTo(mx,my,x1,y1); ctx.stroke();
+      ctx.fillStyle= p.ok? GRN : '#c0392b';
+      ctx.beginPath(); ctx.arc(x1,y1,3,0,7); ctx.fill();
+      if(p.ok) hit++;
+    });
+    /* 统计 */
+    ctx.fillStyle=INK; ctx.font='700 14px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText(mode==='bc' ? '命中目标槽：'+Math.round(hit/ N*100)+'%（均值坍缩，轨迹穿帮）'
+                             : '命中目标槽：'+Math.round(hit/N*100)+'%（双模式按频率覆盖）', W*0.05, H*0.08);
+    if(mode==='bc'){
+      ctx.fillStyle='#c0392b'; ctx.font='12px sans-serif';
+      ctx.fillText('L2 回归学的是 E[a|o]：两个模式平均成「推中间」，一个槽都进不去', W*0.05, H*0.08+22);
+    }else{
+      ctx.fillStyle=GRN; ctx.font='12px sans-serif';
+      ctx.fillText('扩散采样忠实保留多峰分布：约 55% 走 A 模式、45% 走 B 模式', W*0.05, H*0.08+22);
+    }
+  }
+  function upd(){
+    read.innerHTML = mode==='bc'
+      ? '<b>行为克隆</b>：推块 1 或推块 2 都是合法解，L2 损失把两者平均——输出落在中间禁区，任务失败。'
+      : '<b>Diffusion Policy</b>：去噪过程自然「选边」，样本按数据频率分配到两个模式——这正是 Multimodal Block Pushing 上唯一稳定成功的原因。';
+    draw();
+  }
+  document.querySelectorAll('[data-mm]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-mm]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.mm; upd();
+    });
+  });
+  upd();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>π0 深度解读 · A Vision-Language-Action Flow Model for General Robot Control（机器人基础模型的流匹配路线）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="pi0">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav">
+  <a class="brand" href="index.html">π<sub>0</sub> 深度解读</a>
+  <div class="navlinks">
+    <a href="#sec-bg">背景动机</a>
+    <a href="#sec-arch">模型架构</a>
+    <a href="#sec-flow">流匹配动作</a>
+    <a href="#sec-data">数据配方</a>
+    <a href="#sec-code">代码走读</a>
+    <a href="#sec-exp">实验</a>
+    <a href="#sec-follow">后续进展</a>
+    <a href="#sec-sum">总结</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="kicker">论文精读 · PHYSICAL INTELLIGENCE · 2024</div>
+  <h1>π<sub>0</sub>：用流匹配打造通用机器人「基础模型」</h1>
+  <div class="en">π<sub>0</sub>: A Vision-Language-Action Flow Model for General Robot Control</div>
+  <div class="meta">Kevin Black · Noah Brown · Danny Driess 等 40+ 人 · Physical Intelligence (π) · arXiv 2024.10.31</div>
+  <div>
+    <a class="chip" href="https://arxiv.org/abs/2410.24164" target="_blank">arXiv:2410.24164</a>
+    <a class="chip" href="https://github.com/Physical-Intelligence/openpi" target="_blank">代码 · Physical-Intelligence/openpi</a>
+    <a class="chip" href="https://www.pi.website/blog/pi0" target="_blank">官方博客 · pi.website</a>
+    <a class="chip" href="cmfmdit.html">前作衔接 · CM × FM × DiT（流匹配原理）</a>
+    <a class="chip" href="ldm.html">前作衔接 · Stable Diffusion（扩散生成）</a>
+  </div>
+  <p class="abstract">π<sub>0</sub> 把互联网规模的视觉-语言模型（PaliGemma 3B）与「流匹配」生成式建模结合起来：VLM 主干负责看图、读指令，一个 300M 的<b>动作专家</b>以 50 Hz 连续输出未来 50 步的动作块。在超过 <b>10,000 小时</b>、7 种机器人、68 个任务的遥操作数据上预训练后，π<sub>0</sub> 能零样本执行餐具归置、叠衬衫、杂物装袋等灵巧任务；经 1～100 小时的后训练，还能完成叠洗衣物、组装纸箱等此前系统无法企及的多阶段长程任务。本页逐层拆解其架构、流匹配训练与推理、数据配方与系统延迟，并沿 FAST、π<sub>0.5</sub>、RECAP/π<sub>0.6</sub> 等线索追踪 2025 年 VLA 的爆发式演进。</p>
+  <div class="hero-stats">
+    <div class="hs" style="--hc:var(--accent)"><div class="v">3.3 B</div><div class="k">总参数（VLM 3B + 动作专家 0.3B）</div></div>
+    <div class="hs" style="--hc:var(--warm)"><div class="v">10,000+ 小时</div><div class="k">跨本体遥操作预训练数据</div></div>
+    <div class="hs" style="--hc:var(--green)"><div class="v">50 Hz · 73 ms</div><div class="k">控制频率与上板推理延迟</div></div>
+    <div class="hs" style="--hc:var(--purple)"><div class="v">97.1 %</div><div class="k">零样本 Bussing Easy 归一化得分</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">背景与动机：通用机器人缺什么？</a></li>
+      <li><a href="#sec-arch">模型架构：PaliGemma 主干 + 动作专家</a></li>
+      <li><a href="#sec-flow">流匹配动作生成：10 步从噪声到动作块</a></li>
+      <li><a href="#sec-data">数据配方：10,000 小时跨本体预训练 + 分级后训练</a></li>
+      <li><a href="#sec-code">代码走读：openpi 中的三个关键片段</a></li>
+      <li><a href="#sec-exp">实验：零样本、后训练与系统延迟</a></li>
+      <li><a href="#sec-follow">后续进展：VLA 的爆发之年（2025）</a></li>
+      <li><a href="#sec-sum">总结：π0 给机器人学习留下的三件事</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="sec-bg">
+  <h2><span class="no">01</span>背景与动机：通用机器人缺什么？</h2>
+  <p>让机器人「什么任务都能做、什么环境都能去」是机器人学习数十年来的北极星。但相比语言与视觉领域，机器人学习长期受困于三座大山：<b>数据稀缺</b>（真实机器人数据昂贵且异构）、<b>泛化薄弱</b>（换一个物体、光照、背景就失败）、<b>灵巧性不足</b>（叠衣服、装袋这类需要双手协调与高频微调的任务几乎无解）。π<sub>0</sub> 的答案是：像 GPT 之于语言那样，先做一个<b>通用的机器人基础模型</b>，再针对下游任务高效后训练。</p>
+  <h3><span class="no">1.1</span>VLA 范式：把互联网知识搬进机器人</h3>
+  <p>这条路线在 π<sub>0</sub> 之前已有清晰脉络：<b>RT-1</b>（2022）证明 Transformer 策略可以吸收大规模多任务机器人数据；<b>RT-2</b>（2023）把动作离散化为 token，直接在视觉-语言模型上微调，让互联网预训练的语义知识（识别「灭绝的动物」→ 找到恐龙玩具）迁移到控制；<b>Open X-Embodiment</b>（2023）汇集 22 种机器人、约 100 万条轨迹，验证了跨本体正迁移；<b>OpenVLA</b>（2024）则以 7B 开源 VLM 复现并强化了 RT-2 范式。这些工作的共同范式是：<em>VLM 微调 + 离散动作 token + 自回归逐词生成</em>。</p>
+  <div class="callout warm"><span class="t">为什么离散 token 路线不够用？</span>① <b>精度损失</b>：把连续关节角分桶成 256 档会量化掉精细操作所需的精度；② <b>词表爆炸</b>：高维动作逐维离散化后序列过长；③ <b>自回归延迟</b>：逐 token 生成一个动作块需要数十次前向，50 Hz 高频控制无从谈起。π<sub>0</sub> 的应对是彻底换道——用<b>流匹配（flow matching）</b>直接建模连续动作块的分布，把「生成动作」变成对一个速度场的 10 步积分。</div>
+  <h3><span class="no">1.2</span>π0 的三个回答</h3>
+  <p>面对「数据、泛化、灵巧性」三座大山，π<sub>0</sub> 给出了一套彼此咬合的答案：<b>① 动作表示</b>——流匹配动作专家输出 50 步连续动作块（50 Hz × 1 秒），天然支持高频灵巧控制；<b>② 知识来源</b>——直接站在互联网级预训练的 PaliGemma 3B VLM 肩上，语义泛化「开箱即有」；<b>③ 数据与配方</b>——超过 10,000 小时、7 种本体、68 个任务的自有遥操作数据 + Open X-Embodiment，先大规模预训练、再按任务复杂度分级后训练。三者叠加，让 π<sub>0</sub> 成为当时第一个能零样本叠衬衫、装袋的通用策略。</p>
+  <div class="callout"><span class="t">论文速览</span>题目：<em>π<sub>0</sub>: A Vision-Language-Action Flow Model for General Robot Control</em>；机构：Physical Intelligence（作者 40+ 人，含 Sergey Levine、Chelsea Finn、Karol Hausman、Brian Ichter 等）；发表：arXiv:2410.24164（2024.10.31），RSS 2025；代码与权重：2025 年 2 月起以 openpi 仓库开源（JAX，后有 PyTorch 移植）。项目博客 pi.website/blog/pi0 附全部任务视频。</div>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="440" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">π0：VLM + Flow Matching 动作专家</text>
+<rect x="30" y="110" width="140" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="100.0" y="142.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">相机图像</text>
+<rect x="30" y="190" width="140" height="56" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="100.0" y="222.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">语言指令</text>
+<rect x="210" y="70" width="450" height="250" rx="12" fill="#ffffff" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="226" y="94" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">双专家架构（共享注意力）</text>
+<rect x="235" y="120" width="190" height="120" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="330.0" y="168.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">PaliGemma VLM</text>
+<text x="330.0" y="184.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">视觉-语言专家</text>
+<text x="330.0" y="200.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">图像 + 指令理解</text>
+<rect x="445" y="120" width="190" height="120" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="540.0" y="168.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">动作专家</text>
+<text x="540.0" y="184.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">Flow Matching 头</text>
+<text x="540.0" y="200.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">噪声 → 动作流</text>
+<line x1="425" y1="160" x2="441" y2="160" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="441" y1="190" x2="425" y2="190" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="380" y="262" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">注意力交互</text>
+<line x1="170" y1="138" x2="231" y2="160" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="170" y1="218" x2="231" y2="200" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="690" y="80" width="240" height="44" rx="10" fill="#f5f2ea" stroke="#4a5168" stroke-width="1.5"/>
+<text x="810.0" y="106.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">初始噪声 ε ~ N(0,I)</text>
+<line x1="690" y1="110" x2="612" y2="140" stroke="#4a5168" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="690" y="170" width="240" height="80" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="810.0" y="206.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">连续动作块</text>
+<text x="810.0" y="222.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">50 Hz · 多步动作序列</text>
+<line x1="635" y1="185" x2="686" y2="205" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="210" y="360" width="300" height="60" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="360.0" y="386.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">预训练</text>
+<text x="360.0" y="402.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">10k 小时跨本体数据</text>
+<rect x="560" y="360" width="300" height="60" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="710.0" y="386.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">后训练</text>
+<text x="710.0" y="402.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">灵巧任务精调（叠衣、收纳）</text>
+<line x1="360" y1="360" x2="360" y2="324" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ap)"/>
+<line x1="700" y1="360" x2="590" y2="324" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ap)"/>
+</svg>
+
+<figcaption>图 · π0 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-arch">
+  <h2><span class="no">02</span>模型架构：PaliGemma 主干 + 动作专家</h2>
+  <p>π<sub>0</sub> 的整体结构可以概括为「<b>一个会看会读的大脑 + 一个专门管手脚的小脑</b>」：大脑是 PaliGemma 视觉-语言模型，负责把相机图像与语言指令编码成语义丰富的「前缀」；小脑是一个 300M 参数的<b>动作专家（action expert）</b>，接收含噪动作块与流匹配时间 τ，反复精调，输出速度场。两部分共享同一个 Transformer 的注意力，但<b>权重各自独立</b>——这种「一个躯干、两套权重」的设计借鉴了 Transfusion 与混合专家（MoE）的思路。</p>
+  <h3><span class="no">2.1</span>动作块与观测：策略到底在学什么样的映射</h3>
+  <div class="formula"><div class="cap">公式 1 · 动作块与观测：学习条件分布 \(p(\mathcal{A}_t \mid o_t)\)</div>
+  $$\mathcal{A}_t = \big[a_t,\; a_{t+1},\; \dots,\; a_{t+H-1}\big],\qquad o_t = \big[I_t^1,\dots,I_t^n,\; \ell_t,\; q_t\big],\qquad H = 50$$
+  <div class="formula-note"><p>策略不预测单步动作，而是一次性输出未来 \(H=50\) 步的<b>动作块（action chunk）</b>——在 50 Hz 控制下正好覆盖 1 秒。观测 \(o_t\) 由三部分组成：2～3 路 RGB 相机图像 \(I_t^i\)（具体路数随本体而定）、自然语言指令 \(\ell_t\)、以及机器人本体状态 \(q_t\)（关节角等）。动作与状态被统一映射到 <b>18 维槽位</b>（见下文），使同一套权重服务所有本体。</p></div></div>
+  <h3><span class="no">2.2</span>PaliGemma：3B 视觉-语言主干</h3>
+  <p>主干直接采用 Google 开源的 PaliGemma：<b>SigLIP-So400m</b> 视觉编码器把每路图像切成 14×14 的 patch 序列，<b>Gemma-2.6B</b> 语言模型负责联合推理。两者合计约 3B 参数，已在互联网级图文数据上预训练，语义知识开箱即用。在此之上，π<sub>0</sub> 新增一个约 300M 的动作专家，总参数来到 <b>3.3B</b>；论文还训练了不使用 VLM 预训练的 <b>π<sub>0</sub>-small（470M）</b> 作为消融基线。</p>
+  <div class="tblwrap"><table>
+    <caption>表 1 · π0 的模块构成（PaliGemma 主干 + 从零初始化的动作专家）</caption>
+    <thead><tr><th>模块</th><th>来源 / 初始化</th><th>层数</th><th>隐藏宽度</th><th>FFN 宽度</th><th>参数量</th><th>职责</th></tr></thead>
+    <tbody>
+      <tr><td>SigLIP-So400m 视觉编码器</td><td>PaliGemma 预训练</td><td class="num">27</td><td class="num">1152</td><td class="num">4304</td><td class="num">≈0.4 B</td><td>每路图像 → patch token 序列</td></tr>
+      <tr><td>Gemma 语言模型</td><td>PaliGemma 预训练</td><td class="num">18</td><td class="num">2048</td><td class="num">16384</td><td class="num">≈2.6 B</td><td>图像 + 语言 + 状态的联合语义推理</td></tr>
+      <tr class="hl"><td>动作专家（action expert）</td><td><b>从零初始化</b></td><td class="num">18</td><td class="num">1024</td><td class="num">4096</td><td class="num">≈0.3 B</td><td>流匹配：含噪动作块 + τ → 速度场</td></tr>
+      <tr><td>合计（π0）</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="num"><b>≈3.3 B</b></td><td>π0-small 对照组为 0.47 B</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><span class="t">18 维跨本体动作槽位</span>不同机器人手臂数、自由度、有无底盘各不相同。π<sub>0</sub> 把所有本体对齐到统一的 18 维向量：<b>左臂 6 关节 + 左夹爪 1</b>、<b>右臂 6 关节 + 右夹爪 1</b>、<b>移动底盘 x-y 速度 2 维</b>，外加保留位。单臂机器人把右臂槽位置零，固定基座把底盘槽位置零——配合掩码，缺失维度不参与损失。这一设计让 7 种本体可以共享同一套预训练权重。</div>
+  <h3><span class="no">2.3</span>Blockwise 因果注意力：谁看得见谁</h3>
+  <p>序列中的 token 分三组：<b>① 前缀</b>＝图像 patch + 语言 token（PaliGemma 权重处理）；<b>② 状态 + 含噪动作 token</b>（动作专家权重处理，宽度 1024 与主干不同，通过各自的输入投影对齐）；<b>③ 注意力规则</b>为「块间因果、块内双向」——图像与语言互相可见（前缀双向），但<b>看不到任何动作 token</b>；每个动作 token 可以看见全部前缀、以及<b>全部其他动作 token</b>（动作块内部完全双向，而非自回归）。这样设计的原因很直接：流匹配中 50 步含噪动作是同时被精调的整体，彼此可见才能协调一致；而前缀不可见动作，使其 <b>KV 缓存可以在 10 步去噪中复用</b>——前缀前向只算一次。</p>
+  <div class="demo">
+    <div class="demo-t">演示 1 · 三种注意力掩码对比（token 级热力图）</div>
+    <div class="demo-s">模拟一个 102-token 序列（图像 40 + 语言与状态 12 + 动作 50）。行 = 查询 token，列 = 被关注的 token，蓝格 = 可见。切换三种掩码，注意 π0 的「前缀看不到动作、动作块内部全通」结构；悬停格子可查看两端所属组。</div>
+    <canvas id="cv-mask" width="960" height="480"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" id="btn-m-pi0">π0 · 块间因果</button>
+      <button class="btn ghost" id="btn-m-ar">全自回归（GPT 式）</button>
+      <button class="btn ghost" id="btn-m-bi">全双向（BERT 式）</button>
+    </div>
+    <div class="demo-read" id="read-mask"></div>
+    <div class="demo-note">可见比例按掩码中 1 的占比实算。π0 的掩码使前缀 KV 与动作解耦：10 步去噪里前缀只前向一次；而自回归方案每步都要重算后续前缀，全双向则直接破坏生成语义。</div>
+  </div>
+  <div class="callout green"><span class="t">工程关键：KV 缓存 + 小专家反复用</span>推理时，3B 主干只对图像与指令前向<b>一次</b>并缓存 KV；随后的 10 步去噪全部由 300M 动作专家完成。RTX 4090 上实测：图像编码 14 ms + 前缀前向 32 ms + 10 步去噪 27 ms ≈ <b>73 ms</b>，足够支撑 50 Hz 执行、约 3～14 Hz 重新规划的闭环（详见 §06）。</div>
+</section>
+
+<section id="sec-flow">
+  <h2><span class="no">03</span>流匹配动作生成：10 步从噪声到动作块</h2>
+  <p>π<sub>0</sub> 的动作生成用的是<b>条件流匹配（Conditional Flow Matching）</b>——与我们上一篇精读 <a href="cmfmdit.html">CM × FM × DiT</a> 中的 FM 完全同源：学一个把纯噪声连续「运送」到数据的速度场，推理时沿速度场做常微分方程（ODE）积分。相比扩散模型，OT 条件流的路径是<b>直线</b>，速度场近乎恒定，因此<b>10 步 Euler 积分就足够</b>——这正是 50 Hz 高频控制买得起的关键。</p>
+  <div class="formula"><div class="cap">公式 2 · π0 的训练目标：条件流匹配损失（论文式 4）</div>
+  $$L^\tau(\theta) = \mathbb{E}_{\,p(\mathcal{A}_t \mid o_t),\; q(\mathcal{A}_t^\tau \mid \mathcal{A}_t)}\Big\| v_\theta\big(\mathcal{A}_t^\tau,\, o_t\big) - u\big(\mathcal{A}_t^\tau \mid \mathcal{A}_t\big) \Big\|^2,\qquad q\big(\mathcal{A}_t^\tau \mid \mathcal{A}_t\big) = \mathcal{N}\big(\tau \mathcal{A}_t,\; (1-\tau)\,\mathbf{I}\big)$$
+  <div class="formula-note"><p>注意论文的时间约定：<b>τ = 0 是纯噪声，τ = 1 是数据</b>。\(q\) 给出含噪动作块的高斯分布：均值沿直线滑向真实动作 \(\mathcal{A}_t\)，标准差 \((1-\tau)\) 随之收缩。网络 \(v_\theta\) 以含噪动作块和观测为条件，回归条件速度场 \(u\)。</p></div></div>
+  <div class="formula"><div class="cap">公式 3 · OT 条件路径与目标速度（论文式 1–2）</div>
+  $$\mathcal{A}_t^\tau = \tau\,\mathcal{A}_t + (1-\tau)\,\varepsilon,\qquad \varepsilon \sim \mathcal{N}(\mathbf{0},\mathbf{I}),\qquad u\big(\mathcal{A}_t^\tau \mid \mathcal{A}_t\big) = \varepsilon - \mathcal{A}_t,\qquad \tau \sim \mathrm{Beta}(1.5,\,1)$$
+  <div class="formula-note"><p>最优传输（OT）条件下，从噪声到数据走<b>直线</b>：对恒等协方差高斯路径求导，目标速度恰好是常数 \(\varepsilon - \mathcal{A}_t\)。训练时 τ 不取均匀分布，而是采样自 \(\mathrm{Beta}(1.5,1)\)——密度 \(1.5\sqrt{\tau}\) 偏向 τ 较小（更 noisy）的一侧，让网络把容量更多花在高噪声区的粗结构重建上，实证对策略学习更友好。</p></div></div>
+  <div class="formula"><div class="cap">公式 4 · 推理：10 步 Euler 积分生成动作块</div>
+  $$\mathcal{A}_t^{\tau+\delta} = \mathcal{A}_t^\tau + \delta \cdot v_\theta\big(\mathcal{A}_t^\tau,\, o_t\big),\qquad \delta = 0.1,\quad \tau:\; 0 \to 1$$
+  <div class="formula-note"><p>部署时先采样纯噪声 \(\mathcal{A}_t^0 \sim \mathcal{N}(\mathbf{0},\mathbf{I})\)，从 τ = 0 积分到 1，共 10 步、步长 0.1。每一步只有 300M 的动作专家参与前向（主干 KV 已缓存），10 步合计约 27 ms。得到的 50 步动作块<b>开环执行</b>——论文消融发现时序集成（temporal ensembling）反而伤性能。</p></div></div>
+  <div class="demo">
+    <div class="demo-t">演示 2 · 动作块去噪过程与 Beta 时间采样</div>
+    <div class="demo-s">左图：一条 50 步动作轨迹（2 个关节）沿 OT 直线从纯噪声（τ = 0）渐变到真实动作（τ = 1），可拖动滑杆或点击播放；右图：训练时 τ 的采样密度——Beta(1.5, 1) 偏向高噪声区，与均匀分布对比。误差曲线为含噪块与真实动作的 L2 距离（实算）。</div>
+    <canvas id="cv-flow" width="960" height="420"></canvas>
+    <div class="demo-btns">
+      <button class="btn" id="btn-flowplay">▶ 播放去噪</button>
+      <button class="btn ghost" id="btn-flownoise">换一条噪声</button>
+      <span class="dslider">τ <input type="range" id="sl-tau" min="0" max="100" value="0"><span class="dv" id="dv-tau">0.00</span></span>
+    </div>
+    <div class="demo-read" id="read-flow"></div>
+    <div class="demo-note">由于 OT 路径是严格直线，演示中的精确混合公式与 10 步 Euler 积分结果一致（直线 ODE 任意步长都精确）；真实网络在非直线区域会有轻微积分误差。种子随机数保证每次打开页面轨迹一致，「换一条噪声」重采样 ε。</div>
+  </div>
+  <div class="callout purple"><span class="t">与扩散/一致性模型的关系</span>流匹配可视为在「速度场参数化 + 直线概率路径」下的扩散等价形式；Consistency Models 则学习把任意噪声点直接映射到轨迹终点的函数（一步生成），两者在 <a href="cmfmdit.html">CM × FM × DiT 精读页</a>有并排推导。π<sub>0</sub> 选择 10 步 FM 而非一步蒸馏，是在<b>动作质量与 50 Hz 延迟预算</b>之间的工程最优解；后续 FAST（离散 token 化）与 SmolVLA（异步推理）则从不同角度继续压缩这条路线的成本（见 §07）。</div>
+</section>
+
+<section id="sec-data">
+  <h2><span class="no">04</span>数据配方：10,000 小时跨本体预训练 + 分级后训练</h2>
+  <p>如果说流匹配是 π<sub>0</sub> 的「发动机」，数据配方就是它的「燃料系统」。论文的一个核心主张是：<b>通用机器人能力主要来自大规模、多样化、跨本体的预训练，再辅以高质量的任务特定后训练</b>——与语言模型「预训练 → 微调」的配方如出一辙。</p>
+  <h3><span class="no">4.1</span>预训练混合：自有数据为主，OXE 为辅</h3>
+  <p>预训练混合由两部分组成：<b>① π 自有数据集</b>——超过 10,000 小时遥操作数据，合计约 <b>9.03 亿步</b>（其中约 1.06 亿步为单臂任务），覆盖 7 种机器人配置与 68 个任务；<b>② Open X-Embodiment（OXE）</b>——22 种机器人的公开数据，在混合中权重约 <b>9.1%</b>。OXE 提供语义与本体多样性，自有数据提供灵巧性与规模，两者互补。预训练共跑 <b>70 万步</b>（论文消融实验用的是 16 万步的「平价版」）。</p>
+  <h3><span class="no">4.2</span>七种机器人配置与代表任务</h3>
+  <div class="tblwrap"><table>
+    <caption>表 2 · 预训练数据覆盖的 7 种机器人配置（动作统一对齐到 18 维槽位）</caption>
+    <thead><tr><th>配置</th><th>形态</th><th>代表任务（论文中出现）</th></tr></thead>
+    <tbody>
+      <tr><td>单臂 UR5e</td><td>固定基座 · 单臂</td><td>餐具归置（bussing）：把碗碟餐具收进收纳箱</td></tr>
+      <tr><td>双臂 UR5e</td><td>固定基座 · 双臂</td><td>叠衬衫：铺平、折叠、码放</td></tr>
+      <tr><td>Franka</td><td>固定基座 · 单臂</td><td>杂物装袋（grocery bagging）</td></tr>
+      <tr><td>双臂 Trossen</td><td>固定基座 · 双臂</td><td>从烤面包机取出吐司</td></tr>
+      <tr><td>双臂 ARX</td><td>固定基座 · 双臂</td><td>各类桌面双手操作</td></tr>
+      <tr><td>移动 Trossen</td><td>全向底盘 + 双臂</td><td>移动清洁与整理</td></tr>
+      <tr><td>移动 Fibocom</td><td>全向底盘 + 双臂</td><td>移动洗衣：从烘干机取衣、搬运、折叠</td></tr>
+    </tbody>
+  </table></div>
+  <h3><span class="no">4.3</span>语言标注的两板斧</h3>
+  <p>每条轨迹配两层语言监督：<b>任务级标签</b>（如「叠衬衫」）提供全局语义；<b>段级标注</b>把长轨迹切成约 2 秒的片段并逐段描述（如「把左袖向中间折」），提供细粒度的「正在做什么」。后者让模型学到子任务与动作相位之间的对应关系，是长程多阶段任务能够组合泛化的关键铺垫——后来的 π<sub>0.5</sub> 正是把这一思想升级为显式的高层语义推理（见 §07）。</p>
+  <h3><span class="no">4.4</span>后训练配方：按任务复杂度分级</h3>
+  <p>预训练模型已具备零样本能力，但要做到「任务专精」还需后训练。论文按复杂度给出三档经验配方：<b>中等任务</b>（如简单整理）约 1～20 小时演示数据；<b>复杂任务</b>（如叠多件混杂衣物）约 5～20 小时；<b>最难的多阶段灵巧任务</b>（如真人家居环境中的全流程洗衣）可达 50～100 小时。后训练阶段通常只解冻动作专家与部分主干层，用较小学习率微调，避免灾难性遗忘预训练获得的语义知识。</p>
+  <div class="callout"><span class="t">为什么不能直接在小数据上从零训练？</span>论文的对照实验表明：去掉 VLM 预训练的 π<sub>0</sub>-small（470M，从零训练）在零样本任务上得分仅为完整版的 1/3～1/2（如 Bussing Easy 0.443 vs 0.971）；而只用任务数据从零训练的小模型几乎完全无法完成灵巧任务。<b>互联网级语义先验 + 大规模多任务机器人数据</b>，两者缺一不可——这也是「基础模型 + 后训练」配方成立的根本原因。</div>
+</section>
+
+<section id="sec-code">
+  <h2><span class="no">05</span>代码走读：openpi 中的三个关键片段</h2>
+  <p>π<sub>0</sub> 于 2025 年 2 月以 <a href="https://github.com/Physical-Intelligence/openpi" target="_blank">openpi</a> 仓库完整开源（JAX/Flax 实现，模型定义在 <code>src/openpi/models/pi0.py</code>）。下面三个片段（基于开源代码简化改写）分别对应训练损失、推理采样与注意力掩码——把 §02–§03 的公式逐一落地。</p>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">pi0_loss.py · 条件流匹配训练损失（改编自 openpi）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def compute_loss(self, rng, observation, actions):
+    """单步 CFM 训练：对一批 (观测, 动作块) 回归速度场。
+    注意 openpi 的时间约定与论文相反：t=1 为纯噪声，t=0 为数据。"""
+    batch = actions.shape[0]                       # actions: [B, 50, 18]
+    time_rng, noise_rng = jax.random.split(rng)
+
+    # Beta(1.5, 1) 采样流匹配时间，数值裁剪到 (0.001, 1)
+    time = jax.random.beta(time_rng, 1.5, 1, (batch,)) * 0.999 + 0.001
+    noise = jax.random.normal(noise_rng, actions.shape)
+
+    # OT 直线路径：x_t 是噪声与真实动作的凸组合（t=1 全噪声）
+    t = time[:, None, None]
+    x_t = t * noise + (1.0 - t) * actions
+    u_t = noise - actions                          # 目标速度场（常数）
+
+    # 前缀（图像+语言+状态）只编码一次；动作专家回归速度
+    prefix_embs, prefix_mask = self.embed_prefix(observation)
+    v_t = self.action_expert(x_t, time, prefix_embs, prefix_mask)
+
+    return jnp.mean(jnp.square(v_t - u_t))         # CFM 损失</code></pre></div>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">pi0_inference.py · KV 缓存 + 10 步 Euler 采样（改编自 openpi）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def sample_actions(self, rng, observation, num_steps=10):
+    """生成一个 50 步动作块：主干前向一次，动作专家积分 10 步。"""
+    # 1) 图像 / 语言 / 状态 → 前缀嵌入，并一次性算好 KV 缓存
+    prefix_embs, prefix_mask = self.embed_prefix(observation)
+    kv_cache = self.compute_prefix_kv(prefix_embs, prefix_mask)
+
+    # 2) 从纯噪声出发（openpi 约定 t=1 为噪声，故 dt 为负）
+    dt = -1.0 / num_steps
+    x_t = jax.random.normal(rng, (batch, 50, action_dim))
+
+    # 3) 10 步 Euler：每步仅 300M 动作专家参与前向（≈2.7 ms/步）
+    time = 1.0
+    while time >= -dt / 2.0:
+        v_t = self.action_expert(x_t, time, kv_cache)
+        x_t = x_t + dt * v_t
+        time += dt
+    return x_t            # [B, 50, 18] 动作块，随后 50 Hz 开环执行</code></pre></div>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">masks_and_padding.py · 块级因果掩码与 18 维动作槽位（示意）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def make_attn_mask(input_mask, mask_ar):
+    """openpi/gemma.py 的块级掩码：mask_ar=1 的段因果，=0 的段双向。
+    π0 中：图像/语言/动作各段 ar=0（段内双向），
+    再通过「前缀行不可见动作列」实现块间因果。"""
+    cumsum = jnp.cumsum(input_mask, axis=1)
+    causal = cumsum[:, None, :] <= cumsum[:, :, None]        # 下三角
+    valid = input_mask[:, None, :] * input_mask[:, :, None]  # 屏蔽 padding
+    return jnp.where(mask_ar[:, None, None], causal, True) & valid
+
+# 跨本体统一动作空间：18 维槽位，缺失维度置零并掩码
+#   [0:7]   左臂 6 关节 + 左夹爪
+#   [7:14]  右臂 6 关节 + 右夹爪
+#   [14:16] 底盘 x-y 速度
+#   [16:18] 保留位
+state = np.zeros(18)
+state[:7] = left_arm_joints_and_gripper   # 单臂机器人：右臂与底盘槽位保持 0</code></pre></div>
+  <div class="callout red"><span class="t">读代码避坑：论文与 openpi 的 τ 方向相反</span>论文约定 τ = 0 是噪声、τ = 1 是数据（积分方向 0 → 1）；openpi 代码约定 t = 1 是噪声、t = 0 是数据（积分方向 1 → 0，dt 为负）。两种写法数学等价，但直接对照阅读时极易混淆——本页 §03 的公式采用论文约定，上面代码块采用 openpi 约定，已分别注明。</div>
+</section>
+
+<section id="sec-exp">
+  <h2><span class="no">06</span>实验：零样本、后训练与系统延迟</h2>
+  <h3><span class="no">6.1</span>零样本评估：五个任务全面领先</h3>
+  <p>论文在 5 个预训练数据中覆盖的任务上做零样本评估（每个任务 10 次试验，归一化得分，1.0 为满分），对手是当时最强的两个开源通用策略 OpenVLA（7B）与 Octo（0.1B），以及消融模型 π<sub>0</sub>-small。结果（论文图 7）：π<sub>0</sub> 在全部 5 个任务上显著领先；OpenVLA 与 Octo 在多数灵巧任务上得分接近 0——<b>高频双手灵巧操作正是离散自回归范式的盲区</b>。</p>
+  <div class="tblwrap"><table>
+    <caption>表 3 · 零样本归一化得分对比（论文图 7，10 次试验；OpenVLA(UR5e) 为仅在 UR5e 数据上微调的版本）</caption>
+    <thead><tr><th>任务</th><th>π0</th><th>π0-small</th><th>OpenVLA</th><th>OpenVLA (UR5e)</th><th>Octo</th></tr></thead>
+    <tbody>
+      <tr><td>餐具归置（Bussing Easy）</td><td class="num"><b>0.971</b></td><td class="num">0.443</td><td class="num">0.000</td><td class="num">0.343</td><td class="num">0.043</td></tr>
+      <tr><td>餐具归置（Bussing Hard）</td><td class="num"><b>0.875</b></td><td class="num">0.333</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td></tr>
+      <tr class="hl"><td>叠衬衫（Shirt Folding）</td><td class="num"><b>1.000</b></td><td class="num">0.500</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td></tr>
+      <tr><td>杂物装袋（Grocery Bagging）</td><td class="num"><b>0.786</b></td><td class="num">0.271</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td></tr>
+      <tr><td>取出吐司（Toast out of Toaster）</td><td class="num"><b>0.750</b></td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td></tr>
+    </tbody>
+  </table></div>
+  <div class="demo">
+    <div class="demo-t">演示 3 · 零样本得分分组条形图（悬停查看数值）</div>
+    <div class="demo-s">5 个任务 × 5 个模型，数据取自论文图 7（归一化得分，10 次试验均值）。π0（蓝）在每个任务上都明显优于所有基线；注意 OpenVLA 即使只在 UR5e 数据上微调（绿），也仅能部分解决最简单的 Bussing Easy。</div>
+    <canvas id="cv-zs" width="960" height="430"></canvas>
+    <div class="demo-read" id="read-zs">悬停条形查看精确得分 · 点击图例可隐藏/显示对应模型</div>
+    <div class="demo-note">得分定义：每个任务按完成阶段给分（如装袋 = 装入物品数 / 总物品数），归一化到 [0, 1]。π0 的 0.971 意味着 Bussing Easy 上近乎满分。</div>
+  </div>
+  <h3><span class="no">6.2</span>后训练评估：复杂灵巧任务全部过半</h3>
+  <p>在 7 个<b>预训练分布之外或远超其复杂度</b>的任务上（叠混杂衣物、移动洗衣、移动烘干、纸箱组装、装鸡蛋盒、食物打包等），论文用 1～100 小时不等的任务数据对 π<sub>0</sub> 做后训练。结果：π<sub>0</sub> 在<b>所有任务上都达到满分的 50% 以上</b>，且一致优于「只用任务数据从零训练」与「OpenVLA 微调」两个基线——其中多个任务（如全流程洗衣折叠）此前没有任何学习系统能够完成。预训练模型还展现出对分布外扰动（挪动物体、更换织物、中途干扰）的明显鲁棒性。</p>
+  <h3><span class="no">6.3</span>推理延迟：73 ms 上板，撑得起 50 Hz 控制</h3>
+  <div class="tblwrap"><table>
+    <caption>表 4 · 推理延迟分解（RTX 4090，论文附录 D）</caption>
+    <thead><tr><th>阶段</th><th>耗时</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>图像编码（2～3 路 SigLIP）</td><td class="num">≈14 ms</td><td>每路图像独立编码</td></tr>
+      <tr><td>前缀前向 + KV 缓存</td><td class="num">≈32 ms</td><td>3B 主干只算一次</td></tr>
+      <tr class="hl"><td>动作专家 10 步流积分</td><td class="num">≈27 ms</td><td>每步仅 300M 参数，≈2.7 ms/步</td></tr>
+      <tr><td><b>合计（上板推理）</b></td><td class="num"><b>≈73 ms</b></td><td>异地推理再加 ≈13 ms 网络往返 → ≈86 ms</td></tr>
+    </tbody>
+  </table></div>
+  <div class="demo">
+    <div class="demo-t">演示 4 · 延迟预算与 50 Hz 控制循环</div>
+    <div class="demo-s">左图：73 ms 延迟的三段堆叠分解（上板 / 异地两档切换）。右图：200 ms 控制时间线，每格 20 ms（50 Hz）——73 ms 推理约占 3.6 个控制周期，推理结束后动作块开环执行 50 步，恰好覆盖 1 秒。拖动滑杆改变流积分步数 N，观察总延迟与重规划频率的变化（实算）。</div>
+    <canvas id="cv-inf" width="960" height="250"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" id="btn-inf-on">上板推理（73 ms）</button>
+      <button class="btn ghost" id="btn-inf-off">异地推理（86 ms）</button>
+      <span class="dslider">积分步数 N <input type="range" id="sl-inf" min="1" max="20" value="10"><span class="dv" id="dv-inf">10</span></span>
+    </div>
+    <div class="demo-read" id="read-inf"></div>
+    <div class="demo-note">线性外推假设每步去噪 ≈2.7 ms（27 ms / 10 步），仅作工程量级示意；实际延迟还受批大小、硬件与编译优化影响。N = 10 是论文默认值，再少会损失动作质量，再多则重规划频率下降。</div>
+  </div>
+  <div class="callout red"><span class="t">负结果：时序集成（temporal ensembling）反而有害</span>ACT 等前作常用的技巧——对重叠动作块做加权平均——在 π<sub>0</sub> 上<b>降低了</b>成功率。论文的解读是：流匹配生成的动作块内部高度一致，平均反而破坏了块内协调性。因此 π<sub>0</sub> 直接<b>开环执行</b>整块 50 步动作（1 秒），执行完毕后再用新观测重新规划——这一结论也被后续多数 VLA 沿用。</div>
+</section>
+
+<section id="sec-follow">
+  <h2><span class="no">07</span>后续进展：VLA 的爆发之年（2025）</h2>
+  <p>π<sub>0</sub> 发布后，VLA 研究进入了爆发期。沿两条主线展开：<b>效率线</b>（FAST 离散化、OpenVLA-OFT 并行解码、SmolVLA 轻量化、RTC 实时分块）尝试压缩推理成本；<b>能力线</b>（Hi Robot 分层指令、π<sub>0.5</sub> 语义推理、GR00T N1 双系统、π<sub>0.6</sub>/RECAP 强化学习）不断抬升任务上限。点击卡片展开细节。</p>
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.01</span><span class="tl-name">FAST · π0-FAST：动作 token 化反击战</span><span class="tl-brief">DCT + BPE 把 50 步动作压成约 10 个 token，训练提速 5×</span></div>
+      <div class="tl-body">
+        <p>Physical Intelligence 与斯坦福合作提出 <b>FAST</b>（arXiv:2501.09747）：对动作块做离散余弦变换（DCT）→ 量化 → 字节对编码（BPE），把 50 步动作压缩约 10 倍为 10 个左右的离散 token，让 VLA 回到高效的标准 next-token 训练。π<sub>0</sub>-FAST 训练速度提升约 <b>5×</b>，性能与流匹配版相当，但每块推理约 750 ms（vs 流匹配约 100 ms）；在 100 万条轨迹上训练的 FAST+ 进一步催生了<b>首个 DROID 零样本通用策略</b> π<sub>0</sub>-FAST-DROID。</p>
+        <div class="kv"><b>关键启示</b><span>离散 vs 连续之争并未终结：压缩得当的离散 token 同样能胜任高频控制，两条路线此后长期并存、互相借鉴。</span></div>
+        <a href="https://arxiv.org/abs/2501.09747" target="_blank">arXiv:2501.09747 →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.02</span><span class="tl-name">openpi 开源：代码与权重全量放出</span><span class="tl-brief">JAX 实现 + 预训练检查点，社区随之爆发</span></div>
+      <div class="tl-body">
+        <p>2 月 4 日，Physical Intelligence 开源 <b>openpi</b>：π<sub>0</sub> 的 JAX/Flax 实现、预训练与微调检查点、DROID/ALOHA 数据管线，随后 HuggingFace 社区完成 PyTorch 移植。官方给出的硬件门槛：推理 &gt; 8 GB 显存（RTX 4090 可跑），LoRA 微调 &gt; 22.5 GB，全量微调 &gt; 70 GB（A100/H100）。6 月支持 DROID 全量训练，9 月随 π<sub>0.5</sub> 发布补齐 PyTorch 支持并放出 π<sub>0.5</sub> 权重。</p>
+        <div class="kv"><b>影响</b><span>VLA 第一次有了「拿来即用」的开源基础模型，全球实验室的下游微调论文在半年内呈井喷之势。</span></div>
+        <a href="https://github.com/Physical-Intelligence/openpi" target="_blank">github.com/Physical-Intelligence/openpi →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.02</span><span class="tl-name">Hi Robot：分层 VLA 听懂复杂指令</span><span class="tl-brief">高层 VLM 拆任务，低层 π0 执行子目标</span></div>
+      <div class="tl-body">
+        <p><b>Hi Robot</b>（arXiv:2502.19417）把 π<sub>0</sub> 扩展为分层系统：高层 VLM 接收开放式指令与人类反馈，逐步生成「子任务指令」（如「先把杯子放进水槽」），低层 π<sub>0</sub> 逐条执行。在复杂指令遵循评测中，指令准确率比直接使用 GPT-4o 做规划高出约 <b>40%</b>。这一「高层语义推理 + 低层灵巧控制」的双层结构，两个月后被 π<sub>0.5</sub> 吸收为端到端方案。</p>
+        <a href="https://arxiv.org/abs/2502.19417" target="_blank">arXiv:2502.19417 →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.02</span><span class="tl-name">OpenVLA-OFT：并行解码把开源 VLA 拉回牌桌</span><span class="tl-brief">LIBERO 97.1%，吞吐 26×，ALOHA 25 Hz</span></div>
+      <div class="tl-body">
+        <p>斯坦福的 <b>OpenVLA-OFT</b>（arXiv:2502.19645）给出「优化微调」配方：并行解码 + 动作块 + 连续 L1 回归（替代离散 token），让 OpenVLA 在 LIBERO 上从 76.5% 提升到 <b>97.1%</b>、吞吐量提升 <b>26×</b>，并在双臂 ALOHA 上实现 25 Hz 闭环；作者报告其超越了默认配方的 π<sub>0</sub> 微调（最高 +15% 绝对成功率）。它证明：不必换掉自回归主干，推理方式与动作头的设计同样能决定成败。</p>
+        <a href="https://arxiv.org/abs/2502.19645" target="_blank">arXiv:2502.19645 →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.03</span><span class="tl-name">GR00T N1：双系统人形机器人基础模型</span><span class="tl-brief">慢脑 10 Hz 思考，快脑 120 Hz 出动作</span></div>
+      <div class="tl-body">
+        <p>NVIDIA <b>GR00T N1</b>（arXiv:2503.14734）采用显式双系统：System 2（Eagle-2 VLM，1.34B）以 10 Hz 做视觉语言推理，System 1（DiT 流匹配动作头）以 <b>120 Hz</b> 输出 16 步动作块，总参数 2.2B，单块推理 63.9 ms（L40）。训练用「数据金字塔」（互联网视频 → 合成 → 真机）约 5 万 H100 GPU·小时，在 GR-1 人形机器人上取得 76.8% 平均成功率。与 π<sub>0</sub> 的单躯干 MoE 式双权重不同，双系统是另一种「慢思考 + 快反射」的工程实现。</p>
+        <a href="https://arxiv.org/abs/2503.14734" target="_blank">arXiv:2503.14734 →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.04</span><span class="tl-name">π0.5：走进从未见过的家</span><span class="tl-brief">异构共训练 + 显式语义子任务推理</span></div>
+      <div class="tl-body">
+        <p><b>π<sub>0.5</sub></b>（arXiv:2504.16054）的核心是<b>异构数据共训练</b>：多机器人数据 + 高层语义子任务预测（模型先输出「接下来该做什么」的文本，再据此出动作）+ 网页图文数据 + 目标检测标注，全部混入同一训练。结果是<b>首个能在完全陌生的真实家庭里端到端完成长程灵巧任务</b>（收拾卧室、清洁厨房）的 VLA，且能持续工作数分钟。语义推理层让「泛化」从物体/背景层面上升到了「环境布局」层面。</p>
+        <a href="https://arxiv.org/abs/2504.16054" target="_blank">arXiv:2504.16054 →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.05</span><span class="tl-name">Knowledge Insulation：别让动作梯度烧掉语义</span><span class="tl-brief">给 VLM 主干加 stop-gradient 的 π0.5 训练法</span></div>
+      <div class="tl-body">
+        <p>π 团队的消融研究（arXiv:2505.23705）发现：天真地把连续动作专家接在 VLM 上，动作损失的反向传播会<b>拖慢训练并损害知识迁移</b>。解法「知识隔离」：动作专家 → 主干的梯度截断（stop-gradient），同时主干用 FAST 离散动作 token 做 next-token 共训练来保持语义-动作对齐。这套训练技巧随后成为 π<sub>0.5</sub> 的标准配方。</p>
+        <a href="https://arxiv.org/abs/2505.23705" target="_blank">arXiv:2505.23705 →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.06</span><span class="tl-name">SmolVLA × RTC：把 VLA 塞进消费级硬件与实时回路</span><span class="tl-brief">450M 小模型异步推理；冻结+修复实现实时分块</span></div>
+      <div class="tl-body">
+        <p>Hugging Face 的 <b>SmolVLA</b>（arXiv:2506.01844）把 VLA 压到 450M（约 π<sub>0</sub> 的 1/7），可在消费级 GPU 上训练，并提出<b>异步推理</b>：动作块执行的同时后台算下一块，隐藏推理延迟。π 团队的 <b>RTC</b>（arXiv:2506.07339）则解决分块衔接的「动作跳变」：把已执行的前缀动作冻结，用扩散修复（inpainting）续写后续块，无需重新训练即可让 π<sub>0</sub> 类模型在高频回路中平滑重规划。</p>
+        <a href="https://arxiv.org/abs/2506.01844" target="_blank">arXiv:2506.01844</a> · <a href="https://arxiv.org/abs/2506.07339" target="_blank">arXiv:2506.07339</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.09</span><span class="tl-name">π0.5 权重开源（openpi 更新）</span><span class="tl-brief">PyTorch 支持 + DROID 训练管线补齐</span></div>
+      <div class="tl-body">
+        <p>openpi 在 9 月的大更新中放出 <b>π<sub>0.5</sub> 检查点</b>、官方 PyTorch 实现与 DROID 数据集全量训练支持。至此，「下载 → 微调 → 上机器人」的完整链路对学术界完全打通，π<sub>0.5</sub> 迅速成为各实验室新基线。</p>
+        <a href="https://github.com/Physical-Intelligence/openpi" target="_blank">openpi releases →</a>
+      </div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.11</span><span class="tl-name">π0.6 / π*0.6 · RECAP：用强化学习超越演示</span><span class="tl-brief">优势条件化策略，吞吐 2×+，最难任务失败率减半</span></div>
+      <div class="tl-body">
+        <p>π 团队的最新一代（arXiv:2511.14759）引入 <b>RECAP</b>：离线 RL 预训练 + 机器人在线收集 + 人工遥操作纠偏的闭环——模型从「价值函数标注的经验」中学习，并以<b>优势值（advantage）为条件</b>蒸馏回策略。架构升级为 Gemma3-4B + SigLIP 主干与约 860M 动作专家（价值函数 670M）。效果：任务吞吐量提升超过 <b>2×</b>，在真实家庭洗衣、纸箱组装、意式咖啡等最难任务上<b>失败率约减半</b>——VLA 开始摆脱「模仿学习天花板」。</p>
+        <div class="kv"><b>趋势判断</b><span>模仿学习给下限，强化学习抬上限；「基础模型 + 后训练 + RL 精修」正在成为机器人学习的新三段论。</span></div>
+        <a href="https://arxiv.org/abs/2511.14759" target="_blank">arXiv:2511.14759 →</a>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<section id="sec-sum">
+  <h2><span class="no">08</span>总结：π0 给机器人学习留下的三件事</h2>
+  <p>回看 π<sub>0</sub>，它的贡献可以浓缩为三件事：<b>① 范式</b>——证明「互联网级 VLM + 流匹配动作专家 + 大规模跨本体预训练 + 分级后训练」这条配方能造出真正灵巧的通用策略，直接把 VLA 从「抓放演示」时代推进到「叠衣装袋」时代；<b>② 工程</b>——块间因果注意力、KV 缓存前缀、10 步直线流积分、73 ms 上板延迟，给出了高频连续控制可复用的系统设计模板；<b>③ 开放</b>——openpi 的全量开源让整个领域站在同一底座上迭代，FAST、π<sub>0.5</sub>、RECAP 在一年内把效率、泛化与自主性逐层推高。</p>
+  <p>局限同样清晰：73 ms 的推理仍称不上真正的实时（开环执行 1 秒意味着对快速扰动的响应带宽受限）；动作空间停在 18 维臂-爪-底盘，五指灵巧手尚未覆盖；零样本能力仍强依赖预训练分布，真正开放世界的鲁棒性要靠 π<sub>0.5</sub> 式的语义共训练与 π<sub>0.6</sub> 式的 RL 闭环继续打磨。但无论如何，π<sub>0</sub> 已经把「机器人基础模型」从口号变成了可下载、可复现、可超越的工程现实。</p>
+  <div class="callout"><span class="t">系列导览</span>本页是「生成式模型 × 决策智能」精读系列的第 77 篇。流匹配与一致性模型的数学原理见 <a href="cmfmdit.html">CM × FM × DiT</a>；扩散模型基础见 <a href="ddpm.html">DDPM</a>、<a href="iddpm.html">Improved DDPM</a> 与 <a href="ldm.html">Stable Diffusion</a>；具身感知与自动驾驶世界模型线见 <a href="bevformer.html">BEVFormer</a>、<a href="uniad.html">UniAD</a>、<a href="fbocc.html">FB-OCC × OccWorld</a> 等前作。</div>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考资料</b>
+    <a href="https://arxiv.org/abs/2410.24164" target="_blank">π0: A Vision-Language-Action Flow Model for General Robot Control (arXiv:2410.24164)</a>
+    <a href="https://github.com/Physical-Intelligence/openpi" target="_blank">Physical-Intelligence/openpi（官方开源实现与权重）</a>
+    <a href="https://www.pi.website/blog/pi0" target="_blank">Physical Intelligence 官方博客：π0 发布文与任务视频</a>
+    <a href="https://arxiv.org/abs/2501.09747" target="_blank">FAST: Efficient Action Tokenization for VLA (arXiv:2501.09747)</a>
+    <a href="https://arxiv.org/abs/2502.19417" target="_blank">Hi Robot: Open-Ended Instruction Following with Hierarchical VLA (arXiv:2502.19417)</a>
+    <a href="https://arxiv.org/abs/2502.19645" target="_blank">OpenVLA-OFT: An Optimized Fine-Tuning Recipe (arXiv:2502.19645)</a>
+    <a href="https://arxiv.org/abs/2503.14734" target="_blank">GR00T N1: An Open Foundation Model for Generalist Humanoid Robots (arXiv:2503.14734)</a>
+    <a href="https://arxiv.org/abs/2504.16054" target="_blank">π0.5: a VLA with Open-World Generalization (arXiv:2504.16054)</a>
+    <a href="https://arxiv.org/abs/2505.23705" target="_blank">Knowledge Insulation in VLA Models (arXiv:2505.23705)</a>
+    <a href="https://arxiv.org/abs/2506.01844" target="_blank">SmolVLA: Efficient Lightweight VLA (arXiv:2506.01844)</a>
+    <a href="https://arxiv.org/abs/2506.07339" target="_blank">Real-Time Chunking (RTC) for VLA (arXiv:2506.07339)</a>
+    <a href="https://arxiv.org/abs/2511.14759" target="_blank">π0.6 / RECAP: RL with Experience and Corrections via Advantage-conditioned Policies (arXiv:2511.14759)</a>
+    <a href="https://arxiv.org/abs/2307.15818" target="_blank">RT-2: Vision-Language-Action Models (arXiv:2307.15818)</a>
+    <a href="https://arxiv.org/abs/2310.08864" target="_blank">Open X-Embodiment (arXiv:2310.08864)</a>
+    <a href="https://arxiv.org/abs/2406.09246" target="_blank">OpenVLA: An Open-Source Vision-Language-Action Model (arXiv:2406.09246)</a>
+    <a href="https://arxiv.org/abs/2407.07726" target="_blank">PaliGemma: A Versatile 3B VLM (arXiv:2407.07726)</a>
+  </div>
+  <p style="margin-top:14px">π0 深度解读 · 交互式论文精读 · 浅色纸质纹理版 · 基于 arXiv:2410.24164 与 openpi 源码整理，公式编号遵循论文原文</p>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function showTip(html,x,y){TIP.innerHTML=html;TIP.style.left=(x+14)+'px';TIP.style.top=(y-14)+'px';TIP.style.opacity=1;}
+function hideTip(){TIP.style.opacity=0;}
+
+/* ================= 演示 1 · 注意力掩码热力图 ================= */
+(function(){
+  const cv = document.getElementById('cv-mask'); if(!cv) return;
+  const N = 102, PRE = 52;                       // 0-39 图像 / 40-51 语言+状态 / 52-101 动作
+  let mode = 'pi0';
+  const btns = {pi0:'btn-m-pi0', ar:'btn-m-ar', bi:'btn-m-bi'};
+  const desc = {
+    pi0:{t:'π0 · 块间因果（块内双向）', ls:['· 前缀（图像 + 语言）内部双向可见','· 前缀 ✗→ 动作：KV 缓存可在 10 步去噪中复用','· 动作 → 全部前缀 + 全部动作 token','· 动作块内部完全双向，50 步协调精调']},
+    ar:{t:'全自回归（GPT 式）', ls:['· 每个 token 只能看到自己及之前','· 前缀随动作增长需反复重算，KV 复用受限','· 第 k 步动作看不到第 k+1..49 步，块内难协调']},
+    bi:{t:'全双向（BERT 式）', ls:['· 所有 token 两两可见','· 前缀被含噪动作污染，KV 无法缓存','· 前缀不再独立于动作，训练目标退化']}
+  };
+  function visible(i,j){
+    if(mode==='bi') return true;
+    if(mode==='ar') return j<=i;
+    return (i<PRE && j<PRE) || (i>=PRE);         // pi0 块间因果
+  }
+  function grp(g){ return g<40 ? '图像 token' : (g<PRE ? '语言/状态' : '动作 token'); }
+  function stats(){
+    let vis=0, actVis=0;
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++) if(visible(i,j)){ vis++; if(i>=PRE) actVis++; }
+    return {ratio: vis/(N*N), actAvg: actVis/50};
+  }
+  function geo(W,H){
+    const M = Math.min(H-72, 400), x0 = 86, y0 = 42;
+    return {M, x0, y0, cell: M/N, rx: x0+M+44};
+  }
+  function draw(){
+    const [ctx,W,H] = fitCanvas(cv);
+    const {M,x0,y0,cell,rx} = geo(W,H);
+    ctx.clearRect(0,0,W,H);
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+      ctx.fillStyle = visible(i,j) ? ACC : '#f0ede3';
+      ctx.fillRect(x0+j*cell, y0+i*cell, cell+0.4, cell+0.4);
+    }
+    ctx.strokeStyle = WARM; ctx.lineWidth = 1.4;
+    [40,PRE].forEach(b=>{
+      ctx.beginPath(); ctx.moveTo(x0+b*cell,y0); ctx.lineTo(x0+b*cell,y0+M); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0,y0+b*cell); ctx.lineTo(x0+M,y0+b*cell); ctx.stroke();
+    });
+    ctx.strokeStyle = INKSOFT; ctx.lineWidth = 1;
+    ctx.strokeRect(x0,y0,M,M);
+    ctx.fillStyle = INKSOFT; ctx.font = '11px var(--mono)';
+    ctx.textAlign = 'center';
+    ctx.fillText('图像 ×40', x0+20*cell, y0-10);
+    ctx.fillText('语言+状态 ×12', x0+46*cell, y0-10);
+    ctx.fillText('动作 ×50', x0+76.5*cell, y0-10);
+    ctx.save(); ctx.translate(x0-12, y0+M/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('查询 token（行）→ 动作区 / 前缀区', 0, 0); ctx.restore();
+    ctx.fillText('被关注 token（列）', x0+M/2, y0+M+24);
+    const d = desc[mode], s = stats();
+    ctx.textAlign = 'left'; ctx.fillStyle = INK; ctx.font = 'bold 14px var(--sans)';
+    ctx.fillText(d.t, rx, y0+8);
+    ctx.font = '12.5px var(--sans)'; ctx.fillStyle = INKSOFT;
+    d.ls.forEach((t,k)=> ctx.fillText(t, rx, y0+40+k*24));
+    ctx.fillStyle = ACC; ctx.font = 'bold 13px var(--mono)';
+    ctx.fillText('可见连接比例 = ' + (s.ratio*100).toFixed(1) + ' %', rx, y0+168);
+    ctx.fillText('动作 token 平均可见 = ' + s.actAvg.toFixed(1) + ' / ' + N, rx, y0+192);
+    ctx.fillStyle = FAINT; ctx.font = '11.5px var(--sans)';
+    ctx.fillText('图例：', rx, y0+228);
+    ctx.fillStyle = ACC; ctx.fillRect(rx+44, y0+218, 12, 12);
+    ctx.fillStyle = INKSOFT; ctx.fillText('可见', rx+62, y0+228);
+    ctx.fillStyle = '#f0ede3'; ctx.fillRect(rx+100, y0+218, 12, 12);
+    ctx.strokeStyle = LINE; ctx.strokeRect(rx+100, y0+218, 12, 12);
+    ctx.fillStyle = INKSOFT; ctx.fillText('不可见', rx+118, y0+228);
+    document.getElementById('read-mask').innerHTML =
+      '当前掩码 <b>' + d.t + '</b>：可见比例 <b>' + (s.ratio*100).toFixed(1) + '%</b> · ' +
+      '动作 token 平均可见 <b>' + s.actAvg.toFixed(1) + '</b> / ' + N + ' 个 token · ' +
+      (mode==='pi0' ? '前缀 KV 与动作解耦，10 步去噪只算一次前缀' :
+       mode==='ar' ? '自回归无法复用完整前缀缓存，且动作块内缺乏协调' : '全双向使前缀依赖动作，无法独立缓存');
+  }
+  Object.keys(btns).forEach(k=>{
+    document.getElementById(btns[k]).addEventListener('click', function(){
+      mode = k;
+      Object.values(btns).forEach(id=>document.getElementById(id).classList.remove('on'));
+      this.classList.add('on'); draw();
+    });
+  });
+  cv.addEventListener('mousemove', function(e){
+    const r = cv.getBoundingClientRect(), {M,x0,y0,cell} = geo(r.width,r.height);
+    const j = Math.floor((e.clientX-r.left-x0)/cell), i = Math.floor((e.clientY-r.top-y0)/cell);
+    if(i<0||j<0||i>=N||j>=N){ hideTip(); return; }
+    showTip('行 ' + i + '（' + grp(i) + '）→ 列 ' + j + '（' + grp(j) + '）：' +
+      (visible(i,j) ? '<b style="color:'+ACC+'">可见</b>' : '<b style="color:'+RED+'">不可见</b>'),
+      e.clientX, e.clientY);
+  });
+  cv.addEventListener('mouseleave', hideTip);
+  draw();
+})();
+
+/* ================= 演示 2 · 动作块去噪 + Beta 采样 ================= */
+(function(){
+  const cv = document.getElementById('cv-flow'); if(!cv) return;
+  let seed = 20241031, rng = mulberry32(seed);
+  const H = 50;
+  const A1 = [], A2 = [], E1 = [], E2 = [];
+  function genActions(){
+    A1.length=0; A2.length=0;
+    for(let s=0;s<H;s++){
+      A1.push(1.05*Math.sin(2*Math.PI*s/(H-1)+0.4) + 0.32*Math.sin(6*Math.PI*s/(H-1)));
+      A2.push(0.95*(1/(1+Math.exp(-(s-10)/3)) - 1/(1+Math.exp(-(s-40)/3))) - 0.15);
+    }
+  }
+  function genNoise(){
+    E1.length=0; E2.length=0;
+    for(let s=0;s<H;s++){ E1.push(gauss(rng)*0.9); E2.push(gauss(rng)*0.9); }
+  }
+  genActions(); genNoise();
+  function err0(){
+    let e=0; for(let s=0;s<H;s++){ e+=(E1[s]-A1[s])**2 + (E2[s]-A2[s])**2; }
+    return Math.sqrt(e);
+  }
+  const E0 = err0();
+  let tau = 0, playing = false, raf = null;
+  const sl = document.getElementById('sl-tau'), dv = document.getElementById('dv-tau');
+  function curErr(){
+    let e=0;
+    for(let s=0;s<H;s++){
+      const x1 = tau*A1[s]+(1-tau)*E1[s], x2 = tau*A2[s]+(1-tau)*E2[s];
+      e += (x1-A1[s])**2 + (x2-A2[s])**2;
+    }
+    return Math.sqrt(e);
+  }
+  function draw(){
+    const [ctx,W,Hh] = fitCanvas(cv);
+    ctx.clearRect(0,0,W,Hh);
+    /* ---- 左：动作轨迹 ---- */
+    const L = {x:56, y:26, w: W*0.56-56, h: Hh-96};
+    ctx.strokeStyle = LINE; ctx.fillStyle = FAINT; ctx.font = '11px var(--mono)'; ctx.textAlign='right';
+    for(let v=-2; v<=2; v++){
+      const y = L.y + L.h*(1-(v+2.6)/5.2);
+      ctx.beginPath(); ctx.moveTo(L.x,y); ctx.lineTo(L.x+L.w,y); ctx.stroke();
+      ctx.fillText(v.toFixed(0), L.x-8, y+4);
+    }
+    ctx.textAlign='center';
+    [0,12,24,36,49].forEach(s=>{
+      const x = L.x + L.w*s/(H-1);
+      ctx.fillText(s, x, L.y+L.h+18);
+    });
+    ctx.fillText('动作块步序（50 步 = 1 s @ 50 Hz）', L.x+L.w/2, L.y+L.h+38);
+    ctx.save(); ctx.translate(L.x-38, L.y+L.h/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('关节值', 0, 0); ctx.restore();
+    function pathOf(fn, dash, color, lw){
+      ctx.beginPath(); ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = lw;
+      for(let s=0;s<H;s++){
+        const x = L.x + L.w*s/(H-1), y = L.y + L.h*(1-(fn(s)+2.6)/5.2);
+        s ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    pathOf(s=>A1[s], [5,4], FAINT, 1.4);
+    pathOf(s=>A2[s], [5,4], FAINT, 1.4);
+    pathOf(s=>tau*A1[s]+(1-tau)*E1[s], [], ACC, 2.2);
+    pathOf(s=>tau*A2[s]+(1-tau)*E2[s], [], WARM, 2.2);
+    ctx.font = '11.5px var(--sans)'; ctx.textAlign='left';
+    ctx.fillStyle = ACC;    ctx.fillText('— 关节 1 · x(τ)', L.x+8, L.y+16);
+    ctx.fillStyle = WARM;   ctx.fillText('— 关节 2 · x(τ)', L.x+118, L.y+16);
+    ctx.fillStyle = FAINT;  ctx.fillText('┄ 真实动作 A', L.x+228, L.y+16);
+    /* ---- 右上：Beta(1.5,1) PDF ---- */
+    const R = {x: W*0.60+20, w: W*0.40-46};
+    const P = {y: 30, h: (Hh-120)/2 - 10};
+    ctx.strokeStyle = LINE; ctx.textAlign='right'; ctx.font='11px var(--mono)'; ctx.fillStyle=FAINT;
+    [0,0.5,1.0,1.5].forEach(v=>{
+      const y = P.y + P.h*(1-v/1.6);
+      ctx.beginPath(); ctx.moveTo(R.x,y); ctx.lineTo(R.x+R.w,y); ctx.stroke();
+      ctx.fillText(v.toFixed(1), R.x-6, y+4);
+    });
+    ctx.beginPath(); ctx.moveTo(R.x, P.y+P.h); ctx.lineTo(R.x+R.w, P.y+P.h); ctx.strokeStyle=INKSOFT; ctx.stroke();
+    ctx.beginPath();
+    for(let k=0;k<=100;k++){
+      const x = k/100, px = R.x + R.w*x, py = P.y + P.h*(1-(1.5*Math.sqrt(Math.max(x,1e-6)))/1.6);
+      k ? ctx.lineTo(px,py) : ctx.moveTo(px,py);
+    }
+    ctx.strokeStyle = ACC; ctx.lineWidth = 2; ctx.stroke();
+    ctx.lineTo(R.x+R.w, P.y+P.h); ctx.lineTo(R.x, P.y+P.h); ctx.closePath();
+    ctx.fillStyle = 'rgba(43,74,203,0.12)'; ctx.fill();
+    const uy = P.y + P.h*(1-1/1.6);
+    ctx.setLineDash([5,4]); ctx.strokeStyle = FAINT; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(R.x,uy); ctx.lineTo(R.x+R.w,uy); ctx.stroke(); ctx.setLineDash([]);
+    const tx = R.x + R.w*tau;
+    ctx.strokeStyle = RED; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(tx,P.y); ctx.lineTo(tx,P.y+P.h); ctx.stroke();
+    ctx.fillStyle = INKSOFT; ctx.font='11.5px var(--sans)'; ctx.textAlign='left';
+    ctx.fillText('— Beta(1.5, 1) 训练采样密度', R.x+4, P.y+14);
+    ctx.fillStyle = FAINT; ctx.fillText('┄ 均匀分布（对照）', R.x+4, P.y+32);
+    ctx.fillStyle = RED; ctx.fillText('当前 τ', Math.min(tx+4, R.x+R.w-44), P.y+P.h-8);
+    /* ---- 右下：L2 误差曲线 ---- */
+    const E = {y: P.y+P.h+44, h: (Hh-120)/2 - 4};
+    ctx.strokeStyle = LINE;
+    ctx.beginPath(); ctx.moveTo(R.x,E.y); ctx.lineTo(R.x+R.w,E.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(R.x,E.y+E.h); ctx.lineTo(R.x+R.w,E.y+E.h); ctx.strokeStyle=INKSOFT; ctx.stroke();
+    ctx.strokeStyle = WARM; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(R.x, E.y); ctx.lineTo(R.x+R.w, E.y+E.h); ctx.stroke();
+    const ey = E.y + E.h*tau;
+    ctx.fillStyle = WARM; ctx.beginPath(); ctx.arc(tx, ey, 4.5, 0, 7); ctx.fill();
+    ctx.fillStyle = INKSOFT; ctx.font='11.5px var(--sans)'; ctx.textAlign='left';
+    ctx.fillText('‖x(τ) − A‖₂ 随 τ 线性下降（OT 直线 ⇒ 误差 ∝ (1−τ)）', R.x+4, E.y-8);
+    ctx.textAlign='center'; ctx.fillStyle = FAINT; ctx.font='11px var(--mono)';
+    [0,0.25,0.5,0.75,1].forEach(v=>{
+      ctx.fillText(v.toFixed(2).replace('0.','.'), R.x+R.w*v, E.y+E.h+16);
+    });
+    ctx.fillText('τ', R.x+R.w+14, E.y+E.h+16);
+    const e = curErr();
+    document.getElementById('read-flow').innerHTML =
+      'τ = <b>' + tau.toFixed(2) + '</b>（0 = 纯噪声 → 1 = 真实动作）· 含噪块与真实动作 L2 误差 = <b>' +
+      e.toFixed(2) + '</b>（初始的 ' + (e/E0*100).toFixed(1) + '%）· 训练回归目标 u = ε − A（常数速度场）';
+  }
+  function setTau(t){
+    tau = Math.max(0, Math.min(1, t));
+    sl.value = Math.round(tau*100); dv.textContent = tau.toFixed(2);
+    draw();
+  }
+  sl.addEventListener('input', function(){ setTau(this.value/100); });
+  document.getElementById('btn-flownoise').addEventListener('click', function(){
+    rng = mulberry32(seed = seed*1664525+1013904223 >>> 0);
+    genNoise(); draw();
+  });
+  document.getElementById('btn-flowplay').addEventListener('click', function(){
+    if(playing){ playing=false; cancelAnimationFrame(raf); this.textContent='▶ 播放去噪'; return; }
+    playing = true; this.textContent = '⏸ 暂停';
+    const t0 = performance.now(), start = tau;
+    (function step(now){
+      if(!playing) return;
+      const t = start + (now-t0)/2400;
+      if(t >= 1){ setTau(1); playing=false; document.getElementById('btn-flowplay').textContent='▶ 播放去噪'; return; }
+      setTau(t); raf = requestAnimationFrame(step);
+    })(t0);
+  });
+  draw();
+})();
+
+/* ================= 演示 3 · 零样本分组条形图 ================= */
+(function(){
+  const cv = document.getElementById('cv-zs'); if(!cv) return;
+  const tasks = ['Bussing Easy','Bussing Hard','叠衬衫','杂物装袋','取吐司'];
+  const models = [
+    {n:'π0', c:ACC, d:[0.971,0.875,1.000,0.786,0.750]},
+    {n:'π0-small', c:PUR, d:[0.443,0.333,0.500,0.271,0.000]},
+    {n:'OpenVLA', c:WARM, d:[0,0,0,0,0]},
+    {n:'OpenVLA(UR5e)', c:GRN, d:[0.343,0,0,0,0]},
+    {n:'Octo', c:FAINT, d:[0.043,0,0,0,0]}
+  ];
+  const hidden = new Set();
+  let bars = [], legRects = [];
+  function draw(){
+    const [ctx,W,H] = fitCanvas(cv);
+    ctx.clearRect(0,0,W,H); bars = []; legRects = [];
+    const P = {x:52, y:44, w:W-72, h:H-120};
+    ctx.font='11px var(--mono)'; ctx.fillStyle=FAINT; ctx.textAlign='right';
+    for(let v=0; v<=1.0001; v+=0.2){
+      const y = P.y + P.h*(1-v);
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(P.x,y); ctx.lineTo(P.x+P.w,y); ctx.stroke();
+      ctx.fillText(v.toFixed(1), P.x-8, y+4);
+    }
+    ctx.strokeStyle = INKSOFT; ctx.beginPath(); ctx.moveTo(P.x,P.y+P.h); ctx.lineTo(P.x+P.w,P.y+P.h); ctx.stroke();
+    const visModels = models.filter(m=>!hidden.has(m.n));
+    const gw = P.w/5, bw = Math.min(26, (gw-60)/5);
+    tasks.forEach((t,ti)=>{
+      const gx = P.x + gw*ti;
+      const totW = visModels.length*(bw+3)-3;
+      visModels.forEach((m,mi)=>{
+        const v = m.d[ti];
+        const x = gx + (gw-totW)/2 + mi*(bw+3);
+        const h = Math.max(v*P.h, v>0?2:0);
+        const y = P.y + P.h - h;
+        ctx.fillStyle = m.c; ctx.fillRect(x,y,bw,h);
+        bars.push({x,y,w:bw,h:Math.max(h,5),model:m.n,v:v,task:t,c:m.c});
+        if(m.n==='π0'){
+          ctx.fillStyle = INK; ctx.font='10px var(--mono)'; ctx.textAlign='center';
+          ctx.fillText(v.toFixed(3).replace(/^0/,''), x+bw/2, y-5);
+        }
+      });
+      ctx.fillStyle = INKSOFT; ctx.font='11.5px var(--sans)'; ctx.textAlign='center';
+      ctx.fillText(t, gx+gw/2, P.y+P.h+20);
+    });
+    let lx = P.x + 10;
+    ctx.font = '11.5px var(--sans)'; ctx.textAlign='left';
+    models.forEach(m=>{
+      const wTxt = ctx.measureText(m.n).width;
+      const wBox = wTxt + 26;
+      ctx.globalAlpha = hidden.has(m.n) ? 0.35 : 1;
+      ctx.fillStyle = m.c; ctx.fillRect(lx, 12, 11, 11);
+      ctx.fillStyle = INKSOFT; ctx.fillText(m.n, lx+16, 21);
+      ctx.globalAlpha = 1;
+      legRects.push({x:lx-4, y:6, w:wBox+8, h:22, n:m.n});
+      lx += wBox + 18;
+    });
+  }
+  cv.addEventListener('mousemove', function(e){
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX-r.left, my = e.clientY-r.top;
+    const b = bars.find(b=> mx>=b.x && mx<=b.x+b.w && my>=b.y-4 && my<=b.y+b.h);
+    if(b){
+      showTip('<b>'+b.model+'</b> · '+b.task+'<br>归一化得分 = <b style="color:'+b.c+'">'+b.v.toFixed(3)+'</b>', e.clientX, e.clientY);
+      document.getElementById('read-zs').innerHTML =
+        '<b>'+b.model+'</b> @ '+b.task+'：归一化得分 <b>'+b.v.toFixed(3)+'</b>（10 次试验均值，论文图 7）';
+    } else hideTip();
+  });
+  cv.addEventListener('mouseleave', hideTip);
+  cv.addEventListener('click', function(e){
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX-r.left, my = e.clientY-r.top;
+    const L = legRects.find(l=> mx>=l.x && mx<=l.x+l.w && my>=l.y && my<=l.y+l.h);
+    if(L){ hidden.has(L.n) ? hidden.delete(L.n) : hidden.add(L.n); draw(); }
+  });
+  draw();
+})();
+
+/* ================= 演示 4 · 延迟预算 + 50 Hz 控制循环 ================= */
+(function(){
+  const cv = document.getElementById('cv-inf'); if(!cv) return;
+  let offboard = false, Nsteps = 10;
+  const sl = document.getElementById('sl-inf'), dv = document.getElementById('dv-inf');
+  function parts(){
+    const p = [
+      {n:'图像编码', ms:14, c:WARM},
+      {n:'前缀前向 + KV', ms:32, c:ACC},
+      {n:'去噪 ' + Nsteps + ' 步', ms:2.7*Nsteps, c:GRN}
+    ];
+    if(offboard) p.push({n:'网络往返', ms:13, c:FAINT});
+    return p;
+  }
+  function draw(){
+    const [ctx,W,H] = fitCanvas(cv);
+    ctx.clearRect(0,0,W,H);
+    const ps = parts(), total = ps.reduce((s,p)=>s+p.ms,0);
+    /* ---- 左：堆叠延迟条 ---- */
+    const L = {x:24, y:52, w:W*0.46, h:56};
+    const maxMs = 118, sc = L.w/maxMs;
+    let x = L.x;
+    ctx.font='11.5px var(--sans)';
+    ps.forEach(p=>{
+      const w = p.ms*sc;
+      ctx.fillStyle = p.c; ctx.fillRect(x, L.y, w, L.h);
+      ctx.fillStyle = '#fff'; ctx.textAlign='center';
+      if(w > 92) ctx.fillText(p.n + ' ' + p.ms.toFixed(p.ms%1?1:0) + 'ms', x+w/2, L.y+L.h/2+4);
+      else {
+        ctx.fillStyle = INKSOFT;
+        ctx.fillText(p.ms.toFixed(p.ms%1?1:0)+'', x+w/2, L.y-8);
+        ctx.fillText(p.n.split(' ')[0], x+w/2, L.y+L.h+16);
+      }
+      x += w;
+    });
+    ctx.strokeStyle = INKSOFT; ctx.lineWidth=1; ctx.strokeRect(L.x, L.y, total*sc, L.h);
+    ctx.fillStyle = INK; ctx.font='bold 13px var(--mono)'; ctx.textAlign='left';
+    ctx.fillText('合计 ' + total.toFixed(1) + ' ms', L.x, L.y+L.h+38);
+    ctx.fillStyle = FAINT; ctx.font='11px var(--mono)';
+    for(let ms=0; ms<=120; ms+=20){
+      const tx = L.x + ms*sc;
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(tx,L.y+L.h+44); ctx.lineTo(tx,L.y+L.h+50); ctx.stroke();
+      ctx.textAlign='center'; ctx.fillText(ms, tx, L.y+L.h+64);
+    }
+    ctx.textAlign='left'; ctx.fillStyle = INKSOFT; ctx.font='11.5px var(--sans)';
+    ctx.fillText('刻度单位：ms（每 20 ms 一格 = 一个 50 Hz 控制周期）', L.x, L.y+L.h+86);
+    /* ---- 右：200 ms 控制时间线 ---- */
+    const R = {x:W*0.52, y:52, w:W*0.48-30, h:56};
+    const win = 200, sc2 = R.w/win;
+    for(let ms=0; ms<=win; ms+=20){
+      const tx = R.x + ms*sc2;
+      ctx.strokeStyle = ms%100 ? LINE : INKSOFT; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(tx,R.y); ctx.lineTo(tx,R.y+R.h+ (ms%100?6:14)); ctx.stroke();
+      if(ms%100===0){
+        ctx.fillStyle = FAINT; ctx.font='10.5px var(--mono)'; ctx.textAlign='center';
+        ctx.fillText(ms+'ms', tx, R.y+R.h+30);
+      }
+    }
+    const infW = Math.min(total, win)*sc2;
+    ctx.fillStyle = 'rgba(43,74,203,0.20)'; ctx.fillRect(R.x, R.y, infW, R.h);
+    ctx.strokeStyle = ACC; ctx.lineWidth=1.6; ctx.strokeRect(R.x, R.y, infW, R.h);
+    ctx.fillStyle = ACC; ctx.font='11.5px var(--sans)'; ctx.textAlign='center';
+    if(infW>60) ctx.fillText('感知 + 推理 ' + total.toFixed(1) + ' ms', R.x+infW/2, R.y+R.h/2+4);
+    if(total < win){
+      const ex = R.x+infW, ew = win*sc2-infW;
+      ctx.fillStyle = 'rgba(30,127,79,0.16)'; ctx.fillRect(ex, R.y, ew, R.h);
+      ctx.strokeStyle = GRN; ctx.lineWidth=1.4; ctx.strokeRect(ex, R.y, ew, R.h);
+      ctx.fillStyle = GRN;
+      if(ew>120) ctx.fillText('开环执行动作块（50 步 = 1000 ms）', ex+ew/2, R.y+R.h/2+4);
+      else if(ew>40) ctx.fillText('执行 →', ex+ew/2, R.y+R.h/2+4);
+      ctx.strokeStyle = RED; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(R.x+infW, R.y-10); ctx.lineTo(R.x+infW, R.y+R.h+10); ctx.stroke();
+      ctx.fillStyle = RED; ctx.font='11px var(--sans)'; ctx.textAlign='left';
+      ctx.fillText('重规划点', R.x+infW+5, R.y-14);
+    }
+    ctx.fillStyle = INKSOFT; ctx.font='11.5px var(--sans)'; ctx.textAlign='left';
+    ctx.fillText('50 Hz 控制时间线（窗口 200 ms，细格 = 20 ms 控制周期）', R.x, R.y+R.h+48);
+    const hz = 1000/total, cyc = total/20;
+    document.getElementById('read-inf').innerHTML =
+      '总延迟 = 14 + 32 + 2.7×' + Nsteps + (offboard?' + 13':'') + ' = <b>' + total.toFixed(1) +
+      ' ms</b> · 重规划频率 ≈ <b>' + hz.toFixed(1) + ' Hz</b> · 占用 <b>' + cyc.toFixed(1) +
+      '</b> 个 50 Hz 控制周期 · 执行段 = 50 步 × 20 ms = 1000 ms';
+  }
+  document.getElementById('btn-inf-on').addEventListener('click', function(){
+    offboard=false; this.classList.add('on');
+    document.getElementById('btn-inf-off').classList.remove('on'); draw();
+  });
+  document.getElementById('btn-inf-off').addEventListener('click', function(){
+    offboard=true; this.classList.add('on');
+    document.getElementById('btn-inf-on').classList.remove('on'); draw();
+  });
+  sl.addEventListener('input', function(){ Nsteps=+this.value; dv.textContent=this.value; draw(); });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

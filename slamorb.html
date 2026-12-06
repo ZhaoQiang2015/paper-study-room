@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ORB-SLAM3 · 跟踪、建图与 Atlas · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="slamorb">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>ORB-SLAM3 · 跟踪、建图与 Atlas</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="architecture">
+  <h2>一帧图像进入三个协作环节</h2>
+  <p>ORB-SLAM3 将位姿跟踪、局部地图更新、回环与子图合并拆成不同环节。系统支持单目、双目、RGB-D 以及相应的视觉惯性组合，其中具体传感器类型由配置决定。Tracker 为当前帧找约束，关键帧携带更长期的观测供后两者使用。</p>
+  <div class="table-scroll"><table><caption>在线环节的输入输出</caption>
+    <thead><tr><th scope="col">环节</th><th scope="col">典型输入</th><th scope="col">更新对象</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Tracking</th><td>当前图像、历史位姿、局部点</td><td>当前帧位姿，判断是否插入关键帧</td></tr>
+      <tr><th scope="row">LocalMapping</th><td>队列中的新关键帧及其共视邻域</td><td>点观测、新三角化点、局部 BA</td></tr>
+      <tr><th scope="row">LoopClosing</th><td>具有外观关联的候选关键帧</td><td>验证共视区域，对齐回环或合并子图</td></tr>
+    </tbody>
+  </table></div>
+  <p>共视图按共享地图点关联关键帧。跟踪只查邻近的地图子集可以控制耗时。Atlas 保存多张地图及活动地图，长时间丢失且当前地图有足够信息时可以建立新子图，重访后再尝试合并。状态与全局坐标是否连续要独立观察。</p>
+</section>
+<section id="source-track">
+  <h2>源码 · 从 GrabImageStereo 追到 TrackLocalMap</h2>
+  <ol class="gs-steps">
+    <li><code>src/Tracking.cc · GrabImageStereo</code> 构建当前帧，读入左右图像与时间戳。对照从双目帧创建到调用 <code>Track()</code>，确认返回位姿方向。</li>
+    <li><code>Track()</code> 在已初始化分支尝试运动模型或参考关键帧。运动模型匹配失败时可回退参考关键帧。形成初步位姿后，成功分支调用 <code>TrackLocalMap()</code>。</li>
+    <li><code>TrackLocalMap()</code> 更新局部关键帧、搜索局部地图点，再按当前传感器与状态选择优化分支，最终用内点等条件决定跟踪状态。重定位另有 <code>Relocalization()</code> 路径。</li>
+  </ol>
+  <pre data-filename="tracking_flow.py"><code class="language-python"># 教学流程，省略 IMU、初始化、只定位模式和失锁分支。
+def track_initialized(frame, local_map, motion_guess, ref_keyframe):
+    initial = match_pose_from_motion(frame, motion_guess)
+    if initial is None:
+        initial = match_pose_from_keyframe(frame, ref_keyframe)
+    if initial is None:
+        return "recover", None
+    matches = project_and_match(frame, local_map, initial)
+    pose, n_inliers = optimize_pose_only(matches, initial)
+    return ("tracked", pose) if n_inliers &gt;= inlier_gate else ("recover", None)</code></pre>
+  <p>把运动预测、匹配成功和优化内点三个状态分别打印。若输入时间跨越较大空隙，第一阶段假设可能先失效。若少量匹配集中在一块弱纹理区域，即使内点数够，位姿约束也可能偏弱。</p>
+</section>
+<section id="source-map">
+  <h2>源码 · 何时形成新点和回环约束</h2>
+  <p><code>LocalMapping::Run()</code> 处理新关键帧，先将观测写入地图并清理近期点，再沿共视邻域建立新点并跑局部优化。完成后将关键帧送入 <code>LoopClosing</code>。关键帧插入越密，局部约束可能越丰富，同时队列、内存和边缘优化负载也增加。</p>
+  <p>开 <code>LoopClosing.cc</code> 跟 <code>NewDetectCommonRegions()</code>。候选来自地点识别，并需要几何和共视证据。候选属于同一地图时走闭环校正，属于另一地图时走合并路径。单目和已经度量化的视觉惯性地图可用的对齐自由度不同，源码会根据传感器与初始化阶段选择约束。</p>
+</section>
+<section id="practice">
+  <h2>定位练习 · 用同一段序列对照两个模式</h2>
+  <p>先让系统建图并生成轨迹，再固定同一张图重跑已知路段，比较跟踪有效率、连续失锁时长、重定位后的跳变。在重复纹理和相机临时遮挡处分别记录内点数、候选数、重定位成功与否、活动地图 ID。记录实际开关与配置，并把首帧丢失的时间计入定位可用性。</p>
+  <p>结合地图定位时，可加入来自轮速或组合惯导的位置预测。它应在正确时刻和坐标系里缩小搜索范围，图像重投影仍能帮助检查位姿与地图是否对齐。</p>
+  <p class="slam-actions"><a href="slamgeometry.html">回看坐标约定</a><a href="slamvio.html">继续读 VINS-Fusion</a><a href="slameval.html">查看轨迹与可用率指标</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

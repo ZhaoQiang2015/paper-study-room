@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL 精读 · IMPALA 与分布式 RL（L10）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#9f1239; --accent-soft:#faf0f2;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* 窄屏演示卡片适配 */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="rldistributed">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">RL 精读 · 第 10 篇 · 方法篇</div>
+<h1>IMPALA 与分布式 RL：把采样与训练解耦之后，怎么修正「政策滞后」</h1>
+<div class="en">IMPALA &amp; Distributed RL：Actor-Learner 解耦、V-trace 离策略修正、吞吐与样本效率的权衡</div>
+<div class="meta"><span class="chip">Actor/Learner 解耦 · V-trace · 离策略修正</span><span class="chip"><a href="https://arxiv.org/abs/1802.01561" target="_blank">IMPALA arXiv:1802.01561</a> · <a href="https://arxiv.org/abs/1803.00933" target="_blank">Ape-X arXiv:1803.00933</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">RL 10 / 13 篇</span></div>
+<p class="abstract"><a href="rlppo.html">第 5 篇</a>的 PPO 可以开几十上百个环境并行采样，但「采样」与「学习」仍拴在同一根时间轴上：收集一批、学一批、再收集。一旦环境很贵（3D 第一人称、物理仿真、真实机器人），GPU 在采样时空转、CPU 在学习时闲置。IMPALA（Espeholt et al., 2018）把这条时间轴剪断：<b>成百上千个 actor 各自跑环境、把轨迹扔进队列，一个（或多个）learner 埋头吃批训练</b>，吞吐冲到 25 万帧/秒。代价是 actor 用的策略参数总比 learner 旧几拍——<b>policy lag</b>，数据变成了「另一个策略」采的，on-policy 假设破裂。IMPALA 的答案是 <b>V-trace</b>：一种带截断重要性权重 \(\rho\)、\(c\) 的离策略修正，在偏差与方差之间取一条可证明收敛的中间路线。本篇讲清解耦架构、V-trace 的推导与截断哲学，并给你一个可以拖动「滞后程度」的交互仿真。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#9f1239"><div class="v">250k FPS</div><div class="k">IMPALA 优化版吞吐（500 actor CPU + 1 learner GPU），超单机 A3C 30 倍</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">policy lag</div><div class="k">解耦的天然代价：actor 策略滞后于 learner，数据对当前策略是离策略的</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">ρ̄ ≥ c̄</div><div class="k">V-trace 双截断：ρ̄ 管值函数收敛点，c̄ 管方差——不是普通重要性采样</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">49.4% vs 23.8%</div><div class="k">DMLab-30 人类归一化分：IMPALA 大幅超越分布式 A3C（论文 Table 3）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：为什么要把采样与训练解耦</a></li>
+<li><a href="#s2">核心思想：actor/learner 架构与 policy lag</a></li>
+<li><a href="#s3">方法细节：V-trace 推导与截断哲学</a></li>
+<li><a href="#s4">代码实战：V-trace 目标值计算</a></li>
+<li><a href="#s5">实验与演示：滞后如何被修正</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">发展脉络与下一步</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：为什么要把采样与训练解耦</h2>
+<p>深度 RL 的两头都在变大：环境越来越贵（3D 渲染、物理仿真、多任务套件），网络越来越大（ResNet、LSTM、Transformer）。单机训练循环「采样 → 学习 → 采样」里，两个昂贵的环节互相等待：<a href="rlpg.html">第 4 篇</a>的 A3C 让 32 个 worker 各自持有一份网络副本、异步更新共享参数——省了等待，却引入梯度陈旧与 hogwild 式参数竞争；<a href="rlppo.html">第 5 篇</a>的 PPO 用同步批量采样稳住更新，但 learner 在采样阶段只能空转。共同问题是：<b>「谁采样」与「谁学习」没有工程上分离</b>，规模被单机线程数与单卡批大小双双锁死。</p>
+<p>分布式 RL 把问题重新切成三个可以独立扩缩的角色：<b>actor</b>（跑环境、产数据，CPU 密集）、<b>learner</b>（吃批训练、产新参数，GPU 密集）、以及可选的 <b>replay</b>（缓冲与调度数据）。三者用队列/参数服务器通信，各自扩容互不阻塞——这就是「解耦」。它带来的好处是数量级的：IMPALA 论文报告优化版吞吐 <b>250,000 帧/秒</b>（500 个 actor CPU + 1 张 learner GPU，batch 128），约 210 亿帧/天，超过单机 A3C 的 30 倍；Atari-57 单任务专家 2 亿帧训练「不到 1 小时」完成。</p>
+<div class="callout"><div class="t">解耦不是免费的：数据会变「旧」</div>
+actor 跑完一条轨迹才把数据发给 learner，发的时候 learner 已经更新过若干次参数——数据是由<b>旧策略</b> \(\mu\) 采的，而 learner 要为<b>当前策略</b> \(\pi\) 更新。行为策略与目标策略的偏差叫 <b>policy lag</b>（策略滞后）。滞后让 on-policy 算法（A3C/PPO 式目标）的数学前提失效：你手里的样本不再来自你想优化的分布。要么忍住（小滞后近似忽略），要么修正——IMPALA 选择修正，武器是 V-trace。</div>
+<p>注意与两个近亲区分：<b>A3C 的「并行」</b>是进程级并行梯度（无中心 learner），<b>PPO 的「并行」</b>是同步批量采样（learner 等数据齐），二者都不存在跨策略版本的系统性滞后；而 <b>IMPALA/Ape-X 的「分布式解耦」</b>让滞后成为常态，因此必须正面处理离策略修正。Ape-X（arXiv:1803.00933）把同一思想搬到 DQN 系：360 个 actor 共用一个分布式优先回放，learner 从中采样——价值系算法的 target network 与 replay 天然容忍滞后，所以它不需要 V-trace，但要处理优先级回放的新鲜度。本篇聚焦 actor-critic 系的 IMPALA。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：actor/learner 架构与 policy lag</h2>
+<div class="arch-fig"><div class="af-t">IMPALA 单 learner 架构与数据/参数流</div>
+<svg viewBox="0 0 1000 340" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="arr10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9f1239" fill-opacity=".65"/></marker></defs>
+<rect x="40" y="30" width="180" height="56" rx="10" fill="#fff" stroke="#4a5168" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="130" y="54" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">actor #1（CPU）</text>
+<text x="130" y="74" text-anchor="middle" font-size="11" fill="#4a5168">env + 本地推理</text>
+<rect x="40" y="100" width="180" height="56" rx="10" fill="#fff" stroke="#4a5168" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="130" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">actor #2（CPU）</text>
+<text x="130" y="144" text-anchor="middle" font-size="11" fill="#4a5168">env + 本地推理</text>
+<rect x="40" y="170" width="180" height="56" rx="10" fill="#fff" stroke="#4a5168" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="130" y="196" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">…… actor #N</text>
+<text x="130" y="214" text-anchor="middle" font-size="11" fill="#4a5168">N 可达数百～数千</text>
+<rect x="330" y="90" width="220" height="80" rx="12" fill="#faf0f2" stroke="#9f1239" stroke-opacity=".55" stroke-width="1.5"/>
+<text x="440" y="118" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">轨迹队列 queue</text>
+<text x="440" y="140" text-anchor="middle" font-size="11.5" fill="#4a5168">unroll 长度 ~100 步的 (s,a,r,log μ(a|s))</text>
+<rect x="660" y="90" width="300" height="80" rx="12" fill="#9f1239"/>
+<text x="810" y="118" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">learner（GPU，批量前反向）</text>
+<text x="810" y="140" text-anchor="middle" font-size="11.5" fill="#ffffff" fill-opacity=".85">V-trace 价值 + 修正后策略梯度 + 熵正则</text>
+<rect x="660" y="230" width="300" height="70" rx="12" fill="#fff" stroke="#7b3fb8" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="810" y="256" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">参数发布（每若干次 SGD）</text>
+<text x="810" y="278" text-anchor="middle" font-size="11.5" fill="#4a5168">actor 拉取最新 θ 后开始下一条轨迹</text>
+<path d="M222,58 L324,105" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr10)"/>
+<path d="M222,128 L324,128" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr10)"/>
+<path d="M222,198 L324,150" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr10)"/>
+<path d="M552,130 L654,130" fill="none" stroke="#9f1239" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr10)"/>
+<path d="M810,172 L810,224" fill="none" stroke="#7b3fb8" stroke-opacity=".65" stroke-width="2" marker-end="url(#arr10)"/>
+<path d="M656,265 L230,120" fill="none" stroke="#7b3fb8" stroke-opacity=".55" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#arr10)"/>
+<text x="410" y="205" text-anchor="middle" font-size="12" font-weight="600" fill="#7b3fb8">θ 下发（虚线）—— 下发间隔内 learner 已更新多次：滞后来源</text>
+<text x="272" y="86" text-anchor="middle" font-size="11.5" fill="#9f1239">轨迹上传</text>
+</svg>
+<figcaption>图 1：IMPALA 单 learner 拓扑。actor 用本地参数副本与环境交互，产出定长 unroll 轨迹（含行为策略的 log μ(a|s)——V-trace 修正需要它）；learner 从队列组批训练并周期性下发参数。多 learner 变体用同步 SGD 在 learner 间平均梯度、由一个参数服务器统一发参。</figcaption>
+</div>
+<h3><span class="no">2.1</span>policy lag 的量化</h3>
+<p>设 actor 产出某条轨迹时 learner 的版本是 \(\theta_{k}\)，learner 消费它时已更新到 \(\theta_{k+m}\)。滞后 \(m\) 由「learner 更新频率 ÷ actor 轨迹到达频率」决定：actor 越多、learner 越快，\(m\) 越大。行为策略 \(\mu = \pi_{\theta_k}\) 与目标策略 \(\pi = \pi_{\theta_{k+m}}\) 的差异体现在每条动作的<b>重要性比</b>上：</p>
+<div class="formula"><div class="cap">逐步重要性比——衡量「这条动作在新策略下变得多（不）可能」</div>
+$$\rho_t \;=\; \frac{\pi(a_t \mid s_t)}{\mu(a_t \mid s_t)}$$
+<div class="formula-note"><p>\(\pi\) 是 learner 当前策略（目标策略），\(\mu\) 是 actor 采样时的行为策略。\(\rho_t &gt; 1\)：新策略更喜欢这个动作；\(\rho_t &lt; 1\)：新策略在远离它。轨迹级别的全乘积 \(\prod_t \rho_t\) 是严格的重要性采样权重，但方差随轨迹长度指数爆炸——这正是不能直接套普通 IS 的原因。</p></div></div>
+<h3><span class="no">2.2</span>不修正会怎样，硬 IS 又会怎样</h3>
+<p>不修正（拿滞后数据当 on-policy 用）：值函数向「旧策略的值」收敛，策略梯度方向带系统性偏差——滞后小时或许无感，吞吐拉大后训练明显劣化甚至发散（第 5 节演示可见）。硬上完整重要性采样：无偏，但 \(\prod \rho_t\) 的方差在 100 步 unroll 上是天文数字，梯度被少数巨大权重主导。V-trace 的洞察是：<b>偏差与方差不是二选一，可以用两个截断阈值分别控制</b>——这正是下一节的主角。</p>
+<div class="callout warm"><div class="t">和 PPO 的 clip 是亲戚吗</div>
+形式上像（都在裁剪比率），目的不同：PPO clip 限制的是「同一批数据上，新旧策略差多少」——更新幅度保险丝；V-trace 修正的是「数据本来就不属于当前策略」——采样分布错配的纠偏。一个是 on-policy 的自我保护，一个是 off-policy 的数学补课。把 V-trace 写成「普通 IS」或「PPO clip 换皮」都不准确：它的截断同时作用于价值目标（决定收敛到哪个策略的值函数）与梯度系数（决定方差）。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：V-trace 推导与截断哲学</h2>
+<h3><span class="no">3.1</span>从不截断的 Retrace 式目标说起</h3>
+<p>目标：用行为策略 \(\mu\) 采的轨迹，估计目标策略 \(\pi\) 的价值 \(V^\pi\)。n 步回报的离策略版本可以写成递归：</p>
+<div class="formula"><div class="cap">V-trace 目标（递归定义，从轨迹尾向头展开）</div>
+$$v_t \;=\; V(s_t) \;+\; \sum_{i=t}^{t+n-1} \gamma^{\,i-t} \Big( \prod_{j=t}^{i-1} c_j \Big) \, \bar{\rho}_i \, \delta_i V$$
+$$\delta_i V \;=\; r_i + \gamma V(s_{i+1}) - V(s_i), \qquad \bar{\rho}_i = \min\!\big(\rho_i,\, \bar{\rho}\big), \qquad c_j = \min\!\big(\rho_j,\, \bar{c}\big)$$
+<div class="formula-note"><p>\(\delta_i V\) 是时刻 \(i\) 的 TD 误差；\(\prod c_j\) 是「回传折扣」——前面每一步的可信度连乘，把远端 TD 误差按比例衰减回时刻 \(t\)；\(\bar\rho_i\) 加权当前的 TD 误差。两个截断阈值 \(\bar\rho \ge \bar c\)（论文默认 \(\bar\rho = \bar c = 1\)）。若 \(\bar\rho=\bar c=\infty\) 即完整 IS 的 n 步修正（无偏、方差爆炸）；若都为 0 则完全忽略离策略（偏但稳）。V-trace 走中间：截断引入的偏差<b>不改变不动点的存在性</b>，只改变收敛到哪个策略的值。</p></div></div>
+<h3><span class="no">3.2</span>截断哲学：ρ̄ 管「收敛到谁」，c̄ 管「抖得多凶」</h3>
+<ul>
+<li><b>\(\bar\rho\) 决定不动点</b>：论文证明，截断后的更新收敛到某个策略 \(\pi_{\bar\rho}\) 的价值函数——\(\pi_{\bar\rho}\) 介于 \(\mu\) 与 \(\pi\) 之间；\(\bar\rho\) 越大越贴近 \(\pi\)，但每一步允许的权重上限也越高、方差越大。它回答「我们相信新策略到什么程度」。</li>
+<li><b>\(c_j\) 是回传系数</b>：出现在连乘里，只控制远端 TD 误差能传回来多少——取小（如 \(\bar c = 1\)）时，远处信息被快速衰减，等效缩短有效回报长度，<b>纯降方差</b>，对不动点的影响弱得多。</li>
+<li><b>默认值 \(\bar\rho=\bar c=1\)</b> 意味着：单步权重最多 1（只「向下修正」——新策略不喜欢的动作降权，喜欢的动作不放大），实践中对滞后极其鲁棒，这就是 IMPALA 敢把 actor 开到 500 个的底气。</li>
+</ul>
+<h3><span class="no">3.3</span>完整损失：V-trace 价值 + 修正策略梯度 + 熵</h3>
+<div class="formula"><div class="cap">learner 端三项损失（对每条 unroll 轨迹求和）</div>
+$$L_V \;=\; \big(v_t - V_\psi(s_t)\big)^2, \qquad L_\pi \;=\; -\,\bar\rho_t \cdot \log \pi_\theta(a_t \mid s_t) \cdot \big(r_t + \gamma v_{t+1} - V_\psi(s_t)\big), \qquad L_H \;=\; -\mathcal{H}\big(\pi_\theta(\cdot \mid s_t)\big)$$
+<div class="formula-note"><p>价值回归的目标是 V-trace 值 \(v_t\)；策略梯度的系数用 \(\bar\rho_t\)（截断重要性权重）重标定，优势用 \(v_{t+1}\)（已修正的目标）而非原始回报；熵正则防早熟。注意策略梯度里<strong>没有</strong> \(c\) 连乘——它只出现在价值目标的构造里。</p></div></div>
+<h3><span class="no">3.4</span>架构对照：从 A3C 到 SEED</h3>
+<div class="tblwrap"><table>
+<caption>并行/分布式 RL 架构对照（吞吐数字为各自论文报告口径，仅供量级直觉）</caption>
+<thead><tr><th>架构</th><th>采样-训练关系</th><th>滞后处理</th><th>数据形态</th><th>吞吐量级</th></tr></thead>
+<tbody>
+<tr><td><b>A3C</b>（2016）</td><td>worker 各自推理+算梯度，异步 hogwild 更新</td><td>无（梯度本身陈旧）</td><td>即时轨迹，无缓冲</td><td>分布式 ~46–50k FPS</td></tr>
+<tr><td><b>同步批量 A2C / PPO</b></td><td>learner 等齐一批数据再更新</td><td>无滞后（on-policy）</td><td>即用即弃批次</td><td>单机 ~10–20k FPS</td></tr>
+<tr class="hl"><td><b>IMPALA</b>（2018）</td><td>actor/learner 队列解耦</td><td>V-trace 截断 IS</td><td>定长 unroll 轨迹（可加小 replay）</td><td>优化版 250k FPS</td></tr>
+<tr><td><b>Ape-X</b>（2018）</td><td>360 actor 共写分布式优先回放</td><td>价值系容忍滞后（target net + replay）</td><td>大规模优先回放</td><td>比单机 DQN 快数十倍</td></tr>
+<tr><td><b>R2D2</b>（2019）</td><td>Ape-X 骨架 + LSTM 循环智能体</td><td>stored state + burn-in 修循环状态陈旧</td><td>序列优先回放</td><td>Atari SOTA（当时）</td></tr>
+<tr><td><b>SEED</b>（2019）</td><td>推理也搬进 learner（TPU 集中批处理）</td><td>同 IMPALA（V-trace 系）</td><td>unroll 队列</td><td>百万 FPS 级、成本降 80%</td></tr>
+</tbody>
+</table></div>
+<p>架构选型直觉：环境便宜、算法 on-policy（PPO）→ 同步并行最省心；环境贵、要榨干 GPU → IMPALA 式解耦；算法本身是 off-policy 价值系（DQN 家族）→ Ape-X 式「回放即中心」最自然，滞后问题被 replay 的随机采样天然摊薄。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：V-trace 目标值计算</h2>
+<p>V-trace 的工程实现只有一处 trick：<b>从轨迹末尾反向递推</b>，\(O(n)\) 一次扫完。下面是与论文附录等价的 PyTorch 风格实现（约 40 行），输入一条 unroll 的行为 log 概率、当前策略 log 概率、奖励与 bootstrap 值：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">vtrace.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+
+def vtrace(logp_pi, logp_mu, rewards, values, bootstrap_value,
+           gamma=0.99, rho_bar=1.0, c_bar=1.0):
+    """从滞后轨迹算 V-trace 目标与修正后的策略梯度优势。
+    logp_pi:   (T,) 当前策略对采样动作的 log π(a_t|s_t)  —— learner 端重算
+    logp_mu:   (T,) 行为策略的 log μ(a_t|s_t)           —— actor 随轨迹上传
+    rewards:   (T,) 奖励；values: (T,) learner 估计的 V(s_t)
+    bootstrap_value: () V(s_T)（截断 unroll 的尾部自举值）
+    返回: vs (T,) V-trace 目标; pg_adv (T,) 修正后优势; rho (T,) 重要性比
+    """
+    T = rewards.shape[0]
+    rho = torch.exp(logp_pi - logp_mu)          # 逐步重要性比 π/μ
+    rho_c = torch.clamp(rho, max=rho_bar)       # ρ̄：决定收敛到哪个策略的值
+    c = torch.clamp(rho, max=c_bar)             # c̄：回传系数，纯降方差
+    deltas = rho_c * (rewards + gamma * torch.cat(
+        [values[1:], bootstrap_value[None]]) - values)   # ρ̄_i · δ_i V
+    # 反向递推: vs_t = V(s_t) + δ 项 + γ·c_t·(vs_{t+1} − V(s_{t+1}))
+    vs = torch.empty(T)
+    acc = torch.zeros(())                        # 累积 (vs_{t+1} − V(s_{t+1}))
+    for t in range(T - 1, -1, -1):
+        acc = deltas[t] + gamma * c[t] * acc
+        vs[t] = values[t] + acc
+    # 策略梯度优势：ρ̄_t · (r_t + γ·vs_{t+1} − V(s_t))
+    vs_next = torch.cat([vs[1:], bootstrap_value[None]])
+    pg_adv = rho_c * (rewards + gamma * vs_next - values)
+    return vs, pg_adv, rho
+
+# ---------- learner 端一步损失 ----------
+def impala_loss(policy_logits, baseline, actions, batch):
+    logp_all = torch.log_softmax(policy_logits, dim=-1)
+    logp_pi = logp_all.gather(-1, actions[..., None]).squeeze(-1)
+    vs, pg_adv, _ = vtrace(logp_pi, batch.logp_mu, batch.rewards,
+                           baseline, batch.bootstrap)
+    l_v  = 0.5 * (vs.detach() - baseline).pow(2).mean()          # 价值回归
+    l_pi = -(logp_pi * pg_adv.detach()).mean()                   # 修正策略梯度
+    l_h  = -(logp_all.exp() * logp_all).sum(-1).mean()           # 熵正则
+    return l_v + 1.0 * l_pi - 0.01 * l_h                          # 论文基准系数</code></pre></div>
+<p>三个实现要点：<b>① actor 必须上传 log μ(a|s)</b>——没有行为概率就算不出 \(\rho_t\)，这是 IMPALA 轨迹格式区别于 PPO batch 的关键字段；<b>② 价值目标与优势全部 detach</b>——V-trace 目标是「常数标签」，梯度只流向 \(V_\psi\) 与 \(\log\pi_\theta\)；<b>③ 数值上用 log 域相减再 exp</b>，而不是直接除概率——长 unroll 下 log 概率差可能很大，直接相除会下溢。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验与演示：滞后如何被修正</h2>
+<p>IMPALA 论文的硬数字（arXiv:1802.01561）：吞吐上，优化版（500 actor CPU + 1 learner GPU、batch 128）达 <b>250,000 帧/秒</b>；效果上，DMLab-30 多任务人类归一化均分 <b>49.4% vs 分布式 A3C 的 23.8%</b>，且多任务版本反超 30 个单任务专家（正迁移）；Atari-57 单智能体 200M 帧/游戏，中位人类归一化分 <b>59.7%</b>。墙钟对比：1 learner 的 IMPALA 约 10 小时达到 A3C 跑 7.5 天的水平。论文附录 E 的消融同时表明：<b>去掉 V-trace 修正（no correction）在 actor 数量大、滞后严重时性能明显下滑，完整 IS 则因方差过大同样失败</b>——两端都不行，截断中间路线胜出。</p>
+<p>下面把附录 E 的消融做成可交互的玩具：<b>拖动滞后滑杆</b>，看三种方案的目标值估计误差如何变化：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · policy lag 下三种修正策略的偏差-方差</div><div class="ds">一条 20 步玩具轨迹，真值已知：行为策略 μ 随滞后 τ 增大而偏离目标策略 π——比较「不修正」「完整 IS」「V-trace 截断」的 n 步回报估计</div></div></div>
+<div class="demo-body">
+<canvas id="cv-vt" width="1040" height="460" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="vt-run">▶ 重新仿真</button>
+<button id="vt-none">不修正</button><button id="vt-is">完整 IS</button><button id="vt-vtrace" class="on">V-trace</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">滞后强度 τ（μ 偏离 π 程度）</span><input type="range" id="vt-lag" min="0" max="100" value="45" step="1"><span class="sl-val" id="vt-lagv">τ = 0.45</span></div>
+<div class="slide-wrap"><span class="sl-lab">V-trace 截断 ρ̄ = c̄</span><input type="range" id="vt-clip" min="20" max="300" value="100" step="5"><span class="sl-val" id="vt-clipv">1.00</span></div>
+<div class="legend"><span><i style="background:#8a90a3"></i>真值 V^π（虚线）</span><span><i style="background:#9f1239"></i>选中方案的估计分布（箱须+散点）</span><span><i style="background:#4a5168"></i>估计均值</span></div>
+<div class="demo-read msg" id="vt-msg"></div>
+<div class="demo-note">机制示意／确定性仿真：20 步轨迹、γ=0.95，好动作奖励 1、否则 0；π(好)=0.9 固定，μ(好)=0.9−0.6τ。mulberry32 固定种子，400 条轨迹取分布；真值 V^π=0.9·Σγ^t≈11.55。τ=0 时三方案等价；τ 增大后，「不修正」偏差增长、「完整 IS」无偏但方差爆炸、V-trace 以可计算的偏差换可控方差；ρ̄=c̄→∞ 时 V-trace 退化为完整 IS。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 轨迹里忘带 log μ(a|s)，事后才发现没法修正</div>
+<b>现象</b>：集群搭好、吞吐漂亮，想加 V-trace 时发现队列里的轨迹没有行为概率字段，只能推倒数据协议重来。<b>根因</b>：V-trace 的 \(\rho_t = \pi/\mu\) 需要分子分母两个 log 概率；分子可以 learner 端重算，分母只能由 actor 在采样时记录。<b>最佳实践</b>：数据协议设计第一天就把 <code>(s, a, r, log μ(a|s), 初始循环状态)</code> 作为最小字段集；版本号字段一并带上，方便定位滞后量级。</div>
+<div class="callout red"><div class="t">坑 2 · 把 V-trace 当普通 IS 实现：不截断或只截 ρ</div>
+<b>现象</b>：actor 一多训练就炸——梯度范数尖峰、价值估计飞出几个数量级。<b>根因</b>：完整 IS 权重连乘 \(\prod \rho_t\) 的方差随 unroll 长度指数增长；只截 \(\bar\rho\) 不截 \(c\) 等于放任远端 TD 误差满权重回传，方差依然失控。<b>最佳实践</b>：严格按 \(\bar\rho \ge \bar c\) 双截断（默认 1.0/1.0）；监控 \(\rho_t\) 的分布（均值、P99）作为滞后体温计——P99 长期 &gt; 10 说明参数下发或消费端出问题。</div>
+<div class="callout red"><div class="t">坑 3 · unroll 长度与循环状态的陈旧</div>
+<b>现象</b>：用 LSTM 的策略在分布式下效果明显差于单机复现。<b>根因</b>：actor 存下的初始 hidden state 是旧参数算的（representational drift / recurrent state staleness，R2D2 论文系统研究过）；learner 拿它 burn-in 出来的轨迹全程带偏。<b>最佳实践</b>：R2D2 的两招——存储采样时的循环状态 + 训练时先 burn-in 一段不计损失的轨迹重建状态；unroll 长度（IMPALA 用 100）与 γ 搭配，使 \(\gamma^n\) 足够小，截断误差可控。</div>
+<div class="callout warm"><div class="t">坑 4 · 盲目堆 actor，样本效率塌方</div>
+<b>现象</b>：actor 从 100 加到 500，墙钟收敛反而变慢。<b>根因</b>：吞吐线性增长的同时滞后也在增长——learner 每秒更新的次数没变，数据平均「年龄」变长；超过 V-trace 的修正能力后，等效在拿越来越偏的分布训练。<b>最佳实践</b>：滞后与吞吐一起监控（IMPALA 论文的吞吐量-效果曲线在 ~500 actor 后趋于平台）；learner 端加大 batch 提高每次更新的信息量；必要时限流 actor 或加大参数下发频率。</div>
+<div class="callout warm"><div class="t">坑 5 · 把 Ape-X 的 replay 思路照搬到 on-policy 算法</div>
+<b>现象</b>：给 IMPALA 挂一个超大回放池「提高数据利用率」，结果训练崩坏。<b>根因</b>：V-trace 修正的是「actor 与 learner 差几个版本」的小滞后；回放池里几个月前的数据对应的是完全不同的策略——重要性比极端化，修正也无能为力。DQN 系能容忍是因为 target network + 贪心 max 对策略身份不敏感。<b>最佳实践</b>：actor-critic 系的 replay 只能小而新（IMPALA 论文用 1 万条 FIFO 轨迹做辅助实验）；想吃旧数据请改用价值系（Ape-X/R2D2）或引入更大折扣的 off-policy 评估分支。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 数据协议先定字段再写代码；② 上线先画 \(\rho_t\) 分布与滞后直方图；③ unroll 长度、γ、batch 一起调；④ 吞录入股前先确认 learner 端 GPU 利用率——learner 瓶颈时加 actor 毫无意义；⑤ 复现 IMPALA 先跑通单机 48 actor 版（~20k FPS）再上集群。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>V-trace 的收敛保证有前提</b>：不动点定理建立在表格/线性近似与固定 \(\mu\) 的假设上；深度网络 + 持续演化的 \(\mu\)（参数不断下发）下，「收敛到 \(\pi_{\bar\rho}\) 的值」只是直觉近似。截断带来的偏差在理论上可界定，实践中只能监控。</li>
+<li><b>解耦架构与 on-policy 哲学存在张力</b>：PPO 系社区的一个立场是——与其修正滞后，不如消灭滞后：同步采样 + 大规模仿真并行（Isaac Gym 单机万环境）在很多任务上更简单更稳。IMPALA 路线的价值在「环境无法塞进 learner 进程」时（真实机器人集群、慢速 3D 渲染、跨机房采样），而非所有场景。</li>
+<li><b>吞吐数字的口径</b>：250k FPS 是帧（含 4 帧动作重复），且依赖定制 TF 算子与动态批处理；不同实现的复现（如 RLlib、Sample Factory、SEED）口径各异，横向比较必须对齐「环境步 vs 帧」「单机 vs 集群」「是否含推理时间」。</li>
+<li><b>样本效率与吞吐不可兼得</b>：分布式 RL 的经典批评——很多「分布式 SOTA」换算成「消耗样本数」后并不优于单机 off-policy。Ape-X/R2D2 用数十亿帧换来的 Atari 高分，在样本效率视角下远不如后来的 model-based 方法（<a href="rldreamer.html">第 11 篇</a>的 DreamerV3 用千万级帧达到人类水平）。架构解决的是墙钟，不是样本复杂度。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+分布式 RL 的第一性问题是「采样与训练的速率失配」；IMPALA 用队列解耦换取吞吐，用 V-trace 的双截断重要性修正买回正确性——\(\bar\rho\) 选收敛点、\(\bar c\) 选方差。理解 policy lag，就理解了从 A3C 到 SEED 的整个架构演化。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>发展脉络与下一步</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015.07</div><div class="tl-title">GORILA：DQN 的第一次分布式</div></div><div class="tl-body"><p>DeepMind（arXiv:1507.04296）把 <a href="rldqn.html">DQN</a> 拆成并行 actor、并行 learner、参数服务器与全局回放四角色，在 41 款 Atari 游戏上超越单机 DQN——actor/learner/replay 解耦的雏形。</p><div class="kv"><span>arXiv:1507.04296</span><span>参数服务器</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016.02</div><div class="tl-title">A3C：异步并行的轻量路线</div></div><div class="tl-body"><p>A3C（arXiv:1602.01783）用 hogwild 异步 SGD 在单机多核上并行 actor-critic，不要 GPU 也能训 Atari——「并行」而非「解耦」，没有中心 learner，也没有滞后修正。</p><div class="kv"><span>arXiv:1602.01783</span><span>hogwild</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018.02 → 2018.03</div><div class="tl-title">IMPALA 与 Ape-X：解耦架构成熟</div></div><div class="tl-body"><p>IMPALA（arXiv:1802.01561）actor/learner 队列解耦 + V-trace 修正，250k FPS 拿下 DMLab-30；Ape-X（arXiv:1803.00933）把分布式优先回放推到 360 actor，DQN 系全面刷新 Atari 纪录。actor-critic 与价值系各自找到了自己的分布式形态。</p><div class="kv"><span>arXiv:1802.01561</span><span>arXiv:1803.00933</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019</div><div class="tl-title">R2D2 与 SEED：状态与推理的集中化</div></div><div class="tl-body"><p>R2D2（<a href="https://openreview.net/forum?id=r1lyTjAqYX" target="_blank">ICLR 2019</a>）研究循环智能体在分布式回放下的状态陈旧，给出 stored state + burn-in；SEED（arXiv:1910.06591）把推理也搬进 learner/TPU，消灭 actor 端神经网络、成本降约 80%——「能集中的都集中，只把环境留在边缘」。</p><div class="kv"><span>ICLR 2019</span><span>arXiv:1910.06591</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020 年代</div><div class="tl-title">殊途同归：大规模 on-policy 与单机暴力并行</div></div><div class="tl-body"><p>两条路线并行繁荣：GPU 仿真（Isaac Gym）让 <a href="rlppo.html">PPO</a> 单机万环境并行，消解了部分解耦需求；而 Sample Factory、moojelly、EnvPool 等把 IMPALA 式架构做到单机百万 FPS。LLM 时代的 RL 后训练（<a href="rlrlvr.html">第 13 篇</a>）再次以「推理集群 + 训练集群」的解耦形态回归——actor 变成了 vLLM 集群。</p><div class="kv"><span>仿真并行</span><span>LLM RL</span></div></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">下一步</div><div class="tl-title">往哪里继续</div></div><div class="tl-body"><p>① 样本效率的另一条路：不学海量帧，学一个世界模型再想象——<a href="rldreamer.html">第 11 篇 · DreamerV3</a>；② 多智能体把「分布式」从工程概念变成博弈结构——<a href="rlmarl.html">第 12 篇</a>；③ 动手清单：用第 4 节代码在小 unroll 上验证 \(\bar\rho=\bar c=1\) 与不截断的方差差异（复现第 5 节演示）。</p><div class="kv"><span>→ 世界模型</span><span>→ 多智能体</span></div></div></div>
+</div>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Espeholt et al., 2018. <a href="https://arxiv.org/abs/1802.01561" target="_blank">IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures</a>（ICML 2018）——本篇架构、V-trace 公式与全部实验数字出处。</li>
+<li>Horgan et al., 2018. <a href="https://arxiv.org/abs/1803.00933" target="_blank">Distributed Prioritized Experience Replay</a>（Ape-X，ICLR 2018）——价值系分布式解耦。</li>
+<li>Mnih et al., 2016. <a href="https://arxiv.org/abs/1602.01783" target="_blank">Asynchronous Methods for Deep Reinforcement Learning</a>（A3C，ICML 2016）。</li>
+<li>Nair et al., 2015. <a href="https://arxiv.org/abs/1507.04296" target="_blank">Massively Parallel Methods for Deep Reinforcement Learning</a>（GORILA，ICML 2015 WS）。</li>
+<li>Kapturowski et al., 2019. <a href="https://openreview.net/forum?id=r1lyTjAqYX" target="_blank">Recurrent Experience Replay in Distributed Reinforcement Learning</a>（R2D2，ICLR 2019）——循环状态陈旧与 burn-in。</li>
+<li>Espeholt et al., 2019. <a href="https://arxiv.org/abs/1910.06591" target="_blank">SEED RL: Scalable and Efficient Deep-RL with Accelerated Central Inference</a>——推理集中化，成本降 80%。</li>
+<li>Munos et al., 2016. <a href="https://arxiv.org/abs/1606.02647" target="_blank">Safe and Efficient Off-Policy Reinforcement Learning</a>（Retrace）——V-trace 截断思想的理论前驱。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#9f1239', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE：policy lag 下三种修正策略 ================= */
+(function(){
+  const cv=document.getElementById('cv-vt'); if(!cv) return;
+  const msg=document.getElementById('vt-msg');
+  const T=20, GAMMA=0.95, PI_GOOD=0.9, NTRAJ=400;
+  /* 真值: V^π = 0.9·Σ_{t=0}^{19} 0.95^t = 0.9·(1-0.95^20)/0.05 ≈ 11.55 */
+  let gpow=[1]; for(let t=1;t<T;t++) gpow.push(gpow[t-1]*GAMMA);
+  const TRUE_V=PI_GOOD*gpow.reduce((a,b)=>a+b,0);
+  let tau=0.45, clip=1.0, mode='vtrace', seed=1;
+  let dist=null;   /* {none:[], is:[], vt:[]} */
+  function simulate(){
+    dist={none:[],is:[],vtrace:[]};
+    const muGood=PI_GOOD-0.6*tau;
+    for(let n=0;n<NTRAJ;n++){
+      const rng=mulberry32(seed*7919+n*131);
+      let eN=0, eI=0, eV=0, prodIS=1, prodC=1;
+      for(let t=0;t<T;t++){
+        const good=rng()<muGood;
+        const r=good?1:0;
+        const rho=(good?PI_GOOD:1-PI_GOOD)/(good?muGood:1-muGood);
+        eN+=gpow[t]*r;
+        prodIS*=rho; eI+=gpow[t]*prodIS*r;
+        eV+=gpow[t]*prodC*Math.min(rho,clip)*r;
+        prodC*=Math.min(rho,clip);
+      }
+      dist.none.push(eN); dist.is.push(eI); dist.vtrace.push(eV);
+    }
+  }
+  function quant(arr,q){ const a=arr.slice().sort((x,y)=>x-y);
+    return a[Math.min(a.length-1,Math.floor(q*a.length))]; }
+  function stats(arr){ const m=arr.reduce((a,b)=>a+b,0)/arr.length;
+    const v=arr.reduce((a,b)=>a+(b-m)*(b-m),0)/arr.length;
+    return {mean:m,std:Math.sqrt(v)}; }
+  const YMAX=24;
+  const METHODS=[['none','不修正',FAINT],['is','完整 IS',LINE],['vtrace','V-trace',ACC]];
+  function y2px(v,y0,ch){ return y0+ch*(1-Math.max(0,Math.min(YMAX,v))/YMAX); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const x0=W*0.075, y0=H*0.09, cw=W*0.885, ch=H*0.72;
+    ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,y0+ch); ctx.lineTo(x0+cw,y0+ch); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(const v of [0,6,12,18,24]) ctx.fillText(v.toFixed(0), x0-8, y2px(v,y0,ch)+4);
+    /* 真值虚线 */
+    ctx.setLineDash([6,5]); ctx.strokeStyle='#8a90a3'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(x0,y2px(TRUE_V,y0,ch)); ctx.lineTo(x0+cw,y2px(TRUE_V,y0,ch)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    ctx.fillText('真值 V^π ≈ '+TRUE_V.toFixed(2), x0+8, y2px(TRUE_V,y0,ch)-7);
+    /* 三组箱须 */
+    const bxW=cw*0.16;
+    METHODS.forEach(function(mf,idx){
+      const key=mf[0], label=mf[1];
+      const arr=dist[key];
+      const cx=x0+cw*(0.18+0.32*idx);
+      const sel=(key===mode);
+      const col=sel?ACC:'rgba(74,81,104,.75)';
+      const q1=quant(arr,0.05),q2=quant(arr,0.25),q3=quant(arr,0.5),q4=quant(arr,0.75),q5=quant(arr,0.95);
+      const st=stats(arr);
+      /* 须线 */
+      ctx.strokeStyle=col; ctx.lineWidth=sel?2.2:1.4;
+      ctx.beginPath(); ctx.moveTo(cx,y2px(q1,y0,ch)); ctx.lineTo(cx,y2px(q5,y0,ch)); ctx.stroke();
+      /* 箱体 */
+      ctx.fillStyle=sel?'rgba(159,18,57,.14)':'rgba(74,81,104,.08)';
+      ctx.strokeStyle=col;
+      const yU=y2px(q4,y0,ch), yD=y2px(q2,y0,ch);
+      ctx.fillRect(cx-bxW/2,yU,bxW,Math.max(2,yD-yU));
+      ctx.strokeRect(cx-bxW/2,yU,bxW,Math.max(2,yD-yU));
+      /* 中位数 & 均值 */
+      ctx.lineWidth=sel?3:2;
+      ctx.beginPath(); ctx.moveTo(cx-bxW/2,y2px(q3,y0,ch)); ctx.lineTo(cx+bxW/2,y2px(q3,y0,ch)); ctx.stroke();
+      ctx.fillStyle='#1c2033';
+      ctx.beginPath(); ctx.arc(cx,y2px(Math.min(st.mean,YMAX),y0,ch),3.5,0,7); ctx.fill();
+      /* 须帽 */
+      ctx.lineWidth=sel?2.2:1.4;
+      ctx.beginPath(); ctx.moveTo(cx-bxW/4,y2px(q1,y0,ch)); ctx.lineTo(cx+bxW/4,y2px(q1,y0,ch)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx-bxW/4,y2px(q5,y0,ch)); ctx.lineTo(cx+bxW/4,y2px(q5,y0,ch)); ctx.stroke();
+      /* 散点（抽样 70 条） */
+      const rng=mulberry32(99);
+      ctx.fillStyle=sel?'rgba(159,18,57,.30)':'rgba(74,81,104,.18)';
+      for(let i=0;i<70;i++){
+        const v=arr[Math.floor(rng()*arr.length)];
+        const jx=cx+(rng()-0.5)*bxW*1.5;
+        const vv=Math.min(v,YMAX);
+        ctx.beginPath(); ctx.arc(jx,y2px(vv,y0,ch),1.8,0,7); ctx.fill();
+      }
+      /* 超界计数 */
+      let over=0; for(const v of arr) if(v>YMAX) over++;
+      if(over>0){ ctx.fillStyle='#c0392b'; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('▲ '+over+' 条超出显示范围', cx, y0+12); }
+      /* 标签 */
+      ctx.fillStyle=sel?ACC:FAINT; ctx.font=(sel?'700 ':'')+'13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(label, cx, y0+ch+18);
+      ctx.font='10.5px sans-serif'; ctx.fillStyle=FAINT;
+      ctx.fillText('偏差 '+(st.mean-TRUE_V>=0?'+':'')+(st.mean-TRUE_V).toFixed(2)+' · σ='+st.std.toFixed(2), cx, y0+ch+34);
+    });
+    const st=stats(dist[mode]);
+    const name={none:'不修正',is:'完整 IS',vtrace:'V-trace（ρ̄=c̄='+clip.toFixed(2)+'）'}[mode];
+    msg.innerHTML='τ = <b>'+tau.toFixed(2)+'</b> · μ(好动作) = <b>'+(PI_GOOD-0.6*tau).toFixed(2)+'</b>（π 固定 0.9）· 方案 <b>'+name+'</b>：'+
+      '均值 <b>'+st.mean.toFixed(2)+'</b>，偏差 <b>'+((st.mean-TRUE_V>=0?'+':'')+(st.mean-TRUE_V).toFixed(2))+'</b>，'+
+      '标准差 <b>'+st.std.toFixed(2)+'</b>。'+
+      (tau<0.05?' τ≈0：μ=π，三方案等价，修正无意义。':
+       mode==='none'?' 滞后让「不修正」系统性偏低——它估的是 V^μ 而非 V^π。':
+       mode==='is'?' 完整 IS 均值贴近真值但注意标准差与超界散点：方差是实用性的死穴。':
+       ' V-trace 用可计算的偏差（截断 ⇒ 收敛到 π 与 μ 之间）换取数量级的方差压缩；把 ρ̄ 拖到 3 即逼近完整 IS。');
+  }
+  document.getElementById('vt-run').addEventListener('click',function(){ seed++; simulate(); draw(); });
+  const btns={none:document.getElementById('vt-none'),is:document.getElementById('vt-is'),vtrace:document.getElementById('vt-vtrace')};
+  Object.keys(btns).forEach(function(k){ btns[k].addEventListener('click',function(){
+    mode=k; Object.keys(btns).forEach(function(j){ btns[j].classList.toggle('on',j===k); }); draw(); }); });
+  const sl=document.getElementById('vt-lag');
+  sl.addEventListener('input',function(){ tau=+sl.value/100;
+    document.getElementById('vt-lagv').textContent='τ = '+tau.toFixed(2); simulate(); draw(); });
+  const sc=document.getElementById('vt-clip');
+  sc.addEventListener('input',function(){ clip=+sc.value/100;
+    document.getElementById('vt-clipv').textContent=clip.toFixed(2); simulate(); draw(); });
+  window.addEventListener('resize',draw);
+  simulate(); draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

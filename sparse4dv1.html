@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sparse4D 深度解读：稀疏查询的 4D 时序化 · 论文精读 27</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="sparse4dv1">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 30 篇 · 3D 感知与 BEV</div>
+<h1>Sparse4D：稀疏查询第一次学会「看时间」——4D 关键点聚合</h1>
+<div class="en">Sparse4D: Multi-view 3D Object Detection with Sparse Spatial-Temporal Fusion</div>
+<div class="meta"><span class="chip">地平线机器人 · Lin Xuewu / Lin Tianwei / Pei Zixiang 等</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2211.10581" target="_blank">2211.10581</a> · 2022.11</span><span class="chip">稀疏查询 · 4D 时序融合 · 深度重加权</span><span class="chip">系列 30 / 111 篇</span></div>
+<p class="abstract">稀疏查询路线（<a href="detr3d.html">DETR3D 第 19 篇</a>、<a href="petr.html">PETR 第 20 篇</a>）在单帧精度上已经追平稠密 BEV，但一直有一块短板：<b>时序</b>。BEVFormer（<a href="bevformer.html">第 21 篇</a>）可以把历史 BEV 特征图堆起来做时序自注意力——稠密平面天然「可堆叠」；而稀疏查询手里只有几百个 anchor，没有「平面」可堆，历史信息怎么进来？Sparse4D 的回答漂亮而直接：<b>把可变形注意力从 2D 升到 4D</b>。每个 3D anchor box 内部布置 K 个关键点（4D keypoints），经自车运动与物体速度补偿后，投影到<b>多时间戳 × 多视角 × 多尺度</b>的特征图上采样，再层次化融合成 instance feature；外加一个实例级<b>深度重加权</b>模块缓解单目 3D 的病态性。结果：nuScenes test 51.1% mAP / 59.5% NDS，比 DETR3D 高出 9.9 mAP / 11.6 NDS，超越当时所有稀疏方法与大多数稠密 BEV 方法；时序融合（T=4）只多付 9.3% FLOPs，就换回 +5.4 mAP / +9.0 NDS——稀疏路线的时序之门就此打开。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">59.5%</div><div class="k">nuScenes test NDS（VoVNet-99），mAP 51.1%——超越全部稀疏方法与多数稠密 BEV 方法</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">+9.3%</div><div class="k">T=4 时序融合的 FLOPs 代价，换回 +5.4 mAP / +9.0 NDS——时序信息的性价比首次被量化</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">4D</div><div class="k">关键点 × 时刻 × 视角 × 尺度四维采样聚合：稀疏查询的「可变形」时序化</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">0.519</div><div class="k">nuScenes test 跟踪 AMOTA（AMOTP 1.078 / Recall 0.633）——同一套稀疏实例表达直接支持跟踪</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：稀疏查询路线的「时序短板」</a></li>
+<li><a href="#s2">核心思想：把 anchor 变成「4D 探针簇」</a></li>
+<li><a href="#s3">架构与训练：迭代精炼 + 4D 聚合 + 深度重加权</a></li>
+<li><a href="#s4">代码走读：sparse4d.py 核心骨架</a></li>
+<li><a href="#s5">实验一：nuScenes 检测与跟踪主结果</a></li>
+<li><a href="#s6">实验二：时序消融与效率账本</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：稀疏查询路线的「时序短板」</h2>
+<p>2022 年底的多视角 3D 检测版图，沿着「场景表示」分成两大阵营。一边是以 BEVFormer（<a href="bevformer.html">第 21 篇</a>）、BEVDet/BEVDepth（<a href="bevdet.html">第 23 篇</a> / <a href="bevdepth.html">第 24 篇</a>）为代表的<b>稠密 BEV 路线</b>：把图像特征摊到一张 BEV 平面上，检测头在平面上做。这条路线有一个常被忽视的隐形红利——<b>时序融合几乎是免费的</b>：把历史帧的 BEV 特征对齐到当前帧，拼接或自注意力一下就行，BEVFormer v1 就是这么吃到时序红利的。</p>
+<p>另一边是<b>稀疏查询路线</b>：DETR3D（<a href="detr3d.html">第 19 篇</a>）让 900 个 object query 各自带一个 3D 参考点，投影回图像采样特征；PETR（<a href="petr.html">第 20 篇</a>）把 3D 位置编码直接注入注意力。它们绕开了稠密 BEV 的显存税，精度也不落下风，但有个结构性尴尬：<b>手里只有几百个实例级 anchor，没有「场」</b>。历史帧的 anchor 和当前帧的 anchor 是两次独立采样的集合，数量、顺序、语义都对不齐——稠密路线那种「平面对平面」的融合在这里没有对应物。于是 2022 年的稀疏方法几乎全是单帧模型，而单目 3D 检测偏偏最需要时序：速度估计（mAVE）没有两帧以上根本算不出来，遮挡物体重现、小目标召回也都靠时序。</p>
+<div class="callout"><b>矛盾由此定型：</b>稠密 BEV 有时序但付显存税；稀疏查询省显存但时序无路。Sparse4D 要回答的问题是——<b>能不能在实例级、不按像素、直接对「对象」做时空对齐与融合？</b>它的答案是把 DETR3D 式「单参考点采样」升级为「4D 关键点簇采样」：点（关键点）× 时刻（多帧）× 视角（6 相机）× 尺度（FPN 层）四维聚合，让稀疏查询第一次完整地吃到时序。</div>
+<p>这条线日后的走向证明问题选得准：稀疏时序化直接催生了 streaming 范式的两条主干——Sparse4D v2（<a href="sparse4dv2.html">第 31 篇</a>）与 StreamPETR（<a href="streampetr.html">第 41 篇</a>），并最终汇入端到端驾驶（<a href="uniad.html">UniAD 第 39 篇</a>）。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：把 anchor 变成「4D 探针簇」</h2>
+<p>DETR3D 的每个 query 只在 anchor 中心采一个点——信息太单薄，且对投影误差敏感；PETR 退化为全局注意力——丢掉了几何先验的局部性。Sparse4D 折中：<b>每个 anchor 内部布置 K 个关键点</b>（默认 K=7：1 个盒中心 + 6 个由 instance feature 预测的可学习偏移，分布在盒内不同部位——车头、车尾、四角），每个关键点都是一个「探针」。</p>
+<p>关键的一步是把探针<b>升到 4D</b>。对当前时刻 \(t\) 的 anchor，除了在当前帧投影采样，还把它的关键点集合<b>反向投影到 \(T-1\) 个历史时刻</b>：先用自车运动（ego pose）把关键点从当前自车坐标系变换到历史帧坐标系，再用该实例的速度估计 \((v_x, v_y)\) 做物体运动补偿——两步对齐之后，历史帧上的采样点采到的才是「同一个物体同一部位」的特征。于是每个关键点采到的特征是一个四维集合：</p>
+$$
+\mathcal{F}_{m,k} = \big\{ \phi\big(P_{t',v,s}(p_{m,k})\big) \;\big|\; t' \in \{t-T+1,\dots,t\},\; v \in \{1..6\},\; s \in \{1..S\} \big\}
+$$
+<p>其中 \(p_{m,k}\) 是第 \(m\) 个 anchor 的第 \(k\) 个关键点，\(P_{t',v,s}\) 把它投影到时刻 \(t'\)、视角 \(v\)、尺度 \(s\) 的特征图上做双线性采样。随后是<b>层次化融合</b>：先在尺度维加权求和，再在视角维加权，再沿时刻维融合（各层权重都由 instance feature 经 MLP 预测——哪台相机、哪个尺度、哪一帧更可信，让网络自己学），最后对 K 个关键点求和得到精炼的 instance feature：</p>
+$$
+F'_m = \sum_{k=1}^{K} f''_{m,k}, \qquad f''_{m,k} = \text{Fuse}_{t}\big(\text{Fuse}_{v}\big(\text{Fuse}_{s}\big(\mathcal{F}_{m,k}\big)\big)\big)
+$$
+<div class="callout"><b>为什么这是「4D」：</b>采样空间 = 3D 空间位置（关键点）+ 1 维时间，合起来是 4 维时空。同一份 deformable 式采样机制被同时推广到时间轴——这正是「Sparse Spatial-Temporal Fusion」的名字由来。</div>
+<p>第三块积木是<b>实例级深度重加权（depth reweight）</b>。图像到 3D 的映射是病态的：沿同一条射线，近处大车和远处小车的投影可以一样。Sparse4D 让 backbone 额外预测一份沿「相机到 anchor 中心射线」的深度分布，取 anchor 中心深度处的置信度，用它对 instance feature 做通道级重加权——深度上「站得住」的实例被放大，站不住的被压暗。关键是这模块<b>不需要 LiDAR 点云监督</b>，深度分布由检测损失隐式驱动，完全以稀疏方式训练。</p>
+</section><section id="s3">
+<h2><span>03</span>架构与训练：迭代精炼 + 4D 聚合 + 深度重加权</h2>
+<p>整体是标准的编码器-解码器：多视角图像（6 相机）经 backbone（ResNet50/101 或 VoVNet-99）+ FPN 抽出多尺度特征；解码器由 6 个 refinement 模块级联，900 个 anchor 逐层精炼。每个 refinement 模块内部四步走：</p>
+<ol>
+<li><b>实例间自注意力</b>：900 个 instance 之间做 self-attention，anchor 参数（11 维：位置、对数尺寸、yaw 正余弦、速度）的嵌入在注意力前后各注入一次——几何先验全程在线；</li>
+<li><b>Deformable 4D Aggregation</b>：上一节的四维采样与层次融合，把图像证据聚合进 instance feature；</li>
+<li><b>深度重加权</b>：用预测深度分布在 anchor 深度处的置信度重加权特征；</li>
+<li><b>回归头精炼</b>：预测当前 anchor 与真值之间的偏移，输出新 anchor，送入下一层——anchor 与 feature 一起逐层收敛。</li>
+</ol>
+<div class="arch-fig"><img src="arch/sparse4dv1.svg" alt="Sparse4D 架构图" style="width:100%"><div class="ac">图 1 · Sparse4D 总览：多时刻多视角特征 → 4D 关键点采样 → 层次化融合 → 深度重加权 → 迭代精炼；右侧为时序对齐的两步运动补偿</div></div>
+<p>时序信息在进入聚合模块前已完成对齐：当前 anchor 的关键点先经<b>自车运动补偿</b>（用 ego pose 把点变换到历史帧坐标系），再经<b>物体运动补偿</b>（用 anchor 自带的速度估计外推 \(\Delta t\)）。消融显示前者值 +4.2 mAP / +6.4 NDS，后者再砍掉 6.9% 的 mAVE——两笔都是时序融合里性价比极高的开销。训练沿用 DETR 式匈牙利匹配 + focal 分类 + L1 回归，24 epoch 起步，加到 48 epoch 还能再涨 0.3 NDS。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：sparse4d.py 核心骨架</h2>
+<p>下面这段简化骨架对应 Sparse4D v1 的一层 refinement：4D 关键点生成 → 时序对齐 → 四维采样 → 层次融合 → 深度重加权 → anchor 更新。它精确对应论文 Sec.3.2–3.3 的公式链。</p>
+<div class="codeblock"><div class="cb-head"><span>sparse4d_refine.py · 一层精炼模块（教学化简写）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch, torch.nn as nn, torch.nn.functional as F
+
+class Sparse4DLayer(nn.Module):
+    """一层 refinement：self-attn → 4D 聚合 → 深度重加权 → 回归精炼"""
+    def __init__(self, d=256, K=7, S=4):
+        super().__init__()
+        self.K, self.S = K, S                     # K 个关键点 / S 个 FPN 尺度
+        self.self_attn = nn.MultiheadAttention(d, 8, batch_first=True)
+        self.kpt_off   = nn.Linear(d, (K-1)*3)    # 可学习关键点偏移（盒内归一化）
+        self.w_scale   = nn.Linear(d, S)          # 尺度维权重
+        self.w_view    = nn.Linear(d, 6)          # 视角维权重
+        self.w_time    = nn.Linear(d, 1)          # 时刻维权重
+        self.reg       = nn.Linear(d, 11)         # anchor 偏移：Δ(xyz,lnwhl,sin,cos,vx,vy)
+
+    def keypoints4d(self, anchor, feat, T):
+        # anchor: [M,11]（当前帧坐标系）；返回 [M,T,K,3]
+        xyz, whl, vel = anchor[:,:3], anchor[:,7:10].exp(), anchor[:,9:11]
+        c = [xyz]                                     # 中心点
+        off = self.kpt_off(feat).view(-1, self.K-1, 1, 3)
+        c.append((off * whl[:,None,None,:]).squeeze(2) + xyz[:,None,:])   # 盒内偏移点
+        kpts = torch.stack([c[0], *c[1].unbind(1)], 1)  # [M,K,3]
+        out = []
+        for dt in range(T):                           # 逐历史时刻对齐
+            p = kpts - vel[:,None,:]*dt               # 物体运动补偿（匀速外推）
+            p = ego_transform(p, dt)                  # 自车运动补偿（ego pose）
+            out.append(p)
+        return torch.stack(out, 1)                    # [M,T,K,3]
+
+    def forward(self, anchor, feat, imgs4d, depth_dist):
+        # 1) 实例间交互（anchor 参数嵌入前后注入）
+        e = anchor_embed(anchor)
+        feat = self.self_attn(feat+e, feat+e, feat)[0] + e
+        # 2) 4D 采样：project 到 (时刻, 视角, 尺度) 并 grid_sample
+        kpts = self.keypoints4d(anchor, feat, T=imgs4d.shape[1])
+        samp = project_sample(imgs4d, kpts)           # [M,T,K,6,S,C]
+        # 3) 层次化融合：尺度 → 视角 → 时刻
+        f = (samp * self.w_scale(feat)[:,None,None,None,:,None].softmax(4)).sum(4)
+        f = (f * self.w_view(feat)[:,None,None,:,None].softmax(3)).sum(3)
+        f = (f * self.w_time(feat)[:,None,:,None,None].softmax(1)).sum(1)
+        feat = f.sum(1)                               # K 个关键点求和 → [M,C]
+        # 4) 深度重加权：取 anchor 中心深度处的置信度
+        d_idx = depth_bin(anchor[:,:3])               # 沿相机射线的深度 bin
+        conf  = depth_dist.gather(-1, d_idx)          # 无需 LiDAR 监督
+        feat  = feat * conf
+        # 5) 回归精炼：anchor ← anchor + Δ
+        return anchor + self.reg(feat), feat</code></pre></div>
+<p>真实实现里「投影采样 + 尺度/视角加权」会被合并成一个 CUDA kernel 一次算完（v2 把这一思想进一步工程化为 Efficient Deformable Aggregation，见 <a href="sparse4dv2.html">第 31 篇</a>）；但数学结构就是上面这段：<b>四次加权求和，一次关键点求和</b>。整个模块的采样点数是 \(M \times T \times K \times 6 \times S\)——900×4×7×6×4 ≈ 60 万次双线性采样，全部由 anchor 驱动，不碰稠密网格。</p>
+</section><section id="s5">
+<h2><span>05</span>实验一：nuScenes 检测与跟踪主结果</h2>
+<p>nuScenes 验证集上，Sparse4D 先在<b>非时序模型</b>中拿到最高 mAP 与 NDS：相对稀疏基线 DETR3D（<a href="detr3d.html">第 19 篇</a>）提升 +3.3 mAP / +1.7 NDS，相对稠密基线 BEVFormer（<a href="bevformer.html">第 21 篇</a>）提升 +0.7 mAP / +0.3 NDS——稀疏路线第一次在<b>同精度档</b>正面压过稠密 BEV。叠上时序（T=4）后继续领先：比同期带时序的 BEVDepth（<a href="bevdepth.html">第 24 篇</a>）高 +2.4 mAP / +0.6 NDS；验证集最佳配置 44.4 mAP / 55.0 NDS。</p>
+<p>测试集（VoVNet-99 + DD3D 预训练）：<b>mAP 51.1% / NDS 59.5%</b>——超越全部非 BEV 方法（含 PETRv2），相对 DETR3D 提升 9.9 mAP / 11.6 NDS；也压过 UVTR、BEVDet、BEVFormer、BEVDistill 等稠密 BEV 方法（mAP 比 BEVDistill 高 1.5）。</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>方法（nuScenes test）</th><th>路线</th><th>mAP ↑</th><th>NDS ↑</th></tr>
+<tr><td>DETR3D（<a href="detr3d.html">第 19 篇</a>）</td><td>稀疏 · 单点采样</td><td>41.2</td><td>47.9</td></tr>
+<tr><td>BEVFormer（<a href="bevformer.html">第 21 篇</a>）</td><td>稠密 BEV · 时序自注意力</td><td>48.1</td><td>56.9</td></tr>
+<tr><td>BEVDistill</td><td>稠密 BEV · LiDAR 蒸馏</td><td>49.6</td><td>59.4</td></tr>
+<tr class="hl"><td><b>Sparse4D（本篇）</b></td><td>稀疏 · 4D 关键点聚合</td><td><b>51.1</b></td><td><b>59.5</b></td></tr>
+</table></div>
+<p>同一套稀疏实例表达还能直接长出<b>跟踪</b>：把实例按帧关联即得轨迹，nuScenes test AMOTA 0.519 / AMOTP 1.078 / Recall 0.633，优于同期的 MUTR3D、PolarDETR、QTrack 等专用跟踪器——「实例即轨迹」的雏形，日后在 Sparse4D v3 里长成端到端检测跟踪一体（见 <a href="#s8">§8</a>）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 4D 关键点采样台：anchor 内部长出一簇时空探针</div><div class="ds">俯视 BEV 场景。拖动滑杆调整关键点数 K 与时序帧数 T，观察每个 anchor 的探针簇如何随车辆运动在历史帧上对齐排布（右侧相机视图显示投影回图像的采样点）</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">关键点数 K<input type="range" id="s1-k" min="1" max="9" value="7"><span class="dv" id="s1-k-v">7</span></div>
+<div class="dslider">历史帧数 T<input type="range" id="s1-t" min="1" max="6" value="4"><span class="dv" id="s1-t-v">4</span></div>
+<button id="s1-anim">播放目标运动</button></div>
+<canvas id="cv-s1-kp" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="s1-msg"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：时序消融与效率账本</h2>
+<p>消融回答三个问题：时序值多少、为什么值、代价多少。</p>
+<ul>
+<li><b>时序增益</b>：T=4 相比单帧 +5.4 mAP / +9.0 NDS；T 增到 9 还能再 +0.9 mAP / +0.6 NDS——长时序有用但收益递减，且 v1 的多帧采样代价随 T 线性上涨，这正是 v2 的改进靶点；</li>
+<li><b>运动补偿</b>：自车运动补偿 +4.2 mAP / +6.4 NDS（最大单项），物体运动补偿再降 6.9% mAVE——速度误差的改善几乎全来自「对齐做对了」；</li>
+<li><b>效率</b>：T=4 的额外 FLOPs 只有 +9.3%——因为采样点数是 anchor 驱动的（900×K×T），与图像分辨率无关；这与稠密 BEV 时序堆叠（成本随 BEV 网格×T 涨）形成对照。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 深度重加权模拟器：病态射线上「站不住」的实例被压暗</div><div class="ds">同一图像投影可以对应射线上多个 3D 位置（近处大车 vs 远处小车）。拖动 anchor 深度，看预测深度分布在真实峰值的置信度如何重加权实例特征（条高 = 特征强度）</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">anchor 深度（m）<input type="range" id="s2-d" min="5" max="55" value="20"><span class="dv" id="s2-d-v">20</span></div>
+<button id="s2-mode">模式：重加权后</button></div>
+<canvas id="cv-s2-dr" width="1040" height="360" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="s2-msg"></div>
+</div></div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>O(T) 的时序账单</b>：每帧都要把当前 anchor 重新投影回 T 个历史时刻采样——T 加大则采样、融合、显存同步上涨。v1 消融里 T=9 已接近性价比拐点；而 streaming 场景想要的是「无限历史、恒定成本」，这在多帧采样框架内无解（v2 用 recurrent 传播把它压到 O(1)，见 <a href="sparse4dv2.html">第 31 篇</a>）；</li>
+<li><b>深度重加权是「软」缓解</b>：深度分布由检测 loss 隐式学习，没有显式几何监督，远距离实例的重加权置信度噪声大（v2 改为叠加稠密深度监督，去掉即训练崩溃，见下篇）；</li>
+<li><b>工程复杂度</b>：多时刻 × 多视角 × 多尺度的采样融合要写成高效 CUDA 才跑得动，研究复现门槛高于 BEV 路线；</li>
+<li><b>与稠密 BEV 的精度差未被彻底抹平</b>：test NDS 59.5 领先 BEVFormer，但与同年最强的 BEV 蒸馏/大骨干组合仍在同一档位缠斗——稀疏路线的决定性优势要等到高分辨率与 streaming 时代才兑现。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>Sparse4D 之后，稀疏时空路线沿两个方向展开：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021</div><div class="tl-title">稀疏查询开山：DETR3D → PETR</div></div><div class="tl-body"><p>DETR3D（<a href="detr3d.html">第 19 篇</a>）单参考点采样，PETR（<a href="petr.html">第 20 篇</a>）3D 位置编码——单帧、无时序。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.11</div><div class="tl-title">Sparse4D v1（本篇）：4D 关键点聚合</div></div><div class="tl-body"><p>稀疏查询第一次接入多帧时序；test 59.5 NDS 超越全部稀疏与多数稠密方法。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.05</div><div class="tl-title">Sparse4D v2：recurrent 化</div></div><div class="tl-body"><p>时序融合 O(T)→O(1)，速度 2.9×，见 <a href="sparse4dv2.html">第 31 篇</a>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">stream 化浪潮：StreamPETR × Sparse4D</div></div><div class="tl-body"><p>实例传播成为稀疏时序的标准形态，合读见 <a href="streampetr.html">第 41 篇</a>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.11</div><div class="tl-title">Sparse4D v3：端到端检测 + 跟踪</div></div><div class="tl-body"><p>去掉 NMS 与手工关联，nuScenes test 71.9 NDS / 67.7 AMOTA，EVA02 + 未来帧配置 mAP 0.682——部分指标反超 LiDAR 检测器。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–24</div><div class="tl-title">汇入端到端驾驶</div></div><div class="tl-body"><p>稀疏实例表达成为端到端栈的感知前端（<a href="uniad.html">UniAD 第 39 篇</a>），并延伸到占用与世界模型（<a href="fbocc.html">FB-OCC × OccWorld 第 42 篇</a>）。</p></div></div>
+</div>
+<p>回看 BEV 组内部的完整地图：前向抬升谱系（<a href="lss.html">LSS 第 17 篇</a> → <a href="bevdepth.html">BEVDepth 第 24 篇</a>）、查询路线（DETR3D → PETR → <b>Sparse4D v1/v2</b>）、占据表示（<a href="tpvformer.html">TPVFormer 第 25 篇</a> → <a href="gaussianformer.html">GaussianFormer 第 29 篇</a>）——三条线在 2023 年合流成自动驾驶感知的标准工具箱。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Lin, X., Lin, T., Pei, Z., Huang, L., Su, Z. <i>Sparse4D: Multi-view 3D Object Detection with Sparse Spatial-Temporal Fusion</i>. arXiv:2211.10581, 2022.（本页主角；代码：github.com/HorizonRobotics/Sparse4D）</li>
+<li>Lin, X., et al. <i>Sparse4D v2: Recurrent Temporal Fusion with Sparse Model</i>. arXiv:2305.14018, 2023.（recurrent 续作，<a href="sparse4dv2.html">第 31 篇</a>）</li>
+<li>Lin, X., et al. <i>Sparse4D v3: Advancing End-to-End 3D Detection and Tracking</i>. arXiv:2311.11722, 2023.（端到端检测跟踪）</li>
+<li>Wang, Y., et al. <i>DETR3D: 3D Object Detection from Multi-view Images via 3D-to-2D Queries</i>. CoRL 2021.（稀疏查询基线，<a href="detr3d.html">第 19 篇</a>）</li>
+<li>Liu, Y., et al. <i>PETR: Position Embedding Transformation for Multi-View 3D Object Detection</i>. ECCV 2022.（<a href="petr.html">第 20 篇</a>）</li>
+<li>Li, Z., et al. <i>BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers</i>. ECCV 2022.（稠密时序对照，<a href="bevformer.html">第 21 篇</a>）</li>
+<li>Huang, J., Huang, G. <i>BEVDepth: Exploiting Credible Depth Supervision</i>. AAAI 2023.（显式深度监督对照，<a href="bevdepth.html">第 24 篇</a>）</li>
+<li>Wang, S., et al. <i>StreamPETR: Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection</i>. ICCV 2023.（stream 化平行路线，<a href="streampetr.html">第 41 篇</a>）</li>
+<li>Park, D., et al. <i>Time Will Tell: New Outlooks and A Baseline for Temporal Multi-View 3D Object Detection</i>. ICLR 2023.（DD3D，test 配置的骨干预训练来源）</li>
+<li>Li, Y., et al. <i>BEVFormer v2 / SOLOFusion 等同期时序方法</i>. 2023.（val 表对照组）</li>
+</ol>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ---------- 演示 1：4D 关键点采样台 ---------- */
+(function(){
+  const cv=document.getElementById('cv-s1-kp'); if(!cv) return;
+  const rng=mulberry32(20230101);
+  let K=7, T=4, playing=false, phase=0, raf=null;
+  /* 关键点盒内偏移（归一化，固定随机但稳定） */
+  const OFFS=[[0,0]];
+  for(let i=0;i<8;i++) OFFS.push([(rng()-0.5)*0.9,(rng()-0.5)*0.9]);
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const bx=W*0.36, bw=W*0.60;           /* BEV 区 */
+    const cx0=W*0.80;                      /* 相机视图区 */
+    /* BEV 底 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.strokeRect(30,30,bx-30,H-60);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('BEV 俯视 · 历史帧对齐', 42, 50);
+    /* 车道 */
+    ctx.strokeStyle=LINE; ctx.setLineDash([6,5]);
+    for(let i=1;i<3;i++){ ctx.beginPath(); ctx.moveTo(40,30+i*(H-60)/3); ctx.lineTo(bx-6,30+i*(H-60)/3); ctx.stroke(); }
+    ctx.setLineDash([]);
+    /* 目标车轨迹：从左下到右上（随 phase 移动） */
+    const path = t => [60+t*(bx-150), H-70-t*(H-140)];
+    const yaw = -0.5;
+    /* 历史帧 anchor（淡） */
+    for(let dt=T-1; dt>=1; dt--){
+      const tt = Math.max(0, phase - dt*0.16);
+      const [x,y] = path(tt);
+      ctx.globalAlpha = 0.16+0.10*(T-dt);
+      ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=1.4;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(yaw);
+      ctx.strokeRect(-34,-15,68,30);
+      /* 历史关键点 */
+      for(let k=0;k<K;k++){
+        const [ox,oy]=OFFS[k];
+        ctx.fillStyle='#1e7f4f';
+        ctx.beginPath(); ctx.arc(ox*60, oy*26, 2.4, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha=1;
+    }
+    /* 当前帧 anchor（实） */
+    const [cx,cy]=path(phase);
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(yaw);
+    ctx.fillStyle='rgba(30,127,79,.10)'; ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=2.2;
+    ctx.beginPath(); ctx.roundRect(-34,-15,68,30,4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('anchor(t)', 0, -24);
+    const curK=[];
+    for(let k=0;k<K;k++){
+      const [ox,oy]=OFFS[k];
+      const px=ox*60, py=oy*26;
+      curK.push([px,py]);
+      ctx.fillStyle = k===0 ? '#c96a2b' : '#1e7f4f';
+      ctx.beginPath(); ctx.arc(px,py,k===0?4:3,0,7); ctx.fill();
+    }
+    ctx.restore();
+    /* 对齐连线：历史关键点 → 当前关键点（运动补偿后） */
+    ctx.setLineDash([3,3]); ctx.strokeStyle='rgba(201,106,43,.55)'; ctx.lineWidth=1;
+    for(let dt=T-1; dt>=1; dt--){
+      const tt=Math.max(0,phase-dt*0.16);
+      const [hx,hy]=path(tt);
+      for(let k=0;k<Math.min(K,4);k++){
+        const [ox,oy]=OFFS[k];
+        const c=Math.cos(yaw), s=Math.sin(yaw);
+        const x1=hx+ox*60*c-oy*26*s, y1=hy+ox*60*s+oy*26*c;
+        const x2=cx+curK[k][0]*c-curK[k][1]*s, y2=cy+curK[k][0]*s+curK[k][1]*c;
+        ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    /* 相机视图：投影采样点 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5; ctx.strokeRect(cx0-10,30,W-cx0-24,H-60);
+    ctx.fillStyle=INKSOFT; ctx.textAlign='left'; ctx.fillText('相机 v · 尺度 s 投影采样', cx0, 50);
+    const cw=W-cx0-24, ch=H-60;
+    /* 伪透视：车投影为梯形 */
+    ctx.strokeStyle='#8a90a3'; ctx.lineWidth=1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx0+cw*0.28,30+ch*0.72); ctx.lineTo(cx0+cw*0.34,30+ch*0.42);
+    ctx.lineTo(cx0+cw*0.66,30+ch*0.42); ctx.lineTo(cx0+cw*0.74,30+ch*0.72); ctx.closePath(); ctx.stroke();
+    for(let k=0;k<K;k++){
+      const [ox,oy]=OFFS[k];
+      const px=cx0+cw*(0.5+ox*0.24), py=30+ch*(0.57+oy*0.28);
+      for(let s=0;s<4;s++){
+        ctx.globalAlpha=0.35+0.14*s;
+        ctx.strokeStyle=['#1e7f4f','#2b4acb','#7b3fb8','#c96a2b'][s];
+        ctx.lineWidth=1.2;
+        const r=4+s*2.2;
+        ctx.beginPath(); ctx.arc(px,py,r,0,7); ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+    ctx.fillText('4 个 FPN 尺度', cx0, 30+ch-8);
+    /* 采样点统计 */
+    const total=T*K*6*4;
+    document.getElementById('s1-msg').textContent =
+      '当前配置：T='+T+' · K='+K+' → 单 anchor 采样 '+total+' 点（点×时刻×视角×尺度），'
+      +'全图 900 anchor ≈ '+(900*total/1000).toFixed(0)+'K 次双线性采样——全部由 anchor 驱动，与图像分辨率无关。';
+  }
+  function step(){ phase=(phase+0.004)%1; draw(); if(playing) raf=requestAnimationFrame(step); }
+  document.getElementById('s1-k').oninput=e=>{K=+e.target.value;document.getElementById('s1-k-v').textContent=K;draw();};
+  document.getElementById('s1-t').oninput=e=>{T=+e.target.value;document.getElementById('s1-t-v').textContent=T;draw();};
+  document.getElementById('s1-anim').onclick=e=>{
+    playing=!playing; e.target.textContent=playing?'暂停':'播放目标运动';
+    if(playing) raf=requestAnimationFrame(step); else cancelAnimationFrame(raf);
+  };
+  draw();
+})();
+</script><script>
+/* ---------- 演示 2：深度重加权模拟器 ---------- */
+(function(){
+  const cv=document.getElementById('cv-s2-dr'); if(!cv) return;
+  let d=20, reweight=true;
+  /* 深度分布：真值在 20m 处的单峰 + 尾噪声 */
+  const mu=20, sig=4.5;
+  function pdist(x){ return Math.exp(-0.5*((x-mu)/sig)**2)+0.06*Math.exp(-0.5*((x-42)/6)**2); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const L=40, R=W*0.56, Tp=36, B=H-44;
+    /* 左：深度分布曲线 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(L,Tp); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('沿相机射线的预测深度分布', L, Tp-12);
+    const x2m = x => 5+ (x-L)/(R-L)*55;   /* 像素→米 */
+    const m2x = m => L+(m-5)/55*(R-L);
+    const maxp=pdist(mu);
+    ctx.beginPath();
+    for(let x=L;x<=R;x+=2){
+      const p=pdist(x2m(x))/maxp;
+      const y=B-p*(B-Tp-20);
+      x===L?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=2.2; ctx.stroke();
+    ctx.fillStyle='rgba(30,127,79,.12)';
+    ctx.lineTo(R,B); ctx.lineTo(L,B); ctx.closePath(); ctx.fill();
+    /* anchor 深度标记 */
+    const ax=m2x(d), ap=pdist(d)/maxp;
+    ctx.strokeStyle='#c96a2b'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(ax,B); ctx.lineTo(ax,B-ap*(B-Tp-20)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#c96a2b'; ctx.beginPath(); ctx.arc(ax,B-ap*(B-Tp-20),5,0,7); ctx.fill();
+    ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('anchor @ '+d+' m', ax, B+18);
+    ctx.fillText('置信度 '+ap.toFixed(2), ax, B-ap*(B-Tp-20)-12);
+    /* 真值标记 */
+    ctx.fillStyle=INKSOFT;
+    ctx.fillText('真值 20 m', m2x(mu), Tp+2);
+    /* 右：特征强度条 */
+    const bx=W*0.64;
+    ctx.textAlign='left'; ctx.fillStyle=INK; ctx.font='12.5px sans-serif';
+    ctx.fillText('实例特征强度（|f|）', bx, Tp-12);
+    const bars=[['重加权前', 0.86, '#8a90a3'],['重加权后', reweight?0.86*ap:0.86*ap, '#1e7f4f']];
+    bars.forEach((b,i)=>{
+      const y=Tp+24+i*56, bw2=b[1]*(W-bx-90);
+      ctx.fillStyle='#f1ede2'; ctx.fillRect(bx,y,W-bx-90,26);
+      ctx.fillStyle=b[2]; ctx.fillRect(bx,y,bw2,26);
+      ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif';
+      ctx.fillText(b[0], bx, y-6);
+      ctx.fillText(b[1].toFixed(2), bx+bw2+6, y+17);
+    });
+    /* 结论 */
+    let msg;
+    if(Math.abs(d-mu)<=3) msg='anchor 深度压在真值峰上：置信度 ≈'+ap.toFixed(2)+'，特征几乎全保留——深度「站得住」的实例被放大。';
+    else if(ap>0.3) msg='anchor 偏离真值峰：置信度 '+ap.toFixed(2)+'，特征被适度压暗。';
+    else msg='anchor 深度明显偏离（如远处幻影）：置信度仅 '+ap.toFixed(2)+'，特征被强力抑制——病态射线上的错误实例自动退场。';
+    document.getElementById('s2-msg').textContent=msg+'（深度分布由检测损失隐式学习，无需 LiDAR 监督）';
+  }
+  document.getElementById('s2-d').oninput=e=>{d=+e.target.value;document.getElementById('s2-d-v').textContent=d;draw();};
+  document.getElementById('s2-mode').onclick=e=>{reweight=!reweight;e.target.textContent=reweight?'模式：重加权后':'模式：重加权前';draw();};
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

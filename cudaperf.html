@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · 性能剖析与 Roofline</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudaperf">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 7 篇 · 进阶篇</div>
+<h1>Roofline——在性能的世界里，先测量定位，再谈优化</h1>
+<div class="en">Roofline 模型 + Nsight Systems / Nsight Compute：把「感觉慢」翻译成「内存 bound 还是计算 bound」，再选对武器</div>
+<div class="meta"><span class="chip">CUDA 性能工程 · Nsight 工具链</span><span class="chip"><a href="https://docs.nvidia.com/nsight-compute/NsightCompute/index.html" target="_blank">官方文档</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">CUDA 7 / 13 篇</span></div>
+<p class="abstract">前六篇我们学会了写正确的 kernel、做合并访存、用共享内存分块、同步与多流 overlap——但每一招「快多少、何时该用」都必须靠<b>测量</b>回答。本篇给出 CUDA 性能工程的坐标系：<b>Roofline 模型</b>用 \(P=\min(\pi,\ \beta\cdot I)\) 一条公式判定 kernel 是内存 bound 还是计算 bound；<b>nsys 与 ncu</b> 两件工具分别负责系统时间线与单 kernel 指标。它既是 L1-L6 所有优化技术的验收标准，也是下一篇读懂 cuBLAS、TensorRT 为何快的理论前提。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">P=min(π,βI)</div><div class="k">一条公式定生死：可达性能取算力屋顶与带宽斜线的较小者</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">2 类</div><div class="k">瓶颈只分内存 bound / 计算 bound，两类治法完全不同</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">2 件</div><div class="k">nsys 看系统时间线，ncu 看单 kernel 微观指标，各司其职</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">80%</div><div class="k">达到屋顶高度的经验优秀线；把理论峰值当目标是常见误区</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：没有测量的优化是猜测</a></li>
+<li><a href="#s2">核心概念：Roofline 模型与计算强度</a></li>
+<li><a href="#s3">工具全景：nsys 与 ncu 的分工</a></li>
+<li><a href="#s4">实战：用 ncu 解剖 strided kernel 与 tiled GEMM</a></li>
+<li><a href="#s5">交互演示：Roofline 交互图</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">协作：L1-L6 在 Roofline 图上的坐标</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：没有测量的优化是猜测</h2>
+<p>写 kernel 的新手最常问的问题是「我的代码为什么这么慢」，而性能工程师问的是三个更精确的问题：<b>瓶颈在哪里</b>（是访存、算力、延迟还是同步空转）、<b>离理论极限还有多远</b>（还有没有必要继续抠）、<b>这次改动真的变快了吗</b>（还是被噪声骗了）。这三个问题都不能靠读代码回答，只能靠<b>测量</b>。业界有句老话：<em>Without measurement, optimization is just guessing</em>——没有测量的优化，本质上是碰运气。</p>
+<p>更关键的是：<b>优化之前必须先定位瓶颈类型</b>。CUDA 世界里的瓶颈粗分只有两类，而两类的「武器库」几乎不相交：</p>
+<ul>
+<li><b>内存 bound（memory-bound）</b>：kernel 的速度被「搬数据」卡住，SM 大部分时间在等数据。武器是<b>减少字节数与提高字节利用率</b>：合并访存（<a href="cudamemory.html">L3</a>）、共享内存复用（<a href="cudagemm.html">L4</a>）、降精度存储、kernel 融合（<a href="cudaeco.html">L8</a>）；</li>
+<li><b>计算 bound（compute-bound）</b>：数据供应充足，速度被运算吞吐卡住。武器是<b>提高算力利用率</b>：更好的占用率与指令级并行、减少分歧、上 Tensor Core、换更优算法。</li>
+</ul>
+<p>给内存 bound 的 kernel 提高占用率，往往毫无效果；给计算 bound 的 kernel 做合并访存，也是隔靴搔痒。<b>判型错误 = 优化方向错误</b>，这就是为什么本篇要放在 L1-L6 所有技术之后：之前的每一招，都需要一个坐标系告诉你它管的是哪片天。</p>
+<div class="callout"><div class="t">心智模型：优化如看病，profile 如体检</div>
+不会有人不验血不开刀就直接上手术台，但每天都有程序员不 profile 就直接改 kernel。正确的闭环是<b>测 → 假设 → 改 → 再测</b>四步循环：先测量拿到证据，对瓶颈提出假设，做一处针对性修改，再测量验证——一次只改一处，用数据决定是否保留。本篇的 Roofline 模型是「诊断书」，nsys / ncu 是「化验设备」。</div>
+<p>学完本篇，你回看前六篇会有一种「地图被点亮」的感觉：合并访存是在抬高带宽利用率（图上垂直上移）、shared tiling 是在提升计算强度（图上水平右移）、多流 overlap 是在填满时间线空白——<b>L1-L6 的每一项技术在 Roofline 图上都有明确的坐标</b>（第 7 节给出对照表），而下一篇 L8 讲的 kernel 融合与 TF32/FP16，则分别对应「右移」和「抬高屋顶」两个动作。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：Roofline 模型与计算强度</h2>
+<p>Roofline 模型（Williams, Waterman &amp; Patterson, 2009）把一台 GPU 的性能天花板抽象成三个数：</p>
+<ul>
+<li><b>π（峰值算力）</b>：理论浮点吞吐，单位 FLOPS。当代数据中心卡的 FP32 峰值大约在<b>十到数十 TFLOPS</b>量级，Tensor Core 的 FP16/BF16 密集算力可达数百 TFLOPS 甚至更高——<b>具体数字取决于型号与精度</b>，查官方规格表；</li>
+<li><b>β（峰值带宽）</b>：显存（HBM）可持续带宽，单位 Byte/s。当代 HBM 显卡大约在 <b>1.5–2 TB/s 及以上</b>这一档（HBM3/3e 更高，同样取决于型号）；</li>
+<li><b>I（计算强度，arithmetic intensity）</b>：kernel 每搬运 1 字节能做多少浮点运算，<b>单位 FLOPs/Byte</b>。它是 kernel 自身的属性，与硬件无关——这是整个模型里最深刻的概念。</li>
+</ul>
+<div class="formula"><div class="cap">Roofline 可达性能公式</div>
+$$P \;=\; \min\big(\pi,\;\; \beta \cdot I\big)$$
+<div class="formula-note"><p>\(P\) 是 kernel 实际可达的性能上限（FLOPS）。当 \(I\) 很小（每字节没几个运算），\(\beta\cdot I &lt; \pi\)，性能被带宽斜线压住——<b>内存 bound</b>；当 \(I\) 足够大，\(\pi\) 更低，性能顶到算力天花板——<b>计算 bound</b>。在对数坐标图上，水平线 \(\pi\) 与斜率 \(\beta\) 的斜线拼出一个「屋顶」，模型由此得名。</p></div></div>
+<div class="formula"><div class="cap">拐点（Ridge Point）：机器平衡比</div>
+$$I^{*} \;=\; \frac{\pi}{\beta}$$
+<div class="formula-note"><p>屋顶两条线的交点。举例：若 π=19.5 TFLOPS、β=1.6 TB/s（A100 档，取决于型号），则 \(I^{*} = 19500/1600 \approx 12.2\) FLOPs/Byte——你的 kernel 每读 1 字节必须做 12 次以上浮点运算，才配得上这张卡的算力。逐点算子（如 saxpy，\(I\approx 1/8\)）差了将近两个数量级，注定内存 bound；大 GEMM 可以轻松越过拐点。</p></div></div>
+<p>把 \(I\) 算出来，瓶颈类型立判：</p>
+<div class="tblwrap"><table>
+<caption>典型 kernel 的计算强度量级（数值为教学量级，实测随实现与硬件浮动）</caption>
+<thead><tr><th>kernel</th><th>字节账</th><th>FLOPs 账</th><th>I ≈</th><th>判型</th></tr></thead>
+<tbody>
+<tr><td>saxpy / 逐点激活</td><td>每元素读 4B + 读 4B + 写 4B = 12B</td><td>2 FLOPs</td><td>0.17</td><td>重度内存 bound</td></tr>
+<tr><td>strided 跨步拷贝（L3 反例）</td><td>名义 12B/元素，但 cache line 浪费严重</td><td>1–2</td><td>≈0.1（有效带宽再打折扣）</td><td>内存 bound，且远离屋顶</td></tr>
+<tr class="hl"><td>naive GEMM（全局内存版）</td><td>每个输出读 2K 个 float ≈ 8K 字节</td><td>2K FLOPs</td><td>≈0.25（L2 复用后实测更高）</td><td>内存 bound</td></tr>
+<tr class="hl"><td>tiled GEMM（L4，tile=T）</td><td>共享内存复用后每输出摊薄为 8K/T 字节</td><td>2K FLOPs</td><td>≈T/4（T=32 时 ≈8）</td><td>接近拐点，仍偏内存侧</td></tr>
+<tr><td>cuBLAS SGEMM</td><td>寄存器级分块进一步复用</td><td>—</td><td>十几～数十</td><td>计算 bound，贴着屋顶</td></tr>
+</tbody>
+</table></div>
+<p><b>判型流程只有三步</b>：① 数清 kernel 的 FLOPs 与字节数（注意按<b>实际流量</b>算，cache line 浪费、重复读都要计入），相除得 \(I\)；② 查卡的 π 与 β，算 \(I^{*}=\pi/\beta\)；③ 比较：\(I \ll I^{*}\) 是内存 bound，武器选「省字节」；\(I \gtrsim I^{*}\) 是计算 bound，武器选「提算力利用率」。第 5 节的交互图会把这套流程变成可拖动的直觉。</p>
+<div class="callout warm"><div class="t">直觉类比：工厂流水线</div>
+把 SM 想成车间，HBM 带宽是进货卡车的运力，π 是机床的加工速度，I 是「每件原料能做出几道工序」。原料利用率低（I 小）时，车间再快也只能等卡车——此时买更快的机床（升 π）毫无意义，该做的是一件原料多做几道工序（提升 I，比如 shared tiling、kernel 融合）。这就是 Roofline 一句话版的全部智慧。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>工具全景：nsys 与 ncu 的分工</h2>
+<p>NVIDIA 当前的剖析工具链是「双镜组合」：<b>Nsight Systems（nsys）</b>是广角镜，看整个应用的时间线；<b>Nsight Compute（ncu）</b>是显微镜，看单个 kernel 的内部指标。先用广角镜找到「哪个 kernel 值得看」，再用显微镜解剖它——顺序不能反，否则你可能在优化一个只占 2% 时间的 kernel。</p>
+<div class="tblwrap"><table>
+<caption>Nsight Systems vs Nsight Compute 分工速查</caption>
+<thead><tr><th>维度</th><th>Nsight Systems（nsys）</th><th>Nsight Compute（ncu）</th></tr></thead>
+<tbody>
+<tr><td>回答的问题</td><td>「时间花在哪儿？」</td><td>「这个 kernel 为什么慢？」</td></tr>
+<tr><td>粒度</td><td>整个进程：CPU 线程、CUDA API、stream、memcpy、NCCL 通信</td><td>单个 kernel 的一次或多次启动</td></tr>
+<tr class="hl"><td>看什么</td><td>时间线上 kernel 是否排满、H2D/D2H 是否与计算 overlap（L6 的验收工具）、launch 间隙、CPU 是否喂不饱 GPU</td><td>SM busy / SOL 各单元利用率、Memory Throughput、Achieved Occupancy、L2 hit rate、warp stall 原因、寄存器用量</td></tr>
+<tr><td>开销</td><td>低（百分之几），可挂真实训练任务长时间采集</td><td>高（kernel 被重放多轮，慢 10–50 倍），只宜采少量 kernel</td></tr>
+<tr><td>产出</td><td>.nsys-rep 时间线文件（GUI 或 nsys stats 统计）</td><td>.ncu-rep 报告 + 终端直读指标</td></tr>
+<tr><td>典型命令</td><td><code>nsys profile -o run python train.py</code></td><td><code>ncu --set full -o rep python demo.py</code></td></tr>
+</tbody>
+</table></div>
+<p>在 ncu 的众多面板里，日常最高频的是这几块：<b>SOL（Speed Of Light）</b>把 SM、显存、L2 等单元的利用率并排显示，一眼看出哪根「柱子」顶到天花板；<b>Memory Workload Analysis</b>给出各级内存的实际流量与命中率——非合并访存在这里现形（DRAM 流量远大于理论字节数）；<b>Occupancy</b> 给出 Achieved Occupancy 与限制因素（寄存器 / shared / block 尺寸）；<b>Scheduler / Warp State Statistics</b> 列出 warp 停顿原因，<code>long scoreboard</code>（等显存）占比高就是典型的内存 bound 指纹。</p>
+<div class="callout red"><div class="t">注意：nvprof 已弃用</div>
+老教程里的 <code>nvprof</code> 自 CUDA 11 起停止更新、后续版本已移除，Volta 之后的新卡也不被支持。迁移路径：<code>nvprof</code> 的时间线功能 → <b>nsys</b>，kernel 指标功能 → <b>ncu</b>。面试和旧代码评审时遇到 nvprof 命令，心里自动翻译即可。</div>
+<p>PyTorch 侧也有自己的 <b>torch.profiler</b>（Kineto 后端）：它能按算子（aten::mm、aten::conv2d）统计耗时并导出 Chrome trace，适合在框架层面定位「哪个算子贵」。与 nsys 的联动姿势有两种：其一，profiler 里发现某个 aten 算子异常，再用 nsys/ncu 下沉到 CUDA 层；其二，训练脚本里用 NVTX 打标（<code>torch.cuda.nvtx.range_push</code> 或 profiler 的 record_function），nsys 时间线上就会出现「forward / backward / optimizer」分段，系统级视图立刻有了语义。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>实战：用 ncu 解剖 strided kernel 与 tiled GEMM</h2>
+<p>回到第 3 篇和第 4 篇的两个主角：<b>strided 跨步访存 kernel</b>（L3 的反例）与 <b>tiled GEMM</b>（L4 的得意之作）。第一步是采集——常用的命令组合如下：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">profile_commands.sh</span><button class="copybtn">复制</button></div><pre><code class="language-bash"># ---------- nsys：先看系统级时间线 ----------
+nsys profile -o gemm_run --force-overwrite=true python gemm_demo.py
+nsys stats gemm_run.nsys-rep            # 终端直读：kernel 耗时排行、API 占比、memcpy 统计
+
+# ---------- ncu：锁定目标 kernel 做显微镜解剖 ----------
+# 全量采集（所有 section：SOL / 内存 / 占用率 / warp 状态 ...），输出报告文件
+ncu --set full -o saxpy_full --force-overwrite python saxpy_demo.py
+
+# 只采内存工作负载分析，且用正则匹配 kernel 名（跳过无关 kernel）
+ncu --section MemoryWorkloadAnalysis --kernel-name regex:strided python saxpy_demo.py
+
+# 关键工程习惯：跳过前 2 次启动（预热/JIT/懒初始化），只采第 3 次
+ncu --launch-skip 2 --launch-count 1 --set full python saxpy_demo.py
+
+# 对照实验：coalesced 版与 strided 版各采一份，指标直接对比
+ncu --set full -o coalesced.ncu-rep python coalesced_demo.py
+ncu --import saxpy_full.ncu-rep --page details   # 终端重读已存报告</code></pre></div>
+<p>报告到手后，<b>看面板的顺序有讲究</b>。以 strided kernel 为例，四步判读法：</p>
+<ol>
+<li><b>先看 SOL</b>：Memory Throughput 一项冲到 80%+ 而 SM busy 只有个位数——粗判内存 bound，与 Roofline 预测一致（\(I\approx 0.1\)）；</li>
+<li><b>再看 Memory Workload Analysis</b>：对比「理论字节数」与 DRAM 实际流量——stride=8 时每 32B 扇区只用到 4B，实测流量约为理论值的 8 倍，<b>非合并访存实锤</b>；同时 L2 hit rate 与 sector 利用率（sectors/req）会给出同样的证据；</li>
+<li><b>顺路看 Occupancy</b>：确认占用率没有低得离谱（比如 12%），排除「占用率过低导致带宽都喂不满」的次级问题；</li>
+<li><b>形成假设</b>：「瓶颈 = 非合并导致的有效带宽坍缩」，对应修改 = 改索引映射让 warp 内线程访问连续地址（L3 的手法），而不是去调 block 尺寸或加 ILP。</li>
+</ol>
+<p>同一套流程套在 tiled GEMM 上，结论完全不同：SOL 里 Compute 与 Memory 两根柱子都较高，Memory Workload Analysis 显示 DRAM 流量接近理论最小值（共享内存把复用做进了 SM 内部），此时继续优化内存收益有限，正确的下一招是减少同步开销、双缓冲、或换 Tensor Core——这正是「判型决定武器」的落地。两个案例的对照读数（教学量级）：</p>
+<div class="tblwrap"><table>
+<caption>ncu 关键指标对照：strided vs coalesced vs tiled GEMM（数值为示意量级，取决于型号与实现）</caption>
+<thead><tr><th>指标（ncu 面板）</th><th>strided (stride=8)</th><th>coalesced</th><th>tiled GEMM</th><th>判读</th></tr></thead>
+<tbody>
+<tr><td>Memory Throughput (SOL %)</td><td>~85</td><td>~90</td><td>~60</td><td>前两者顶到内存天花板</td></tr>
+<tr><td>Compute / SM busy (SOL %)</td><td>~8</td><td>~12</td><td>~75</td><td>GEMM 的算力利用率高一个量级</td></tr>
+<tr class="hl"><td>DRAM 实际流量 / 理论字节</td><td>≈8×</td><td>≈1×</td><td>≈1×</td><td>非合并的铁证在这一行</td></tr>
+<tr><td>L2 Hit Rate (%)</td><td>低（&lt;20）</td><td>中（40–60）</td><td>高（复用发生在 SM 内）</td><td>—</td></tr>
+<tr><td>Achieved Occupancy (%)</td><td>~60</td><td>~62</td><td>~50（被 shared 限制）</td><td>三者都不算低 → 占用率不是主因</td></tr>
+<tr><td>Warp stall: long scoreboard</td><td>高</td><td>中</td><td>低</td><td>等显存的停顿占比 = 内存 bound 指纹</td></tr>
+</tbody>
+</table></div>
+<div class="callout green"><div class="t">「测 → 假设 → 改 → 再测」迭代闭环清单</div>
+① <b>测</b>：nsys 找到 top-k 耗时 kernel（值不值得优化）；② <b>测</b>：ncu 采目标 kernel，按 SOL → Memory → Occupancy → Stall 顺序读；③ <b>假设</b>：用 Roofline 判型，写下预期（「合并后 DRAM 流量应降 8×，耗时应降 ~6×」）；④ <b>改</b>：一次只改一处；⑤ <b>再测</b>：同命令重采，验证预期是否兑现，兑现则保留，不兑现则回滚并修正模型。<b>任何没有第 ⑤ 步的优化都不算完成。</b></div>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：Roofline 交互图</h2>
+<p>下面把第 2 节的公式画成可操作的图：对数坐标下，水平线是算力屋顶 π、斜线是带宽上限 β·I，交点即拐点 \(I^*\)。图上预置四个点——L3 的 strided kernel、naive GEMM、tiled GEMM 与 cuBLAS——横坐标是它的计算强度 I，纵坐标是实测性能。<b>拖动 π 与 β 滑杆模拟不同档位的显卡</b>，观察四个点与屋顶的相对位置如何变化（同一份代码在低端卡上可能内存 bound、在高端卡上瓶颈判断会改写）；<b>悬停或点击任一点</b>查看「距屋顶百分比 = 剩余优化空间」与瓶颈类型。播放模式下，动画演示 strided kernel 经合并访存优化后沿垂直方向爬向屋顶的轨迹：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · Roofline 交互图：你的 kernel 离天花板有多远</div><div class="ds">log-log 坐标；屋顶 = min(π, β·I)。播放键演示 L3 strided kernel 合并访存后的「垂直登顶」轨迹——同一 I，带宽利用率从 12.5% 修复到 82.5%</div></div></div>
+<div class="demo-body">
+<canvas id="cv-roof" width="1040" height="520" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="rf-play" class="on">⏸ 暂停</button><button id="rf-replay">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">峰值算力 π</span><input type="range" id="rf-pi" min="5" max="100" value="19.5" step="0.5"><span class="sl-val" id="rf-piv">19.5 TF</span></div>
+<div class="slide-wrap"><span class="sl-lab">显存带宽 β</span><input type="range" id="rf-beta" min="0.4" max="3.5" value="1.6" step="0.1"><span class="sl-val" id="rf-betav">1.6 TB/s</span></div>
+<div class="legend"><span><i style="background:#166534"></i>算力屋顶 π</span><span><i style="background:#c96a2b"></i>带宽斜线 β·I</span><span><i style="background:#4a5168"></i>四个实测 kernel 点</span><span><i style="background:#b9d3bf"></i>strided 优化轨迹（播放时）</span></div>
+<div class="demo-read msg" id="rf-msg"></div>
+<div class="demo-note">教学演示：预设点数值为教学量级（A100 档：π=19.5 TFLOPS、β=1.6 TB/s，拐点 I*≈12.2 FLOPs/Byte，具体数字取决于型号）；「距屋顶 %」= 实测 ÷ min(π, βI)，实时由当前滑杆值计算。拖 β 滑杆可以直观看到：带宽翻倍，内存 bound 区域的屋顶整体抬高，而计算 bound 的 cuBLAS 点纹丝不动。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · wall clock 把 H2D 传输包进了「kernel 时间」</div>
+<code>t0=time(); y=f(x.cuda()); torch.cuda.synchronize(); t1=time()</code>——测出来的大头往往是 <code>.cuda()</code> 的 PCIe 传输与同步，而不是 kernel 本身。Naive 计时和 ncu 报告差 3 倍，多半是这个原因。<b>最佳实践</b>：数据先上卡再计时；用 <code>torch.cuda.Event</code> 或 nsys/ncu 的 kernel 级时间；报告里区分 kernel 耗时、memcpy 耗时与 launch 间隙（nsys 时间线上一眼可辨）。</div>
+<div class="callout red"><div class="t">坑 2 · 没有剔除首轮预热与 JIT</div>
+第一次 kernel 启动夹杂模块加载、上下文初始化、JIT 编译（含 Triton / load_inline 的即时编译），耗时可达稳态的数倍。拿首轮数据做优化结论，等于拿冷启动成绩评价引擎。<b>最佳实践</b>：正式计时前先跑 3–10 轮 warmup；ncu 采集用 <code>--launch-skip</code> 跳过前几次启动；报均值时给中位数或剔除最大最小。</div>
+<div class="callout warm"><div class="t">坑 3 · 只看 occupancy，不看访存模式</div>
+「Achieved Occupancy 85%，为什么还是慢？」——因为占用率只保证有足够的 warp 可以切换，不保证它们在干正事。非合并访存的 kernel 可以占用率很高、带宽利用率却很惨：warp 很多，但大家都在等被浪费的 cache line。<b>最佳实践</b>：占用率只是必要条件；判瓶颈永远先看 SOL 的 Memory/Compute 柱子与 Memory Workload Analysis 的实际流量，占用率排第三位。</div>
+<div class="callout warm"><div class="t">坑 4 · 没 profile 就凭直觉改代码</div>
+直觉在 GPU 上失灵是常态：你以为慢在除法，其实慢在分支分歧；以为该加 shared，其实 L2 已经兜住。凭直觉改三小时，不如 ncu 跑三分钟。<b>最佳实践</b>：任何优化立项前先有一份 ncu/nsys 报告作为「立案证据」；改动保留与否由「再测」数据裁决，不由审美裁决。这也是第 4 节闭环清单存在的原因。</div>
+<div class="callout warm"><div class="t">坑 5 · 把理论峰值当目标</div>
+π 是「所有运算单元每个周期都满负荷」的物理极限，真实 kernel 有访存延迟、同步、尾块浪费，谁也到不了 100%。新人常因「只跑到峰值的 40%」而陷入无意义优化。<b>最佳实践</b>：对照屋顶而不是对照峰值——达到当前 \(I\) 处屋顶高度的 <b>80% 已是优秀</b>（cuBLAS 级实现也就 80–95%）；低于 50% 才说明存在结构性问题，值得继续投入。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 优化前先问「这个 kernel 占总时长百分之几」（nsys 排行），别优化 2% 的部分；② 固定输入尺寸与随机种子，让前后测量可比；③ 时钟锁定（<code>nvidia-smi -lgc</code>）减少频率漂移噪声；④ 一次只改一个变量；⑤ 报告里永远同时给出「耗时 + SOL 判型 + 距屋顶百分比」三件套。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>协作：L1-L6 在 Roofline 图上的坐标</h2>
+<p>Roofline 是 CUDA 子系列的「地图」：前六篇每一项技术，都是在图上做一种特定的移动。回看一遍，你会发现它们从未孤立：</p>
+<div class="tblwrap"><table>
+<caption>L1-L6 技术的 Roofline 坐标对照</caption>
+<thead><tr><th>篇目</th><th>核心技术</th><th>在图上的动作</th></tr></thead>
+<tbody>
+<tr><td><a href="cudaintro.html">L1 编程模型</a></td><td>host/device 分工、kernel 启动</td><td>决定「值不值得上 GPU」：kernel 太小时 launch 开销让实测点根本够不到图上的位置</td></tr>
+<tr><td><a href="cudathreads.html">L2 线程层次与硬件</a></td><td>grid/block、warp 调度、占用率</td><td>提供隐藏延迟的 warp 池——是让实测点<b>逼近</b>屋顶的必要条件（充分条件在访存）</td></tr>
+<tr class="hl"><td><a href="cudamemory.html">L3 内存体系与访存</a></td><td>合并访存、各级缓存</td><td><b>垂直上移</b>：同一 I 下修复有效带宽利用率，把浪费的字节找回来（本篇演示的主角）</td></tr>
+<tr class="hl"><td><a href="cudagemm.html">L4 Shared 内存与 GEMM</a></td><td>tile 分块、数据复用</td><td><b>水平右移</b>：共享内存复用把 I 从 0.25 提到 ≈T/4，一路推向拐点</td></tr>
+<tr><td><a href="cudasync.html">L5 同步与 warp 原语</a></td><td>__syncthreads、原子、归约</td><td>消除同步空转与原子争抢，让实测点贴住屋顶而不掉速</td></tr>
+<tr><td><a href="cudastream.html">L6 Stream 与并发</a></td><td>多流 overlap、event、CUDA Graph</td><td>系统级动作：填满时间线空白，让<b>多个点</b>在时间上重叠，抬高整图吞吐</td></tr>
+</tbody>
+</table></div>
+<p>顺着这张图继续走，就是下一篇 L8 的两个主角：<b>kernel 融合</b>把 k 次内存往返压成 1 次，等价于把逐点算子的 I 提高 k 倍——又是一次「水平右移」；<b>TF32 / FP16 / BF16</b> 则直接抬高 π（Tensor Core 的峰值远高于 FP32 CUDA Core），把整个屋顶向上抬——这正是 PyTorch 子系列里 <a href="trainloop.html">训练循环与 AMP 混合精度</a> 一篇在框架层的同款操作，两相对照看，会理解得格外通透。</p>
+<div class="callout purple"><div class="t">一句话定位</div>
+Roofline 回答「瓶颈在哪、离极限多远」，nsys/ncu 回答「证据是什么」，L1-L6 的技术回答「怎么改」。三者合一，CUDA 优化才从玄学变成工程。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>本篇要点回顾：优化必须先测量，瓶颈只分内存 bound 与计算 bound 两类；Roofline 用 \(P=\min(\pi,\beta I)\) 一条公式完成判型，拐点 \(I^*=\pi/\beta\) 是硬件给的及格线；nsys 管系统时间线、ncu 管单 kernel 指标，nvprof 已成历史；「测 → 假设 → 改 → 再测」是唯一可信的迭代方式；达屋顶 80% 即为优秀。下面用一条时间线回顾 NVIDIA 剖析工具的演进，并给出 L8 生态选型的路径：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2009</div><div class="tl-title">Roofline 模型发表（Williams et al., CACM）</div></div><div class="tl-body"><p>最初面向多核 CPU 提出的可视化性能模型，因其「一条公式 + 一张图」的判型能力迅速成为 HPC 与 GPU 性能工程的通用语言。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2012 前后</div><div class="tl-title">nvprof / Visual Profiler 时代</div></div><div class="tl-body"><p>CUDA 5 时代的标准剖析器，一行 <code>nvprof</code> 即可采集 kernel 指标——老教程里的命令大多出自这一代。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018–2019</div><div class="tl-title">Nsight Systems / Nsight Compute 接棒</div></div><div class="tl-body"><p>NVIDIA 把剖析能力拆成系统级（nsys）与 kernel 级（ncu）两件专业工具；CUDA 11 起 nvprof 正式弃用，新卡只支持 Nsight 系。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–</div><div class="tl-title">PyTorch Profiler（Kineto）与 NVTX 联动</div></div><div class="tl-body"><p>框架层 profiler 成熟，<code>torch.profiler</code> 可按算子统计并与 nsys 时间线联动，「从 aten 算子一路看到 DRAM 流量」成为标准工作流。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → L8 CUDA 生态与融合</div></div><div class="tl-body"><p>建议动手清单：① 在自己机器上跑 <code>ncu --set full</code> 采一个 saxpy，亲手找到 SOL 与 Memory Workload Analysis 面板；② 把 L3 的 strided kernel 按本篇闭环做一轮「测→改→再测」；③ 给 L4 的 tiled GEMM 算一遍 I 并对照屋顶；④ 进入 <a href="cudaeco.html">第 8 篇 · CUDA 生态与融合</a>，看 cuBLAS、TensorRT、Triton 如何把本篇的「右移」与「抬屋顶」做成工业级产品。</p><div class="kv"><span>L1-L6 手写 kernel</span><span>L7 Roofline 剖析（本篇）</span><span>→ L8 生态与融合</span></div></div></div>
+</div>
+<p>动手建议：把第 5 节演示的 π、β 滑杆拖到你自己显卡的档位（规格表查 FP32 TFLOPS 与 HBM 带宽），再看四个点的「距屋顶 %」——<b>同一份代码在不同硬件上的最优策略可能完全不同</b>，这正是性能工程必须「一事一议」的原因，也是下一篇「选型」思维的起点。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Williams, S., Waterman, A., &amp; Patterson, D. (2009)：<a href="https://dl.acm.org/doi/10.1145/1498765.1498785" target="_blank">Roofline: An Insightful Visual Performance Model</a>，Communications of the ACM——Roofline 原论文（本文公式出处）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/nsight-systems/UserGuide/index.html" target="_blank">Nsight Systems User Guide</a>——系统级时间线剖析的权威手册。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/nsight-compute/NsightCompute/index.html" target="_blank">Nsight Compute 文档</a>——单 kernel 指标采集与报告解读。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank">Nsight Compute Kernel Profiling Guide</a>——SOL、Memory Workload Analysis、Occupancy 各面板的逐项释义。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank">CUDA C++ Best Practices Guide</a>——官方优化清单，含 Roofline 视角的判型建议。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/profiler.html" target="_blank">torch.profiler</a>——框架层剖析与 Kineto / NVTX 联动方式。</li>
+<li>NERSC / LBL：<a href="https://www.nersc.gov/developers-performance-roofline-model/" target="_blank">Roofline Performance Model 应用页</a>——真实超算 kernels 的 Roofline 分析实例。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：Roofline 交互图 ================= */
+(function(){
+  const cv=document.getElementById('cv-roof'); if(!cv) return;
+  const msg=document.getElementById('rf-msg');
+  let pi=19.5, beta=1.6;                 /* π: TFLOPS(FP32)  β: TB/s —— 默认 A100 档，取决于型号 */
+  let playing=true, t=0, lastTs=null, sel=-1;
+  /* 四个预设 kernel 点（教学量级；单位统一：g 为 GFLOPS）
+     自洽校验（默认 π=19500 GFLOPS, β=1600 GB/s, I*=19500/1600≈12.19）：
+     strided : roof=1600*0.125=200  → 25/200 = 12.5%（内存 bound，非合并使有效带宽坍缩 ~8×）
+     naive   : roof=1600*0.25 =400  → 260/400 = 65.0%（内存 bound，L2 复用兜底）
+     tiled   : roof=min(19500,1600*8=12800)=12800 → 9800/12800 ≈ 76.6%（I=8<I* 仍偏内存侧）
+     cuBLAS  : roof=min(19500,1600*16=25600)=19500 → 16000/19500 ≈ 82.1%（I=16>I* 计算 bound，达标 80% 经验线）
+     优化轨迹（播放动画）：strided 合并访存后 I 不变（垂直移动），25→165 GFLOPS，165/200=82.5% */
+  const pts=[
+    {name:'L3 strided kernel',      I:0.125, g:25,    c:'#c0392b', note:'非合并跨步访存：每个 32B 扇区只用 4B，有效带宽仅剩 ~1/8'},
+    {name:'naive GEMM（全局内存）', I:0.25,  g:260,   c:'#c96a2b', note:'无共享内存复用，全靠 L2 缓存兜底'},
+    {name:'tiled GEMM（L4）',       I:8,     g:9800,  c:'#166534', note:'shared 分块把 I 从 0.25 提到 ≈T/4，已接近屋顶'},
+    {name:'cuBLAS SGEMM',           I:16,    g:16000, c:'#7b3fb8', note:'寄存器级分块越过拐点，进入计算 bound 区'}
+  ];
+  /* 坐标范围：x: I ∈ [0.05, 100]  y: GFLOPS ∈ [10, 40000]，均为 log10 */
+  const X0=Math.log10(0.05), X1=Math.log10(100), Y0=Math.log10(10), Y1=Math.log10(40000);
+  function xmap(I,W){ const l=Math.max(Math.min(Math.log10(I),X1),X0); return 70+(l-X0)/(X1-X0)*(W-110); }
+  function ymap(g,H){ const l=Math.max(Math.min(Math.log10(g),Y1),Y0); return H-56-(l-Y0)/(Y1-Y0)*(H-96); }
+  function roof(I){ return Math.min(pi*1000, beta*1000*I); }          /* GFLOPS */
+  function fmtG(g){ return g>=1000? (g/1000).toFixed(g>=10000?0:1)+' TFLOPS' : Math.round(g)+' GFLOPS'; }
+  function fmtI(I){ return I<1? I.toFixed(3).replace(/0+$/,'').replace(/\.$/,'') : I.toFixed(I<10?1:0); }
+
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    /* 网格与坐标轴 */
+    ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    for(let e=-1;e<=2;e++){
+      const x=xmap(Math.pow(10,e),W);
+      ctx.strokeStyle='rgba(28,32,51,.08)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(x,34); ctx.lineTo(x,H-56); ctx.stroke();
+      ctx.fillStyle=FAINT; ctx.fillText('10'+(e===0?'⁰':e<0?'⁻¹':e===1?'¹':'²'), x, H-40);
+      ctx.fillText(e===0?'1 FLOP/B':(e<0?'0.1':(e===1?'10':'100')), x, H-27);
+    }
+    for(let e=1;e<=4;e++){
+      const y=ymap(Math.pow(10,e),H);
+      ctx.strokeStyle='rgba(28,32,51,.08)';
+      ctx.beginPath(); ctx.moveTo(70,y); ctx.lineTo(W-40,y); ctx.stroke();
+      ctx.fillStyle=FAINT; ctx.textAlign='right';
+      ctx.fillText(e<4? Math.pow(10,e)+' G':'40 T', 62, y+4); ctx.textAlign='center';
+    }
+    ctx.fillStyle=LINE; ctx.font='600 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('可达性能 P（GFLOPS，log）', 14, 24);
+    ctx.textAlign='right'; ctx.fillText('计算强度 I（FLOPs/Byte，log）→', W-44, H-10); ctx.textAlign='left';
+    /* 屋顶线：带宽斜线（β·I）与算力水平线（π） */
+    const ridgeI=pi/beta;                                    /* FLOPs/Byte，注意单位：TF/(TB/s)=FLOP/B */
+    const rx=xmap(ridgeI,W), ry=ymap(pi*1000,H);
+    ctx.lineWidth=2.6; ctx.strokeStyle='#c96a2b';
+    ctx.beginPath(); ctx.moveTo(xmap(X0> -99? Math.pow(10,X0):0.05,W), ymap(beta*1000*Math.pow(10,X0),H));
+    ctx.lineTo(rx,ry); ctx.stroke();
+    ctx.strokeStyle=ACC;
+    ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(W-40,ry); ctx.stroke();
+    /* 屋顶标注 */
+    ctx.font='600 12px sans-serif';
+    ctx.fillStyle='#c96a2b'; ctx.fillText('带宽上限 P = β · I', xmap(0.55,W), ymap(beta*1000*0.55,H)-12);
+    ctx.fillStyle=ACC; ctx.textAlign='right'; ctx.fillText('算力屋顶 π = '+pi.toFixed(1)+' TFLOPS', W-46, ry-10); ctx.textAlign='left';
+    /* 拐点 */
+    ctx.setLineDash([5,4]); ctx.strokeStyle=FAINT; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(rx,H-56); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=LINE; ctx.font='600 11.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('拐点 I* = π/β ≈ '+ridgeI.toFixed(1), rx, H-14);
+    /* 区域标注 */
+    ctx.fillStyle='rgba(201,106,43,.55)'; ctx.font='600 12.5px sans-serif';
+    ctx.fillText('内存 bound 区（屋顶左边）', xmap(0.09,W)+40, ymap(30000,H));
+    ctx.fillStyle='rgba(22,101,52,.55)';
+    ctx.fillText('计算 bound 区', Math.min(rx+150,W-150), ymap(14,H));
+    /* strided 优化轨迹（播放动画）：4s 爬升 + 2s 停顿循环 */
+    const period=6.0, ph=(t%period)/period;
+    const climb=Math.min(ph/0.66,1);                          /* 0→1 前 4 秒 */
+    const ease=climb<0.5? 2*climb*climb : 1-Math.pow(-2*climb+2,2)/2;
+    const gNow=25+(165-25)*ease;                              /* 25 → 165 GFLOPS */
+    if(ph>0.02 && climb>0.002){
+      const x0=xmap(0.125,W), y0=ymap(25,H), y1=ymap(gNow,H);
+      ctx.strokeStyle='rgba(22,101,52,.35)'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,y1); ctx.stroke();
+      ctx.fillStyle='rgba(22,101,52,.85)';
+      ctx.beginPath(); ctx.arc(x0,y1,6,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=ACC; ctx.font='600 11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('合并修复中：'+Math.round(gNow)+' GFLOPS（达屋顶 '+Math.round(gNow/roof(0.125)*100)+'%）', x0+12, y1+16);
+    }
+    /* 四个实测点 */
+    pts.forEach(function(p,i){
+      const x=xmap(p.I,W), y=ymap(p.g,H), r=roof(p.I), ratio=p.g/r;
+      p._x=x; p._y=y;
+      /* 点到屋顶的垂直距离虚线（剩余空间） */
+      ctx.setLineDash([3,3]); ctx.strokeStyle='rgba(28,32,51,.22)'; ctx.lineWidth=1.1;
+      const yr=ymap(r,H);
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,Math.min(yr,H-56)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=p.c;
+      ctx.beginPath(); ctx.arc(x,y, sel===i?9:7, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle=LINE; ctx.font='600 11.5px sans-serif'; ctx.textAlign='center';
+      const above = (i%2===0);
+      ctx.fillText(p.name, x, above? y-14 : y+22);
+      ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+      ctx.fillText('达屋顶 '+Math.round(ratio*100)+'%', x, above? y+22 : y-14);
+    });
+    /* 状态栏 */
+    const sp = sel>=0? pts[sel] : null;
+    if(sp){
+      const r=roof(sp.I);
+      msg.innerHTML='选中 <b>'+sp.name+'</b>：I = '+fmtI(sp.I)+' FLOPs/Byte，实测 '+fmtG(sp.g)+'，当前硬件屋顶 '+fmtG(r)+
+        ' → <b>达屋顶 '+Math.round(sp.g/r*100)+'%</b>（剩余优化空间 '+Math.round((1-sp.g/r)*100)+'%）；瓶颈类型：<b>'+
+        (sp.I<pi/beta?'内存 bound':'计算 bound')+'</b>。'+sp.note;
+    }else{
+      msg.innerHTML='当前硬件：π = <b>'+pi.toFixed(1)+' TFLOPS</b>，β = <b>'+beta.toFixed(1)+' TB/s</b>，拐点 I* = <b>'+
+        (pi/beta).toFixed(1)+' FLOPs/Byte</b>。悬停 / 点击图中圆点查看各 kernel 的达屋顶百分比与瓶颈判型；'+
+        '拖 β 滑杆可见：带宽变化只抬内存 bound 区屋顶，cuBLAS（计算 bound）纹丝不动。';
+    }
+  }
+  /* 悬停 tooltip + 点击选中 */
+  function nearest(mx,my){
+    let best=-1,bd=1e9;
+    pts.forEach(function(p,i){ const d=Math.hypot(p._x-mx,p._y-my); if(d<bd){bd=d;best=i;} });
+    return bd<=18? best : -1;
+  }
+  cv.addEventListener('mousemove',function(e){
+    const r=cv.getBoundingClientRect(), i=nearest(e.clientX-r.left, e.clientY-r.top);
+    if(i>=0){
+      const p=pts[i], rr=roof(p.I);
+      TIP.innerHTML='<b>'+p.name+'</b><br>I = '+fmtI(p.I)+' FLOPs/B · 实测 '+fmtG(p.g)+
+        '<br>屋顶 '+fmtG(rr)+' · 达屋顶 '+Math.round(p.g/rr*100)+'%<br>瓶颈：'+(p.I<pi/beta?'内存 bound':'计算 bound');
+      TIP.style.left=(e.clientX+14)+'px'; TIP.style.top=(e.clientY+10)+'px'; TIP.style.opacity=1;
+      cv.style.cursor='pointer';
+    }else{ TIP.style.opacity=0; cv.style.cursor='default'; }
+  });
+  cv.addEventListener('mouseleave',function(){ TIP.style.opacity=0; });
+  cv.addEventListener('click',function(e){
+    const r=cv.getBoundingClientRect(); sel=nearest(e.clientX-r.left, e.clientY-r.top); draw();
+  });
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing) t+=dt;
+    draw();
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('rf-play').addEventListener('click',function(){
+    playing=!playing; this.textContent= playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing);
+  });
+  document.getElementById('rf-replay').addEventListener('click',function(){
+    t=0; playing=true; const b=document.getElementById('rf-play'); b.textContent='⏸ 暂停'; b.classList.add('on');
+  });
+  const sPi=document.getElementById('rf-pi'), sBe=document.getElementById('rf-beta');
+  sPi.addEventListener('input',function(){ pi=+sPi.value; document.getElementById('rf-piv').textContent=pi.toFixed(1)+' TF'; });
+  sBe.addEventListener('input',function(){ beta=+sBe.value; document.getElementById('rf-betav').textContent=beta.toFixed(1)+' TB/s'; });
+  window.addEventListener('resize',draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

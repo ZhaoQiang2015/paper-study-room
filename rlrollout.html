@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rollout 采样与 GAE · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlrollout">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>Rollout 采样与 GAE</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="transition">
+      <h2>一行 Rollout 记录了什么</h2>
+      <p>策略在 \(s_t\) 选择 \(a_t\)，环境执行后返回奖励 \(r_t\) 和真实后继 \(s'_t\)。同一个回合里 \(s'_t=s_{t+1}\)。采样器把两个回合放进同一缓冲区时，下一行的 \(s_{t+1}\) 可能已经来自 reset。</p>
+      <p>向量环境有 \(N\) 个并行环境，采 \(T\) 次后，奖励、价值、旧策略 log-prob 和边界标志通常都存成 <code>[T,N]</code>。观测是 <code>[T,N,…]</code>。给每个环境单独倒序算优势，再摊平为 <code>[T×N]</code> 做 PPO minibatch。</p>
+      <div class="rl-worked"><strong>保存两种观测</strong><p>最后一步的真实后继用于 bootstrap。reset 的新观测只用于下一回合的动作。在 Gymnasium 的 <code>SAME_STEP</code> 向量模式里，官方示例从 <code>infos["final_obs"]</code> 和 <code>infos["_final_obs"]</code> 恢复真实后继。<code>NEXT_STEP</code> 模式还需要过滤只发生 reset 的记录。键名和重置时机按使用的包装器核对。<a href="https://gymnasium.farama.org/main/api/vector/autoreset/">Gymnasium 向量环境文档</a></p></div>
+    </section>
+    <section id="masks">
+      <h2>价值可以跨超时估计，递推在回合边界停止</h2>
+      <p>令 \(b_t=1-\mathrm{terminated}_t\)，\(c_t=1-(\mathrm{terminated}_t\lor\mathrm{truncated}_t)\)。这里的 <code>truncated</code> 表示外部步数上限等采集边界。如果有限时长本身是任务定义，要显式表示剩余时间，并把到期作为任务终止。</p>
+      <p>\[\delta_t=r_t+\gamma b_t V(s'_t)-V(s_t),\qquad \widehat A_t=\delta_t+\gamma\lambda c_t\widehat A_{t+1}.\]</p>
+      <div class="rl-scroll table-scroll"><table>
+        <caption>同一条 transition 的两个掩码</caption>
+        <thead><tr><th scope="col">边界</th><th scope="col">bootstrap b</th><th scope="col">延续 c</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">回合继续</th><td>1 · 估计后续价值</td><td>1 · 读下一行优势</td></tr>
+          <tr><th scope="row">任务结束</th><td>0 · 价值尾项清零</td><td>0</td></tr>
+          <tr><th scope="row">外部超时</th><td>1 · 用重置前观测</td><td>0 · 在此回合结尾停止</td></tr>
+        </tbody>
+      </table></div>
+      <p>固定长度缓冲恰好切在回合中间时，末行仍可用真实后继 bootstrap。只需初始化缓冲外的 \(\widehat A_T=0\)。下一次收集可从同一回合继续。</p>
+    </section>
+    <section id="compute">
+      <h2>倒序扫每个环境，再构造价值目标</h2>
+      <p>GAE 是一串 TD 残差的折扣加权和。λ 越接近 0，越依赖单步价值估计。λ 接近 1 时，同回合内更远的实际奖励传得更远。超时和缓冲上限处仍由最后一个可用价值收尾。</p>
+      <pre><code class="language-python">from math import isclose
+
+# 一次只算一个环境。每行是 (r, V, next_V, terminated, truncated)。
+def gae(rows, gamma=0.9, trace_lambda=0.8):
+    next_advantage = 0.0
+    advantages = [0.0] * len(rows)
+    for i in reversed(range(len(rows))):
+        reward, value, next_value, terminated, truncated = rows[i]
+        delta = reward + gamma * (not terminated) * next_value - value
+        carry = not (terminated or truncated)
+        next_advantage = delta + gamma * trace_lambda * carry * next_advantage
+        advantages[i] = next_advantage
+    targets = [row[1] + a for row, a in zip(rows, advantages)]
+    return advantages, targets
+
+rows = [(1, 1, 2, False, False), (0, 2, 3, False, False),
+        (2, 3, 4, False, True), (-1, -2, 1, False, False),
+        (2, 1, 5, True, False)]
+advantages, targets = gae(rows)
+assert isclose(advantages[0], 3.65184)
+assert isclose(targets[2], 5.6)</code></pre>
+      <p>PPO 每轮采样后固定这批旧 log-prob、旧价值和原始优势。若给 actor 标准化优势，在标准化前先保存 \(V_{\mathrm{old}}+\widehat A\) 作为 critic 目标。计算目标时断开梯度。带多个并行环境时，递推轴始终是时间。</p>
+    </section>
+    <section id="exercise">
+      <h2>同一条轨迹手算三个结果</h2>
+      <p>实验 t=2 的奖励为 2，当前价值为 3，最后观测价值为 4。γ=0.9 时，真正终止给 \(-1\)，外部超时给 \(2.6\)。λ=0.8 时，错误跨 reset 会额外加 \(0.9\times0.8\times2.62\)，得到 \(4.4864\)。</p>
+      <a class="study-button secondary" href="rl-lab.html">打开 Rollout 与 GAE 实验</a>
+      <details class="rl-review"><summary>当 λ=0，两种错误仍能同时看见吗？</summary><p>跨回合误传项被 λ 清零，优势仅剩 TD 残差。误用 done 仍会抹掉超时处的 \(0.9\times4\)。这组对照能定位是哪一个掩码错了。</p></details>
+    </section>
+    <section id="apply">
+      <h2>接到训练代码时先验哪几项</h2>
+      <ol><li>至少测试继续、真正终止、超时和缓冲切段四种 transition。</li><li>选 \(N=2\)，让两个环境的边界在不同步数出现。逐列打印 \(\delta\)、\(b\)、\(c\) 和 \(A\)，核对是否发生串线。</li><li>用同一批采样验证旧 log-prob，确认 PPO 第一次 forward 的概率比率接近 1。再锁住 rollout 对照不同 λ。</li></ol>
+      <p>下一步把目标接回 <a href="rlppo.html">PPO 的 clip 更新</a>，再到 <a href="rleval.html">评估与离策略估计</a>设计可比较的实验。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

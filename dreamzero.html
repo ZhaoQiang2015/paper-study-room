@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DreamZero 深度解读：世界动作模型即零样本策略 · 论文精读 第 89 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#b23b3b; --accent-soft:#fbecec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dreamzero">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 89 篇 · 机器人基础模型</div>
+<h1>DreamZero：先想象未来，再反推动作——世界动作模型即零样本策略</h1>
+<div class="en">World Action Models are Zero-shot Policies (DreamZero)</div>
+<div class="meta"><span class="chip">NVIDIA GEAR Lab · Seonghyeon Ye / Yunhao Ge / Linxi "Jim" Fan / Joel Jang 等 · arXiv 2026.02</span><span class="chip"><a href="https://arxiv.org/abs/2602.15922" target="_blank">arXiv 2602.15922</a></span><span class="chip">世界动作模型 · 视频扩散 × 逆动力学 · 零样本策略</span><span class="chip">系列 89 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">机器人基础模型方向 · arXiv v1（2026-02-17）· 项目页 dreamzero0.github.io · 代码与权重第三方显示已公开（官方开源完整性：部分核实，见第 7 节）</div>
+<p class="abstract">VLA 的两条主流路线——<a href="openvla.html">OpenVLA（第 76 篇）</a>的离散动作 token 与 <a href="pi0.html">π0（第 77 篇）</a>的流匹配动作头——都把「动作」当作挂在视觉语言骨干上的一个小输出头。DreamZero 把问题整个翻了过来：<b>动作不是被额外预测的，而是被「想象出来的未来」反解出来的</b>。它以预训练视频扩散骨干 Wan2.1-I2V-14B-480P 为基座，联合预测未来视频帧与 24 步连续动作块：视频预测学世界动力学，动作则由逆动力学式分解从未来帧中读出——二者共享同一注意力空间。这个被称为<b>世界动作模型（WAM）</b>的范式带来惊人的零样本能力：AgiBot 真机新环境新物体上平均任务进度 <b>62.2%</b>，是最佳预训练 VLA 基线（27.4%）的两倍以上；解鞋带、握手等<b>完全未见任务</b> 39.5%（VLA 接近 0）。DreamZero-Flash 再以 38× 加速把单动作块推理压到 150ms、7Hz 闭环，而纯人类视频演示 10–20 分钟即可带来 +42% 相对提升——视频里学到的物理，第一次大规模地直接变成了手上的功夫。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#b23b3b"><div class="v">62.2% vs 27.4%</div><div class="k">AgiBot 零样本泛化（80 rollout × 4 台机器人）：DreamZero 平均任务进度超最佳预训练 VLA 基线 2 倍以上</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">39.5%</div><div class="k">完全未见任务（解鞋带、握手等）平均进度——对照 VLA 基线接近 0%</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">38× / 7Hz</div><div class="k">DreamZero-Flash：单动作块 150ms、7Hz 闭环（块级推理 + KV cache + 异步推理 + 动作平滑）</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">+42%</div><div class="k">纯视频演示（人类/他机 10–20 分钟）跨本体迁移带来的相对提升；30 分钟「玩耍数据」适配新本体</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：VLA 的「动作头」瓶颈与世界模型暗线</a></li>
+<li><a href="#s2">核心思想：视频预测 × 逆动力学 = 世界动作模型</a></li>
+<li><a href="#s3">方法细节：Wan2.1 骨干、register 动作与双噪声调度</a></li>
+<li><a href="#s4">代码走读：dreamzero_wam.py 最小骨架</a></li>
+<li><a href="#s5">实验：零样本真机评测与跨本体迁移</a></li>
+<li><a href="#s6">DreamZero-Flash 工程拆解与常见坑</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：VLA 的「动作头」瓶颈与世界模型暗线</h2>
+<p>机器人基础模型方向的三年主线，是一部「动作表示之争」的历史。<a href="rt2.html">RT-2（第 73 篇）</a>把动作离散化成文本 token，让 VLM 直接「说出」动作；<a href="openvla.html">OpenVLA（第 76 篇）</a>把这条路开源化、规模化；<a href="fastspatial.html">FAST × SpatialVLA（第 78 篇）</a>用频域压缩动作 token 缓解离散化的精度损失；<a href="pi0.html">π0（第 77 篇）</a>则掉头走向流匹配——给 VLM 接一个连续动作专家头，50Hz 高频输出动作块。两条路线 converge 到同一个结构定式：<b>一个理解世界的骨干 + 一个吐动作的小头</b>。理解靠互联网规模的视觉语言预训练，动作靠机器人数据从头学——头小、数据少、泛化难，成了 VLA 的阿喀琉斯之踵：<a href="pi05.html">π0.5（第 79 篇）</a>要靠开放世界语义多样性、<a href="groot.html">GR00T N1（第 84 篇）</a>要靠神经生成视频扩数据，大家都在绕着「机器人数据不够」这个坑打转。</p>
+<p>另一条暗线在世界模型方向：<a href="genie.html">Genie（第 103 篇）</a>证明「无标注视频可以学出可交互的世界」，潜动作从相邻帧的差异中被无监督地挖出来。这暗示了一个诱人的等式——<b>视频里藏着动作</b>：如果你能准确预测「接下来画面怎么变」，那么「手该怎么动」就已经被决定了。DreamZero 把这个等式做成了大模型：不再给骨干「接动作头」，而是让模型<b>先想象未来视频，再用逆动力学从想象中反解动作</b>。视频扩散模型在海量网络视频上预训练出的物理直觉，就此零成本地灌进机器人控制。</p>
+<div class="callout"><div class="t">一个范式判断</div>
+DreamZero 论文标题就是论断：<i>World Action Models are Zero-shot Policies</i>。它的赌注是——「预测未来像素」这个任务的互联网数据存量，比「记录机器人动作」大几个数量级；只要动作能被表示为视频预测的副产品，数据瓶颈就被绕过。第 5 节的零样本真机数字（62.2% vs 27.4%）是这个赌注交出的第一份答卷。</div>
+<p>同方向的最新进展也印证了这个判断的势能：NVIDIA GEAR 的旗舰 <a href="groot2.html">GR00T 2（第 90 篇）</a>直接以 WAM 定义式为骨架做规模化集大成，<a href="cospolicy.html">Cosmos Policy（第 91 篇）</a>则证明通用视频模型零架构改动即可微调为策略——三篇合看，「视频即策略」已从孤例变成赛道。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：视频预测 × 逆动力学 = 世界动作模型</h2>
+<p>世界动作模型（WAM）的定义式是全文唯一的核心公式，也是理解一切设计的钥匙：</p>
+<div class="formula"><div class="cap">WAM 定义式：联合分布 = 未来预测 × 逆动力学</div>
+$$p_\theta\big(o_{l:l+H},\, a_{l:l+H} \,\big|\, o_{0:l},\, \ell,\, q_l\big) \;=\; p_\theta\big(o_{l:l+H} \,\big|\, o_{0:l},\, \ell,\, q_l\big) \cdot p_\theta\big(a_{l:l+H} \,\big|\, o_{0:l+H},\, q_l\big)$$</div>
+<p>其中 \(o_{0:l}\) 是历史观测（视频帧），\(\ell\) 是语言指令，\(q_l\) 是当前本体状态（关节角等），\(o_{l:l+H}\) 是未来 \(H\) 步视频，\(a_{l:l+H}\) 是未来 \(H\) 步动作块。右端第一项是<b>世界模型</b>：给定历史与指令，想象未来画面；第二项是<b>逆动力学</b>：给定历史加想象出的未来，反解出造成这段未来的动作序列。关键是——<b>两项由同一个网络、同一次前向同时输出</b>：动作不是独立头，而是与未来视频帧在同一个序列、同一个注意力空间里被联合去噪出来的。这使得「想象得准」与「动得对」互相约束：动作必须能产生被预测的未来，未来必须是动作可实现的。</p>
+<div class="arch-fig">
+<div class="af-t">架构总览 · WORLD ACTION MODEL</div>
+<svg viewBox="0 0 1040 300" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC',sans-serif">
+<defs><marker id="dz-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b23b3b" fill-opacity=".6"/></marker></defs>
+<rect x="20" y="40" width="170" height="58" rx="10" fill="#fbecec" stroke="#b23b3b" stroke-opacity=".5"/>
+<text x="105" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">历史观测 o₀:ₗ</text><text x="105" y="84" text-anchor="middle" font-size="10.5" fill="#4a5168">多视角视频帧</text>
+<rect x="20" y="120" width="170" height="58" rx="10" fill="#fbecec" stroke="#b23b3b" stroke-opacity=".5"/>
+<text x="105" y="144" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">语言指令 ℓ</text><text x="105" y="164" text-anchor="middle" font-size="10.5" fill="#4a5168">UMT5-XXL 跨注意力注入</text>
+<rect x="20" y="200" width="170" height="58" rx="10" fill="#fbecec" stroke="#b23b3b" stroke-opacity=".5"/>
+<text x="105" y="224" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">本体状态 qₗ</text><text x="105" y="244" text-anchor="middle" font-size="10.5" fill="#4a5168">当前关节/末端状态</text>
+<rect x="260" y="80" width="300" height="150" rx="14" fill="#fff" stroke="#b23b3b" stroke-width="2"/>
+<text x="410" y="106" text-anchor="middle" font-size="14" font-weight="800" fill="#b23b3b">Wan2.1-I2V-14B（32 层 DiT）</text>
+<text x="410" y="130" text-anchor="middle" font-size="11" fill="#4a5168">Blockwise Causal 注意力 · 3D 视频 RoPE</text>
+<text x="410" y="150" text-anchor="middle" font-size="11" fill="#4a5168">视频 token ⊕ 动作 register token 同序列去噪</text>
+<text x="410" y="170" text-anchor="middle" font-size="11" fill="#4a5168">1D 动作 RoPE · 双流匹配损失解耦</text>
+<rect x="410" y="186" width="140" height="30" rx="8" fill="#fbecec" stroke="#b23b3b" stroke-opacity=".4"/>
+<text x="480" y="206" text-anchor="middle" font-size="11" font-weight="600" fill="#b23b3b">联合流匹配去噪</text>
+<rect x="640" y="50" width="180" height="66" rx="10" fill="#e9f5ee" stroke="#1e7f4f" stroke-opacity=".5"/>
+<text x="730" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">未来视频 oₗ:ₗ₊ₕ</text><text x="730" y="96" text-anchor="middle" font-size="10.5" fill="#4a5168">世界模型支路（想象）</text>
+<rect x="640" y="200" width="180" height="66" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-opacity=".5"/>
+<text x="730" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">动作块 aₗ:ₗ₊ₕ</text><text x="730" y="246" text-anchor="middle" font-size="10.5" fill="#4a5168">逆动力学支路（24 步）</text>
+<rect x="890" y="120" width="130" height="60" rx="10" fill="#fff" stroke="#4a5168" stroke-opacity=".5"/>
+<text x="955" y="144" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1c2033">7Hz 闭环执行</text><text x="955" y="164" text-anchor="middle" font-size="10" fill="#4a5168">DreamZero-Flash</text>
+<path d="M190,69 C230,69 225,120 260,130" fill="none" stroke="#b23b3b" stroke-opacity=".55" stroke-width="1.8" marker-end="url(#dz-ar)"/>
+<path d="M190,149 L260,152" fill="none" stroke="#b23b3b" stroke-opacity=".55" stroke-width="1.8" marker-end="url(#dz-ar)"/>
+<path d="M190,229 C230,229 225,180 260,175" fill="none" stroke="#b23b3b" stroke-opacity=".55" stroke-width="1.8" marker-end="url(#dz-ar)"/>
+<path d="M560,110 C610,105 600,85 640,83" fill="none" stroke="#1e7f4f" stroke-opacity=".6" stroke-width="1.8" marker-end="url(#dz-ar)"/>
+<path d="M560,200 C610,205 600,228 640,232" fill="none" stroke="#c96a2b" stroke-opacity=".6" stroke-width="1.8" marker-end="url(#dz-ar)"/>
+<path d="M820,232 C860,232 855,180 890,162" fill="none" stroke="#4a5168" stroke-opacity=".55" stroke-width="1.8" marker-end="url(#dz-ar)"/>
+<path d="M820,83 C865,83 850,120 890,140" fill="none" stroke="#4a5168" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#dz-ar)"/>
+</svg>
+<div class="ac">图 1 · DreamZero 数据流：历史观测、语言与本体状态进入视频扩散骨干，同一序列中联合去噪出未来视频（世界模型支路）与 24 步动作块（逆动力学支路）；Flash 版 7Hz 闭环执行</div>
+</div>
+<p>这个结构与经典 VLA 的本质区别，在于<b>监督信号的密度</b>：VLA 的损失只压在动作维度上（每条轨迹几百个动作标量），WAM 的损失同时压在数百万像素上——每一帧都是免费的物理监督。动作只是从未来里「读出来」的注脚，世界才是学习的主体。下一节看这些设计如何逐一落到模块上。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：Wan2.1 骨干、register 动作与双噪声调度</h2>
+<h3><span class="no">3.1</span>骨干：预训练视频扩散模型 Wan2.1-I2V-14B-480P</h3>
+<p>DreamZero 不从零训练：它直接以 <b>Wan2.1-I2V-14B-480P</b>（图生视频扩散模型）为基座——<b>32 层 DiT，隐藏维度 2048，16 个注意力头</b>。这个骨干已经在海量网络视频上学会了物体如何运动、接触如何发生、遮挡如何演化，相当于「物理常识」已预付。DreamZero 的任务是在不破坏这些常识的前提下，把动作序列塞进同一个生成过程。</p>
+<h3><span class="no">3.2</span>动作表示：register token 进同一注意力空间</h3>
+<p>动作块（24 步连续动作）没有被接到单独的解码头，而是被编码为 <b>register token</b> 直接拼接进视频 token 序列——动作与像素在<b>同一个注意力空间</b>里互相看见。语言指令经 <b>T5 / UMT5-XXL</b> 编码后以跨注意力注入。注意力模式采用 <b>Blockwise Causal（分块因果）注意力</b>，共 4 种模式组合：历史块内充分互看、未来块只能条件于过去，保证「想象」不偷看答案、「动作」严格因果。位置上，视频 token 用 <b>3D 视频 RoPE</b>（时空三维），动作 token 用 <b>1D 动作 RoPE</b>——两套位置编码让模型分清「这是一段画面」与「这是一段关节轨迹」，又通过共享注意力让两者对齐。</p>
+<h3><span class="no">3.3</span>训练目标：损失解耦与双流匹配噪声调度</h3>
+<p>视频与动作都是连续量，统一用<b>流匹配（flow matching）</b>训练。对流匹配的一般形式：给定干净样本 \(x_0\) 与高斯噪声 \(\varepsilon\)，按时间 \(\tau\) 插值得到 \(x_\tau = (1-\tau)\,x_0 + \tau\,\varepsilon\)，模型学习预测速度场：</p>
+<div class="formula"><div class="cap">流匹配损失（视频与动作各自独立调度噪声）</div>
+$$\mathcal{L} = \mathbb{E}\,\big\|\, v_\theta\big(x_\tau, \tau, c\big) - \big(\varepsilon - x_0\big) \,\big\|^2, \qquad x_\tau = (1-\tau)\,x_0 + \tau\,\varepsilon$$</div>
+<p>其中 \(v_\theta\) 为模型预测的速度，\(c\) 为条件（历史观测、语言、本体状态）。关键工程决策是<b>损失解耦</b>：总损失拆为动力学项与动作项 \(\mathcal{L} = \mathcal{L}_{\mathrm{dynamics}} + \mathcal{L}_{\mathrm{action}}\)，二者<b>各自采样独立的噪声调度</b>——视频帧的加噪程度与动作序列的加噪程度互不绑定。这让模型可以专门练习「在已经清晰的未来视频上精修动作」（纯逆动力学），也可以练习「动作已知时专心补全未来」（纯世界模型），两能力不再被同一噪声水平强行耦合。这与 <a href="pi0.html">π0（第 77 篇）</a>的流匹配动作头同源，但 π0 的流匹配只覆盖动作；DreamZero 把它扩展到了整个世界。</p>
+<h3><span class="no">3.4</span>预训练数据：多样性大于重复</h3>
+<p>预训练语料约 <b>500 小时</b>、覆盖 <b>22 个真实环境</b>的非重复异构遥操作数据（AgiBot G1 与 DROID 等）。论文的数据哲学是「<b>多样性 &gt; 重复</b>」：与其在同一张桌子上把同一个抓取录一千遍，不如在 22 个环境里各录几十小时异构任务。这与 <a href="rtx.html">Open X-Embodiment（第 74 篇）</a>开启的跨本体数据路线一脉相承，但 DreamZero 的结论更激进——数据多样性不是锦上添花，而是零样本能力的主要来源；第 5 节「完全未见任务 39.5%」的数字只能由多样性解释，因为模型从未被示教过这些动作。</p>
+<div class="callout warm"><div class="t">跨本体：视频是最便宜的「翻译器」</div>
+不同机器人本体（关节数、形态全不同）动作空间无法直接共享，但视频空间是通用的。DreamZero 利用这一点：<b>纯视频演示</b>——人类用手、或其他机器人完成任务的视频 10–20 分钟——即可带来 <b>+42% 相对提升</b>；新本体（YAM 双臂）只需 30 分钟「玩耍数据」（55 条无任务目的的探索轨迹）即可适配，且<b>保留零样本能力</b>。视频预训练把「学物理」与「学本体」解耦了。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：dreamzero_wam.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方开源完整性见第 7 节）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">dreamzero_wam.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">DreamZeroWAM</span>(nn.Module):
+    <span class="cm"># 世界动作模型：视频预测 × 逆动力学，同一 DiT 联合去噪</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.dit      = Wan21_I2V_14B_480P()        <span class="cm"># 32 层 DiT, dim=2048, 16 头</span>
+        self.txt_enc  = UMT5_XXL()                  <span class="cm"># 语言跨注意力条件</span>
+        self.act_tok  = ActionToRegister(d_act, 24) <span class="cm"># 24 步动作块 → register token</span>
+        self.act_head = RegisterToAction(d_act)     <span class="cm"># register token → 连续动作</span>
+        <span class="cm"># 位置编码：视频 3D RoPE；动作 1D RoPE（互不混淆）</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, vid_tau, act_tau, hist, lang, q, tau_v, tau_a):
+        c  = self.txt_enc(lang)                     <span class="cm"># 文本条件</span>
+        vt = video_tokens(hist, vid_tau)            <span class="cm"># 历史 + 加噪未来帧, 3D RoPE</span>
+        at = self.act_tok(act_tau, q)               <span class="cm"># 加噪动作 register, 1D RoPE</span>
+        seq = cat([vt, at], dim=<span class="num">1</span>)                <span class="cm"># 同一序列同一注意力空间</span>
+        out = self.dit(seq, context=c, q=q,
+                       attn=<span class="st">'blockwise_causal'</span>)   <span class="cm"># 4 种分块因果模式</span>
+        v_pred   = out.video_velocity               <span class="cm"># 世界模型支路速度场</span>
+        a_pred   = self.act_head(out.registers)     <span class="cm"># 逆动力学支路速度场</span>
+        <span class="kw">return</span> v_pred, a_pred
+
+<span class="cm"># ---------- 训练：损失解耦，双流匹配各自采样噪声 ----------</span>
+<span class="kw">for</span> hist, fut, act, lang, q <span class="kw">in</span> loader:
+    tv, ta = sample_tau(), sample_tau()             <span class="cm"># 视频/动作独立噪声调度</span>
+    eps_v, eps_a = randn_like(fut), randn_like(act)
+    vid_tau = (<span class="num">1</span>-tv)*fut + tv*eps_v                 <span class="cm"># x_τ = (1-τ)x₀ + τε</span>
+    act_tau = (<span class="num">1</span>-ta)*act + ta*eps_a
+    v_pred, a_pred = model(vid_tau, act_tau, hist, lang, q, tv, ta)
+    loss_dyn = mse(v_pred, eps_v - fut)             <span class="cm"># L_dynamics：想象未来</span>
+    loss_act = mse(a_pred, eps_a - act)             <span class="cm"># L_action：逆动力学</span>
+    (loss_dyn + loss_act).backward()                <span class="cm"># 解耦求和</span>
+
+<span class="cm"># ---------- 推理（Flash）：块级推理 + KV cache + 异步 ----------</span>
+<span class="kw">def</span> <span class="fn">policy_step</span>(hist, lang, q, steps=<span class="num">1</span>):
+    <span class="cm"># steps=16 原版；Flash 单步蒸馏 steps=1，单块 150ms / 7Hz</span>
+    fut, act = sample_joint(hist, lang, q, steps=steps)
+    <span class="kw">return</span> chunk_smooth(act)                        <span class="cm"># 动作块平滑后下发执行</span></code></pre></div>
+<p>三个细节值得细读：其一，<code>at = self.act_tok(act_tau, q)</code> 把动作块编码为 register token 与视频 token 拼进同一序列——<b>没有独立动作头</b>，注意力自己就完成了「未来帧 ↔ 动作」的对齐；其二，<code>tv, ta</code> 各自独立采样，对应损失解耦的双噪声调度——同一个 batch 里视频可能被重度加噪而动作接近干净（练逆动力学），也可能反之（练世界模型）；其三，推理时 <code>steps</code> 是画质与延迟的开关：16 步保画质，Flash 蒸馏到 1 步保实时——第 6 节会看到动作曲线对去噪步数惊人地不敏感。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：零样本真机评测与跨本体迁移</h2>
+<p>主结果在 AgiBot G1 真机上：预训练后<b>不做任何下游微调</b>，直接在新环境、面对新物体 rollout，每台机器人 80 次试验、共 4 台，以<b>平均任务进度</b>（任务完成百分比，比二元成功率更细）计：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · DreamZero 零样本真机评测（据论文 §5 整理；均为预训练后直接部署、无微调）</caption>
+<tr><th>评测设置</th><th>指标</th><th class="num">DreamZero</th><th class="num">最佳预训练 VLA 基线</th><th>说明</th></tr>
+<tr class="hl"><td>AgiBot 零样本泛化（80 rollout × 4 台机器人，新环境 + 新物体）</td><td>平均任务进度</td><td class="num">62.2%</td><td class="num">27.4%</td><td>超基线 2 倍以上</td></tr>
+<tr class="hl"><td>完全未见任务（解鞋带、握手等）</td><td>平均任务进度</td><td class="num">39.5%</td><td class="num">≈ 0%</td><td>任务语义本身未在训练中出现</td></tr>
+<tr><td>DROID「未见动词」泛化</td><td>平均任务进度</td><td class="num">49%</td><td class="num">25–32%（SOTA VLA）</td><td>未见过的动作指令动词</td></tr>
+<tr><td>纯视频演示迁移（人类/他机 10–20 min）</td><td>相对提升</td><td class="num">+42%</td><td class="num">—</td><td>跨本体零机器人数据迁移</td></tr>
+<tr><td>新本体 YAM 适配（30 min 玩耍数据，55 条轨迹）</td><td>适配且保留零样本能力</td><td class="num">✓</td><td class="num">—</td><td>无任务目的的探索数据即可</td></tr>
+</table></div>
+<p>三行数字分别回答三个问题。「<b>零样本行不行</b>」：62.2% vs 27.4%——在同等「没见过这环境这物体」的条件下，WAM 的预训练表征直接碾压 VLA。「<b>没见过的事能不能做</b>」：解鞋带、握手这类训练分布外任务，VLA 基线接近全灭，DreamZero 仍有 39.5% 平均进度——视频预训练里的「人怎么系鞋带」迁移成了「机械臂怎么系鞋带」。「<b>指令换个说法行不行</b>」：DROID 未见动词 49% vs 25–32%，语言侧泛化同样吃视频红利。后两行则是数据经济学的胜利：10–20 分钟纯视频、或 30 分钟无目的玩耍数据，就能换来可部署的适配——采集成本几乎归零。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 先想象，再动手：未来视频 → 逆动力学动作</div><div class="ds">左侧循环播放确定性「想象未来」小动画（机械臂接近并抓取色块），右侧同步显示逆动力学推断出的 7 维关节曲线。拖动去噪步数（16 / 4 / 1，对应原版到 Flash 蒸馏）：画质略有下降，但动作曲线几乎不变——单步蒸馏可行的直观证据（示意仿真，关节曲线按固定种子预生成）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="dz-play" class="on">暂停</button><button id="dz-replay">重播</button>
+<div class="dslider">去噪步数<input type="range" id="dz-steps" min="0" max="2" step="1" value="0"><span class="dv" id="dz-steps-v">16 步（原版）</span></div>
+</div>
+<canvas id="cv-dream" width="1040" height="430" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#b23b3b"></i>想象未来画面（世界模型支路）</span><span><i style="background:#c96a2b"></i>关节 1–3（肩部/肘部）</span><span><i style="background:#1e7f4f"></i>关节 4–6（腕部）</span><span><i style="background:#7b3fb8"></i>关节 7（夹爪开合）</span></div>
+<div class="demo-read" id="dz-msg"></div>
+</div></div>
+<p>把表 1 与演示合起来读，DreamZero 的因果链就闭合了：视频预训练付账「物理与任务语义」→ 逆动力学把想象翻译成动作 → 零样本能力随预训练规模涌现。这条链上的每一环都不依赖目标环境的机器人数据——这正是「Zero-shot Policies」标题的分量。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>DreamZero-Flash 工程拆解与常见坑</h2>
+<p>14B 视频扩散模型直接上机器人，推理延迟是生死线。DreamZero-Flash 用一组模型 + 系统协同优化把单动作块推理压到 <b>150ms、7Hz 闭环，总计 38× 加速</b>：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · DreamZero-Flash 的四级加速（据论文整理；38× 为累计加速比）</caption>
+<tr><th>优化</th><th>层面</th><th>做法</th></tr>
+<tr class="hl"><td>块级推理（chunk-level inference）</td><td>算法</td><td>一次前向出整块 24 步动作，而非逐步自回归</td></tr>
+<tr class="hl"><td>KV cache</td><td>系统</td><td>历史帧与文本的注意力缓存复用，块间只更新未来部分</td></tr>
+<tr class="hl"><td>异步推理（asynchronous inference）</td><td>系统</td><td>执行当前块时后台去噪下一块，隐藏大部分延迟</td></tr>
+<tr class="hl"><td>动作块平滑</td><td>算法</td><td>相邻块边界平滑拼接，避免 7Hz 离散化带来的抖动</td></tr>
+</table></div>
+<p>与 <a href="groot.html">GR00T N1（第 84 篇）</a>的 System 1（63.9ms / 16 步动作块）相比，DreamZero-Flash 的 150ms 更慢但模型大一个数量级；与 <a href="pi0.html">π0（第 77 篇）</a>的 50Hz 高频头相比，7Hz 闭环靠动作块平滑补偿频率差距。真正把这套工程跑稳，论文与社区反馈中至少有四个常见坑：</p>
+<ul>
+<li><b>坑一：视频画质焦虑</b>。现象：把去噪步数从 16 砍到 1，想象中未来帧变糊，直觉上动作应该崩。根因：动作来自逆动力学对「运动结构」的读取，对纹理细节不敏感——演示 1 拖滑杆可见动作曲线几乎不动。最佳实践：画质预算砍到底，把省下的算力换成更频繁的闭环。</li>
+<li><b>坑二：块边界抖动</b>。现象：7Hz 换块瞬间末端速度跳变，抓取功亏一篑。根因：相邻动作块各自独立去噪，边界处不保证连续。最佳实践：论文的动作块平滑（边界窗口加权过渡）必须保留，不可为了省延迟砍掉。</li>
+<li><b>坑三：同步阻塞</b>。现象：朴素实现「想完再动」，闭环频率被 150ms 锁死。根因：推理与执行串行。最佳实践：异步推理让执行当前块与去噪下一块并行——有效频率翻倍而不改模型。</li>
+<li><b>坑四：本体状态漏喂</b>。现象：跨本体部署时动作幅度系统性偏差。根因：逆动力学项 \(p_\theta(a \mid o_{0:l+H}, q_l)\) 强依赖当前本体状态 \(q_l\)，少喂或延迟喂入都会让「翻译」失真。最佳实践：状态与画面严格时间对齐后再进模型。</li>
+</ul>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>开源完整性「部分核实」</b>。截至本文写作（2026 年中），项目页（dreamzero0.github.io）与第三方渠道显示代码与权重已公开，但官方开源的完整性（训练代码、数据配方、全量权重是否齐备）我们未能逐项核实——复现结论前建议以仓库实际内容为准。</li>
+<li><b>7Hz 仍是低频控制</b>。Flash 把单块压到 150ms 已属壮举，但 7Hz 闭环对高动态任务（接抛、装配插拔）仍偏低，动作块平滑只是补偿而非根治；与 50Hz 级策略（<a href="pi0.html">π0</a>）在动态灵巧性上的差距未有直接对照。</li>
+<li><b>视频预测的算力税</b>。每次决策都附带一次未来视频生成——即便蒸馏后，单位决策的算力消耗仍远高于纯动作头方案；这限制了它在端侧/机载平台的部署，也是 <a href="groot2.html">GR00T 2（第 90 篇）</a>要专门做 2B Turbo 版上 Jetson Thor 的动机之一。</li>
+<li><b>评测规模与指标口径</b>。主结果为 80 rollout × 4 台机器人、平均任务进度口径；任务进度是比成功率更宽容的指标，且评测由作者团队执行，第三方独立复现的真机数字尚未见。39.5% 的「完全未见任务」结果方向性令人信服，绝对水平离实用仍有距离。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv v1（2026-02-17）为准；「部分核实」标注的项均为截至写作时未能独立验证的开源细节。同批 <a href="groot2.html">GR00T 2（第 90 篇）</a>与 <a href="cospolicy.html">Cosmos Policy（第 91 篇）</a>分别从规模化与极简微调两个角度复现并扩展了 WAM 路线，可互为印证。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>DreamZero 发布后半年内，「视频即策略」完成了从孤例到赛道的跃迁：NVIDIA GEAR 自己的 <a href="groot2.html">GR00T 2（第 90 篇）</a>把 WAM 定义式放上 40 万小时人类视频 + 机器人数据的规模化底座，做成旗舰基础模型；<a href="cospolicy.html">Cosmos Policy（第 91 篇）</a>证明通用视频模型（Cosmos-Predict2-2B）零架构改动即可微调为策略、世界模型与价值函数三位一体——WAM 的两种「继承方式」：一种是把 WAM 当预训练范式（GR00T 2），一种是把视频模型当现成基座（Cosmos Policy）。</p>
+<p>放回系列脉络，DreamZero 是两条长线的交汇：VLA 线——<a href="rt1.html">RT-1（第 72 篇）</a>、<a href="rt2.html">RT-2（第 73 篇）</a>开山，<a href="openvla.html">OpenVLA（第 76 篇）</a>开源化，<a href="pi0.html">π0（第 77 篇）</a>流匹配连续化，<a href="pi05.html">π0.5（第 79 篇）</a>开放世界泛化；世界模型线——<a href="genie.html">Genie（第 103 篇）</a>无标注视频学交互、潜动作发现。DreamZero 第一次让这两条线共享同一个网络权重：想象即理解，动作即注脚。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">VLA 开山与开源化</div></div><div class="tl-body"><p><a href="rt2.html">RT-2（第 73 篇）</a>动作 token 化、<a href="rtx.html">Open X-Embodiment（第 74 篇）</a>跨本体数据、<a href="openvla.html">OpenVLA（第 76 篇）</a>开源 7B——「骨干 + 动作头」定式成形。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">Genie：视频里藏着动作</div></div><div class="tl-body"><p><a href="genie.html">Genie（第 103 篇）</a>从互联网视频无监督挖出潜动作——「预测未来 ⇔ 知道怎么动」的思想源头。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–2025</div><div class="tl-title">流匹配连续动作与数据多样性</div></div><div class="tl-body"><p><a href="pi0.html">π0（第 77 篇）</a>流匹配动作块、<a href="pi05.html">π0.5（第 79 篇）</a>语义多样性泛化、<a href="groot.html">GR00T N1（第 84 篇）</a>神经生成视频扩数据——各自补一块短板。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.02</div><div class="tl-title">DreamZero：WAM 开山（本篇）</div></div><div class="tl-body"><p>视频预测 × 逆动力学统一为一个联合去噪过程：AgiBot 零样本 62.2% vs 27.4%，完全未见任务 39.5%，Flash 38× 加速至 7Hz 闭环，纯视频演示 +42% 相对提升。</p><div class="kv"><span>WAM 定义式</span><span>Wan2.1-I2V-14B 骨干</span><span>损失解耦双流匹配</span><span>DreamZero-Flash</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.01 / 2026.11</div><div class="tl-title">WAM 赛道成形</div></div><div class="tl-body"><p><a href="cospolicy.html">Cosmos Policy（第 91 篇）</a>视频模型零架构改动微调为策略；<a href="groot2.html">GR00T 2（第 90 篇）</a>WAM 规模化集大成，5-shot 95%。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">下一步</div></div><div class="tl-body"><p>开源生态补全（训练配方、数据配比复现）、高频化（蒸馏 + 端侧部署）、以及 WAM 与真机 RL 的闭环结合（GR00T 2 已试水 GRPO 自模仿）。建议下一步阅读 <a href="groot2.html">GR00T 2（第 90 篇）</a>与 <a href="cospolicy.html">Cosmos Policy（第 91 篇）</a>。</p></div></div>
+</div>
+<p>一句话总结：DreamZero 把「学动作」改写成「学世界，动作自取」——世界动作模型的第一份真机零样本答卷，也是后续半年整个 WAM 赛道的源代码。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Ye, S., Ge, Y., Jang, J., Fan, L. X., et al. <i>World Action Models are Zero-shot Policies</i>. arXiv:2602.15922（v1 2026-02-17）.（本页主角，即 DreamZero；项目页 dreamzero0.github.io）</li>
+<li>Bjorck, J., Cui, F., Dwibedi, D., et al. <i>GR00T N1: An Open Foundation Model for Generalist Humanoid Robots</i>. arXiv:2503.14734.（同实验室直系前作，<a href="groot.html">第 84 篇</a>）</li>
+<li>NVIDIA GEAR. <i>GR00T 2: Scaling Robot Foundation Models for Generalization, Dexterity, and Adaptation</i>. CoRL 2026 白皮书.（WAM 集大成续作，<a href="groot2.html">第 90 篇</a>）</li>
+<li>Kim, M. J., Finn, C., Gu, J., et al. <i>Cosmos Policy: Fine-Tuning Video Models for Visuomotor Control and Planning</i>. ICLR 2026. arXiv:2601.16163.（同期视频模型策略化路线，<a href="cospolicy.html">第 91 篇</a>）</li>
+<li>Black, K., Brown, N., Driess, D., et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. arXiv:2410.24164.（流匹配动作路线对照，<a href="pi0.html">第 77 篇</a>）</li>
+<li>Intelligence, P., et al. <i>π0.5: a Vision-Language-Action Model with Open-World Generalization</i>. arXiv:2504.16054.（开放世界泛化对照，<a href="pi05.html">第 79 篇</a>）</li>
+<li>Kim, M. J., Pertsch, K., Karamcheti, S., et al. <i>OpenVLA: An Open-Source Vision-Language-Action Model</i>. CoRL 2024. arXiv:2406.09246.（离散 token 路线对照，<a href="openvla.html">第 76 篇</a>）</li>
+<li>Bruce, J., Dennis, M., Edwards, A., et al. <i>Genie: Generative Interactive Environments</i>. ICML 2024. arXiv:2402.15391.（无标注视频学交互的思想源头，<a href="genie.html">第 103 篇</a>）；骨干：Wan Team, <i>Wan2.1</i>, 2025（Wan2.1-I2V-14B-480P）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#b23b3b', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE：先想象，再动手 ================= */
+(function(){
+  const cv=document.getElementById('cv-dream'); if(!cv) return;
+  const msg=document.getElementById('dz-msg');
+  const STEP_LAB=['16 步（原版）','4 步','1 步（Flash 蒸馏）'];
+  const STEP_LAT=['≈5.7s/块（150ms×38 反推的未优化量级，示意换算）','≈0.6s/块（示意）','150ms/块 · 7Hz 闭环（论文实测）'];
+  const NOISE=[0,260,720];
+  let stepsIdx=0, playing=true, frame=0, last=0;
+  /* ---- 确定性预生成 7 维关节曲线（24 步动作块，重采样到 96 点） ---- */
+  const rng=mulberry32(20260217);
+  const NP=96, curves=[];
+  const off=[],amp=[],ph=[];
+  for(let j=0;j<7;j++){ off.push(0.15+0.7*rng()); amp.push(0.15+0.35*rng()); ph.push(rng()*6.283); }
+  function ease(p,a,b){ const t=Math.max(0,Math.min(1,(p-a)/(b-a))); return t*t*(3-2*t); }
+  for(let j=0;j<6;j++){ const c=[];
+    for(let i=0;i<NP;i++){ const p=i/(NP-1);
+      c.push(Math.min(0.97,Math.max(0.03,
+        off[j]+amp[j]*(ease(p,0.05,0.5)-0.6*ease(p,0.55,0.95))+0.04*Math.sin(3*p*6.283+ph[j]))));
+    } curves.push(c); }
+  { const g=[]; for(let i=0;i<NP;i++){ const p=i/(NP-1);
+    g.push(1-0.85*ease(p,0.42,0.55)+0.85*ease(p,0.88,0.99)); } curves.push(g); } /* 夹爪 */
+  function smooth(p,a,b){ const t=Math.max(0,Math.min(1,(p-a)/(b-a))); return t*t*(3-2*t); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const p=(frame%240)/240; /* 4s 一循环（60fps） */
+    const LW=W*0.44, LH=H*0.80, LX=W*0.03, LY=H*0.13;
+    /* ---------- 左：想象的未来 ---------- */
+    ctx.fillStyle='#1c2033'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('想象的未来 oₗ:ₗ₊ₕ（世界模型支路 · '+STEP_LAB[stepsIdx]+'）', LX, LY-8);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(LX,LY,LW,LH);
+    ctx.strokeStyle='#b23b3b'; ctx.lineWidth=2; ctx.strokeRect(LX,LY,LW,LH);
+    /* 桌面与目标块 */
+    const ty=LY+LH*0.78;
+    ctx.strokeStyle='#8a90a3'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(LX+LW*0.06,ty); ctx.lineTo(LX+LW*0.94,ty); ctx.stroke();
+    const bx=LX+LW*0.62, bw=LW*0.10, bh=LH*0.13;
+    /* 夹爪位相：接近 → 下降 → 闭合 → 搬运 → 释放 */
+    const gx0=LX+LW*0.16, gx1=bx+bw/2, gx2=LX+LW*0.86;
+    const reach=smooth(p,0,0.35), desc=smooth(p,0.35,0.52), grasp=smooth(p,0.5,0.6),
+          carry=smooth(p,0.6,0.85), rel=smooth(p,0.88,0.99);
+    const gx=gx0+(gx1-gx0)*reach+(gx2-gx1)*carry;
+    const gyTop=LY+LH*0.16, gyBot=ty-bh-LH*0.02;
+    const gy=gyTop+(gyBot-gyTop)*desc-(gyBot-gyTop)*0.72*carry;
+    const jaw=1-grasp*(1-rel); /* 1=开 0=合 */
+    /* 目标块（被抓起后跟随） */
+    const blkY = grasp>0.5 ? gy+LH*0.16+bh*0 : ty-bh;
+    const blkX = grasp>0.5 ? gx-bw/2 : bx;
+    ctx.fillStyle= grasp>0.5 ? '#1e7f4f' : '#c96a2b';
+    ctx.globalAlpha=1-rel*0.9;
+    ctx.fillRect(blkX,blkY,bw,bh);
+    ctx.globalAlpha=1;
+    /* 夹爪：竖杆 + 双指 */
+    ctx.strokeStyle='#1c2033'; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(gx,LY+LH*0.02); ctx.lineTo(gx,gy+LH*0.10); ctx.stroke();
+    const spread=LW*0.035*(0.35+0.65*jaw)+2;
+    ctx.beginPath();
+    ctx.moveTo(gx-spread,gy+LH*0.10); ctx.lineTo(gx-spread,gy+LH*0.19);
+    ctx.moveTo(gx+spread,gy+LH*0.10); ctx.lineTo(gx+spread,gy+LH*0.19);
+    ctx.stroke();
+    ctx.strokeStyle='#1c2033'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(gx-spread*1.6,gy+LH*0.10); ctx.lineTo(gx+spread*1.6,gy+LH*0.10); ctx.stroke();
+    /* 少步去噪的「画质损失」：确定性噪点覆盖 */
+    const n=NOISE[stepsIdx];
+    if(n>0){ const nr=mulberry32(1000+Math.floor(frame/3));
+      for(let k=0;k<n;k++){ const nx=LX+nr()*LW, ny=LY+nr()*LH;
+        ctx.fillStyle='rgba(138,144,163,'+(0.10+0.15*nr())+')';
+        ctx.fillRect(nx,ny,3,3); } }
+    /* ---------- 右：逆动力学 7 维关节曲线 ---------- */
+    const RX=W*0.52, RW=W*0.44, RY=H*0.13, RH=H*0.80;
+    ctx.fillStyle='#1c2033'; ctx.font='700 12.5px sans-serif';
+    ctx.fillText('逆动力学推断的 7 维关节曲线 aₗ:ₗ₊ₕ（24 步动作块）', RX, RY-8);
+    ctx.strokeStyle='#e6e1d4'; ctx.lineWidth=1;
+    for(let g=0;g<=4;g++){ const yy=RY+RH*g/4;
+      ctx.beginPath(); ctx.moveTo(RX,yy); ctx.lineTo(RX+RW,yy); ctx.stroke(); }
+    ctx.strokeStyle='#4a5168'; ctx.strokeRect(RX,RY,RW,RH);
+    ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('t →（动作块内时间）', RX+RW/2, RY+RH+H*0.045);
+    function jcol(j){ return j<3?'#c96a2b':(j<6?'#1e7f4f':'#7b3fb8'); }
+    for(let j=0;j<7;j++){
+      ctx.strokeStyle=jcol(j); ctx.lineWidth=(j===6?2.4:1.6); ctx.beginPath();
+      for(let i=0;i<NP;i++){ const xx=RX+RW*i/(NP-1), yy=RY+RH*(1-curves[j][i]);
+        if(i===0)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy); }
+      ctx.stroke();
+    }
+    /* 当前时刻游标 */
+    const cxp=RX+RW*p;
+    ctx.strokeStyle='#b23b3b'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(cxp,RY); ctx.lineTo(cxp,RY+RH); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#b23b3b'; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('执行 t='+(p*24).toFixed(0)+'/24', Math.min(cxp+6,RX+RW-72), RY+14);
+    /* 状态行 */
+    msg.innerHTML='当前去噪：<b>'+STEP_LAB[stepsIdx]+'</b> → 单动作块延迟 '+STEP_LAT[stepsIdx]+'。'
+      +'拖动滑杆可见：<b>画面随去噪步数减少而变糊，但 7 维关节曲线几乎不变</b>——动作由逆动力学从「运动结构」读出，对纹理细节不敏感，'
+      +'这正是 DreamZero-Flash 单步蒸馏 + 系统优化（块级推理 / KV cache / 异步推理 / 块平滑）能做到 38× 加速而不伤动作的原因。';
+  }
+  function loop(ts){ if(playing){ if(ts-last>16){ frame++; last=ts; } draw(); } requestAnimationFrame(loop); }
+  document.getElementById('dz-play').addEventListener('click',function(){
+    playing=!playing; this.textContent=playing?'暂停':'播放'; this.classList.toggle('on',playing);
+    if(playing) draw();
+  });
+  document.getElementById('dz-replay').addEventListener('click',function(){ frame=0; draw(); });
+  document.getElementById('dz-steps').addEventListener('input',function(e){
+    stepsIdx=+e.target.value;
+    document.getElementById('dz-steps-v').textContent=STEP_LAB[stepsIdx]; draw(); });
+  window.addEventListener('resize',draw);
+  draw(); requestAnimationFrame(loop);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

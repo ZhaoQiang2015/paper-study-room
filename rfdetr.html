@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RF-DETR 深度解读：一次微调取回整条精度-延迟前沿 · 论文精读 第 14 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="rfdetr">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 14 篇 · 目标检测 · DETR 家族</div>
+<h1>RF-DETR：一次微调，取回整条精度-延迟前沿——权重共享 NAS 开进实时检测</h1>
+<div class="en">RF-DETR: Neural Architecture Search for Real-Time Detection Transformers</div>
+<div class="meta"><span class="chip">Roboflow + CMU · Isaac Robinson / Deva Ramanan / Neehar Peri 等 · ICLR 2026</span><span class="chip"><a href="https://arxiv.org/abs/2511.09554" target="_blank">arXiv 2511.09554</a></span><span class="chip">权重共享 NAS · DINOv2 主干 · 轻量专家检测器</span><span class="chip">系列 14 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · ICLR 2026（arXiv v1 2025-11-12，v2 2026-02）· 代码 Apache 2.0 开源（github.com/roboflow/rf-detr，覆盖检测 / 分割 / 关键点）· 模型族 Nano / S / M / L / XL / 2XL</div>
+<p class="abstract">开放词汇检测器在 COCO 上光鲜，一到真实业务域就露怯：<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>这类重型视觉-语言模型在 Roboflow100-VL 这类分布外类别上泛化不稳，推理也慢得进不了实时管线。RF-DETR 的回答是「<b>轻量专家</b>」路线：先把预训练 base（DINOv2 ViT 主干 + LW-DETR 式 ViT 实时框架 + <a href="deformable.html">Deformable DETR（第 2 篇）</a>的多尺度可变形注意力）在目标域上微调一次，再用<b>权重共享 NAS</b>在这同一套权重上评估数千种子网配置——骨干宽度/深度、decoder 层数、特征聚合、patch size、query 数全是可调旋钮——<b>零重训</b>换回整条精度-延迟 Pareto 曲线。战果：RF-DETR-Nano 48.0 AP，比 <a href="dfine.html">D-FINE（第 10 篇）</a>Nano 高 5.3 AP（相近延迟）；2XL 以 60.1 AP @ 17.2 ms 成为<b>首个突破 COCO 60 AP 的实时检测器</b>；RF100-VL 上 2XL 比 GroundingDINO-T 高 1.2 AP 还快约 20×。本篇拆解「微调一次、搜索千网」的两阶段机制与旋钮设计。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">60.1 AP</div><div class="k">RF-DETR-2XL @ 17.2 ms：首个突破 COCO 60 AP 的实时检测器</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">+5.3 AP</div><div class="k">RF-DETR-Nano 48.0 AP vs D-FINE-Nano 42.7 AP（相近延迟）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">~20×</div><div class="k">RF100-VL 上 2XL 比 GroundingDINO-T 快约 20 倍，精度还高 1.2 AP</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">数千子网</div><div class="k">权重共享 NAS：base 只微调一次，全部子网评估零重训</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开放词汇的「真实域悬崖」与固定架构之困</a></li>
+<li><a href="#s2">核心思想：微调一次 + 权重共享 NAS</a></li>
+<li><a href="#s3">方法细节：LW-DETR 骨架、可变形注意力与搜索空间</a></li>
+<li><a href="#s4">代码走读：rfdetr_nas.py 最小骨架</a></li>
+<li><a href="#s5">实验：COCO 与 RF100-VL 主结果</a></li>
+<li><a href="#s6">工程细节：权重共享 NAS 的四个坑</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开放词汇的「真实域悬崖」与固定架构之困</h2>
+<p>实时 DETR 的 2024–2025 是一条「榨效率」的接力：<a href="dfine.html">D-FINE（第 10 篇）</a>用细粒度分布回归把定位精度推高，<a href="deim.html">DEIM（第 11 篇）</a>用稠密一对一匹配把训练成本砍半，<a href="deimv2.html">DEIMv2（第 13 篇）</a>再以零参数适配器把 DINOv3 自监督主干接进来，八档尺寸全谱刷新 SOTA。这条线默认了一个前提：<b>架构是人工定死的</b>——每个尺寸档一套固定配置，部署方拿到什么就是什么。</p>
+<p>另一条线是开放词汇：<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>把文本提示接进检测器，COCO 零样本惊艳。但 RF-DETR 论文开篇就戳破窗户纸：这类重型 VLM 检测器一到 <b>Roboflow100-VL</b> 这类真实业务域（类别不在预训练分布内），精度明显掉队；且动辄数百毫秒的推理延迟，与「实时」二字无缘。于是实践者面对的其实是一个双重困境：<b>大模型慢而不稳，小模型快但每个部署场景都要重新调架构</b>——摄像头端要 5 ms，服务器端愿意花 20 ms 换精度，同一份权重伺候不了两种预算。</p>
+<div class="callout"><div class="t">RF-DETR 的破题角度</div>
+与其为每个延迟预算单独设计并训练一个模型，不如<b>把「架构」变成部署期的自由变量</b>：一次微调得到一套共享权重 \(W^{*}\)，之后任意延迟预算 \(\tau\) 来了，直接在数千个候选子网里挑出满足 \(\mathrm{Lat}(a)\le\tau\) 且精度最高的那个 \(a^{*}\)——搜索过程不再触碰训练。这把 NAS 从「搜一个架构」的旧范式，改成「搜一整条 Pareto 曲线随取随用」。</div>
+<p>这条思路能成立，底座是前两篇前作铺好的：LW-DETR（arXiv 2406.03459）证明了「ViT 编码器 + 浅 DETR decoder」可以取代 YOLO 成为实时检测框架；<a href="deformable.html">Deformable DETR（第 2 篇）</a>的多尺度可变形注意力则给了 decoder 高效吃多尺度特征的能力。RF-DETR 把这两块拼进 DINOv2 预训练主干，再把架构旋钮全部打开交给 NAS。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：微调一次 + 权重共享 NAS</h2>
+<p>RF-DETR 的训练-搜索流程分两个阶段。<b>阶段一</b>：取一个预训练 base 网络（DINOv2 ViT 主干），在目标数据集上微调。微调不是固定架构地微调，而是在<b>权重共享的超网</b>意义下进行——训练时每次迭代随机采样一个子网配置 \(a\)，只更新该子网用到的那部分权重，等价于最小化整个架构分布上的期望检测损失：</p>
+<div class="formula"><div class="cap">阶段一 · 超网共享权重的一次微调</div>
+$$W^{*}=\arg\min_{W}\ \mathbb{E}_{a\sim\mathcal{A}}\left[\mathcal{L}_{\mathrm{det}}(W,a)\right]$$</div>
+<p>其中 \(\mathcal{A}\) 是全部合法子网配置构成的搜索空间，\(a\) 是一次采样到的具体架构（宽度、深度、patch size、query 数等旋钮的一组取值），\(\mathcal{L}_{\mathrm{det}}(W,a)\) 是共享权重 \(W\) 在子网 \(a\) 下的检测损失。期望形式意味着：<b>每一个子网都被同等程度地训练到</b>，没有谁被落下。</p>
+<p><b>阶段二</b>：冻结 \(W^{*}\)，枚举/采样数千个子网配置，直接在验证集上评估每个子网的 AP 与实测延迟——因为权重共享，<b>评估不需要任何重训</b>，一个子网的成本就是一次前向推理。部署时给定延迟预算 \(\tau\)，取：</p>
+<div class="formula"><div class="cap">阶段二 · 预算约束下的零重训子网选择</div>
+$$a^{*}=\arg\max_{a\in\mathcal{A}}\ \mathrm{AP}\big(f(x;W^{*},a)\big)\qquad \mathrm{s.t.}\ \ \mathrm{Lat}(a)\le \tau$$</div>
+<p>符号速查：\(f(x;W^{*},a)\) 为共享权重 \(W^{*}\) 下以配置 \(a\) 实例化的检测器；\(\mathrm{AP}(\cdot)\) 为目标域验证集精度；\(\mathrm{Lat}(a)\) 为该配置在目标硬件上的实测延迟；\(\tau\) 为部署方给定的延迟预算。整条的 \(\{(\mathrm{Lat}(a),\mathrm{AP}(a))\}\) 散点的上包络，就是那条「随取随用」的 Pareto 前沿。</p>
+<div class="callout warm"><div class="t">为什么这件事现在才做成</div>
+权重共享 NAS 并不新，但在检测器上一直难用：检测对分辨率、query 数等结构变量敏感，子网之间干扰大，共享权重的排序与独立训练的排序常常对不上。RF-DETR 的两个务实选择化解了大部分麻烦——<b>先微调再搜索</b>（共享权重已经在目标域收敛，子网评估站在一个高而稳的平台上），以及<b>围绕 DETR 重新设计旋钮</b>（下节），让搜索空间里的每个点都是「能打的」合法配置。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：LW-DETR 骨架、可变形注意力与搜索空间</h2>
+<p>base 网络的骨架是 LW-DETR 路线的 ViT 化实时框架：<b>DINOv2 预训练 ViT</b> 作主干，patch 化后过 transformer 编码器，接投影层与浅层 DETR decoder；decoder 的交叉注意力采用 <a href="deformable.html">Deformable DETR（第 2 篇）</a>的<b>多尺度可变形注意力</b>——每个 query 只在参考点周围采样少数 key，把注意力成本从 token 数的平方压到近线性，这是 patch size 能成为旋钮的前提（更细的 patch 带来更多 token，注意力不至于爆炸）。</p>
+<p>论文「重新审视了 DETR 的可调旋钮」，搜索空间覆盖六个维度：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · RF-DETR 的 NAS 旋钮（据论文方法节整理）</caption>
+<tr><th>旋钮</th><th>影响面</th><th>调大 / 调小的效果</th></tr>
+<tr class="hl"><td>backbone 宽度</td><td>表征容量 vs 全网算力</td><td>加宽涨精度，延迟近似线性上升</td></tr>
+<tr class="hl"><td>backbone 深度</td><td>语义层次 vs 串行延迟</td><td>加深涨语义，层间串行延迟增加</td></tr>
+<tr><td>decoder 层数</td><td>迭代细化次数</td><td>层多框更准，但边际收益递减</td></tr>
+<tr><td>patch size</td><td>token 网格粒度</td><td>更小 patch 利小目标，token 数平方级推高注意力成本</td></tr>
+<tr><td>query 数</td><td>候选容量 / 召回上限</td><td>更多 query 利密集场景，decoder 成本随之上升</td></tr>
+<tr><td>特征聚合方式</td><td>多尺度融合结构</td><td>不同聚合在精度-延迟曲线上占据不同区段</td></tr>
+</table></div>
+<p>这些旋钮两两组合出数千个合法配置，每个都共享同一套 \(W^{*}\)。最终发布的模型族 <b>Nano / S / M / L / XL / 2XL</b> 就是从这条 Pareto 曲线上按延迟档位「截」出来的六个代表点——同一套权重，六档身材，这正是「一次微调换整条前沿」的兑现方式。</p>
+<div class="callout green"><div class="t">与 DEIMv2 的互补</div>
+<a href="deimv2.html">DEIMv2（第 13 篇）</a>的八档尺寸是<b>逐档人工设计、逐档训练</b>的；RF-DETR 的六档是<b>一次训练、搜索切档</b>的。前者把单点做到极致，后者把整条曲线的获取成本打到一次微调的价钱——两条路线回答了同一个部署问题的两种预算观。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：rfdetr_nas.py 最小骨架</h2>
+<p>按论文两阶段流程重建的 PyTorch 风格示意骨架（官方实现见 github.com/roboflow/rf-detr，Apache 2.0，含检测/分割/关键点）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">rfdetr_nas.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">SuperNet</span>(nn.Module):
+    <span class="cm"># 权重共享超网：所有子网配置共用同一套权重 W</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, space):
+        self.backbone = DINOv2ViT()            <span class="cm"># 预训练 DINOv2 主干</span>
+        self.encoder  = ViTEncoder()           <span class="cm"># LW-DETR 式 ViT 编码器</span>
+        self.decoder  = DeformableDecoder()    <span class="cm"># 多尺度可变形注意力</span>
+        self.space    = space                  <span class="cm"># 搜索空间 A：宽度/深度/patch/query...</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, img, arch):
+        <span class="cm"># arch 指定本步激活的子网：宽度/深度/patch size/query 数</span>
+        f = self.backbone(img, patch=arch[<span class="st">'patch'</span>],
+                          width=arch[<span class="st">'width'</span>], depth=arch[<span class="st">'depth'</span>])
+        <span class="kw">return</span> self.decoder(self.encoder(f), n_query=arch[<span class="st">'queries'</span>])
+
+<span class="cm"># ---------- 阶段一：期望损失下微调共享权重 ----------</span>
+net = SuperNet(space)
+<span class="kw">for</span> img, boxes <span class="kw">in</span> loader:
+    arch = space.sample()                      <span class="cm"># 每步随机采一个子网 a ~ A</span>
+    out  = net(img, arch)                      <span class="cm"># 只前向该子网路径</span>
+    loss = det_loss(out, boxes)                <span class="cm"># L_det(W, a)，梯度只落在被激活的权重上</span>
+    loss.backward(); opt.step()
+<span class="cm"># 收敛后即得 W*：每个子网都被同等训练到</span>
+
+<span class="cm"># ---------- 阶段二：冻结 W*，零重训扫出 Pareto 前沿 ----------</span>
+curve = []
+<span class="kw">for</span> arch <span class="kw">in</span> space.enumerate(max_configs=<span class="num">4096</span>):  <span class="cm"># 数千候选</span>
+    ap  = evaluate(net, arch, val_set)         <span class="cm"># 共享权重直接评估，无重训</span>
+    lat = benchmark(net, arch, hw=<span class="st">'T4'</span>)       <span class="cm"># 目标硬件实测延迟</span>
+    curve.append((lat, ap, arch))
+<span class="kw">def</span> <span class="fn">deploy</span>(tau):
+    feas = [c <span class="kw">for</span> c <span class="kw">in</span> curve <span class="kw">if</span> c[<span class="num">0</span>] &lt;= tau]   <span class="cm"># 满足 Lat(a) &lt;= τ 的候选</span>
+    <span class="kw">return</span> max(feas, key=<span class="kw">lambda</span> c: c[<span class="num">1</span>])      <span class="cm"># 取 AP 最高的 a*</span></code></pre></div>
+<p>三个细节值得停下来读：其一，阶段一的 <code>space.sample()</code> 是「<b>每步一个子网</b>」的随机路径训练，期望形式保证旋钮空间的每个角落都分摊到梯度，没有任何子网被训练不足；其二，阶段二的 <code>evaluate</code> 与 <code>benchmark</code> 完全不动权重，数千次评估的总成本约等于几千次前向——这就是「一次微调换整条曲线」的账务来源；其三，<code>deploy(τ)</code> 把架构选择推迟到部署期：预算变了，重跑一行 <code>max</code> 即可，不再找算法团队返工。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：COCO 与 RF100-VL 主结果</h2>
+<p>主结果两组。第一组 COCO val：Nano 档 <b>48.0 AP</b>，在相近延迟下比 D-FINE-Nano（42.7 AP）高 <b>5.3 AP</b>；2XL 档 <b>60.1 AP @ 17.2 ms</b>，是首个站上 COCO 60 AP 的实时检测器。第二组 Roboflow100-VL（真实域迁移）：2XL 比 GroundingDINO-T <b>高 1.2 AP 且快约 20×</b>——轻量专家在真实域正面击败重型开放词汇模型。</p>
+<div class="tblwrap"><table>
+<caption>表 2 · RF-DETR 主结果（据论文摘要与实验节；COCO val / RF100-VL）</caption>
+<tr><th>模型</th><th>基准</th><th class="num">AP</th><th>对照</th><th class="num">对照 AP</th><th>结论</th></tr>
+<tr class="hl"><td>RF-DETR-Nano</td><td>COCO val</td><td class="num">48.0</td><td>D-FINE-Nano（<a href="dfine.html">第 10 篇</a>）</td><td class="num">42.7</td><td>相近延迟 +5.3 AP</td></tr>
+<tr class="hl"><td>RF-DETR-2XL</td><td>COCO val</td><td class="num">60.1</td><td>全体实时检测器</td><td class="num">&lt;60</td><td>首个破 60 AP（17.2 ms）</td></tr>
+<tr class="hl"><td>RF-DETR-2XL</td><td>RF100-VL</td><td class="num">—</td><td>GroundingDINO-T（<a href="groundingdino.html">第 6 篇</a>）</td><td class="num">−1.2</td><td>高 1.2 AP 且快约 20×</td></tr>
+</table></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · NAS 帕累托前沿探索器</div><div class="ds">20 个确定性伪随机子网（示意仿真）洒在精度-延迟平面上；拖动延迟预算 τ 滑杆，高亮满足 Lat(a)≤τ 的最优子网 a* 并画出 Pareto 前沿；点击任意点查看其旋钮配置（decoder 层数 / 宽度 / query 数 / patch size）。金色星标为论文实测 RF-DETR-2XL（60.1 AP @ 17.2 ms）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<div class="dslider">延迟预算 τ<input type="range" id="nas-tau" min="3" max="30" value="12"><span class="dv" id="nas-tau-v">12 ms</span></div>
+<button id="nas-best">定位 a*</button>
+</div>
+<canvas id="cv-nas" width="1040" height="440" style="width:100%;border-radius:10px;background:#fff;cursor:crosshair"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>预算内子网</span><span><i style="background:#8a90a3"></i>超预算子网</span><span><i style="background:#1e7f4f"></i>Pareto 前沿</span><span><i style="background:#c96a2b"></i>RF-DETR-2XL 实测（60.1 AP @ 17.2 ms）</span></div>
+<div class="demo-read" id="nas-read"></div>
+</div></div>
+<p>两张表合在一起读，RF-DETR 的双重胜利很清晰：在 <b>COCO 这个「主场」</b>，它用 NAS 找到的六档配置把实时检测的精度天花板抬过 60 AP；在 <b>RF100-VL 这个「客场」</b>，它证明「为目标域微调过的轻量专家」比「大而全的开放词汇模型」又准又快——后者的文本编码器与重型 backbone 在分布外类别上帮不上忙，反而成了延迟负担。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>工程细节：权重共享 NAS 的四个坑</h2>
+<ul>
+<li><b>现象：共享权重下评估的排名，与独立训练的排名对不上。</b>根因：子网共享权重意味着相互干扰——胖子网「寄生」在瘦子网训好的特征上，反之亦然；共享的归一化统计量也会把排序进一步搅乱。<b>最佳实践</b>：RF-DETR 的做法是先让 base 在目标域充分微调、再冻结评估，把评估建立在一个已收敛的高平台上，排序噪声远小于从头共训；工程上还应固定评估 batch 统计口径，避免 BN 随子网漂移。</li>
+<li><b>现象：延迟数字跨论文对不上。</b>根因：不同硬件、不同推理后端、是否含后处理，口径差出一倍很常见。<b>最佳实践</b>：搜索阶段就建立目标硬件的<b>实测延迟查表</b>（LUT），约束 \(\mathrm{Lat}(a)\le\tau\) 用实测值而非理论 FLOPs——FLOPs 相同的两个配置，访存模式不同延迟可以差很远。</li>
+<li><b>现象：把 patch size 当事后调参，一调全线崩。</b>根因：patch size 改变 token 数，注意力成本平方级变化，还直接决定小目标的分辨率上限。<b>最佳实践</b>：像 RF-DETR 一样把 patch size <b>纳入搜索空间</b>而非外挂超参，让 Pareto 曲线自己回答「这个延迟预算下该不该用细 patch」。</li>
+<li><b>现象：直接拿开放词汇大模型做实时化裁剪，精度塌。</b>根因：重型 VLM 的容量大量花在文本对齐上，真实域微调后这些结构成为冗余。<b>最佳实践</b>：走「轻量专家」路线——按域微调专家检测器，把省下的文本栈预算换成视觉容量；这正是 RF100-VL 上 20× 差距的来源。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 旋钮配置器：亲手拧一个子网</div><div class="ds">拖动四个旋钮（decoder 层数 / backbone 宽度 / query 数 / patch size），用与演示 1 相同的确定性延迟-精度模型估计你的配置落在前沿的什么位置（橙点），并匹配最近的模型档位。延迟-精度模型为教学示意，非论文实测</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<div class="dslider">decoder 层数<input type="range" id="kb-dec" min="2" max="6" value="4"><span class="dv" id="kb-dec-v">4</span></div>
+<div class="dslider">骨干宽度<input type="range" id="kb-wid" min="0" max="3" value="1"><span class="dv" id="kb-wid-v">1.00×</span></div>
+<div class="dslider">query 数<input type="range" id="kb-qry" min="0" max="3" value="1"><span class="dv" id="kb-qry-v">300</span></div>
+<button data-pt="14">patch 14</button><button data-pt="16" class="on">patch 16</button>
+</div>
+<canvas id="cv-knob" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>20 子网的 Pareto 前沿（同演示 1）</span><span><i style="background:#c96a2b"></i>你的旋钮配置（估计值）</span></div>
+<div class="demo-read" id="kb-read"></div>
+</div></div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>搜索空间仍是人工划定的。</b>NAS 只在论文给定的六个旋钮范围内最优；空间之外的结构创新（全新注意力形式、新主干族）不在曲线之上。「发现 Pareto 曲线」的准确含义是「在给定空间内发现」。</li>
+<li><b>权重共享的排序偏差是 NAS 的通用软肋。</b>共享权重下评估的子网排名与「该架构独立训练」的排名存在已知偏差；追求极致的部署方对选出的 \(a^{*}\) 仍可做一次独立精调，论文流程并不排除这一步。</li>
+<li><b>60.1 AP @ 17.2 ms 是服务器口径。</b>2XL 的 17.2 ms 进不了端侧管线；Nano 档（48.0 AP）虽快，与中大档的精度差仍明显——「一条曲线」不等于「每个点都同样强」。</li>
+<li><b>真实域胜利建立在「微调过」之上。</b>RF100-VL 击败 GroundingDINO-T 的前提是按域微调；若要求<b>零样本</b>开放词汇（完全不能微调的场景），轻量专家路线并不适用——那仍是 <a href="groundingdino.html">Grounding DINO（第 6 篇）</a>与 <a href="sam3.html">SAM 3（第 15 篇）</a>的战场。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv 2511.09554（v1 2025-11-12 / v2 2026-02）与官方仓库为准；延迟为论文报告口径，跨硬件不可直接横比。演示中的 20 个子网点为确定性伪随机示意，唯一实测点是 RF-DETR-2XL（60.1 AP @ 17.2 ms）。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>RF-DETR 把系列的两条暗线拧成了一股：<b>效率线</b>——<a href="detr.html">DETR（第 1 篇）</a>开山，<a href="deformable.html">Deformable DETR（第 2 篇）</a>十倍速收敛，<a href="dfine.html">D-FINE（第 10 篇）</a>分布回归，<a href="deim.html">DEIM（第 11 篇）</a>稠密匹配，<a href="deimv2.html">DEIMv2（第 13 篇）</a>自监督主干——解决的是「单个架构怎么更快更准」；RF-DETR 把问题升维成「<b>整条架构曲线怎么一次拿到</b>」。同批两篇新篇各守一侧：<a href="sam3.html">SAM 3（第 15 篇）</a>把开放词汇检测-分割推向概念级统一，回答「不能微调时怎么办」；<a href="riodetr.html">RiO-DETR（第 16 篇）</a>把端到端范式推进旋转框，回答「目标有朝向时怎么办」。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2021</div><div class="tl-title">DETR → Deformable DETR：范式与收敛</div></div><div class="tl-body"><p>端到端集合预测开山（<a href="detr.html">第 1 篇</a>）；多尺度可变形注意力把收敛提速十倍（<a href="deformable.html">第 2 篇</a>）——后者成为 RF-DETR decoder 的标配组件。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">LW-DETR / Grounding DINO：两条铺垫</div></div><div class="tl-body"><p>LW-DETR（arXiv 2406.03459）证明 ViT 编码器 + 浅 decoder 可取代 YOLO；<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>树立开放词汇标杆，也暴露真实域泛化与延迟短板——RF-DETR 的两个直接动机。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–2025</div><div class="tl-title">D-FINE → DEIM → DEIMv2：效率线榨干</div></div><div class="tl-body"><p>分布回归（<a href="dfine.html">第 10 篇</a>）→ 稠密匹配训练减半（<a href="deim.html">第 11 篇</a>）→ DINOv3 主干无参数接入（<a href="deimv2.html">第 13 篇</a>）。固定架构的效率红利接近极限，架构本身成为下一个自由变量。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">RF-DETR：权重共享 NAS 接通实时检测（本篇）</div></div><div class="tl-body"><p>一次微调共享权重，数千子网零重训评估，六档模型族同出一门：Nano 48.0 AP（+5.3 vs D-FINE-Nano），2XL 60.1 AP @ 17.2 ms 首破实时 60 AP；RF100-VL 高 GroundingDINO-T 1.2 AP 且快约 20×。</p><div class="kv"><span>权重共享 NAS</span><span>DINOv2 + LW-DETR 骨架</span><span>六旋钮搜索空间</span><span>轻量专家路线</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">SAM 3：概念级开放词汇分割（第 15 篇）</div></div><div class="tl-body"><p>同一周 Meta 推出 <a href="sam3.html">SAM 3</a>，用 Presence Token 解耦识别与定位——与 RF-DETR 恰成「零样本通用」与「微调专家」的路线对照。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.03</div><div class="tl-title">RiO-DETR：实时旋转框（第 16 篇）</div></div><div class="tl-body"><p><a href="riodetr.html">RiO-DETR</a> 把实时端到端范式推进 OBB，DOTA-1.0 81.8 AP50 @ 29.9 ms——DETR 家族的边界继续外扩。</p></div></div>
+</div>
+<p>一句话总结：DEIMv2 回答「用什么大脑」，RF-DETR 回答「要哪副身材」——一次微调，把整条精度-延迟前沿变成部署期的一个查询动作。下一步阅读：<a href="sam3.html">SAM 3（第 15 篇）</a>看概念级提示检测的另一极，<a href="riodetr.html">RiO-DETR（第 16 篇）</a>看旋转框上的实时化攻坚。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Robinson, I., Peri, N., Ramanan, D., et al. <i>RF-DETR: Neural Architecture Search for Real-Time Detection Transformers</i>. ICLR 2026. arXiv:2511.09554（v1 2025-11-12）.（本页主角）</li>
+<li>Chen, Q., Su, X., Zhang, X., et al. <i>LW-DETR: A Transformer Replacement to YOLO for Real-Time Detection</i>. arXiv:2406.03459.（ViT 化实时框架来源）</li>
+<li>Zhu, X., Su, W., Lu, L., et al. <i>Deformable DETR: Deformable Transformers for End-to-End Object Detection</i>. ICLR 2021. arXiv:2010.04159.（多尺度可变形注意力，<a href="deformable.html">第 2 篇</a>）</li>
+<li>Peng, Y., Li, H., Wu, Z., et al. <i>D-FINE: Redefining Regression Task of DETRs as Fine-grained Distribution Refinement</i>. ICLR 2025. arXiv:2410.13842.（Nano 档对照，<a href="dfine.html">第 10 篇</a>）</li>
+<li>Liu, S., Ren, T., Chen, J., et al. <i>Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</i>. ECCV 2024. arXiv:2303.05499.（RF100-VL 对照，<a href="groundingdino.html">第 6 篇</a>）</li>
+<li>Oquab, M., Darcet, T., Moutakanni, T., et al. <i>DINOv2: Learning Robust Visual Features without Supervision</i>. TMLR 2024. arXiv:2304.07193.（预训练主干）</li>
+<li>Huang, S., Chen, Z., Liu, S., et al. <i>DEIM: DETR with Improved Matching for Fast Convergence</i>. CVPR 2025. arXiv:2412.04234.（效率线前作，<a href="deim.html">第 11 篇</a>）</li>
+<li>Huang, S., Hou, Y., Liu, L., et al. <i>Real-Time Object Detection Meets DINOv3</i>. arXiv:2509.20787.（自监督主干线对照，<a href="deimv2.html">第 13 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 共享：确定性子网生成与估计模型（两演示同一份数据） ---------- */
+function rfSubnets(){
+  const rng=mulberry32(20251112), nets=[];
+  const WIDS=[0.75,1.0,1.25,1.5], QRYS=[100,300,500,900];
+  for(let i=0;i<20;i++){
+    const dec=2+Math.floor(rng()*5);            /* decoder 层数 2..6 */
+    const wid=WIDS[Math.floor(rng()*4)];
+    const qry=QRYS[Math.floor(rng()*4)];
+    const patch=rng()<0.5?14:16;
+    /* 示意延迟模型：层数/宽度近似线性，query 与细 patch 抬成本 */
+    let lat=1.6+dec*1.55*wid+qry/900*3.6+(patch===14?2.4:0)+rng()*1.8;
+    lat=Math.min(30,Math.max(2.2,lat));
+    /* 示意精度模型：随延迟 sqrt 增长 + 细 patch 小幅利小目标 + 噪声 */
+    let ap=42+15*Math.sqrt((lat-2)/28)+(patch===14?0.6:0)+(rng()-0.5)*2.2;
+    ap=Math.min(58.8,Math.max(40,ap));
+    nets.push({id:i,dec:dec,wid:wid,qry:qry,patch:patch,lat:lat,ap:ap});
+  }
+  return nets;
+}
+function rfFrontier(nets){
+  const s=nets.slice().sort(function(a,b){return a.lat-b.lat;});
+  const fr=[]; let best=-1;
+  s.forEach(function(n){ if(n.ap>best){ fr.push(n); best=n.ap; } });
+  return fr;
+}
+
+/* ---------- 演示 1：NAS 帕累托前沿探索器 ---------- */
+(function(){
+  const cv=document.getElementById('cv-nas'); if(!cv) return;
+  const read=document.getElementById('nas-read');
+  const tauEl=document.getElementById('nas-tau'), tauV=document.getElementById('nas-tau-v');
+  const nets=rfSubnets(), front=rfFrontier(nets);
+  const REAL={lat:17.2,ap:60.1};               /* RF-DETR-2XL 论文实测 */
+  let tau=12, sel=null;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const padL=W*0.075,padR=W*0.045,padT=H*0.11,padB=H*0.17,pw=W-padL-padR,ph=H-padT-padB;
+    const xMin=0,xMax=32,yMin=38,yMax=62;
+    function sx(v){return padL+pw*(v-xMin)/(xMax-xMin);}
+    function sy(v){return padT+ph*(1-(v-yMin)/(yMax-yMin));}
+    /* 预算内区域底色 */
+    ctx.fillStyle='rgba(43,74,203,.055)'; ctx.fillRect(padL,padT,Math.min(sx(tau),padL+pw)-padL,ph);
+    /* 网格与刻度 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let g=0;g<=4;g++){ const y=padT+ph*g/4; ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((yMin+(yMax-yMin)*(1-g/4)).toFixed(0), padL-8, y+4); }
+    ctx.textAlign='center';
+    for(let v=0;v<=32;v+=4){ ctx.fillText(v+'', sx(v), padT+ph+18); }
+    ctx.fillText('延迟（ms，越低越左）', padL+pw/2, padT+ph+40);
+    ctx.save(); ctx.translate(16,padT+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('AP（目标域）',0,0); ctx.restore();
+    /* τ 虚线 */
+    ctx.strokeStyle=WARM; ctx.setLineDash([6,5]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(sx(tau),padT); ctx.lineTo(sx(tau),padT+ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=WARM; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('τ = '+tau+' ms', Math.min(sx(tau)+6,padL+pw-70), padT+14);
+    /* Pareto 前沿 */
+    ctx.strokeStyle=GRN; ctx.lineWidth=2.2; ctx.beginPath();
+    front.forEach(function(n,k){ const x=sx(n.lat),y=sy(n.ap); if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.stroke();
+    /* 子网点 */
+    nets.forEach(function(n){
+      const feas=n.lat<=tau, x=sx(n.lat), y=sy(n.ap);
+      ctx.fillStyle=feas?ACC:FAINT; ctx.globalAlpha=feas?0.95:0.55;
+      ctx.beginPath(); ctx.arc(x,y,sel===n?8:5.5,0,7); ctx.fill(); ctx.globalAlpha=1;
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.4; ctx.stroke();
+      if(sel===n){ ctx.strokeStyle=INK; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,11,0,7); ctx.stroke(); }
+    });
+    /* 最优可行子网 a* 光环 */
+    const feas=nets.filter(function(n){return n.lat<=tau;});
+    if(feas.length){
+      const star=feas.reduce(function(a,b){return a.ap>b.ap?a:b;});
+      ctx.strokeStyle=WARM; ctx.lineWidth=2.6; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.arc(sx(star.lat),sy(star.ap),14,0,7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=WARM; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('a*', sx(star.lat), sy(star.ap)-20);
+    }
+    /* 实测 2XL 星标 */
+    const rx=sx(REAL.lat), ry=sy(REAL.ap);
+    ctx.fillStyle=WARM; ctx.beginPath();
+    for(let k=0;k<10;k++){ const a=-Math.PI/2+k*Math.PI/5, r=k%2?4.5:10;
+      ctx[k?'lineTo':'moveTo'](rx+r*Math.cos(a),ry+r*Math.sin(a)); }
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.4; ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('RF-DETR-2XL 实测 60.1 AP @ 17.2 ms', rx, ry-16);
+    /* 状态行 */
+    if(sel){
+      read.innerHTML='子网 #'+sel.id+'：decoder <b>'+sel.dec+' 层</b>，骨干宽度 <b>'+sel.wid.toFixed(2)+'×</b>，query <b>'+sel.qry+'</b>，patch <b>'+sel.patch+'</b> → 延迟 <b>'+sel.lat.toFixed(1)+' ms</b>，AP <b>'+sel.ap.toFixed(1)+'</b>（'+(sel.lat<=tau?'预算内':'超预算')+'）。';
+    } else if(feas.length){
+      const star=feas.reduce(function(a,b){return a.ap>b.ap?a:b;});
+      read.innerHTML='τ = <b>'+tau+' ms</b>：'+feas.length+' / 20 个子网在预算内。最优子网 a* = #'+star.id+'（decoder '+star.dec+' 层 / 宽度 '+star.wid.toFixed(2)+'× / query '+star.qry+' / patch '+star.patch+'），AP <b>'+star.ap.toFixed(1)+'</b> @ '+star.lat.toFixed(1)+' ms。绿色折线为 Pareto 前沿——部署预算一变，只需重新取 max，无需重训。';
+    } else {
+      read.innerHTML='τ = <b>'+tau+' ms</b>：当前没有子网满足预算——请放宽 τ 或回退到更小的 patch / 更少 query。';
+    }
+  }
+  tauEl.addEventListener('input',function(){ tau=+tauEl.value; tauV.textContent=tau+' ms'; sel=null; draw(); });
+  document.getElementById('nas-best').addEventListener('click',function(){
+    const feas=nets.filter(function(n){return n.lat<=tau;});
+    sel=feas.length?feas.reduce(function(a,b){return a.ap>b.ap?a:b;}):null; draw(); });
+  cv.addEventListener('click',function(e){
+    const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    const padL=r.width*0.075,padR=r.width*0.045,padT=r.height*0.11,padB=r.height*0.17,pw=r.width-padL-padR,ph=r.height-padT-padB;
+    let hit=null,best=14;
+    nets.forEach(function(n){
+      const x=padL+pw*n.lat/32, y=padT+ph*(1-(n.ap-38)/24), d=Math.hypot(x-mx,y-my);
+      if(d<best){best=d;hit=n;} });
+    sel=hit; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+
+/* ---------- 演示 2：旋钮配置器 ---------- */
+(function(){
+  const cv=document.getElementById('cv-knob'); if(!cv) return;
+  const read=document.getElementById('kb-read');
+  const WIDS=[0.75,1.0,1.25,1.5], QRYS=[100,300,500,900];
+  const front=rfFrontier(rfSubnets());
+  let dec=4, wi=1, qi=1, patch=16;
+  function estimate(){
+    let lat=1.6+dec*1.55*WIDS[wi]+QRYS[qi]/900*3.6+(patch===14?2.4:0)+0.9;
+    lat=Math.min(30,Math.max(2.2,lat));
+    let ap=42+15*Math.sqrt((lat-2)/28)+(patch===14?0.6:0);
+    ap=Math.min(58.8,Math.max(40,ap));
+    return {lat:lat,ap:ap};
+  }
+  function band(lat){
+    if(lat<4)return 'Nano 档'; if(lat<7)return 'S 档'; if(lat<10)return 'M 档';
+    if(lat<14)return 'L 档'; if(lat<20)return 'XL 档'; return '2XL 档';
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const padL=W*0.075,padR=W*0.05,padT=H*0.13,padB=H*0.20,pw=W-padL-padR,ph=H-padT-padB;
+    function sx(v){return padL+pw*v/32;}
+    function sy(v){return padT+ph*(1-(v-38)/24);}
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let g=0;g<=4;g++){ const y=padT+ph*g/4; ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((38+24*(1-g/4)).toFixed(0),padL-8,y+4); }
+    ctx.textAlign='center';
+    for(let v=0;v<=32;v+=4){ ctx.fillText(v+'',sx(v),padT+ph+18); }
+    ctx.fillText('延迟（ms）',padL+pw/2,padT+ph+38);
+    ctx.save(); ctx.translate(16,padT+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('AP',0,0); ctx.restore();
+    /* 前沿 */
+    ctx.strokeStyle=GRN; ctx.lineWidth=2.2; ctx.beginPath();
+    front.forEach(function(n,k){ const x=sx(n.lat),y=sy(n.ap); if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.stroke();
+    front.forEach(function(n){ ctx.fillStyle='rgba(30,127,79,.5)'; ctx.beginPath(); ctx.arc(sx(n.lat),sy(n.ap),3.5,0,7); ctx.fill(); });
+    /* 用户配置点 */
+    const e=estimate(), x=sx(e.lat), y=sy(e.ap);
+    ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(x,y,9,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle=WARM; ctx.setLineDash([4,3]); ctx.lineWidth=1.4; ctx.beginPath(); ctx.arc(x,y,15,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('你的配置', x, y-22);
+    /* 与前沿差距：同延迟最近前沿点 */
+    let near=front[0]; front.forEach(function(n){ if(Math.abs(n.lat-e.lat)<Math.abs(near.lat-e.lat)) near=n; });
+    ctx.strokeStyle=INKSOFT; ctx.setLineDash([2,3]); ctx.beginPath();
+    ctx.moveTo(x,y); ctx.lineTo(sx(near.lat),sy(near.ap)); ctx.stroke(); ctx.setLineDash([]);
+    read.innerHTML='decoder <b>'+dec+' 层</b> × 宽度 <b>'+WIDS[wi].toFixed(2)+'×</b> × query <b>'+QRYS[qi]+'</b> × patch <b>'+patch+'</b>'
+      +' → 估计延迟 <b>'+e.lat.toFixed(1)+' ms</b>，估计 AP <b>'+e.ap.toFixed(1)+'</b>，最接近 <b>'+band(e.lat)+'</b>。'
+      +'同延迟区间的前沿子网约 '+near.ap.toFixed(1)+' AP @ '+near.lat.toFixed(1)+' ms——'
+      +(e.ap>=near.ap-0.4?'你的配置基本压在前沿上，旋钮搭配合理。':'你的配置在前沿之下，试试减少 decoder 层数或换更合适的 patch size。');
+  }
+  function sync(){
+    document.getElementById('kb-dec-v').textContent=dec;
+    document.getElementById('kb-wid-v').textContent=WIDS[wi].toFixed(2)+'×';
+    document.getElementById('kb-qry-v').textContent=QRYS[qi];
+  }
+  document.getElementById('kb-dec').addEventListener('input',function(e){ dec=+e.target.value; sync(); draw(); });
+  document.getElementById('kb-wid').addEventListener('input',function(e){ wi=+e.target.value; sync(); draw(); });
+  document.getElementById('kb-qry').addEventListener('input',function(e){ qi=+e.target.value; sync(); draw(); });
+  document.querySelectorAll('[data-pt]').forEach(function(b){
+    b.addEventListener('click',function(){ patch=+b.dataset.pt;
+      document.querySelectorAll('[data-pt]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  window.addEventListener('resize',draw);
+  sync(); draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

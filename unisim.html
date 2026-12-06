@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UniSim：把行车日志变成可交互神经世界 · 论文精读 82</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head><body data-page="article" data-entry="unisim">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 97 篇 · 世界模型</div>
+<h1>UniSim：把一段行车日志变成可交互的神经世界</h1>
+<div class="en">UniSim: A Neural Closed-Loop Sensor Simulator</div>
+<div class="meta"><span class="chip">Waabi × 多伦多大学 · CVPR 2023 Highlight</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2308.01898" target="_blank">2308.01898</a></span><span class="chip">神经闭环传感器仿真</span><span class="chip">系列 97 / 111 篇</span></div>
+<p class="abstract">测试自动驾驶需要大量<b>安全关键场景</b>，可真实路采里它们稀少又危险；而传统「日志回放」是开环的——自车一旦做出与日志不同的决策，传感器数据就对不上了。UniSim 把一段真实采集的行车日志「可编辑化」：用<b>神经特征网格</b>分别重建静态背景与动态演员，再合成到一起，在新视点下同时渲染相机图像与 LiDAR 点云。于是你可以删掉一辆车、加一辆车、让自车变道，世界随之「重渲染」；更关键的是，它首次让一套只用真实数据训练的自动驾驶系统，在<b>照片级逼真的安全关键场景里闭环接受考核</b>——演员会反应，自车会避让，传感器数据逐帧更新。这是「世界模型」思想在自动驾驶仿真侧的第一块里程碑。</p>
+<div class="hero-stats">
+<div class="hs"><div class="hs-n" style="color:var(--green)">40.2 vs 40.9</div><div class="hs-t">Real2Sim 域差距：真数据训练的检测器在 UniSim 仿真上的 mAP 仅比真数据低 0.7</div></div>
+<div class="hs"><div class="hs-n" style="color:var(--acc)">103 场景</div><div class="hs-t">PandaSet 旧金山城区日志（8 秒 × 10 Hz，相机 1920×1080 + 360° LiDAR）</div></div>
+<div class="hs"><div class="hs-n" style="color:var(--warm)">±2~3 m</div><div class="hs-t">「换道」外插测试：横向偏移自车轨迹 2/3 米，FID 全面优于 NVS 基线</div></div>
+<div class="hs"><div class="hs-n" style="color:var(--purple)">首次</div><div class="hs-t">在照片级安全关键场景中对自动驾驶系统做闭环评测（CVPR 2023 Highlight）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开环回放的根本缺陷</a></li>
+<li><a href="#s2">核心思路：分解场景，再重新合成</a></li>
+<li><a href="#s3">算法详解：神经 SDF 场与混合渲染</a></li>
+<li><a href="#s4">闭环仿真：自车与世界的交互循环</a></li>
+<li><a href="#s5">代码走读：unisim.py 核心骨架</a></li>
+<li><a href="#s6">实验：逼真度、域差距与闭环评测</a></li>
+<li><a href="#s7">局限：未见区域与可动目标</a></li>
+<li><a href="#s8">后续进展与总结</a></li>
+</ol></div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：开环回放的根本缺陷</h2>
+<p>让自动驾驶汽车上路之前，必须先回答一个问题：<b>它足够安全吗？</b>棘手之处在于，真正危险的场景——前车急刹、车辆强行切入、行人鬼探头——在公开道路上极少发生，且根本无法安全地去「收集」。于是行业里通行的办法是<b>仿真</b>：在虚拟世界里批量制造这些场景，反复考。</p>
+<p>传统仿真器（CARLA 一类）靠人工建模场景资产与渲染管线，画面总带着「游戏味」，在仿真里测出来的感知/规划表现与真实世界存在<b>域差距（domain gap）</b>。另一条路是<b>日志回放（log replay）</b>：把实车采集的传感器数据原样放给系统看。数据当然绝对真实，但它是<b>开环</b>的——回放数据不会响应被测系统的决策。自车想变道避让？对不起，相机和 LiDAR 还按原轨迹播放；演员也不会因为你变了道而减速让行。开环回放只能回答「在原轨迹下系统感知对不对」，回答不了「换个决策世界会怎样」。</p>
+<p>UniSim 要填的正是这个坑：<i>能不能既保留真实日志的照片级逼真度，又获得仿真器的可编辑性与闭环交互性？</i>答案是神经渲染——2020 年 NeRF 已经证明，一个场景可以用神经网络「记」下来并在新视点重新渲染。把这套思想搬到大规模动态驾驶场景、再叠加可编辑与闭环能力，就是 UniSim。它与本系列开篇的 World Models（<a href="worldmodels.html">第 92 篇</a>）共享同一个信念：<b>智能需要在一个「世界的内部模型」里被训练与检验</b>；只不过 UniSim 的世界模型不是学出来的紧凑潜空间，而是直接从真实数据重建出来的神经数字孪生。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">UniSim：可交互神经仿真器 —— 分解 · 渲染 · 编辑 · 闭环评测</text>
+<rect x="30" y="70" width="150" height="90" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="105" y="98" font-size="13" text-anchor="middle" fill="#1c2033">真实驾驶日志</text>
+<text x="105" y="120" font-size="11" text-anchor="middle" fill="#4a5168">图像 + LiDAR</text>
+<text x="105" y="140" font-size="11" text-anchor="middle" fill="#4a5168">+ 3D 框轨迹</text>
+<line x1="182" y1="115" x2="222" y2="115" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="230" y="55" width="400" height="170" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/>
+<text x="245" y="77" font-size="11" fill="#4a5168">场景分解：静态与动态分离建模</text>
+<rect x="250" y="90" width="170" height="115" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="335" y="120" font-size="13" text-anchor="middle" fill="#1c2033">静态背景</text>
+<text x="335" y="144" font-size="11" text-anchor="middle" fill="#4a5168">神经特征网格</text>
+<text x="335" y="164" font-size="11" text-anchor="middle" fill="#4a5168">SDF 场表达几何</text>
+<text x="335" y="184" font-size="11" text-anchor="middle" fill="#4a5168">道路·建筑·植被</text>
+<rect x="440" y="90" width="170" height="115" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="525" y="120" font-size="13" text-anchor="middle" fill="#1c2033">动态演员场</text>
+<text x="525" y="144" font-size="11" text-anchor="middle" fill="#4a5168">规范框 + 形变</text>
+<text x="525" y="164" font-size="11" text-anchor="middle" fill="#4a5168">超网络先验（共享）</text>
+<text x="525" y="184" font-size="11" text-anchor="middle" fill="#4a5168">每演员独立可操控</text>
+<line x1="422" y1="147" x2="434" y2="147" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="680" y="80" width="220" height="90" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="790" y="108" font-size="13" text-anchor="middle" fill="#1c2033">体渲染合成</text>
+<text x="790" y="130" font-size="11" text-anchor="middle" fill="#4a5168">NeuS 式 α 合成</text>
+<text x="790" y="150" font-size="11" text-anchor="middle" fill="#4a5168">几何 + 外观特征融合</text>
+<path d="M335,55 L335,40 L700,40 L700,74" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M610,130 L674,127" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="680" y="220" width="220" height="80" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="790" y="248" font-size="13" text-anchor="middle" fill="#1c2033">新视点渲染</text>
+<text x="790" y="270" font-size="11" text-anchor="middle" fill="#4a5168">相机视频 + LiDAR 点云</text>
+<text x="790" y="288" font-size="11" text-anchor="middle" fill="#4a5168">传感器一致输出</text>
+<line x1="790" y1="172" x2="790" y2="214" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="280" y="290" width="200" height="80" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="380" y="318" font-size="13" text-anchor="middle" fill="#1c2033">场景编辑（橙：干预）</text>
+<text x="380" y="340" font-size="11" text-anchor="middle" fill="#4a5168">增 / 删 / 挪 演员</text>
+<text x="380" y="358" font-size="11" text-anchor="middle" fill="#4a5168">构造安全攸关场景</text>
+<path d="M420,288 C460,260 490,240 510,209" stroke="#c96a2b" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="60" y="290" width="160" height="80" rx="10" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="140" y="318" font-size="13" text-anchor="middle" fill="#1c2033">自动驾驶系统</text>
+<text x="140" y="340" font-size="11" text-anchor="middle" fill="#4a5168">感知 + 规划</text>
+<text x="140" y="358" font-size="11" text-anchor="middle" fill="#4a5168">被评测对象</text>
+<path d="M678,265 C500,330 320,335 226,332" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M140,288 C170,240 300,215 434,190" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="270" y="420" font-size="11" fill="#7b3fb8">闭环评测环（紫虚线）：渲染帧 → 系统决策 → 演员位姿更新 → 再渲染</text>
+</svg>
+
+<figcaption>图 · UniSim 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>核心思路：分解场景，再重新合成</h2>
+<p>UniSim 的输入很朴素：<b>一段真实日志</b>——相机图像、LiDAR 扫描、自车位姿，以及场景中动态物体的 3D 检测框轨迹（tracklet）。输出是一个<b>可操纵的数字孪生</b>：给定任意新时刻、新自车视点、新演员配置，渲染出对应的相机图像与 LiDAR 点云。</p>
+<p>实现上是一步关键的<b>分解</b>：把场景拆成两部分，分别建模——</p>
+<ul>
+<li><b>静态背景</b>：道路、建筑、天空、植被。用一个以自车全局坐标为基准的<b>神经特征网格</b>（沿地面的稀疏体素网格，顶点挂可学习特征）表示，带符号距离场（SDF）头输出几何、颜色头输出外观。</li>
+<li><b>动态演员</b>：每辆车一个独立的小神经场，定义在它自己的<b>规范框（canonical bounding box）</b>坐标系里。渲染时按该时刻的轨迹位姿把演员场「摆」进世界坐标，再与背景合成。</li>
+</ul>
+<p>分解带来的好处是<b>组合性</b>：演员是独立资产，可以被删除、复制、挪到别处；自车视点可以偏离日志轨迹（换道、加减速）；甚至传感器配置都能换（把相机架高、换 LiDAR 线束分布）。渲染则对相机与 LiDAR 统一为<b>射线查询</b>：沿每条射线采样点、查两个场的密度与特征、体渲染合成。相机射线渲染颜色，LiDAR 射线渲染期望距离与强度——同一套场景表示，两种传感器输出，天然时空一致。</p>
+<p>最后，为了闭环，UniSim 把「渲染」包进一个交互循环：自动驾驶系统输出控制 → 更新自车位姿 → 演员按行为模型做出反应 → 重新渲染新传感器数据 → 喂回自动驾驶系统。这正是「世界模型即模拟器」的完整形态。</p>
+</section>
+<section id="s3"><h2><span>03</span>算法详解：神经 SDF 场与混合渲染</h2>
+<p><b>① 背景场：稀疏特征网格 + SDF。</b>驾驶场景是大尺度户外环境，纯 MLP（如原始 NeRF）容量不够、训练也慢。UniSim 用稀疏体素网格存储特征 \(\phi(\mathbf{x})\)，采样点 \(\mathbf{x}\) 处三线性插值取特征，再经浅层 MLP 解码出符号距离 \(s\) 与外观特征。SDF 表示比 NeRF 的密度表示几何更干净，方便后续做新视点外插。</p>
+<p><b>② 体渲染：从 SDF 到权重。</b>沿射线 \(\mathbf{r}(t)=\mathbf{o}+t\mathbf{d}\) 采样 \(N\) 个点，把 SDF 值转换成不透明度权重——UniSim 采用 NeuS 风格的逻辑斯谛密度分布：\(\alpha_i = \max\big(\tfrac{\Phi_s(s(\mathbf{x}_i)) - \Phi_s(s(\mathbf{x}_{i+1}))}{\Phi_s(s(\mathbf{x}_i))},\ 0\big)\)，其中 \(\Phi_s\) 是逻辑斯谛 CDF。射线颜色按透明度加权累积：</p>
+$$\hat{C}(\mathbf{r}) = \sum_{i=1}^{N} T_i\,\alpha_i\,\mathbf{c}_i, \qquad T_i = \prod_{j=1}^{i-1}(1-\alpha_j)$$
+<p>LiDAR 射线同理：渲染期望深度 \(\hat{D}=\sum_i T_i\alpha_i t_i\) 与强度，并模拟「无回波」——用累积命中概率 \(p_{\text{hit}}=\sum_i T_i\alpha_i\) 决定该射线是否产生点。</p>
+<p><b>③ 演员场：规范空间 + 可学习形状先验。</b>每辆车在规范框内建模，查询点 \(\mathbf{x}\) 先按演员位姿逆变换回规范空间。难点在于：日志里每辆车只从少数角度被看到过，换道外插时背面、侧面全是<b>未观测区域</b>。UniSim 给演员场加了两件装备：（a）<b>超网络形状先验</b>——一个共享超网络按演员特征生成其解码器权重，相当于在所有车辆间共享「车长什么样」的先验；（b）<b>车辆对称先验</b>——利用左右对称性补全观测不足的一侧。</p>
+<p><b>④ CNN 解码器补全与感知/对抗损失。</b>体渲染先得到低分辨率特征图，再过一个卷积网络「脑补」成最终图像——利用空间上下文补全未观测区域、提升外插画质；训练时除 RGB / 深度 / 强度的重建损失外，还加感知损失与 PatchGAN 对抗损失提升真实感，以及几何正则：鼓励样本权重集中在表面附近、SDF 满足 Eikonal 方程 \(\|\nabla s(\mathbf{x})\|_2 = 1\)：</p>
+$$\mathcal{L}_{\text{reg}}=\frac{1}{N}\sum_{i=1}^{N}\Big(\sum_{\tau_{i,j}>\epsilon}\lVert w_{ij}\rVert_2+\sum_{\tau_{i,j}<\epsilon}\big(\lVert\nabla s(\mathbf{x}_{ij})\rVert_2-1\big)^2\Big)$$
+<p>其中 \(\tau_{i,j}=\lvert t_{ij}-D^{gt}_i\rvert\) 是采样点到 LiDAR 观测的距离。整条管线联合优化，演员轨迹本身也允许微调（tracklet refinement）以修正标注框的小误差。</p>
+</section><section id="s4"><h2><span>04</span>闭环仿真：自车与世界的交互循环</h2>
+<p>UniSim 的终极目标不是渲染漂亮的图片，而是<b>评测与训练自动驾驶系统</b>。闭环循环按时间步推进：</p>
+<ol>
+<li><b>场景编辑</b>：从真实日志出发，编辑出安全关键场景——例如在对向车道加一辆迎面驶来的车，或把一辆旁车挪到自车侧前方制造切入。</li>
+<li><b>渲染</b>：在当前世界状态下，从自车当前视点渲染相机与 LiDAR 数据。</li>
+<li><b>被测系统推理</b>：真实训练的感知-预测-规划栈（论文用一套仅真实数据训练的 autonomy）消费仿真传感器数据，输出自车控制。</li>
+<li><b>世界推进</b>：自车位姿按控制更新；其他演员按行为模型对自车行为<b>做出反应</b>（如减速避让）。</li>
+<li><b>回到 2</b>，逐帧循环——世界在响应被测系统，这才是闭环。</li>
+</ol>
+<p>论文展示的闭环案例中：自车原车道前方被安排了一辆慢车，系统在仿真传感器的驱动下完成感知、决策并<b>变道绕行</b>——每一步看到的图像与点云都是 UniSim 在新视点、新演员配置下重新渲染的。这类「假如我当时变道会怎样」的反事实推演，正是开环回放永远做不到的。</p>
+</section>
+<section id="s5"><h2><span>05</span>代码走读：unisim.py 核心骨架</h2>
+<p>下面这份按论文方法整理的伪码骨架，覆盖「背景场 + 演员场 → 合成渲染 → 闭环」三大块（省略训练细节，突出数据流）：</p>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class FeatureGridField(nn.Module):
+    """静态背景：稀疏体素特征网格 + SDF/外观 双头"""
+    def __init__(self, res=512, feat=8):
+        super().__init__()
+        self.grid = nn.Parameter(torch.randn(1, feat, res, res, res // 4) * 0.01)
+        self.sdf_head   = nn.Linear(feat, 1)      # 符号距离 s(x)
+        self.color_head = nn.Linear(feat, 4)      # (r,g,b, 强度特征)
+
+    def query(self, pts):                          # pts: (N,3) 世界坐标
+        f = F.grid_sample(self.grid, normalize(pts))   # 三线性插值取特征
+        return self.sdf_head(f), self.color_head(f)
+
+class ActorField(nn.Module):
+    """动态演员：规范框内的小神经场，超网络共享形状先验"""
+    def __init__(self, hyper_net):
+        super().__init__()
+        self.decoder = hyper_net()              # 权重由共享超网络生成
+    def query(self, pts_canonical, z_actor):    # 规范坐标 + 演员嵌入
+        return self.decoder(pts_canonical, z_actor)   # -> s, rgb
+
+def volume_render(field_query, rays_o, rays_d, n_samples=256):
+    """统一射线渲染：相机给颜色，LiDAR 给深度/强度/命中概率"""
+    t = sample_along_ray(rays_o, rays_d, n_samples)
+    pts = rays_o[..., None, :] + t[..., None] * rays_d[..., None, :]
+    s, feat = field_query(pts)                        # SDF 与外观
+    alpha = sdf_to_alpha(s)                            # NeuS 式逻辑斯谛转换
+    T = torch.cumprod(1 - alpha + 1e-6, dim=-1)        # 透射率
+    w = T * alpha
+    rgb   = (w * feat[..., :3]).sum(-2)
+    depth = (w * t).sum(-1)
+    hit_p = w.sum(-1)                                  # LiDAR 无回波用 1-p 采样丢点
+    return rgb, depth, hit_p
+
+def composite_query(bg_field, actors, poses, pts):
+    """合成查询：同一点同时查背景与所有演员，取最近表面"""
+    s_bg, f_bg = bg_field.query(pts)
+    cands = [(s_bg, f_bg)]
+    for actor, pose in zip(actors, poses):
+        pts_c = pose.inverse() @ pts                  # 世界 -> 演员规范系
+        if inside_box(pts_c, actor.box):
+            cands.append(actor.query(pts_c, actor.z))
+    return min(cands, key=lambda sc: sc[0])           # 遮挡由最近 SDF 决定
+
+class ClosedLoopSim:
+    def step(self, autonomy, state):
+        rgb, depth, _ = render_sensors(state)          # 1) 渲染当前传感器
+        control = autonomy(rgb, depth)                 # 2) 被测系统决策
+        state.ego = integrate(state.ego, control)      # 3) 更新自车位姿
+        state.actors = react(state.actors, state.ego)  # 4) 演员行为反应
+        return state</code></pre>
+<p>注意 <code>composite_query</code>：正因为演员是独立场，「增、删、挪」演员就只是改演员列表与位姿——场景编辑在表示层面是免费的。这也是 UniSim 区别于整体式 NeRF 方案（如对动态场景单一建模的方法）的关键工程优势。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：逼真度、域差距与闭环评测</h2>
+<p>实验在 PandaSet 的 103 个旧金山城区场景上进行（每段 8 秒、80 帧、10 Hz，前视相机 1920×1080 + 360° 机械式 LiDAR），问题分三层递进：<b>渲染得像不像？对下游任务有没有域差距？能不能支撑闭环评测？</b></p>
+<p><b>① 逼真度。</b>两种设定：「插值」——隔帧训练、在 withheld 帧上测 PSNR / SSIM / LPIPS；「换道」——自车轨迹横移 2/3 米的外插视角，无真值、测 FID。UniSim 在全部指标上优于 FVS（图像重投影）、增强版 Instant-NGP 与 NSG（Neural Scene Graphs），外插设定下优势更大——基线在偏离原轨迹的视点普遍出现重影与缺失，而 UniSim 靠 CNN 解码器与演员先验补全了未观测区域。LiDAR 侧对比 LiDARsim：命中率更高、每射线 ℓ2 误差中位数更低、强度误差更小，波束环更连续、噪声更少。</p>
+<p><b>② 域差距（下游任务见真章）。</b>感知模型用真实数据训练的 BEVFormer（相机）与 PIXOR（LiDAR）：</p>
+<ul>
+<li><b>Real2Sim</b>（真训→仿真测，回放设定）：UniSim mAP <b>40.2</b>，与真数据上的 <b>40.9</b> 几乎持平；而 FVS 只有 37.2、Instant-NGP 只有 22.6。换道设定下基线掉得更狠，UniSim 依然贴近。</li>
+<li><b>Sim2Real</b>（仿真训→真测）：用 79 段仿真日志训练的检测器在真实数据上依旧有竞争力；把仿真数据<b>混入真实训练集</b>做增强，还能带来显著增益——尤其对罕见/安全关键目标。LiDAR 侧同样：严格 IoU 阈值（0.7/0.8）下 UniSim 的域差距明显小于 LiDARsim。</li>
+</ul>
+<p><b>③ 闭环评测。</b>论文构造了安全关键场景（如迎面来车），让一套<b>只在真实数据上训练过</b>的自动驾驶系统在 UniSim 中闭环运行：系统感知仿真传感器、规划变道、世界随其决策演进——全过程传感器数据保持照片级逼真与时序一致。这是该能力在文献中的首次展示，也是「神经仿真器可以当考场用」的存在性证明。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">交互演示 1 · 场景分解与编辑</div><div class="ds">静态背景与动态演员是独立神经场——点击按钮增删演员、拖动滑杆让自车换道，世界即刻重新「合成」</div></div>
+<div class="demo-body">
+<div class="btn-row" id="d1-btns">
+<button class="btn ghost" data-op="replay">回放原始日志</button>
+<button class="btn ghost" data-op="add">＋ 添加演员</button>
+<button class="btn ghost" data-op="del">－ 移除前车</button>
+<button class="btn ghost" data-op="cone">＋ 放置锥桶</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">自车横向偏移（换道）</span><input type="range" id="d1-shift" min="-3" max="3" step="0.1" value="0" style="flex:1"><span class="sl-val" id="d1-shift-v">0.0 m</span></div>
+<canvas id="cv-scene" style="width:100%;height:340px"></canvas>
+<div class="legend" id="d1-stat"></div>
+</div></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">交互演示 2 · 开环回放 vs 闭环仿真</div><div class="ds">同一场景（前车切入）：开环回放无视自车决策径直相撞；闭环仿真中自车刹车变道、演员同步反应</div></div>
+<div class="demo-body">
+<div class="btn-row" id="d2-btns">
+<button class="btn ghost" data-m="open">▶ 开环日志回放</button>
+<button class="btn ghost" data-m="closed">▶ 闭环 UniSim 仿真</button>
+<button class="btn ghost" data-m="reset">↺ 重置</button>
+</div>
+<canvas id="cv-loop" style="width:100%;height:300px"></canvas>
+<div class="legend" id="d2-stat"></div>
+</div></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">交互演示 3 · Real2Sim 域差距</div><div class="ds">真实数据训练的 BEVFormer 在各仿真器输出上的表现——UniSim 与真实数据几乎无差距（mAP 40.2 vs 40.9）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="d3-btns">
+<button class="btn ghost" data-k="r2s">Real2Sim（真训→仿真测）</button>
+<button class="btn ghost" data-k="aug">按 IoU 阈值分解</button>
+</div>
+<canvas id="cv-gap" style="width:100%;height:280px"></canvas>
+<div class="legend" id="d3-stat"></div>
+</div></div>
+</section><section id="s7"><h2><span>07</span>局限：未见区域与可动目标</h2>
+<p>UniSim 并非全能。论文坦承三类短板：其一，<b>完全未见的物体</b>——自车换道后露出的、日志里从未被任何传感器看到的区域，只能靠 CNN 解码器「合理脑补」，细节不可信；其二，<b>可动目标未建模</b>——行人摆臂、车门开合这类非刚体形变被当作刚体处理，渲染结果是模糊的；其三，<b>演员行为反应简单</b>——闭环里其他车的反应来自启发式行为模型而非智能体，离「整个世界都会思考」还远。此外，每段日志都要单独优化神经场，训练成本不低，难以规模化到成千上万段场景。</p>
+<p>这些短板恰好勾勒了后续两年的两条技术路线：<b>重建式</b>继续提升保真度与效率（3D Gaussian Splatting 加持的 MARS、NeuRAD 等），<b>生成式</b>则干脆放弃逐场景重建，用扩散/自回归大模型直接学习「驾驶视频世界模型」——GAIA-1（<a href="gaia1.html">第 98 篇</a>）与 Vista（<a href="vista.html">第 101 篇</a>）正是这一路线的代表。</p>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结</h2>
+<p>UniSim 之后，自动驾驶世界模型迅速分化为三个互补方向：</p>
+<ul>
+<li><b>重建式神经仿真</b>：UniSim 的直接后裔。MARS（NeurIPS 2023）、NeuRAD 等用 3DGS 把训练/渲染提速一个量级；Waabi 自身也把 UniSim 演进为商业化仿真平台 Waabi World。</li>
+<li><b>生成式视频世界模型</b>：GAIA-1（<a href="gaia1.html">第 98 篇</a>）、DriveDreamer、Drive-WM（<a href="drivewm.html">第 100 篇</a>）、Vista（<a href="vista.html">第 101 篇</a>）不再绑定单条日志，从海量驾驶视频学习「下一帧世界长什么样」，动作/文本可控，能想象从未见过的场景。</li>
+<li><b>占据级世界模型</b>：OccWorld（<a href="occworld.html">第 99 篇</a>）放弃像素级渲染，在 4D 占据栅格里预测世界演化，直接服务规划——与 FB-OCC（<a href="fbocc.html">第 42 篇</a>）的占据预测一脉相承。</li>
+</ul>
+<p>总结：UniSim 的贡献不在某个单点指标，而在<b>范式</b>——它证明了真实日志可以被「神经化」为可编辑、可交互、多传感器一致的世界模型，并首次支撑了照片级的闭环评测。它把「世界模型」从强化学习里的潜空间想象（<a href="planet.html">第 93 篇</a> PlaNet、<a href="dreamerv3.html">第 96 篇</a> DreamerV3）带进了自动驾驶的主战场：在这里，世界模型的逼真度必须高到能骗过感知系统，交互性必须强到能考核规划系统。后续所有驾驶世界模型的工作，都在回答它留下的问题——更快、更真、更可控、更能反事实。</p>
+<h3><span class="no">8.1</span>发展时间线</h3>
+<div class="timeline">
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2018.10 · World Models（NeurIPS 2018）</div>
+      <div class="tl-title">思想源头：在梦境中训练策略</div></div>
+      <div class="tl-body"><p>Ha &amp; Schmidhuber 用 VAE + MDN-RNN 学出环境潜空间模型，智能体在「想象」中训练（<a href="worldmodels.html">第 92 篇</a>）。</p>
+      <div class="kv"><span>世界模型开山</span><span>潜空间想象</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.06 · NeRF（ECCV 2020）</div>
+      <div class="tl-title">神经渲染：场景可以被网络「记住」</div></div>
+      <div class="tl-body"><p>体渲染 + 位置编码把新视点合成推向照片级，为「日志可重渲染」提供技术底座。</p>
+      <div class="kv"><span>神经辐射场</span><span>新视点合成</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.06 · NSG（CVPR 2021）</div>
+      <div class="tl-title">场景图分解：动态驾驶场景的 NeRF 化</div></div>
+      <div class="tl-body"><p>背景 + 每演员一个神经场的分解首次用于街景，但稀疏多平面表示在大场景上失效。</p>
+      <div class="kv"><span>分解表示</span><span>动态场景</span></div></div>
+    </div>
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.06 · UniSim（CVPR 2023 Highlight）· 本篇</div>
+      <div class="tl-title">神经闭环传感器仿真：日志变成可交互世界</div></div>
+      <div class="tl-body"><p>特征网格 + SDF + 演员先验，相机/LiDAR 统一渲染，Real2Sim mAP 差距仅 0.7，首次照片级闭环评测。</p>
+      <div class="kv"><span>闭环评测</span><span>多传感器</span><span>场景编辑</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.09 · GAIA-1（<a href="gaia1.html">第 98 篇</a>）</div>
+      <div class="tl-title">生成式世界模型：用 4700 小时视频学「想象」驾驶</div></div>
+      <div class="tl-body"><p>放弃逐场景重建，自回归 token 预测 + 视频扩散解码，文本/动作可控生成长时程驾驶视频。</p>
+      <div class="kv"><span>生成式</span><span>多模态条件</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.11 · OccWorld（<a href="occworld.html">第 99 篇</a>）→ Drive-WM（<a href="drivewm.html">第 100 篇</a>）→ Vista（<a href="vista.html">第 101 篇</a>，2024.05）</div>
+      <div class="tl-title">从仿真到规划：世界模型直接服务决策</div></div>
+      <div class="tl-body"><p>占据级预测直通规划、树状规划评估、高保真可控生成——世界模型从「考场」变成「教练」。</p>
+      <div class="kv"><span>4D 占据</span><span>树状规划</span><span>零样本泛化</span></div></div>
+    </div>
+</div>
+</section>
+</main>
+<footer class="foot">
+<div class="refs">
+<div class="rt">参考文献</div>
+<ol>
+<li>Yang, Z., Chen, Y., Wang, J., Manivasagam, S., Ma, W.-C., Yang, A. J., & Urtasun, R. <b>UniSim: A Neural Closed-Loop Sensor Simulator.</b> CVPR 2023 (Highlight). arXiv:2308.01898.</li>
+<li>Mildenhall, B., et al. <b>NeRF: Representing Scenes as Neural Radiance Fields for View Synthesis.</b> ECCV 2020.</li>
+<li>Wang, P., et al. <b>NeuS: Learning Neural Implicit Surfaces by Volume Rendering for Multi-view Reconstruction.</b> NeurIPS 2021.</li>
+<li>Ost, J., et al. <b>Neural Scene Graphs for Dynamic Scenes.</b> CVPR 2021.</li>
+<li>Manivasagam, S., et al. <b>LiDARsim: Realistic LiDAR Simulation by Leveraging the Real World.</b> CVPR 2020.</li>
+<li>Müller, T., et al. <b>Instant Neural Graphics Primitives with a Multiresolution Hash Encoding.</b> SIGGRAPH 2022.</li>
+<li>Li, Z., et al. <b>BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers.</b> ECCV 2022.</li>
+<li>Yang, B., et al. <b>PIXOR: Real-time 3D Object Detection from Point Clouds.</b> CVPR 2018.</li>
+<li>Xiao, H., et al. <b>PandaSet: Advanced Sensor Suite Dataset for Autonomous Driving.</b> ITSC 2021.</li>
+<li>Wu, Z., et al. <b>MARS: An Instance-aware, Modular and Realistic Simulator for Autonomous Driving.</b> CAAI AIR / NeurIPS 2023 Workshop.</li>
+</ol>
+</div>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：场景分解与编辑 ---------- */
+(function(){
+const cv=document.getElementById('cv-scene'); if(!cv) return;
+let ctx,W,H; function fit(){[ctx,W,H]=fitCanvas(cv);} fit();
+const st={shift:0,actors:[],cones:[],t:0};
+function reset(){
+  st.actors=[
+    {x:0.62,lane:0,v:0.6,c:WARM,tag:'前车'},
+    {x:0.15,lane:1,v:-0.85,c:PUR,tag:'对向车'}
+  ];
+  st.cones=[]; st.shift=0;
+  document.getElementById('d1-shift').value=0;
+  document.getElementById('d1-shift-v').textContent='0.0 m';
+}
+reset();
+const laneH=()=>H*0.16, laneY=l=>l===0?H*0.62:H*0.38;   // lane 0 = 自车道(下), 1 = 对向(上)
+const m2px=()=>laneH()/3.7;
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // 背景（草地/路肩）
+  ctx.fillStyle='#f2eee3'; ctx.fillRect(0,0,W,H);
+  // 路面
+  const rt=laneY(1)-laneH()/2, rb=laneY(0)+laneH()/2;
+  ctx.fillStyle='#e8e3d6'; ctx.fillRect(0,rt,W,rb-rt);
+  ctx.strokeStyle=INKSOFT; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(0,rt); ctx.lineTo(W,rt); ctx.moveTo(0,rb); ctx.lineTo(W,rb); ctx.stroke();
+  // 中央虚线（滚动）
+  ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=2; ctx.setLineDash([18,16]); ctx.lineDashOffset=-st.t*2;
+  const mid=(laneY(0)+laneY(1))/2;
+  ctx.beginPath(); ctx.moveTo(0,mid); ctx.lineTo(W,mid); ctx.stroke(); ctx.setLineDash([]);
+  // 锥桶
+  st.cones.forEach(cn=>{
+    const x=cn.x*W, y=laneY(0);
+    ctx.fillStyle='#d96c2b';
+    ctx.beginPath(); ctx.moveTo(x-6,y+8); ctx.lineTo(x+6,y+8); ctx.lineTo(x,y-8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillRect(x-3.5,y-2,7,3);
+  });
+  // 演员
+  st.actors.forEach(a=>{
+    const x=a.x*W, y=laneY(a.lane);
+    ctx.save(); ctx.translate(x,y);
+    ctx.fillStyle=a.c; ctx.strokeStyle='rgba(28,32,51,.35)'; ctx.lineWidth=1.5;
+    roundRect(ctx,-22,-11,44,22,5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(a.v>=0?4:-14,-8,10,16);  // 风挡
+    // 朝向短线
+    ctx.strokeStyle=a.c; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(a.v>=0?22:-22,0); ctx.lineTo(a.v>=0?30:-30,0); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(a.tag,x,y-18);
+  });
+  // 自车（随滑杆横向偏移）
+  const ex=W*0.3, ey=laneY(0)-st.shift*m2px();
+  // 传感器视场
+  ctx.fillStyle='rgba(43,74,203,.08)';
+  ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex+W*0.30,ey-46); ctx.lineTo(ex+W*0.30,ey+46); ctx.closePath(); ctx.fill();
+  // LiDAR 环
+  ctx.strokeStyle='rgba(43,74,203,.28)'; ctx.lineWidth=1;
+  [14,26,38].forEach(r=>{ctx.beginPath();ctx.arc(ex,ey,r,0,Math.PI*2);ctx.stroke();});
+  ctx.save(); ctx.translate(ex,ey);
+  ctx.fillStyle=ACC; ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+  roundRect(ctx,-22,-11,44,22,5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('EGO',0,0);
+  ctx.restore();
+  // 标注
+  ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillText('神经合成视角：相机视锥（蓝扇形）+ LiDAR 环（蓝圈）',14,22);
+  ctx.textAlign='right';
+  ctx.fillText('自车道 →',W-14,laneY(0)-20);
+  ctx.fillText('← 对向道',W-14,laneY(1)-20);
+}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function stat(){
+  const na=st.actors.length, nc=st.cones.length;
+  document.getElementById('d1-stat').innerHTML=
+    '当前世界状态：<b style="color:'+ACC+'">演员 '+na+'</b> · <b style="color:#d96c2b">锥桶 '+nc+'</b> · 自车横向偏移 <b>'+st.shift.toFixed(1)+' m</b> ｜ 每帧渲染：相机 1920×1080 射线 + 64 线 LiDAR 射线，演员增删/挪移只需改场景图，无需重新建场';
+}
+function tick(){
+  st.t+=1;
+  st.actors.forEach(a=>{ a.x+=a.v*0.0016; if(a.v>0&&a.x>1.08)a.x=-0.08; if(a.v<0&&a.x<-0.08)a.x=1.08; });
+  st.cones.forEach(c=>{ c.x-=0.00045; if(c.x<0.4) c.x=0.95; });  // 自车前进 => 锥桶相对后移
+  draw(); stat();
+  requestAnimationFrame(tick);
+}
+document.getElementById('d1-btns').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const op=b.dataset.op;
+  if(op==='replay') reset();
+  if(op==='add'){ st.actors.push({x:0.85,lane:1,v:-0.85,c:GRN,tag:'新增演员'}); }
+  if(op==='del'){ const i=st.actors.findIndex(a=>a.tag==='前车'); if(i>=0) st.actors.splice(i,1); }
+  if(op==='cone'){ [0,1,2].forEach(k=>st.cones.push({x:0.55+k*0.06})); }
+});
+document.getElementById('d1-shift').addEventListener('input',e=>{
+  st.shift=parseFloat(e.target.value);
+  document.getElementById('d1-shift-v').textContent=st.shift.toFixed(1)+' m';
+});
+window.addEventListener('resize',()=>{fit();draw();});
+tick();
+})();
+
+/* ---------- 演示 2：开环回放 vs 闭环仿真 ---------- */
+(function(){
+const cv=document.getElementById('cv-loop'); if(!cv) return;
+let ctx,W,H; function fit(){[ctx,W,H]=fitCanvas(cv);} fit();
+const S={mode:null,t:0,running:false};
+const laneY=l=>l===0?H*0.66:H*0.36;   // 0 自车道(下) 1 上车道
+function base(){
+  return {ego:{x:0.10,lane:0,y:0,v:0.0055}, cut:{x:0.55,lane:1,y:0,v:0.0032,merging:false,yield:false}, crashed:false, done:false, msg:''};
+}
+let W0=base();
+function reset(){ W0=base(); S.t=0; S.running=false; drawIdle(); setStat('点击按钮开始：同一段「前车切入」日志，两种回测方式'); }
+function setStat(h){ document.getElementById('d2-stat').innerHTML=h; }
+function drawIdle(){
+  ctx.clearRect(0,0,W,H); drawScene(); 
+  ctx.fillStyle='rgba(250,248,243,.72)'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=INK; ctx.font='bold 15px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('安全关键场景：旁车强行切入自车道',W/2,H/2-8);
+  ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+  ctx.fillText('开环：传感器数据不响应自车决策 ｜ 闭环：世界随自车决策演进',W/2,H/2+16);
+}
+function drawCar(x,y,c,label,brake){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle=c; ctx.strokeStyle='rgba(28,32,51,.35)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(-18,-10); ctx.arcTo(18,-10,18,10,5); ctx.arcTo(18,10,-18,10,5); ctx.arcTo(-18,10,-18,-10,5); ctx.arcTo(-18,-10,18,-10,5); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  if(brake){ ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(-22,-6,3,0,7); ctx.arc(-22,6,3,0,7); ctx.fill(); }
+  ctx.restore();
+  ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center'; ctx.fillText(label,x,y-16);
+}
+function drawScene(){
+  ctx.fillStyle='#f2eee3'; ctx.fillRect(0,0,W,H);
+  const rt=laneY(1)-H*0.13, rb=laneY(0)+H*0.13;
+  ctx.fillStyle='#e8e3d6'; ctx.fillRect(0,rt,W,rb-rt);
+  ctx.strokeStyle=INKSOFT; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(0,rt); ctx.lineTo(W,rt); ctx.moveTo(0,rb); ctx.lineTo(W,rb); ctx.stroke();
+  ctx.strokeStyle='#c9c2ae'; ctx.setLineDash([16,14]); ctx.lineWidth=2;
+  const mid=(laneY(0)+laneY(1))/2;
+  ctx.beginPath(); ctx.moveTo(0,mid); ctx.lineTo(W,mid); ctx.stroke(); ctx.setLineDash([]);
+}
+function stepOpen(){
+  const e=W0.ego,c=W0.cut;
+  e.x+=e.v; 
+  if(e.x>0.28) c.merging=true;
+  if(c.merging){ c.x+=c.v; c.y=Math.min(1,c.y+0.02); }
+  const ey=laneY(0), cy=laneY(1)+ (laneY(0)-laneY(1))*c.y;
+  if(!W0.crashed && Math.abs(e.x-c.x)*W<40 && c.y>0.85){
+    W0.crashed=true; W0.msg='💥 碰撞：开环回放中自车按日志轨迹直行，数据无法响应任何避让决策';
+  }
+  if(W0.crashed){ S.running=false; }
+  if(e.x>1.05){ S.running=false; W0.done=true; W0.msg='回放结束'; }
+  return {ey,cy};
+}
+function stepClosed(){
+  const e=W0.ego,c=W0.cut;
+  const dx=(c.x-e.x)*W;
+  if(e.x>0.24) c.merging=true;
+  if(c.merging){ c.x+=c.v; c.y=Math.min(1,c.y+0.014); }
+  // 闭环：自车决策——距离过近且切入未完成时，减速 + 变道
+  let braking=false;
+  if(c.y>0.25 && dx<W*0.17 && e.lane===0){ e.laneUp=Math.min(1,(e.laneUp||0)+0.03); e.v=Math.max(0.0035,e.v*0.995); braking=true; }
+  else { e.v=Math.min(0.0055,e.v*1.002); }
+  e.x+=e.v;
+  // 演员反应：切入车发现自车避让后放缓合并
+  const ey=laneY(0)+(laneY(1)-laneY(0))*(e.laneUp||0);
+  const cy=laneY(1)+(laneY(0)-laneY(1))*c.y;
+  if(e.x>0.98){ S.running=false; W0.done=true; W0.msg='✅ 安全通过：闭环中自车减速变道、切入车放缓合并——每次决策都改变了后续传感器数据'; }
+  return {ey,cy,braking};
+}
+function frame(){
+  if(!S.running) return;
+  S.t++;
+  const r = S.mode==='open'? stepOpen() : stepClosed();
+  drawScene();
+  const e=W0.ego,c=W0.cut;
+  if(S.mode==='closed' && (e.laneUp||0)>0.02){
+    ctx.strokeStyle='rgba(43,74,203,.5)'; ctx.lineWidth=2; ctx.setLineDash([6,6]);
+    ctx.beginPath(); ctx.moveTo(e.x*W-40,laneY(0));
+    ctx.quadraticCurveTo(e.x*W+30,(laneY(0)+r.ey)/2,e.x*W+90,r.ey); ctx.stroke(); ctx.setLineDash([]);
+  }
+  drawCar(c.x*W, r.cy, WARM, '切入车', false);
+  drawCar(e.x*W, r.ey, ACC, '自车(被测系统)', !!r.braking);
+  if(W0.crashed){
+    ctx.fillStyle='rgba(192,57,43,.9)';
+    ctx.beginPath(); ctx.arc((e.x+c.x)/2*W,(r.ey+r.cy)/2,26,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 20px sans-serif'; ctx.textAlign='center'; ctx.fillText('✕',(e.x+c.x)/2*W,(r.ey+r.cy)/2+7);
+  }
+  const dist=Math.max(0,(c.x-e.x)*W/10).toFixed(1);
+  ctx.fillStyle=INK; ctx.font='12px sans-serif'; ctx.textAlign='left';
+  ctx.fillText((S.mode==='open'?'开环回放':'闭环仿真')+' ｜ t='+(S.t/60).toFixed(1)+'s ｜ 与前车横向距离 '+dist+' m',14,24);
+  if(W0.msg) setStat(W0.msg + '　<b style="color:'+(W0.crashed?RED:GRN)+'">'+(W0.crashed?'闭环的价值：让系统「撞」在仿真里，而不是路上':'该决策轨迹可打分、可回归测试')+'</b>');
+  if(S.running) requestAnimationFrame(frame);
+}
+document.getElementById('d2-btns').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const m=b.dataset.m;
+  if(m==='reset'){ reset(); return; }
+  W0=base(); S.mode=m; S.t=0; S.running=true;
+  setStat(m==='open' ? '开环回放：自车被钉死在日志轨迹上……' : '闭环仿真：被测系统实时决策，世界实时响应……');
+  requestAnimationFrame(frame);
+});
+window.addEventListener('resize',()=>{fit(); if(!S.running) drawIdle();});
+reset();
+})();
+
+/* ---------- 演示 3：Real2Sim 域差距 ---------- */
+(function(){
+const cv=document.getElementById('cv-gap'); if(!cv) return;
+let ctx,W,H; function fit(){[ctx,W,H]=fitCanvas(cv);} fit();
+const M=[
+ {n:'FVS',c:FAINT,m:37.2,ap:[63.4,46.7,27.1,11.5]},
+ {n:'Instant-NGP',c:WARM,m:22.6,ap:[40.9,28.8,15.4,5.4]},
+ {n:'UniSim',c:ACC,m:40.2,ap:[67.2,50.7,30.8,12.2]},
+ {n:'Real(上界)',c:GRN,m:40.9,ap:[68.1,51.4,31.3,12.7]}
+];
+const IOU=['AP@0.1','AP@0.3','AP@0.5','AP@0.7'];
+let mode='r2s';
+function axis(x0,y0,x1,y1,ymax,step){
+  ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+  for(let v=0;v<=ymax+1e-6;v+=step){
+    const y=y1-(y1-y0)*v/ymax;
+    ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x1,y); ctx.stroke();
+    ctx.fillText(v,x0-8,y+4);
+  }
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const x0=52,y0=26,x1=W-16,y1=H-44;
+  if(mode==='r2s'){
+    axis(x0,y0,x1,y1,45,10);
+    const bw=(x1-x0)/M.length*0.52;
+    M.forEach((d,i)=>{
+      const cx=x0+(x1-x0)*(i+0.5)/M.length;
+      const h=(y1-y0)*d.m/45;
+      ctx.fillStyle=d.c; ctx.fillRect(cx-bw/2,y1-h,bw,h);
+      ctx.fillStyle=d.c; ctx.font='bold 14px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(d.m.toFixed(1),cx,y1-h-8);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(d.n,cx,y1+18);
+    });
+    // 上界虚线
+    const yR=y1-(y1-y0)*40.9/45;
+    ctx.strokeStyle=GRN; ctx.setLineDash([6,5]); ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(x0,yR); ctx.lineTo(x1,yR); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('真实数据上界 40.9',x0+6,yR-6);
+    ctx.fillStyle=INK; ctx.font='bold 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('Real2Sim（回放设定）：真实数据训练的 BEVFormer 在各仿真器输出上的 mAP',x0,y0-8);
+    document.getElementById('d3-stat').innerHTML='UniSim <b style="color:'+ACC+'">40.2</b> 与真实数据 <b style="color:'+GRN+'">40.9</b> 的差距仅 <b>0.7 mAP</b>——下游感知几乎「分不出」仿真与真实；而传统 NVS 方案（FVS/Instant-NGP）差距为 3.7~18.3。';
+  }else{
+    axis(x0,y0,x1,y1,75,15);
+    const gw=(x1-x0)/IOU.length, bw=gw/ (M.length+1.6);
+    IOU.forEach((iou,g)=>{
+      M.forEach((d,i)=>{
+        const cx=x0+gw*g + gw*0.5 + (i-(M.length-1)/2)*bw;
+        const h=(y1-y0)*d.ap[g]/75;
+        ctx.fillStyle=d.c; ctx.fillRect(cx-bw/2+2,y1-h,bw-4,h);
+        ctx.fillStyle=d.c; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(d.ap[g].toFixed(1),cx,y1-h-5);
+      });
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(iou,x0+gw*(g+0.5),y1+18);
+    });
+    // 图例
+    let lx=x0+8;
+    M.forEach(d=>{ ctx.fillStyle=d.c; ctx.fillRect(lx,y0-14,10,10); ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left'; ctx.fillText(d.n,lx+14,y0-5); lx+=ctx.measureText(d.n).width+44; });
+    document.getElementById('d3-stat').innerHTML='分 IoU 阈值看：UniSim（蓝）在每个阈值上都紧贴真实上界（绿）——越严格的阈值（AP@0.7）越能暴露几何偏差，UniSim 的优势越稳。';
+  }
+}
+const btns=document.querySelectorAll('#d3-btns button');
+function paint(){ btns.forEach(b=>{
+  if(b.dataset.k===mode){ b.style.background='var(--ink)'; b.style.color='var(--paper)'; b.style.borderColor='var(--ink)'; }
+  else{ b.style.background=''; b.style.color=''; b.style.borderColor=''; }
+});}
+document.getElementById('d3-btns').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; mode=b.dataset.k; paint(); draw();
+});
+window.addEventListener('resize',()=>{fit();draw();});
+paint(); draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

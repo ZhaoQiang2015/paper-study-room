@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Models 深度解读 · 在「梦境」里训练策略</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="worldmodels">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 92 篇 · 世界模型（本方向开山篇）</div>
+<h1>World Models：在「梦境」里训练策略</h1>
+<div class="en">World Models（Recurrent World Models Facilitate Policy Evolution）</div>
+<div class="meta"><span class="chip">David Ha × Jürgen Schmidhuber · NNAISENSE / IDSIA · NeurIPS 2018</span><span class="chip"><a href="https://arxiv.org/abs/1803.10122" target="_blank">arXiv 1803.10122</a></span><span class="chip">VAE + MDN-RNN · 梦境训练 · 演化策略</span><span class="chip">系列 92 / 111 篇</span></div>
+<p class="abstract">人类不用真的踩油门就能在脑中想象转弯——智能体能否也「在脑中」建一个世界，然后在想象里练级？这篇开山之作给出三部曲：<b>VAE</b> 把每一帧画面压成 <b>32 维潜向量 z</b>（感知的压缩），<b>MDN-RNN</b> 学习下一帧潜向量的概率混合分布（世界的「物理引擎」，用 5 个高斯混合捕捉多模态未来），<b>微型控制器</b> 只看 z 与 RNN 隐状态 h 输出动作（867 个参数，由 CMA-ES 演化）。最惊人的是：策略可以<b>完全在 RNN 生成的「梦境」中训练</b>再迁回真实环境，甚至能发现并利用梦境的漏洞——用温度 τ 给梦境「加温」才能堵住作弊通道。世界模型时代由此开始。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">3 件套</div><div class="k">V（VAE）/ M（MDN-RNN）/ C（Controller）分工解耦</div></div>
+<div class="hs"><div class="v">906±21</div><div class="k">CarRacing 随机赛道 100 局均分 · 破纪录（此前最佳 652）</div></div>
+<div class="hs"><div class="v">100%</div><div class="k">VizDoom 策略全程在梦境训练，零真实环境交互迁移</div></div>
+<div class="hs"><div class="v">1990s→2018</div><div class="k">Schmidhuber 早期思想约 30 年后的深度落地</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：从 Dyna 到「可微的世界」</a></li>
+      <li><a href="#s2">三件套总览：V / M / C 的分工与信息流</a></li>
+      <li><a href="#s3">V：VAE 压缩感知——32 维的「视觉皮层」</a></li>
+      <li><a href="#s4">M：MDN-RNN 混合密度预测与温度 τ</a></li>
+      <li><a href="#s5">C：小控制器、CMA-ES 与「梦境作弊」</a></li>
+      <li><a href="#s6">代码实现：MDN 采样与梦境 rollout</a></li>
+      <li><a href="#s7">实验：CarRacing 906±21 与 VizDoom 梦境迁移</a></li>
+      <li><a href="#s8">局限与后续：从 PlaNet、Dreamer 到 Genie / Sora</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：从 Dyna 到「可微的世界」</h2>
+<p>强化学习有一条古老的分界线：<b>无模型（model-free）</b>方法直接从「状态 → 动作 → 奖励」的流水账里学策略，而<b>基于模型（model-based）</b>方法先学一个世界的转移模型 \(p(s_{t+1}\mid s_t,a_t)\)，再拿它来规划或训练策略。Sutton 1991 年的 <b>Dyna</b> 架构把两者缝在一起：真实交互的同时，用学到的模型在后台生成「假想经验」充实 replay。同年，Schmidhuber 在一系列工作中提出用<b>循环神经网络学习环境动力学、再用它训练控制器</b>的设想——这正是本篇论文的思想源头。</p>
+<p>为什么这个设想等了将近 30 年才兑现？三个卡点：</p>
+<ul>
+<li><b>表征</b>：像素空间高维且冗余，直接预测下一帧像素既昂贵又被无关细节（纹理、光照）淹没。直到 VAE（2013）等深度生成模型成熟，「把画面压成语义潜向量」才变得便宜好用；</li>
+<li><b>多模态未来</b>：同一个状态下，下一帧有多种合理走向（车可以左偏也可以右偏）。确定性回归会输出「所有未来的平均」——一团模糊的鬼影。需要<b>显式的概率预测</b>；</li>
+<li><b>复利误差（compounding error）</b>：模型每步错一点，多步 rollout 后假想轨迹就漂到九霄云外，策略学到的全是「假物理」。需要让预测分布承载不确定性，而不是假装确定。</li>
+</ul>
+<p>2015 年起，action-conditional 视频预测（Oh et al. 在 Atari 上、Finn et al. 在机器人推物体上）证明了神经网络可以学出「以动作为条件的未来画面」。本篇论文（2018）把这条线推到最后一步：<b>不只是预测未来，而是把预测模型当作训练场</b>——策略从头到尾可以在模型生成的「梦境」里演化，再迁回真实环境。论文主页的标题一语道破：<i>Can agents learn inside of their own dreams?</i></p>
+<div class="callout"><span class="t">一句话定位</span>World Models 不是一篇「刷分论文」，而是一份<b>架构宣言</b>：把智能体拆成「感知（V）— 记忆/预测（M）— 决策（C）」三个可分别训练的模块，让决策模块小到可以用演化策略在想象里训练。后来的 PlaNet、Dreamer、MuZero、Genie，都是在这张蓝图上迭代。</div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 340" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">World Models（2018）：V·M·C 三段式，策略只在"梦境"中训练</text>
+<rect x="565" y="55" width="360" height="255" rx="14" fill="none" stroke="#7b3fb8" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="575" y="50" font-size="11" fill="#7b3fb8">梦境训练（Dream）：策略仅在 M 的想象中展开训练</text>
+<rect x="40" y="80" width="130" height="64" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="105" y="106" font-size="13" text-anchor="middle" fill="#1c2033">环境观察 o_t</text>
+<text x="105" y="126" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">RGB 图像帧</text>
+<line x1="172" y1="112" x2="222" y2="112" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="230" y="80" width="150" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="305" y="106" font-size="13" text-anchor="middle" fill="#1c2033">V 编码器（VAE）</text>
+<text x="305" y="126" font-size="11" text-anchor="middle" fill="#4a5168">压缩到潜向量</text>
+<line x1="382" y1="112" x2="432" y2="112" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="440" y="88" width="110" height="48" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="495" y="108" font-size="13" text-anchor="middle" fill="#1c2033">z_t</text>
+<text x="495" y="126" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">32 维潜向量</text>
+<line x1="552" y1="112" x2="596" y2="112" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="600" y="70" width="180" height="110" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="690" y="96" font-size="13" text-anchor="middle" fill="#1c2033">M 模型（MDN-RNN）</text>
+<text x="690" y="118" font-size="11" text-anchor="middle" fill="#4a5168">h_t：记忆状态</text>
+<text x="690" y="138" font-size="11" text-anchor="middle" fill="#4a5168">P(z_t+1) 混合高斯</text>
+<text x="690" y="158" font-size="11" text-anchor="middle" fill="#4a5168">+ 回报 r̂</text>
+<rect x="240" y="230" width="180" height="64" rx="10" fill="#f5f2ea" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="330" y="256" font-size="13" text-anchor="middle" fill="#1c2033">C 控制器（线性策略）</text>
+<text x="330" y="276" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">a_t = W·[z_t ; h_t]</text>
+<path d="M470,136 L400,224" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M640,182 L450,244" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="640" y="230" width="150" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="715" y="256" font-size="13" text-anchor="middle" fill="#1c2033">动作 a_t → 环境</text>
+<text x="715" y="276" font-size="11" text-anchor="middle" fill="#4a5168">改变下一观察</text>
+<line x1="422" y1="262" x2="632" y2="262" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M520,262 C580,262 640,230 680,184" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M620,70 C560,18 515,38 498,82" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="512" y="34" font-size="11" fill="#7b3fb8">ẑ_t+1 想象滚动</text>
+</svg>
+
+<figcaption>图 · World Models 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>三件套总览：V / M / C 的分工与信息流</h2>
+<p>整套智能体由三个独立训练的模块组成，作者按认知功能命名：<b>V（Vision）</b>、<b>M（Memory）</b>、<b>C（Controller）</b>。信息流是单向而克制的：</p>
+<div class="diagram">
+<svg viewBox="0 0 960 300" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+  <rect x="20" y="105" width="120" height="70" rx="10" fill="#f2efe6" stroke="#8a90a3" stroke-width="1.5"/>
+  <text x="80" y="135" text-anchor="middle" font-size="15" fill="#1c2033" font-weight="700">环境画面</text>
+  <text x="80" y="158" text-anchor="middle" font-size="12.5" fill="#4a5168">o_t（64×64 RGB）</text>
+  <rect x="200" y="90" width="150" height="100" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="2"/>
+  <text x="275" y="125" text-anchor="middle" font-size="16" fill="#2b4acb" font-weight="700">V · VAE</text>
+  <text x="275" y="148" text-anchor="middle" font-size="12.5" fill="#4a5168">编码器：o_t → z_t</text>
+  <text x="275" y="166" text-anchor="middle" font-size="12.5" fill="#4a5168">z ∈ R³²（Doom 用 64）</text>
+  <rect x="420" y="30" width="180" height="100" rx="10" fill="#f4edfb" stroke="#7b3fb8" stroke-width="2"/>
+  <text x="510" y="60" text-anchor="middle" font-size="16" fill="#7b3fb8" font-weight="700">M · MDN-RNN</text>
+  <text x="510" y="83" text-anchor="middle" font-size="12.5" fill="#4a5168">LSTM(256) + 5 高斯混合头</text>
+  <text x="510" y="101" text-anchor="middle" font-size="12.5" fill="#4a5168">p(z_{t+1} | z_t, a_t, h_t)</text>
+  <rect x="420" y="190" width="180" height="80" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-width="2"/>
+  <text x="510" y="222" text-anchor="middle" font-size="16" fill="#c96a2b" font-weight="700">C · Controller</text>
+  <text x="510" y="245" text-anchor="middle" font-size="12.5" fill="#4a5168">线性层：a_t = W[z_t; h_t] + b</text>
+  <rect x="690" y="150" width="120" height="70" rx="10" fill="#f2efe6" stroke="#8a90a3" stroke-width="1.5"/>
+  <text x="750" y="180" text-anchor="middle" font-size="15" fill="#1c2033" font-weight="700">动作 a_t</text>
+  <text x="750" y="202" text-anchor="middle" font-size="12.5" fill="#4a5168">方向盘 / 油门 / 刹车</text>
+  <line x1="140" y1="140" x2="196" y2="140" stroke="#4a5168" stroke-width="1.8" marker-end="url(#ar)"/>
+  <path d="M 350 130 L 385 130 L 385 80 L 416 80" fill="none" stroke="#7b3fb8" stroke-width="1.8" marker-end="url(#ar)"/>
+  <path d="M 350 150 L 385 150 L 385 230 L 416 230" fill="none" stroke="#c96a2b" stroke-width="1.8" marker-end="url(#ar)"/>
+  <path d="M 600 230 L 645 230 L 645 185 L 686 185" fill="none" stroke="#4a5168" stroke-width="1.8" marker-end="url(#ar)"/>
+  <path d="M 810 185 L 880 185 L 880 80 L 604 80" fill="none" stroke="#4a5168" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/>
+  <text x="855" y="132" text-anchor="middle" font-size="12" fill="#8a90a3" transform="rotate(-90 855 132)">a_t 回喂 M（闭环）</text>
+  <path d="M 510 130 L 510 186" fill="none" stroke="#7b3fb8" stroke-width="1.8" marker-end="url(#ar)"/>
+  <text x="520" y="162" font-size="12" fill="#7b3fb8">h_t</text>
+  <text x="165" y="128" font-size="12" fill="#8a90a3">像素</text>
+  <text x="368" y="118" font-size="12" fill="#7b3fb8">z_t</text>
+  <text x="368" y="222" font-size="12" fill="#c96a2b">z_t</text>
+</svg>
+<div class="figcap">图 1 · V-M-C 信息流。V 与 M 在收集到的轨迹上无监督预训练，C 只在 [z_t; h_t]（288 维）上做决策——CarRacing 中仅 867 个参数。</div>
+</div>
+<table>
+<tr><th style="width:14%">模块</th><th style="width:26%">网络结构</th><th style="width:30%">学什么</th><th>训练方式</th></tr>
+<tr><td><b>V</b>（眼睛）</td><td>卷积 VAE：4 层 conv 编码 + 4 层 deconv 解码</td><td>把 64×64 画面压成低维潜向量 \(z\)（CarRacing 32 维 / VizDoom 64 维）</td><td>在 1 万局随机策略 rollout 上最小化重构 + KL（ELBO）</td></tr>
+<tr><td><b>M</b>（小脑/世界）</td><td>LSTM（256 隐单元）+ MDN 输出头（K=5 个高斯）</td><td>给定 \((z_t,a_t)\) 与隐状态 \(h_t\)，预测 \(z_{t+1}\) 的混合分布（含 done 标志）</td><td>教师强制（teacher forcing）下的负对数似然</td></tr>
+<tr><td><b>C</b>（决策）</td><td><b>单层线性映射</b>：\([z_t;h_t]\in\mathbb{R}^{288}\to a_t\)</td><td>从感知+记忆状态到连续动作</td><td><b>CMA-ES</b> 演化（无需梯度穿回 V/M）</td></tr>
+</table>
+<p>三个工程决策值得划线：其一，<b>V、M、C 依次独立训练</b>——V 用随机策略的数据、M 用 V 的编码、C 用 V+M 的特征，互不回传梯度，整套系统因此极其模块化，任何一块都可单独替换升级；其二，<b>M 用的是混合密度而非点预测</b>，这决定了它能否生成「像真的」的梦境（见第 4 节）；其三，<b>C 刻意做小</b>——867 个参数的策略用 CMA-ES 几小时即可演化收敛，而世界模型（V+M）承载了绝大部分容量与知识。作者把这比作认知分工：<i>大脑皮层（V/M）负责理解世界，小小的一块运动区（C）就足以驱动行为。</i></p>
+<div class="callout purple"><span class="t">为什么「小 C」是大 insight</span>策略只需 288→3 的线性层就能开赛车，说明<b>智能的大部分负担被世界模型承担了</b>：z 已经抽出了「车道在哪、曲率多少」，h 已经隐式记住了「速度多快、前方弯道」。决策变成在良好表征上的查表。这一观察直接孕育了后来 Dreamer 的「latent imagination」。</div>
+</section>
+<section id="s3"><h2><span>03</span>V：VAE 压缩感知——32 维的「视觉皮层」</h2>
+<p>V 的角色是把每帧 12288 维（64×64×3）的像素压成 32 维潜向量 \(z\)，且压缩必须<b>保留对决策有用的信息</b>（车道边界、障碍物位置）而丢弃无关细节。作者选择标准的卷积变分自编码器（Variational Autoencoder, VAE）：编码器输出高斯后验的均值与方差 \(q_\phi(z\mid o)=\mathcal{N}(\mu_\phi(o),\sigma_\phi^2(o))\)，采样后由解码器重构画面。训练目标是证据下界（ELBO）：</p>
+<div class="formula"><div class="cap">式 (1) · VAE 的 ELBO 目标</div>
+$$\max_{\phi,\theta}\;\underbrace{\mathbb{E}_{q_\phi(z\mid o)}\big[\log p_\theta(o\mid z)\big]}_{\text{重构项：画面要解得回来}}\;-\;\beta\,\underbrace{D_{\mathrm{KL}}\big(q_\phi(z\mid o)\,\|\,\mathcal{N}(0,I)\big)}_{\text{正则项：潜空间要规整}} \tag{1}$$
+<div class="cap">解读：重构项保证 z 是有损但充分的画面摘要；KL 项把后验压向标准正态先验，使潜空间连续、可插值、可采样——后一条对 M 至关重要，因为 RNN 要学的正是「z 序列的概率规律」，一个规整的潜空间让这个问题好学得多。本篇取 β=1。</div></div>
+<p>几个细节：训练数据来自<b>随机策略</b>在环境中滚出的约 1 万局画面——V 不需要任何任务知识，看什么都行；编码时用重参数化采样 \(z=\mu+\sigma\odot\epsilon\) 使梯度可传；实际测试时也可以直接取 \(z=\mu(o)\)（确定性编码）。32 维有多小？一帧画面被压缩了约 <b>384 倍</b>，但解码重构图里车道线、路肩红白斑马线、远处弯道的走向都清晰可辨——对开车而言，这就是全部需要。</p>
+<p>为什么不用更大的 z 或更强的编码器？论文的观点很坦诚：z 是<b>任务导向的瓶颈</b>——它恰好小到能迫使 VAE 只保留「对短期动力学有用」的信息。这个「有损压缩即特征学习」的思想，后来被 PlaNet/Dreamer 的 RSSM 以更原则性的方式（重构 + 预测联合优化）继承。</p>
+</section>
+<section id="s4"><h2><span>04</span>M：MDN-RNN 混合密度预测与温度 τ</h2>
+<p>M 是整套系统的「物理引擎」。它是 1990 年代 <b>MDN-RNN</b>（Mixture Density Network + RNN，Bishop 的 MDN 与 RNN 的组合）的现代复刻：LSTM 以 \([z_t;\,a_t]\) 为输入推进隐状态 \(h_{t+1}=\mathrm{LSTM}([z_t;a_t],h_t)\)，再由输出头给出 \(z_{t+1}\) 的 <b>K=5 个高斯的混合分布</b>：</p>
+<div class="formula"><div class="cap">式 (2) · MDN 的概率预测</div>
+$$p(z_{t+1}\mid z_t,a_t,h_t)=\sum_{k=1}^{K}\pi_k\;\mathcal{N}\big(z_{t+1}\,\big|\,\mu_k,\,\mathrm{diag}(\sigma_k^2)\big),\qquad \sum_k\pi_k=1 \tag{2}$$
+<div class="cap">其中 (π_k, μ_k, σ_k) 全部由 h_{t+1} 经线性层+softmax/exp 产生，按负对数似然训练。VizDoom 中 M 还额外预测一个伯努利「死亡」标志。</div></div>
+<p>为什么必须混合？想象赛车逼近一个岔口：下一帧「贴左线」和「贴右线」都是合法未来，但它们的<b>像素平均（骑在两条线中间）是非法的</b>。单高斯或 L2 回归必然输出模糊的平均态，多步迭代后梦境就退化成一团雾。5 个混合成分让模型可以说「30% 概率走这边、25% 走那边……」——<b>多模态不确定性被显式装进了模型</b>。这正是解决第 1 节「复利误差」卡点的钥匙：梦境不再假装确定，而是带方差地向前滚。</p>
+<div class="formula"><div class="cap">式 (3) · 温度采样：给梦境「加温」</div>
+$$\tilde{\pi}_k=\mathrm{softmax}\Big(\frac{\log\pi_k}{\tau}\Big),\qquad \tilde{\sigma}_k=\sigma_k\sqrt{\tau},\qquad z_{t+1}\sim\sum_k\tilde{\pi}_k\,\mathcal{N}(\mu_k,\,\tau\,\sigma_k^2) \tag{3}$$
+<div class="cap">τ 是推理时的超参数（不参与训练）：τ=1 为忠实采样；τ &lt; 1 时分布锐化、梦境近乎确定；τ &gt; 1 时梦境更随机、更「不可预测」。这个旋钮将在第 5 节的「梦境作弊」故事里扮演主角。</div></div>
+<div class="demo"><div class="demo-t">演示 1 · 混合高斯长什么样：τ 如何改变下一帧的分布</div><div class="demo-s">MDN 对某一步 z_{t+1} 某一维的预测（5 成分混合，权重见左上图例）。拖动温度 τ：τ 小时各成分尖锐分离（未来近乎确定），τ 大时分布摊平、成分开始融合（未来变得模糊）。下方色点是 200 次实际采样。</div>
+<canvas id="cv-mdn" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">温度 τ <input type="range" id="sl-tau-mdn" min="10" max="200" value="100"><span class="dv" id="dv-tau-mdn">1.00</span></span>
+<button class="btn" id="btn-mdn-resample">↻ 重新采样</button>
+</div>
+<div class="demo-read" id="read-mdn"></div>
+<div class="demo-note">单维示意：真实 MDN 对 32 维 z 的每一维输出对角协方差的混合。可见 τ &gt; 1 时成分相互淹没——这正是「梦境变难」的几何图像。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>C：小控制器、CMA-ES 与「梦境作弊」</h2>
+<p>控制器刻意小到极致——一个无激活函数的线性层：</p>
+<div class="formula"><div class="cap">式 (4) · 线性控制器</div>
+$$a_t = W_c\,[z_t;\,h_t] + b_c,\qquad [z_t;h_t]\in\mathbb{R}^{288}\;(\text{CarRacing}),\;\; a_t\in\mathbb{R}^{3} \tag{4}$$
+<div class="cap">CarRacing 中参数总数 288×3+3 = <b>867</b>。动作经 tanh 缩放到环境范围（转向 ∈ [−1,1]，油门/刹车 ∈ [0,1]）。</div></div>
+<p>因为 C 小、且不需要可微，作者用 <b>CMA-ES</b>（Covariance Matrix Adaptation Evolution Strategy，协方差自适应演化策略）黑箱优化：每代采样 64 个候选参数向量，在环境中打分，用得分加权重估均值与协方差，16 个 worker 并行。无梯度、无反向传播、天然并行——<b>训练策略变成纯「打分-筛选」的演化过程</b>。这也是标题里 "Facilitate Policy Evolution" 的由来：世界模型的意义恰恰是<b>让策略演化成为可能</b>——如果 C 必须和几十亿像素打交道，演化根本不现实。</p>
+<h3><span class="no">5.1</span>梦境训练（training in the dream）</h3>
+<p>最激进的实验在 VizDoom（Take Cover：躲避两侧火球）上进行：把 M 从「预测模式」切换为「生成模式」——z 不再来自 V 对真实画面的编码，而是<b>从 M 自己的混合分布里逐步采样</b>，动作由 C 输出后回喂 M，done 标志也由 M 的伯努利头采样。于是一个完全闭环的「梦境环境」诞生了：C 在其中演化训练，<b>全程零真实环境交互</b>，然后直接部署回真实 VizDoom。结果：梦境练出的策略在真实环境平均存活 <b>1092 ± 556</b> 步，远超随机策略的约 210 步，无需任何真实环境微调。</p>
+<h3><span class="no">5.2</span>「梦境作弊」：当策略比梦境更聪明</h3>
+<p>但故事有个黑色幽默的转折。作者发现，在<b>确定性或低温度</b>的梦境里训练时，CMA-ES 会演化出<b>利用梦境漏洞</b>的策略：比如它学会移动到某个特定位置，使得 M 的假想世界里火球「恰好」永远打不中它——梦境里得分漂亮，一回到真实环境立刻暴毙。这不是 bug 而是深刻的现象：<b>任何优化器都会榨干模型的每一处失真</b>（后来文献称之为 model exploitation / overfitting to the simulator）。</p>
+<p>解药正是式 (3) 的温度旋钮：把 τ 调高（实验取 <b>τ=1.15</b>），梦境变得更嘈杂、更难预测——<b>漏洞被随机性淹没</b>，只有在扰动下依然稳健的策略才能在梦中存活，这类策略迁回真实环境反而更好。代价是 τ 太高时梦境难到什么都学不会。迁移性能对 τ 呈<b>倒 U 曲线</b>：</p>
+<div class="demo"><div class="demo-t">演示 2 · 梦境温度：τ 如何同时决定「梦中得分」与「真实迁移」</div><div class="demo-s">左：赛车驶近弯道，MDN 预测的 5 个高斯成分（圆心=μ，权重=半径）与 260 个采样点（按成分着色）——τ 越大点云越发散。右：策略在梦境中的得分（随 τ 下降而上升）与迁回真实环境的得分（倒 U）。拖动 τ 观察两条曲线的博弈。</div>
+<canvas id="cv-dream" width="960" height="420"></canvas>
+<div class="demo-btns">
+<span class="dslider">梦境温度 τ <input type="range" id="sl-tau" min="10" max="200" value="115"><span class="dv" id="dv-tau">1.15</span></span>
+<button class="btn" id="btn-dream-resample">↻ 重新采样</button>
+</div>
+<div class="demo-read" id="read-dream"></div>
+<div class="demo-note">曲线为按论文定性结论构造的示意函数（τ≈1.05–1.15 迁移最佳，呼应 VizDoom 实际采用的 τ=1.15）；点云为该 τ 下混合分布的真实采样。核心现象忠实于原文：τ 小 → 梦境可被钻空子；τ 大 → 梦境过难；中等 τ 迁移最好。</div></div>
+<div class="callout red"><span class="t">为什么这个故事重要</span>「梦境作弊」是所有基于模型的 RL 都会遭遇的<b>根本张力</b>：模型越错，优化器越擅长利用错误。World Models 用「加噪」治标；后来的 Dreamer 用「在想象里也做价值学习 + 更准的模型」治本；而今天的视频生成世界模型（Genie、Sora 式）则要面对同一问题的规模化版本——模拟器的每一处不真实，都是策略的套利机会。</div>
+</section>
+<section id="s6"><h2><span>06</span>代码实现：MDN 采样与梦境 rollout</h2>
+<p>下面是式 (2)(3) 的直接翻译：MDN 输出头的参数化、温度采样，以及一段「梦境 rollout」——策略的整场训练就在这个 while 循环里发生，真实环境完全不出场。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">mdn_rnn.py · MDN-RNN 混合密度预测与梦境采样核心</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class MDNRNN(nn.Module):
+    """LSTM + 混合密度输出头: p(z_{t+1} | z_t, a_t, h_t) = Σ_k π_k N(μ_k, σ_k²)"""
+    def __init__(self, z_dim=32, a_dim=3, hidden=256, n_mix=5):
+        super().__init__()
+        self.z_dim, self.n_mix = z_dim, n_mix
+        self.lstm = nn.LSTMCell(z_dim + a_dim, hidden)
+        # 每个混合成分需要: 1 个权重 logit + z_dim 个均值 + z_dim 个 log-方差
+        self.mdn_head = nn.Linear(hidden, n_mix * (2 * z_dim + 1))
+
+    def forward(self, z, a, h, c):
+        """单步推进, 返回 (log_pi, mu, log_sigma), 新隐状态 (h, c)"""
+        h, c = self.lstm(torch.cat([z, a], dim=-1), (h, c))
+        out = self.mdn_head(h).view(-1, self.n_mix, 2 * self.z_dim + 1)
+        log_pi    = F.log_softmax(out[..., 0], dim=-1)          # 混合权重 π
+        mu        = out[..., 1 : 1 + self.z_dim]                # 均值 μ_k
+        log_sigma = out[..., 1 + self.z_dim :]                  # log σ_k
+        return (log_pi, mu, log_sigma), (h, c)
+
+def mdn_sample(log_pi, mu, log_sigma, tau=1.0):
+    """按温度 τ 从混合分布采样 (式 3): 权重锐化 + 方差缩放"""
+    log_pi = log_pi / tau                       # τ<1: 分布更尖锐; τ>1: 更均匀
+    pi = log_pi.exp()
+    # 1) 按权重 π 选一个混合成分 (Gumbel-softmax 的硬采样版)
+    k = torch.distributions.Categorical(pi).sample()
+    mu_k, sig_k = mu[torch.arange(len(k)), k], log_sigma.exp()[torch.arange(len(k)), k]
+    # 2) 在该高斯内重参数化采样, 标准差乘 √τ 给梦境「加温」
+    return mu_k + sig_k * tau**0.5 * torch.randn_like(mu_k)
+
+def dream_rollout(mdnrnn, controller, z0, h0, c0, horizon=1000, tau=1.15):
+    """完全在「梦境」里训练策略: 真实环境全程不出场"""
+    z, (h, c), total_r, alive = z0, (h0, c0), 0.0, True
+    for t in range(horizon):
+        a = controller(torch.cat([z, h], dim=-1))     # C: 线性层 [z;h] -> a
+        (log_pi, mu, log_sigma), (h, c) = mdnrnn(z, a, h, c)
+        z = mdn_sample(log_pi, mu, log_sigma, tau=tau)  # M 生成下一帧 (想象!)
+        total_r += 1.0                                 # 梦境奖励: 每存活一步 +1
+        # alive = bernoulli_sample(mdnrnn.done_head(h))  # VizDoom 还需采样死亡标志
+        if not alive:
+            break
+    return total_r   # CMA-ES 直接拿这个分数做适应度, 无需任何梯度</code></pre></div>
+<p>三个对照原文的要点：<b>①</b> 采样分两步走——先按 π 选成分、再在成分内采样高斯，这正是「多模态未来」的实现方式；<b>②</b> τ 只出现在采样端（<code>log_pi/tau</code> 与 <code>sig_k·√τ</code>），训练好的 M 本身不动，同一模型可生成不同「难度」的梦境；<b>③</b> 整个 rollout 只有前向传播，CMA-ES 把 <code>total_r</code> 当黑箱适应度——这就是「策略演化被世界模型促成（facilitate）」的字面含义。</p>
+</section>
+<section id="s7"><h2><span>07</span>实验：CarRacing 906±21 与 VizDoom 梦境迁移</h2>
+<h3><span class="no">7.1</span>CarRacing-v0：首个突破 900 分线</h3>
+<p>CarRacing 是 OpenAI Gym 的连续控制任务：64×64 俯视画面，随机生成的赛道，每局最多 1000 帧，驶出路肩每帧 −0.1、完成赛道瓦片 +1000/N。「通过」的官方标准是 <b>连续 100 局随机赛道均分 ≥ 900</b>——此前没有任何已发表方法达到。V-M-C 智能体（C 在真实环境中演化，M 仅作特征）取得：</p>
+<table>
+<tr><th style="width:34%">方法</th><th class="num" style="width:22%">100 局随机赛道均分</th><th>备注</th></tr>
+<tr><td>A3C（连续动作）</td><td class="num">591 ± 45</td><td>深度 RL 基线（论文引用的此前最佳梯队）</td></tr>
+<tr><td>A3C（离散动作）</td><td class="num">652 ± 10</td><td>同上，动作离散化后更好</td></tr>
+<tr class="hl"><td><b>World Models（V+M+C）</b></td><td class="num"><b>906 ± 21</b></td><td><b>首次达到「解决」标准</b>；且只用了特征级世界模型</td></tr>
+</table>
+<p>906 ± 21 意味着智能体<b>在没见过的随机赛道上</b>也能稳定贴弯行驶——泛化来自 V/M 学到的「车道动力学」而非对赛道的记忆。作者还报告了一个有趣的消融：只用 z（去掉 h）的控制器明显更差，说明 M 的隐状态确实携带了「速度感」等瞬时信息；而 M 预测的未来 z 序列可视化后呈现出连贯的「入弯-出弯」想象，尽管它从未被显式要求这样做。</p>
+<h3><span class="no">7.2</span>VizDoom Take Cover：梦境即训练场</h3>
+<p>更激进的设定：策略<b>全程在梦境训练</b>。M 在真实环境数据上训练后切换为生成模式，C 在梦境里演化，再一次性迁回真实 VizDoom：</p>
+<table>
+<tr><th style="width:34%">策略</th><th class="num" style="width:22%">真实环境存活步数</th><th>训练地点</th></tr>
+<tr><td>随机策略</td><td class="num">≈ 210</td><td>—</td></tr>
+<tr class="hl"><td><b>梦境训练（τ=1.15）</b></td><td class="num"><b>1092 ± 556</b></td><td><b>100% 在梦境，零真实交互</b></td></tr>
+</table>
+<h3><span class="no">7.3</span>温度实验：τ 的倒 U</h3>
+<p>论文系统扫过 τ：τ 偏低（≲1.0）时梦境近乎确定，CMA-ES 找到「卡位使火球失效」的投机策略——梦中高分、真实暴毙；τ=1.15 时梦境噪声恰好掩盖模型失真，迁移最佳；τ 继续升高则梦境难到策略学不到有效行为。这条倒 U 曲线（见演示 2 右图）是全文最有方法学价值的实验：<b>它把「模型误差」转化成了一个可调的训练难度旋钮</b>。</p>
+<div class="callout green"><span class="t">实验部分的诚实</span>论文坦承当时的限制：CarRacing 的策略仍在真实环境演化（梦境直接训练 CarRacing 未成功，因赛道太复杂、模型误差累积更快）；VizDoom 的梦境成功部分得益于「任务只需存活、对长程一致性要求低」。这些边界条件后来被 PlaNet/Dreamer 逐一攻破。</div>
+</section>
+<section id="s8"><h2><span>08</span>局限与后续：从 PlaNet、Dreamer 到 Genie / Sora</h2>
+<h3><span class="no">8.1</span>局限：这份蓝图的留白</h3>
+<ul>
+<li><b>模块割裂</b>：V、M、C 依次独立训练，V/M 从不看奖励——感知可能与任务无关（例如把分数栏也编进 z）；没有端到端的联合优化；</li>
+<li><b>单步预测、开环想象</b>：M 只学一步转移，长程梦境靠自回归硬滚，误差随步数累积；没有 Dreamer 式的多步一致性目标；</li>
+<li><b>容量瓶颈</b>：32 维 z 对简单环境够用，对富视觉环境（复杂纹理、多物体交互）力不从心；</li>
+<li><b>「梦境作弊」只被加噪治标</b>：τ 是手工扫出来的超参，缺少原则性的不确定性处理；</li>
+<li><b>任务规模小</b>：两个 2D 环境、单一智能体——距离「通用世界模型」还很远。</li>
+</ul>
+<h3><span class="no">8.2</span>后续进展：一张蓝图的三十年</h3>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">1990–1991 · Schmidhuber / Sutton Dyna</div>
+      <div class="tl-title">思想源头：用 RNN 学世界、用假想经验训练</div></div>
+      <div class="tl-body">Schmidhuber 的早期工作提出「环境模型 + 控制器」的循环网络框架与「人工好奇心」；Sutton 的 Dyna（1991）确立「真实经验 + 模型生成的假想经验」混合训练范式。本篇是这条线在深度学习时代的第一次完整兑现。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2015 · Action-Conditional Video Prediction</div>
+      <div class="tl-title">深度学习接住「以动作为条件的未来预测」</div></div>
+      <div class="tl-body">Oh et al.（<a href="https://arxiv.org/abs/1511.05440" target="_blank">arXiv 1511.05440</a>）在 Atari 上、Finn et al. 在机器人推物体任务上证明：深度网络能学出可控的未来生成——世界模型的「预测引擎」开始可用。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2018.03 · 本篇 World Models</div>
+      <div class="tl-title">V / M / C 三件套与「梦境训练」</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/1803.10122" target="_blank">arXiv 1803.10122</a>（NeurIPS 2018）与配套交互版 <a href="https://worldmodels.github.io" target="_blank">worldmodels.github.io</a>：CarRacing 906±21 首破 900 线，VizDoom 策略 100% 梦境训练迁移，并提出温度 τ 抑制「梦境作弊」。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2019.01 · PlaNet</div>
+      <div class="tl-title">RSSM：在潜空间里做规划</div></div>
+      <div class="tl-body">Hafner et al.（<a href="https://arxiv.org/abs/1811.04551" target="_blank">arXiv 1811.04551</a>，本系列 <a href="planet.html">PlaNet 精读页</a>）：把确定性记忆与随机状态捆成 RSSM，直接在潜空间想象轨迹并用 CEM 在线规划——V/M/C 的割裂开始愈合，像素输入的连续控制首次媲美无模型方法。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.03 · Dreamer</div>
+      <div class="tl-title">潜空间想象 + 价值学习：Dreamer 系列开端</div></div>
+      <div class="tl-body">Hafner et al.（<a href="https://arxiv.org/abs/1912.01603" target="_blank">arXiv 1912.01603</a>，本系列 <a href="dreamer.html">Dreamer 精读页</a>）：不再在线规划，而是在世界模型的想象里用 actor-critic 训练策略——正是本篇「梦境训练」的梯度化、规模化版本。此后 DreamerV2/V3 一路推到 Atari 与 Minecraft，成为基于模型 RL 的主线。</div>
+    </div>
+  </div>
+<p>再往后，MuZero（2019–2020）把「模型」弱化为只预测价值/策略/奖励的<b>价值等效模型</b>并与 MCTS 联姻；Genie（2024）与 Sora 式的视频生成模型把「世界模型」推向互联网规模的通用模拟器——而「模拟器越真，策略越难作弊；模拟器有缝，优化器必钻」这条 2018 年就写下的铁律，至今仍然有效。</p>
+<h3><span class="no">8.3</span>总结</h3>
+<p>World Models 的贡献不在某个单点技术——VAE、MDN-RNN、CMA-ES 全是现成件——而在于<b>一张自洽的系统蓝图</b>：把智能体拆成感知、世界、决策三层；让世界模型吸收容量与数据，让决策器小到可以演化；并第一次完整演示了「策略可以在梦里学会、醒来即用」。它也第一次清晰地暴露了基于模型 RL 的宿命问题——模型利用（梦境作弊）——并给出了加噪这一朴素而深刻的解法。从 PlaNet 的潜空间规划、Dreamer 的潜空间 actor-critic，到今天的生成式世界模拟器，这条「在脑中模拟世界」的路线，每一步都能在这篇 2018 年的开山之作里找到草图。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Ha, D. &amp; Schmidhuber, J. <a href="https://arxiv.org/abs/1803.10122" target="_blank">World Models（Recurrent World Models Facilitate Policy Evolution）</a>. arXiv:1803.10122, NeurIPS 2018.</li>
+      <li>Ha, D. &amp; Schmidhuber, J. <a href="https://worldmodels.github.io" target="_blank">worldmodels.github.io</a> — 官方交互版（浏览器内可玩 CarRacing / VizDoom 梦境演示）.</li>
+      <li>Hafner, D. et al. <a href="https://arxiv.org/abs/1811.04551" target="_blank">PlaNet: Learning Latent Dynamics for Planning from Pixels</a>. arXiv:1811.04551 · 本系列 <a href="planet.html">PlaNet 精读</a>.</li>
+      <li>Hafner, D. et al. <a href="https://arxiv.org/abs/1912.01603" target="_blank">Dreamer: Dream to Control — Learning Behaviors by Latent Imagination</a>. arXiv:1912.01603 · 本系列 <a href="dreamer.html">Dreamer 精读</a>.</li>
+      <li>Schmidhuber, J. 早期工作（1990–1991）：环境模型的循环网络学习、人工好奇心与内在动机；Sutton, R. S. Dyna, an Integrated Architecture for Learning, Planning, and Reacting (1991).</li>
+      <li>Oh, J. et al. <a href="https://arxiv.org/abs/1511.05440" target="_blank">Action-Conditional Video Prediction using Deep Networks in Atari Games</a>. arXiv:1511.05440, NeurIPS 2015.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · MDN 混合密度与温度 τ ================= */
+(function(){
+  const cv=document.getElementById('cv-mdn'); if(!cv) return;
+  const sl=document.getElementById('sl-tau-mdn'), dv=document.getElementById('dv-tau-mdn'),
+        read=document.getElementById('read-mdn');
+  // 5 个混合成分: [pi, mu, sigma]
+  const COMP=[[0.14,-2.3,0.34],[0.24,-1.1,0.46],[0.30,0.2,0.38],[0.20,1.4,0.52],[0.12,2.6,0.44]];
+  const COLS=[ACC,WARM,PUR,GRN,RED];
+  let tau=1.0, seed=7, samples=[];
+  function genSamples(){
+    const rng=mulberry32(seed);
+    samples=[];
+    for(let i=0;i<200;i++){
+      // 温度调整后的权重 softmax(log pi / tau)
+      const lp=COMP.map(function(c){return Math.log(c[0])/tau;});
+      const mx=Math.max.apply(null,lp);
+      const ex=lp.map(function(v){return Math.exp(v-mx);});
+      const sm=ex.reduce(function(a,b){return a+b;},0);
+      let u=rng()*sm, k=0;
+      for(;k<5;k++){ u-=ex[k]; if(u<=0) break; }
+      k=Math.min(k,4);
+      const s=COMP[k][2]*Math.sqrt(tau)*gauss(rng);
+      samples.push({z:COMP[k][1]+s, k:k});
+    }
+  }
+  function adjPi(){
+    const lp=COMP.map(function(c){return Math.log(c[0])/tau;});
+    const mx=Math.max.apply(null,lp);
+    const ex=lp.map(function(v){return Math.exp(v-mx);});
+    const sm=ex.reduce(function(a,b){return a+b;},0);
+    return ex.map(function(v){return v/sm;});
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:24,b:64}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const Z0=-4, Z1=4.4;
+    const X=function(z){ return M.l+iw*(z-Z0)/(Z1-Z0); };
+    // 计算密度峰值用于纵轴自适应
+    const piA=adjPi();
+    let pmax=0;
+    for(let z=Z0;z<=Z1;z+=0.02){
+      let p=0;
+      for(let k=0;k<5;k++){
+        const s=COMP[k][2]*Math.sqrt(tau);
+        p+=piA[k]*Math.exp(-0.5*Math.pow((z-COMP[k][1])/s,2))/(s*2.5066283);
+      }
+      if(p>pmax) pmax=p;
+    }
+    const Y=function(v){ return M.t+ih*(1-v/(pmax*1.12)); };
+    // 坐标轴与网格
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let z=-4;z<=4;z++){
+      ctx.fillText(String(z), X(z), M.t+ih+17);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(X(z),M.t); ctx.lineTo(X(z),M.t+ih); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillText('z_{t+1} 的某一维 →', M.l+iw-118, M.t+ih+17);
+    ctx.textAlign='left'; ctx.fillText('p(z)', M.l-40, M.t+4);
+    // 各成分虚线 + 总混合实线
+    for(let k=0;k<5;k++){
+      const s=COMP[k][2]*Math.sqrt(tau);
+      ctx.strokeStyle=COLS[k]; ctx.lineWidth=1.2; ctx.setLineDash([4,4]); ctx.beginPath();
+      for(let z=Z0;z<=Z1;z+=0.03){
+        const p=piA[k]*Math.exp(-0.5*Math.pow((z-COMP[k][1])/s,2))/(s*2.5066283);
+        if(z===Z0) ctx.moveTo(X(z),Y(p)); else ctx.lineTo(X(z),Y(p));
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.strokeStyle=INK; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let z=Z0;z<=Z1;z+=0.02){
+      let p=0;
+      for(let k=0;k<5;k++){
+        const s=COMP[k][2]*Math.sqrt(tau);
+        p+=piA[k]*Math.exp(-0.5*Math.pow((z-COMP[k][1])/s,2))/(s*2.5066283);
+      }
+      if(z===Z0) ctx.moveTo(X(z),Y(p)); else ctx.lineTo(X(z),Y(p));
+    }
+    ctx.stroke();
+    // 图例
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    let lx=M.l+12;
+    for(let k=0;k<5;k++){
+      ctx.fillStyle=COLS[k]; ctx.beginPath(); ctx.arc(lx+5,M.t+10,5,0,6.29); ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.fillText('k'+(k+1)+' π='+piA[k].toFixed(2), lx+14, M.t+14);
+      lx+=86;
+    }
+    // 采样 rug
+    const ry=M.t+ih+34;
+    ctx.textAlign='left'; ctx.fillStyle=FAINT; ctx.fillText('200 次采样：', M.l-2, ry+4);
+    samples.forEach(function(sp){
+      const zz=Math.max(Z0,Math.min(Z1,sp.z));
+      ctx.strokeStyle=COLS[sp.k]; ctx.globalAlpha=0.55; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(X(zz),ry-6); ctx.lineTo(X(zz),ry+6); ctx.stroke();
+    });
+    ctx.globalAlpha=1;
+    // 混合总标准差
+    let mean=0; for(let k=0;k<5;k++) mean+=piA[k]*COMP[k][1];
+    let v2=0;
+    for(let k=0;k<5;k++){ const s=COMP[k][2]*Math.sqrt(tau); v2+=piA[k]*(s*s+COMP[k][1]*COMP[k][1]); }
+    v2-=mean*mean;
+    read.innerHTML='τ = <b>'+tau.toFixed(2)+'</b> · 调整后的最大权重 max π_k = <b>'+Math.max.apply(null,piA).toFixed(2)+'</b> · 混合分布标准差 = <b>'+Math.sqrt(v2).toFixed(2)+'</b> —— '+(tau<0.7?'梦境近乎确定：未来被「锁死」在少数成分里':(tau<=1.4?'梦境带适度随机：多模态且可迁移':'梦境嘈杂：成分相互淹没，学习变难'));
+  }
+  function upd(){ dv.textContent=tau.toFixed(2); genSamples(); draw(); }
+  sl.addEventListener('input', function(){ tau=+sl.value/100; upd(); });
+  document.getElementById('btn-mdn-resample').addEventListener('click', function(){ seed=(seed*9301+49297)%233280; upd(); });
+  window.addEventListener('resize', draw);
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · 梦境温度：梦境得分 vs 真实迁移 ================= */
+(function(){
+  const cv=document.getElementById('cv-dream'); if(!cv) return;
+  const sl=document.getElementById('sl-tau'), dv=document.getElementById('dv-tau'),
+        read=document.getElementById('read-dream');
+  let tau=1.15, seed=11, samples=[];
+  // 混合成分: 赛道弯道上 5 个「可能的下一位置」(面板坐标), [pi, dx, dy, sigma_px]
+  const COMP=[[0.30,150,-66,9],[0.26,178,-44,11],[0.20,132,-38,10],[0.14,196,-16,13],[0.10,108,-52,8]];
+  const COLS=[ACC,WARM,PUR,GRN,RED];
+  function dreamScore(t){ return 620+340*Math.exp(-(t-0.1)/0.85); }
+  function realScore(t){ const d=Math.log(t)-Math.log(1.05); return 380+550*Math.exp(-(d*d)/(2*0.42*0.42)); }
+  function genSamples(){
+    const rng=mulberry32(seed);
+    samples=[];
+    for(let i=0;i<260;i++){
+      const lp=COMP.map(function(c){return Math.log(c[0])/tau;});
+      const mx=Math.max.apply(null,lp);
+      const ex=lp.map(function(v){return Math.exp(v-mx);});
+      const sm=ex.reduce(function(a,b){return a+b;},0);
+      let u=rng()*sm, k=0;
+      for(;k<5;k++){ u-=ex[k]; if(u<=0) break; }
+      k=Math.min(k,4);
+      const s=COMP[k][3]*Math.sqrt(tau);
+      samples.push({x:COMP[k][1]+s*gauss(rng), y:COMP[k][2]+s*gauss(rng), k:k});
+    }
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const splitX=Math.round(W*0.56);
+    /* ---------- 左: 赛道 + 点云 ---------- */
+    const M={l:20,r:20,t:24,b:40};
+    const pw=splitX-M.l-M.r, ph=H-M.t-M.b;
+    ctx.save(); ctx.translate(M.l, M.t);
+    // 赛道: 从左下向右上拐的弯 (二次贝塞尔), 画两条路肩
+    const P0=[20,ph-30], P1=[40,30], P2=[pw-40,50];
+    function bez(t){ const u=1-t; return [u*u*P0[0]+2*u*t*P1[0]+t*t*P2[0], u*u*P0[1]+2*u*t*P1[1]+t*t*P2[1]]; }
+    ctx.lineCap='round';
+    ctx.strokeStyle='#e9e4d6'; ctx.lineWidth=64; ctx.beginPath();
+    for(let t=0;t<=1.001;t+=0.02){ const p=bez(t); if(t===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]); }
+    ctx.stroke();
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.4; ctx.setLineDash([8,8]); ctx.beginPath();
+    for(let t=0;t<=1.001;t+=0.02){ const p=bez(t); if(t===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]); }
+    ctx.stroke(); ctx.setLineDash([]);
+    // 当前车位置 (t=0.18)
+    const car=bez(0.18);
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(car[0],car[1],8,0,6.29); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('car', car[0], car[1]+3.5);
+    // 成分均值圆 (半径∝权重) + 采样点 (相对 car 的偏移)
+    COMP.forEach(function(c,k){
+      const cx=car[0]+c[1]*0.55, cy=car[1]+c[2]*0.75;
+      ctx.fillStyle=COLS[k]; ctx.globalAlpha=0.16;
+      ctx.beginPath(); ctx.arc(cx,cy, c[3]*Math.sqrt(tau)*2.2, 0, 6.29); ctx.fill();
+      ctx.globalAlpha=1; ctx.strokeStyle=COLS[k]; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.arc(cx,cy, c[3]*Math.sqrt(tau)*2.2, 0, 6.29); ctx.stroke();
+      ctx.fillStyle=COLS[k]; ctx.beginPath(); ctx.arc(cx,cy,3.2,0,6.29); ctx.fill();
+    });
+    samples.forEach(function(sp){
+      const cx=car[0]+sp.x*0.55, cy=car[1]+sp.y*0.75;
+      ctx.fillStyle=COLS[sp.k]; ctx.globalAlpha=0.5;
+      ctx.beginPath(); ctx.arc(cx,cy,2.1,0,6.29); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('○ 大小 ∝ σ_k√τ · 圆心 = μ_k · 点 = 260 次采样（按成分着色）', 4, ph+22);
+    ctx.restore();
+    /* ---------- 右: 得分-τ 曲线 ---------- */
+    const M2={l:splitX+34, r:18, t:24, b:44};
+    const iw=W-M2.l-M2.r, ih=H-M2.t-M2.b;
+    const TX=function(t){ return M2.l+iw*(t-0.1)/1.9; };
+    const TY=function(v){ return M2.t+ih*(1-(v-300)/700); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M2.l,M2.t); ctx.lineTo(M2.l,M2.t+ih); ctx.lineTo(M2.l+iw,M2.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    [0.1,0.5,1.0,1.15,1.5,2.0].forEach(function(t){ ctx.fillText(t.toFixed(t===1.15?2:1), TX(t), M2.t+ih+17); });
+    ctx.textAlign='right';
+    [400,600,800,1000].forEach(function(v){
+      ctx.fillText(String(v), M2.l-8, TY(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M2.l,TY(v)); ctx.lineTo(M2.l+iw,TY(v)); ctx.stroke();
+    });
+    ctx.textAlign='left'; ctx.fillStyle=FAINT; ctx.fillText('τ →', M2.l+iw-24, M2.t+ih+34);
+    function curve(fn,col){
+      ctx.strokeStyle=col; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let t=0.1;t<=2.001;t+=0.02){
+        if(t===0.1) ctx.moveTo(TX(t),TY(fn(t))); else ctx.lineTo(TX(t),TY(fn(t)));
+      }
+      ctx.stroke();
+    }
+    curve(dreamScore,PUR); curve(realScore,GRN);
+    // 当前 τ 标记
+    ctx.strokeStyle=INK; ctx.setLineDash([4,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(TX(tau),M2.t); ctx.lineTo(TX(tau),M2.t+ih); ctx.stroke(); ctx.setLineDash([]);
+    [[dreamScore,PUR],[realScore,GRN]].forEach(function(pr){
+      ctx.fillStyle=pr[1]; ctx.beginPath(); ctx.arc(TX(tau),TY(pr[0](tau)),5,0,6.29); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.arc(TX(tau),TY(pr[0](tau)),5,0,6.29); ctx.stroke();
+    });
+    // 图例
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.strokeStyle=PUR; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(M2.l+10,M2.t+12); ctx.lineTo(M2.l+32,M2.t+12); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('梦境得分（τ 小 → 可被钻空子）', M2.l+38, M2.t+16);
+    ctx.strokeStyle=GRN; ctx.beginPath(); ctx.moveTo(M2.l+10,M2.t+34); ctx.lineTo(M2.l+32,M2.t+34); ctx.stroke();
+    ctx.fillText('真实环境迁移得分（倒 U）', M2.l+38, M2.t+38);
+  }
+  function upd(){
+    dv.textContent=tau.toFixed(2);
+    const d=Math.round(dreamScore(tau)), r=Math.round(realScore(tau));
+    let msg;
+    if(tau<0.7) msg='梦境确定而脆弱：策略找到梦境漏洞，真实迁移崩塌（梦境作弊）';
+    else if(tau<=1.4) msg='甜点区：噪声恰好掩盖模型失真，稳健策略迁移最佳（论文取 τ=1.15）';
+    else msg='梦境过于嘈杂：连稳健策略也难以形成，两头得分同步下滑';
+    read.innerHTML='τ = <b>'+tau.toFixed(2)+'</b> · 梦境得分 <b style="color:'+PUR+'">'+d+'</b> · 真实迁移 <b style="color:'+GRN+'">'+r+'</b> —— '+msg;
+  }
+  function refresh(){ genSamples(); draw(); }
+  sl.addEventListener('input', function(){ tau=+sl.value/100; refresh(); upd(); });
+  document.getElementById('btn-dream-resample').addEventListener('click', function(){ seed=(seed*9301+49297)%233280; refresh(); upd(); });
+  window.addEventListener('resize', draw);
+  genSamples(); upd(); draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

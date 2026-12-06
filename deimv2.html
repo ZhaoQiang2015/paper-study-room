@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEIMv2 深度解读：实时检测遇见 DINOv3 · 论文精读 第 13 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="deimv2">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 13 篇 · 目标检测 · DETR 家族</div>
+<h1>DEIMv2：实时检测遇见 DINOv3——无参数适配器接通自监督主干</h1>
+<div class="en">Real-Time Object Detection Meets DINOv3 (DEIMv2)</div>
+<div class="meta"><span class="chip">Intellindust AI Lab + 厦门大学 · Huang Shihua / Hou Yongjie 等 · 技术报告 2025.09</span><span class="chip"><a href="https://arxiv.org/abs/2509.20787" target="_blank">arXiv 2509.20787</a></span><span class="chip">实时检测 · DINOv3 · 无参数多尺度适配</span><span class="chip">系列 13 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · arXiv 技术报告（v4 2026.01）· 代码与八档模型全部开源（2062 stars）· 已上架 Hugging Face / 集成进 Intel Geti</div>
+<p class="abstract">实时 DETR 的两条暗线在 2025 年汇合了。一条是收敛与匹配：<a href="detr.html">DETR（第 1 篇）</a>的一对一监督太稀疏，<a href="deim.html">DEIM（第 11 篇）</a>用稠密一对一匹配（Dense O2O）+ 匹配度感知损失把训练成本砍半；另一条是主干：检测器的主流骨干十年间从 ResNet 换到 HGNetv2，却始终没吃到自监督视觉大模型的红利——DINOv2/DINOv3 的特征强得离谱，但 ViT 只吐<b>单尺度</b>特征，接不进检测金字塔。DEIMv2 用一个漂亮的小设计补上了这块拼图：<b>Spatial Tuning Adapter（STA）</b>——对 ViT 第 5/8/11 block 的 1/16 特征直接做双线性重采样得到 1/8、1/16、1/32 三尺度，<b>零参数</b>；再经 Bi-Fusion（1×1 conv 语义支路 + 轻量 CNN 细节支路）融合进混合编码器。配合升级版 Dense O2O（目标级 Copy-Blend）与精简 decoder（SwiGLU + RMSNorm + 共享 query 位置嵌入），一套框架从 <b>0.5M 到 50.3M 参数八档尺寸</b>全面刷新实时检测 SOTA：X 档 <b>57.8 AP</b>（50.3M / 151.6 GFLOPs / 13.75 ms），S 档 <b>50.9 AP / 9.7M</b>——首个 10M 参数以下突破 COCO 50 AP 的模型；超轻量 Pico 38.5 AP / 1.5M，参数比同精度 YOLOv10-N 省约 50%。本篇拆解 STA 的「无参数多尺度化」、双轨主干策略，以及八档帕累托前沿的读法。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">57.8 AP</div><div class="k">DEIMv2-X：50.3M / 151.6 GFLOPs / 13.75 ms——比 DEIM-X 精度更高、参数更少、算力更低</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">50.9 AP</div><div class="k">DEIMv2-S：9.7M / 25.6 GFLOPs / 5.78 ms——首个 &lt;10M 参数突破 COCO 50 AP</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">0 参数</div><div class="k">STA：双线性插值把 ViT 单尺度特征重采样成 1/8、1/16、1/32 检测金字塔</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">8 档</div><div class="k">Atto 0.5M / 23.8 AP → X 50.3M / 57.8 AP，全谱刷新实时检测 SOTA</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：实时 DETR 的主干「断代」</a></li>
+<li><a href="#s2">核心思想：STA 无参数适配 + 双轨主干</a></li>
+<li><a href="#s3">架构与训练：Bi-Fusion 与精简 decoder</a></li>
+<li><a href="#s4">代码走读：deimv2_sta.py 最小骨架</a></li>
+<li><a href="#s5">实验一：八档尺寸全谱主结果</a></li>
+<li><a href="#s6">实验二：分尺寸消融与损失账本</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：实时 DETR 的主干「断代」</h2>
+<p>实时检测的 2024–2025 主线由三次接力写成：RT-DETR（CVPR 2024）证明 DETR 范式可以跑进实时档；<a href="dfine.html">D-FINE（第 10 篇）</a>用细粒度分布回归（FDR）与全局最优定位自蒸馏（GO-LSD）把精度推高；<a href="deim.html">DEIM（第 11 篇）</a>则从监督信号下手——稠密一对一匹配（Dense O2O）+ 匹配度感知损失（MAL），让 D-FINE-L 只训 50 epochs 就到 54.7 AP @ 124 FPS，训练成本再省 30%。到 2025 年中，「怎么训」这条线已经榨得很干：匹配稠密了、损失调平了、epochs 减半了。</p>
+<p>但「用什么主干」这条线却停在原地：DEIM / D-FINE 的大模型档仍靠 HGNetv2——一个为检测手工设计的 CNN。与此同时，自监督视觉表征已经换了一代：DINOv2（2023）到 DINOv3（2025.8），ViT 特征在分割、深度、匹配上全面碾压 supervised 预训练。<b>检测器为什么不用？</b>因为 ViT 是「直筒」架构：全程只吐 1/16 单尺度特征图，而检测头要的是 1/8、1/16、1/32 的多尺度金字塔——小目标在高分辨率、大目标在低分辨率上检测。此前接 ViT 的方案要么上昂贵的特征金字塔网络（ViT-Adapter 类，参数与算力都不少），要么忍受单尺度检测的精度损失。</p>
+<div class="callout"><div class="t">一个被低估的观察</div>
+DEIMv2 团队的赌注是：<b>DINOv3 的特征本身就「内含尺度」</b>——全局语义强到可以直接重采样成多尺度，缺的只是小感受野的局部细节。如果这点成立，那么多尺度适配不需要任何可学习参数，双线性插值就够；细节缺口用一条极轻的 CNN 支路补上即可。STA 正是这个观察的产物，它把「接 ViT 主干」的成本压到近乎免费。</div>
+<p>同期竞品 RT-DETRv4（arXiv 2510.25257，2025.10）做了同样的判断——也把主干对齐到 DINOv3——侧面印证「自监督主干接入实时 DETR」已是共识赛道。DEIMv2 的差异化在两点：STA 的<b>零参数</b>极简主义，以及从 Atto（0.5M）到 X（50.3M）<b>八档尺寸</b>的全谱覆盖——小模型用不起 ViT，就退回逐级剪枝的 HGNetv2-B0，一套框架两种主干策略。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：STA 无参数适配 + 双轨主干</h2>
+<p>DEIMv2 的中心构件是 <b>Spatial Tuning Adapter（STA）</b>。DINOv3 ViT 第 5、8、11 block 输出的都是 1/16 尺度的 token 网格 \(F^{(b)}\)，STA 对它们做的只是<b>双线性插值重采样</b>——没有卷积、没有注意力、没有任何可学习参数：</p>
+<div class="formula"><div class="cap">STA：单尺度 → 多尺度（零参数）</div>
+$$F_{1/8} = \mathrm{Up}_{\times 2}\big(F^{(5)}\big),\qquad F_{1/16} = F^{(8)},\qquad F_{1/32} = \mathrm{Down}_{\times 2}\big(F^{(11)}\big)$$</div>
+<p>上采样一支补高分辨率（小目标赖以生存的细节通道），下采样一支扩感受野（大目标的上下文）。单尺度 ViT 特征就此变成标准检测金字塔的三个入口。直觉上这会「糊」——双线性插值造不出新信息——但 DINOv3 特征的语义密度足够高，重采样损失的是定位精度而非语义内容，而定位精度由第二条支路补：与 STA <b>并联</b>的轻量 CNN 细节支路，对原图快速下采样，提取小感受野细节。两支在 <b>Bi-Fusion</b> 里逐尺度相加：</p>
+<div class="formula"><div class="cap">Bi-Fusion：语义支路 × 细节支路逐尺度融合</div>
+$$\hat{F}_s = \mathrm{Conv}_{1\times1}\big(F_s^{\mathrm{STA}}\big) + \mathrm{Detail}_s\big(\mathrm{Down}(I)\big),\qquad s \in \{1/8,\ 1/16,\ 1/32\}$$</div>
+<p>1×1 conv 只负责把语义通道数对齐到检测器维度，细节支路注入纹理与边缘——「语义靠 DINOv3，细节靠 CNN」，分工干净。</p>
+<div class="callout warm"><div class="t">双轨主干策略</div>
+ViT 再轻也轻不过 10M 以下——<b>超轻量档（N / Pico / Femto / Atto）退回 CNN</b>：用逐级剪枝的 HGNetv2-B0，最小编到 0.5M 参数。大模型档（L/X）用官方 DINOv3 ViT-S/S+（12 层、384 维）；中间档（S/M）用作者自行蒸馏的 ViT-Tiny/Tiny+（192/256 维）。同一份 STA + Bi-Fusion + decoder 代码服务全部八档——「一套框架，两种主干哲学」。</div>
+<p>训练侧完全继承 <a href="deim.html">DEIM（第 11 篇）</a>并做两处升级：Dense O2O 的正样本扩充从图像级 Mosaic/MixUp 扩展到<b>目标级 Copy-Blend</b>——新目标以混合而非覆盖方式贴入，一对一样本密度再上一层楼；大模型档叠加 D-FINE 的局部损失。总损失为 \(\mathcal{L} = \mathcal{L}_{\mathrm{MAL}} + 0.15\,\mathcal{L}_{\mathrm{FGL}} + 1.5\,\mathcal{L}_{\mathrm{DDF}} + 5\,\mathcal{L}_{L1} + 2\,\mathcal{L}_{\mathrm{GIoU}}\)；而在 Pico/Femto/Atto 上<b>去掉 FGL/DDF</b>——容量不足时自蒸馏反而有害（第 6 节）。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：Bi-Fusion 与精简 decoder</h2>
+<p>整体数据流：图像 → DINOv3 ViT（取第 5/8/11 block）与并联 CNN 细节支路 → STA 三尺度重采样 → Bi-Fusion 逐尺度融合 → 混合编码器（多尺度特征交互 + top-K 候选框）→ 精简 decoder → 检测框。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<img src="arch/deimv2.svg" alt="DEIMv2 架构图" style="width:100%">
+<div class="ac">图 1 · DEIMv2 总览：DINOv3 单尺度语义经无参数 STA 重采样成 1/8、1/16、1/32 三尺度，与轻量 CNN 细节支路在 Bi-Fusion 中逐尺度相加；混合编码器出 top-K 候选，精简 decoder（SwiGLU + RMSNorm + 共享位置嵌入）输出检测框；训练沿用升级版 Dense O2O + MAL</div>
+</div>
+<p>decoder 的精简是三笔小账：<b>SwiGLU FFN</b> 替换 vanilla FFN（同参数下更强）、<b>RMSNorm</b> 替换 LayerNorm（省均值统计）、<b>全层共享 query 位置嵌入</b>——六层 decoder 复用同一份位置嵌入，参数与计算双省。这些改动单项都不大，合起来支撑了「50.3M 参数 57.8 AP」的 X 档效率。</p>
+<p>八档尺寸的主干-配置映射一览：L/X 用官方 DINOv3 ViT-S/S+（12 层、384 维）；S/M 用自家蒸馏的 ViT-Tiny/Tiny+（192/256 维）；N/Pico/Femto/Atto 用逐级剪枝的 HGNetv2-B0。蒸馏与剪枝的权重都随模型库开源，复现链路完整（DINOv3 官方权重需接受 Meta 许可）。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：deimv2_sta.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现已开源，含八档配置）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">deimv2_sta.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">STA</span>(nn.Module):                       <span class="cm"># Spatial Tuning Adapter：零参数</span>
+    <span class="cm"># DINOv3 block 5/8/11 → 1/8、1/16、1/32，纯双线性重采样</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, f5, f8, f11):
+        p3 = F.interpolate(f5,  scale_factor=<span class="num">2</span>,   mode=<span class="st">'bilinear'</span>)  <span class="cm"># → 1/8</span>
+        p4 = f8                                                            <span class="cm"># → 1/16</span>
+        p5 = F.interpolate(f11, scale_factor=<span class="num">0.5</span>, mode=<span class="st">'bilinear'</span>)  <span class="cm"># → 1/32</span>
+        <span class="kw">return</span> [p3, p4, p5]
+
+<span class="kw">class</span> <span class="fn">BiFusion</span>(nn.Module):                   <span class="cm"># 语义支路 × 细节支路逐尺度融合</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, dims):
+        self.align  = nn.ModuleList([nn.Conv2d(d, dims[i], <span class="num">1</span>)
+                                     <span class="kw">for</span> i, d <span class="kw">in</span> enumerate(DINOV3_DIMS)])
+        self.detail = LightCNNDetail()                 <span class="cm"># 快速下采样、小感受野</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, sta_feats, img):
+        det = self.detail(img)                         <span class="cm"># 并联细节支路</span>
+        <span class="kw">return</span> [a(f) + d <span class="kw">for</span> a, f, d <span class="kw">in</span> zip(self.align, sta_feats, det)]
+
+<span class="kw">class</span> <span class="fn">DEIMv2</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, size=<span class="st">'X'</span>):
+        <span class="cm"># 双轨主干：大档 DINOv3 ViT；超轻档剪枝 HGNetv2-B0</span>
+        self.backbone = DINOv3ViT(blocks=(<span class="num">5</span>, <span class="num">8</span>, <span class="num">11</span>)) <span class="kw">if</span> size <span class="kw">in</span> <span class="st">'SMLX'</span> \
+                        <span class="kw">else</span> PrunedHGNetv2B0()
+        self.sta      = STA()                          <span class="cm"># 无参数</span>
+        self.fusion   = BiFusion(dims=[<span class="num">256</span>]*<span class="num">3</span>)
+        self.encoder  = HybridEncoder(topk=<span class="num">300</span>)        <span class="cm"># 多尺度交互 + top-K 候选</span>
+        self.decoder  = LiteDecoder(ffn=<span class="st">'swiglu'</span>, norm=<span class="st">'rms'</span>,
+                                    share_query_pos=<span class="kw">True</span>)  <span class="cm"># 全层共享位置嵌入</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, img):
+        f = self.backbone(img)                 <span class="cm"># ViT: (f5,f8,f11) 单尺度 1/16</span>
+        p = self.fusion(self.sta(*f), img)     <span class="cm"># → P3/P4/P5</span>
+        <span class="kw">return</span> self.decoder(*self.encoder(p))
+
+<span class="cm"># ---------- 训练：Dense O2O 升级版 + MAL ----------</span>
+<span class="kw">for</span> img, boxes <span class="kw">in</span> loader:
+    img = copy_blend(img, boxes)               <span class="cm"># 目标级混合贴入（非覆盖）</span>
+    loss = <span class="num">1.0</span>*mal(out, boxes) + <span class="num">5</span>*l1 + <span class="num">2</span>*giou
+    <span class="kw">if</span> size <span class="kw">in</span> <span class="st">'SMLX'</span>:                        <span class="cm"># 大模型档叠加 D-FINE 局部损失</span>
+        loss += <span class="num">0.15</span>*fgl(out) + <span class="num">1.5</span>*ddf(out)
+    <span class="cm"># Pico/Femto/Atto：容量不足，去掉自蒸馏（FGL/DDF 反而有害）</span></code></pre></div>
+<p>三个工程细节值得细读：其一，<code>STA.forward</code> 里<b>没有任何 nn.Parameter</b>——多尺度化的全部「智能」在 DINOv3 预训练里付过账了，适配器只做搬运；其二，<code>BiFusion</code> 的 1×1 conv 只把 ViT 通道对齐到检测器维度（384→256），真正的细节注入在并联 CNN 支路，二者逐尺度相加——语义与细节各走各路、互不污染；其三，<code>size</code> 开关背后是双轨哲学：S 档以上吃 ViT 语义红利，N 档以下回到剪枝 CNN 的极致轻量，而损失项也随容量分档——Pico/Femto/Atto 上 FGL/DDF 自蒸馏被显式关闭，「小模型先学会站稳，再谈自我蒸馏」。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：八档尺寸全谱主结果</h2>
+<p>主结果一句话：<b>从 0.5M 到 50.3M，八个尺寸档全部刷新实时检测 SOTA</b>。COCO val（T4，TensorRT FP16，论文 Model Zoo 口径）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · DEIMv2 八档 vs 前代与同档竞品（据论文 Model Zoo 表整理）</caption>
+<tr><th>模型</th><th class="num">AP</th><th class="num">APˢ</th><th class="num">APᵐ</th><th class="num">APᴸ</th><th class="num">参数 (M)</th><th class="num">GFLOPs</th><th class="num">延迟 (ms)</th></tr>
+<tr class="hl"><td>DEIMv2-Atto</td><td class="num">23.8</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">0.5</td><td class="num">0.8</td><td class="num">1.10</td></tr>
+<tr class="hl"><td>DEIMv2-Femto</td><td class="num">31.0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">1.0</td><td class="num">—</td><td class="num">—</td></tr>
+<tr class="hl"><td>DEIMv2-Pico</td><td class="num">38.5</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">1.5</td><td class="num">5.2</td><td class="num">2.13</td></tr>
+<tr class="hl"><td>DEIMv2-N</td><td class="num">43.0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">3.6</td><td class="num">—</td><td class="num">—</td></tr>
+<tr class="hl"><td>DEIMv2-S</td><td class="num">50.9</td><td class="num">31.4</td><td class="num">55.3</td><td class="num">70.3</td><td class="num">9.7</td><td class="num">25.6</td><td class="num">5.78</td></tr>
+<tr class="hl"><td>DEIMv2-M</td><td class="num">53.0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">18.1</td><td class="num">52.2</td><td class="num">8.80</td></tr>
+<tr class="hl"><td>DEIMv2-L</td><td class="num">56.0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">32.2</td><td class="num">96.7</td><td class="num">10.47</td></tr>
+<tr class="hl"><td>DEIMv2-X</td><td class="num">57.8</td><td class="num">39.2</td><td class="num">62.8</td><td class="num">75.9</td><td class="num">50.3</td><td class="num">151.6</td><td class="num">13.75</td></tr>
+<tr><td>DEIM-S（前代对照）</td><td class="num">—</td><td class="num">30.4</td><td class="num">52.6</td><td class="num">65.7</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td>DEIM-X（前代对照）</td><td class="num">56.5</td><td class="num">38.8</td><td class="num">61.4</td><td class="num">74.2</td><td class="num">62</td><td class="num">202</td><td class="num">12.89</td></tr>
+<tr><td>YOLOv10-N（同档对照）</td><td class="num">38.5</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">2.3</td><td class="num">—</td><td class="num">—</td></tr>
+</table></div>
+<p>三个读数最值得记住：<b>X 档「升精度降成本」</b>——57.8 AP 比 DEIM-X 高 1.3，参数却从 62M 降到 50.3M、算力从 202 降到 151.6 GFLOPs，DINOv3 主干比手工 CNN 更「省着用」；<b>S 档破纪录</b>——9.7M / 50.9 AP 是首个 10M 参数以下站上 COCO 50 AP 的模型，把中端档位的门槛整体抬高一个身位；<b>Pico 档极致轻量</b>——1.5M 参数持平 YOLOv10-N（38.5 AP）但参数省约 50%，2.13 ms 延迟进得了任何端侧管线。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 八档尺寸-精度帕累托前沿</div><div class="ds">点击切换横轴（参数量 / GFLOPs / 延迟），观察 DEIMv2 八档（蓝）如何把 DEIM 前代（橙）与同档 YOLO（灰）的前沿整体外推；悬停查看单点详情（读数为论文 Model Zoo 值）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-pa="params" class="on">横轴：参数量</button><button data-pa="flops">横轴：GFLOPs</button><button data-pa="lat">横轴：延迟</button>
+</div>
+<canvas id="cv-pareto" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff;cursor:crosshair"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>DEIMv2 八档（本篇）</span><span><i style="background:#c96a2b"></i>DEIM 前代（<a href="deim.html">第 11 篇</a>）</span><span><i style="background:#8a90a3"></i>YOLOv10-N 同档对照</span></div>
+<div class="msg" id="pa-msg"></div>
+</div></div>
+<p>分尺寸看增益的来源非常「DINOv3」：<b>中大目标暴涨、小目标原地踏步</b>。S 档 APᵐ 52.6→55.3（+2.7）、APᴸ 65.7→70.3（+4.6）；X 档 APᵐ 61.4→62.8、APᴸ 74.2→75.9；而 APˢ 只有 30.4→31.4 / 38.8→39.2。全局语义强的主干天然利好中大体，细粒度细节的短板则留给小目标——论文自承这是未解决问题（第 7 节）。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：分尺寸消融与损失账本</h2>
+<p>消融按「主干换血值多少、训练升级值多少、什么该砍」三笔记账。第一笔已在表 1 的分尺寸列里：DINOv3 + STA 换 HGNetv2，中大目标 APᵐ/APᴸ 各涨 2.7/4.6（S 档），小目标几乎不动。第二笔是 Dense O2O 的升级：正样本扩充从图像级 Mosaic/MixUp 推进到<b>目标级 Copy-Blend</b>——新目标以混合（blend）而非覆盖方式贴入既有场景，保留被贴区域的原始纹理线索，一对一匹配的正样本密度与真实度同步提升。第三笔是损失的容量分档：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 损失配置与分尺寸增益（据论文 §4 整理）</caption>
+<tr><th>配置</th><th>适用档</th><th>损失权重</th><th>说明</th></tr>
+<tr class="hl"><td>完整损失</td><td>S / M / L / X</td><td class="num">MAL 1.0 + FGL 0.15 + DDF 1.5 + L1 5 + GIoU 2</td><td>D-FINE 局部损失在大容量档仍有正收益</td></tr>
+<tr class="hl"><td>去自蒸馏</td><td>Pico / Femto / Atto</td><td class="num">MAL 1.0 + L1 5 + GIoU 2</td><td>容量不足时 FGL/DDF 反而有害，显式关闭</td></tr>
+<tr><td>Dense O2O 升级</td><td>全部八档</td><td>—</td><td>图像级 Mosaic/MixUp → 目标级 Copy-Blend</td></tr>
+</table></div>
+<p>「超轻量档去掉 FGL/DDF」这条值得划重点——它与 <a href="dfine.html">D-FINE（第 10 篇）</a>的教训一脉相承：自蒸馏假设学生已有足够容量消化教师分布，0.5M–1.5M 的模型连主干分类都学不满，额外的分布对齐目标只会挤占容量。<b>损失项不是越多越好，是要按容量配餐</b>。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · STA 无参数适配器：单尺度 ViT 特征「摊」成检测金字塔</div><div class="ds">左侧为 DINOv3 第 5/8/11 block 的 1/16 特征，STA 双线性重采样成三尺度后与 CNN 细节支路在 Bi-Fusion 相加。点击切换 block 层，拖动「细节支路权重」看融合前后特征图与分尺寸 AP 的变化（AP 读数为论文 S/X 档真实值，特征图为示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-bk="5">Block 5 → 1/8</button><button data-bk="8" class="on">Block 8 → 1/16</button><button data-bk="11">Block 11 → 1/32</button>
+<div class="dslider">细节支路权重<input type="range" id="sta-w" min="0" max="100" value="50"><span class="dv" id="sta-w-v">50%</span></div>
+</div>
+<canvas id="cv-sta" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>DINOv3 语义支路（STA 无参数重采样）</span><span><i style="background:#c96a2b"></i>CNN 细节支路（小感受野）</span><span><i style="background:#1e7f4f"></i>Bi-Fusion 输出</span></div>
+<div class="msg" id="sta-msg"></div>
+</div></div>
+<p>把两笔账合起来看，DEIMv2 的收益结构很清晰：<b>主干换血贡献中大目标，Copy-Blend 与 MAL 守住收敛效率，损失分档避免小容量翻车</b>。它没有发明新的监督范式，而是把 DEIM 训练框架与 DINOv3 表征红利焊在一起——焊接面就是那块零参数的 STA。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>小目标检测无实质提升</b>。APˢ 几乎持平前代（S 档 31.4 vs 30.4，X 档 39.2 vs 38.8），论文自承这是未解决问题：DINOv3 全局语义强、细粒度细节弱，STA 的双线性上采样造不出真正的高频信息——小目标需要的是原生高分辨率计算，而非语义特征的放大。</li>
+<li><b>延迟未做深度优化</b>。作者明示 ViT 主干未用 Flash Attention 等加速手段；官方还警告 TensorRT 10.4 下 FP16 会输出错误结果（需 ≥10.6）。13.75 ms 的 X 档延迟里还有挤压空间，但也意味着当前数字对部署环境的版本敏感。</li>
+<li><b>依赖第三方预训练权重</b>。L/X 档依赖 Meta DINOv3 官方权重（许可另计），S/M 档依赖作者自行蒸馏的 ViT-Tiny/Tiny+——复现链路的上游不完全掌握在自己手里，这与此前的 HGNetv2 自研主干形成对照。</li>
+<li><b>纯 arXiv 技术报告</b>。未经会议同行评审；「八档全谱 SOTA」的对比基线以自家 DEIM/D-FINE 为主，对同期竞品（如 RT-DETRv4）的系统横比有限。结论方向可信度由开源模型库兜底，但具体数字建议以复现为准。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv v4（2026.01）与官方 Model Zoo 为准；延迟为 T4 + TensorRT FP16 口径，跨硬件不可直接横比。APˢ/ᵐ/ᴸ 对照取 DEIM 同档（<a href="deim.html">第 11 篇</a>）。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>DEIMv2 的生态落地速度快得罕见：2025.11 上架 Hugging Face；2026.1 STA 被蒸馏训练库 LightlyTrain 集成为标准组件；2026.8 进入 Intel Geti（无代码微调 + OpenVINO INT8 导出）。同期对照 RT-DETRv4（2025.10）同样把主干对齐 DINOv3，而 EdgeCrafter（TMLR 2026）已把 STA 思路扩展到分割与姿态估计——「无参数多尺度适配自监督主干」正在从一篇报告的 trick 变成通用件。</p>
+<p>放回系列脉络，DEIMv2 把两条暗线拧到了一起：<b>收敛/效率线</b>——<a href="detr.html">DETR（第 1 篇）</a>开山、<a href="dndetr.html">DN-DETR（第 4 篇）</a>与 <a href="dino.html">DINO（第 5 篇）</a>加速收敛、<a href="deim.html">DEIM（第 11 篇）</a>稠密匹配训练减半；<b>主干进化线</b>——ResNet 时代的 <a href="fasterrcnn.html">Faster R-CNN（第 7 篇）</a>/<a href="retinanet.html">RetinaNet（第 8 篇）</a>，到 HGNetv2，再到今天的 DINOv3 自监督 ViT。前作 <a href="dfine.html">D-FINE（第 10 篇）</a>与 <a href="deim.html">DEIM（第 11 篇）</a>把「怎么训」做到极致，本篇回答「用什么特征训」——而 <a href="llmdet.html">LLMDet（第 12 篇）</a>从监督信号侧回答了同一个问题，两篇恰好构成「表征红利」与「语言监督」的双保险。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">DINOv2：自监督视觉特征成熟</div></div><div class="tl-body"><p>无标签 ViT 预训练的特征在分割/深度/匹配上超越 supervised 主干——但 ViT 单尺度输出与检测金字塔之间存在接口鸿沟。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–2025</div><div class="tl-title">RT-DETR → D-FINE → DEIM：训练线榨干</div></div><div class="tl-body"><p>实时 DETR 确立（RT-DETR）→ 分布回归与自蒸馏（<a href="dfine.html">D-FINE，第 10 篇</a>）→ 稠密匹配 + MAL 训练减半（<a href="deim.html">DEIM，第 11 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08</div><div class="tl-title">DINOv3：自监督主干再升级</div></div><div class="tl-body"><p>更强全局语义、更稳大规模训练——实时检测的主干换血窗口打开。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.09</div><div class="tl-title">DEIMv2：DINOv3 接入实时 DETR（本篇）</div></div><div class="tl-body"><p>零参数 STA 把 ViT 单尺度特征重采样成检测金字塔，Bi-Fusion 补细节；八档 0.5M–50.3M 全谱 SOTA：X 57.8 AP，S 50.9 AP 首个 &lt;10M 破 50。</p><div class="kv"><span>STA 无参数适配</span><span>Bi-Fusion 双支路</span><span>Copy-Blend Dense O2O</span><span>损失按容量分档</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.10</div><div class="tl-title">RT-DETRv4：同向竞品</div></div><div class="tl-body"><p>同样对齐 DINOv3 主干——「自监督特征 + 实时 DETR」成为共识赛道。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">STA 泛化与端侧落地</div></div><div class="tl-body"><p>EdgeCrafter（TMLR 2026）把 STA 扩展到分割/姿态；Intel Geti 集成带来无代码微调与 INT8 导出——实时 DETR 的工业化最后一公里。</p></div></div>
+</div>
+<p>一句话总结：DEIM 解决了「DETR 怎么快速教好」，DEIMv2 解决了「用什么大脑教」——一块零参数的 STA，让自监督视觉的十年积累第一次完整灌进实时检测器。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Huang, S., Hou, Y., Liu, L., Yu, X., Shen, X. <i>Real-Time Object Detection Meets DINOv3</i>. arXiv:2509.20787（v4 2026-01-26）.（本页主角，即 DEIMv2）</li>
+<li>Huang, S., Chen, Z., Liu, S., et al. <i>DEIM: DETR with Improved Matching for Fast Convergence</i>. CVPR 2025. arXiv:2412.04234.（直系前作，<a href="deim.html">第 11 篇</a>）</li>
+<li>Peng, Y., Li, H., Wu, Z., et al. <i>D-FINE: Redefining Regression Task of DETRs as Fine-grained Distribution Refinement</i>. ICLR 2025. arXiv:2410.13842.（FGL/DDF 损失来源，<a href="dfine.html">第 10 篇</a>）</li>
+<li>Siméoni, O., Vo, H. V., Seitzer, M., et al. <i>DINOv3: Self-Supervised Vision Transformers</i>. Meta AI, 2025.（主干表征来源）</li>
+<li>Oquab, M., Darcet, T., Moutakanni, T., et al. <i>DINOv2: Learning Robust Visual Features without Supervision</i>. TMLR 2024. arXiv:2304.07193.（自监督主干线前作）</li>
+<li>Zhao, Y., Lv, W., Xu, S., et al. <i>DETRs Beat YOLOs on Real-time Object Detection</i>. CVPR 2024. arXiv:2304.08069.（实时 DETR 开山；RT-DETRv4 为其同线续作）</li>
+<li>Carion, N., Massa, F., Synnaeve, G., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. arXiv:2005.12872.（一对一集合预测源头，<a href="detr.html">第 1 篇</a>）</li>
+<li>Wang, A., Chen, H., Liu, L., et al. <i>YOLOv10: Real-Time End-to-End Object Detection</i>. NeurIPS 2024. arXiv:2405.14458.（Pico 档同档对照）</li>
+<li>Redmon, J., Farhadi, A. <i>YOLOv3</i> / Ultralytics <i>YOLOv8</i>（工程基线谱系；开放词汇实时对照见 <a href="yoloworld.html">第 9 篇</a>）</li>
+<li>Fu, S., Yang, Q., et al. <i>LLMDet</i>. CVPR 2025. arXiv:2501.18954.（同方向「监督信号侧」对照，<a href="llmdet.html">第 12 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：八档尺寸-精度帕累托前沿 ---------- */
+(function(){
+  const cv=document.getElementById('cv-pareto'); if(!cv) return;
+  const msg=document.getElementById('pa-msg');
+  const tip=document.getElementById('chart-tip');
+  let axis='params', pts=[];
+  /* [name, AP, params(M), GFLOPs, latency(ms), color, series] */
+  const V2=[['Atto',23.8,0.5,0.8,1.10],['Femto',31.0,1.0,null,null],['Pico',38.5,1.5,5.2,2.13],
+            ['N',43.0,3.6,null,null],['S',50.9,9.7,25.6,5.78],['M',53.0,18.1,52.2,8.80],
+            ['L',56.0,32.2,96.7,10.47],['X',57.8,50.3,151.6,13.75]];
+  const DEIM=[['DEIM-X',56.5,62,202,12.89],['DEIM-L',54.7,null,null,8.07]];
+  const YOLO=[['YOLOv10-N',38.5,2.3,null,null]];
+  const AX={params:{i:2,lab:'参数量（M，log）',log:true,min:0.4,max:80},
+            flops:{i:3,lab:'GFLOPs（log）',log:true,min:0.6,max:260},
+            lat:{i:4,lab:'延迟（ms，T4 TRT FP16）',log:false,min:0,max:16}};
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv); pts=[];
+    const A=AX[axis], padL=W*0.08, padR=W*0.05, padT=H*0.12, padB=H*0.15;
+    const pw=W-padL-padR, ph=H-padT-padB, apMin=20, apMax=60;
+    function sx(v){ const t=A.log?(Math.log10(v)-Math.log10(A.min))/(Math.log10(A.max)-Math.log10(A.min)):(v-A.min)/(A.max-A.min); return padL+pw*t; }
+    function sy(ap){ return padT+ph*(1-(ap-apMin)/(apMax-apMin)); }
+    /* 网格 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let g=0;g<=4;g++){ const y=padT+ph*g/4; ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((apMin+(apMax-apMin)*(1-g/4)).toFixed(0), padL-8, y+4); }
+    ctx.textAlign='center';
+    const xticks=A.log?(axis==='params'?[0.5,1,2,5,10,20,50]:[1,5,10,25,50,100,200]):[0,2,4,6,8,10,12,14,16];
+    xticks.forEach(function(v){ if(v<A.min||v>A.max)return; ctx.fillText(v+'', sx(v), padT+ph+18); });
+    ctx.fillText(A.lab, padL+pw/2, padT+ph+38);
+    ctx.save(); ctx.translate(16,padT+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('COCO AP', 0, 0); ctx.restore();
+    /* DEIMv2 前沿连线 */
+    const line=V2.filter(function(p){return p[A.i]!=null;});
+    ctx.strokeStyle=ACC; ctx.lineWidth=2; ctx.setLineDash([]); ctx.beginPath();
+    line.forEach(function(p,k){ const x=sx(p[A.i]),y=sy(p[1]); if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.stroke();
+    function dot(p,color,r,ser){
+      if(p[A.i]==null) return;
+      const x=sx(p[A.i]), y=sy(p[1]);
+      ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(p[0], x, y-11);
+      pts.push({x:x,y:y,d:p,s:ser});
+    }
+    YOLO.forEach(function(p){dot(p,FAINT,5,'YOLO 同档对照');});
+    DEIM.forEach(function(p){dot(p,'#c96a2b',6,'DEIM 前代');});
+    V2.forEach(function(p){dot(p,ACC,6.5,'DEIMv2（本篇）');});
+    msg.innerHTML='横轴：<b>'+A.lab+'</b>。DEIMv2 八档把前沿整体外推：X 档 57.8 AP @ 50.3M（DEIM-X 需 62M 仅 56.5）；S 档 50.9 AP @ 9.7M，首个 &lt;10M 破 50 AP；Pico 38.5 AP @ 1.5M，持平 YOLOv10-N 而参数省约 50%（后者 2.3M）。悬停查看单点完整读数。';
+  }
+  document.querySelectorAll('[data-pa]').forEach(function(b){
+    b.addEventListener('click',function(){ axis=b.dataset.pa;
+      document.querySelectorAll('[data-pa]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  cv.addEventListener('mousemove',function(e){
+    const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    let hit=null; pts.forEach(function(p){ if(Math.hypot(p.x-mx,p.y-my)<13) hit=p; });
+    if(hit){
+      const d=hit.d;
+      tip.innerHTML='<b>'+d[0]+'</b>（'+hit.s+'）<br>AP：'+d[1].toFixed(1)
+        +(d[2]!=null?'<br>参数：'+d[2]+' M':'')+(d[3]!=null?'<br>算力：'+d[3]+' GFLOPs':'')+(d[4]!=null?'<br>延迟：'+d[4]+' ms':'');
+      tip.style.opacity=1;
+      tip.style.left=Math.min(e.clientX+14,window.innerWidth-230)+'px';
+      tip.style.top=(e.clientY+14)+'px';
+      cv.style.cursor='pointer';
+    } else { tip.style.opacity=0; cv.style.cursor='crosshair'; }
+  });
+  cv.addEventListener('mouseleave',function(){ tip.style.opacity=0; });
+  draw();
+})();
+
+/* ---------- 演示 2：STA 无参数适配器可视化 ---------- */
+(function(){
+  const cv=document.getElementById('cv-sta'); if(!cv) return;
+  const msg=document.getElementById('sta-msg');
+  let bk='8', w=50;
+  const BLK={'5':{sc:'1/8（上采样 ×2）',aps:31.4},'8':{sc:'1/16（恒等）',aps:31.4},'11':{sc:'1/32（下采样 ×2）',aps:31.4}};
+  const rng=mulberry32(20250925);
+  function blobField(ctx,x0,y0,cw,ch,cell,detail,colorHot){
+    for(let gy=0;gy<ch;gy++) for(let gx=0;gx<cw;gx++){
+      const v=0.5+0.5*Math.sin(gx*0.7+gy*0.4+bk.charCodeAt(0))*(0.4+0.6*detail)
+             +gauss(rng)*0.18*detail;
+      const t=Math.max(0,Math.min(1,v));
+      ctx.fillStyle=colorHot?('rgba(30,127,79,'+(t*0.85)+')'):('rgba(43,74,203,'+(t*0.8)+')');
+      ctx.fillRect(x0+gx*cell,y0+gy*cell,cell-1,cell-1);
+    }
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const det=w/100;
+    /* 左：DINOv3 block 特征 */
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('DINOv3 block '+bk+' · 1/16 单尺度语义特征', W*0.04, H*0.10);
+    blobField(ctx, W*0.04, H*0.16, 16, 12, 11, 0.35, false);
+    ctx.strokeStyle=INKSOFT; ctx.strokeRect(W*0.04,H*0.16,16*11,12*11);
+    /* 中：STA 重采样 */
+    const sx0=W*0.30;
+    ctx.fillStyle=INK; ctx.fillText('STA 重采样 → '+BLK[bk].sc+'（零参数）', sx0, H*0.10);
+    blobField(ctx, sx0, H*0.16, 16, 12, 11, 0.3, false);
+    ctx.strokeStyle=ACC; ctx.lineWidth=2; ctx.strokeRect(sx0,H*0.16,16*11,12*11);
+    /* 中右：CNN 细节 */
+    const dx0=W*0.55;
+    ctx.fillStyle=INK; ctx.fillText('CNN 细节支路（权重 '+w+'%）', dx0, H*0.10);
+    const cols=['#c96a2b','#c96a2b'];
+    for(let gy=0;gy<12;gy++) for(let gx=0;gx<16;gx++){
+      const v=Math.abs(gauss(rng))*det;
+      ctx.fillStyle='rgba(201,106,43,'+Math.min(0.9,v)+')';
+      ctx.fillRect(dx0+gx*11,H*0.16+gy*11,10,10);
+    }
+    ctx.strokeStyle='#c96a2b'; ctx.lineWidth=2; ctx.strokeRect(dx0,H*0.16,16*11,12*11);
+    /* 右：Bi-Fusion 输出 */
+    const fx0=W*0.80;
+    ctx.fillStyle=INK; ctx.fillText('Bi-Fusion 输出', fx0, H*0.10);
+    blobField(ctx, fx0, H*0.16, 12, 9, 11, 0.3+det*0.6, true);
+    ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=2; ctx.strokeRect(fx0,H*0.16,12*11,9*11);
+    /* 箭头 */
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=1.8; ctx.fillStyle=INKSOFT;
+    [[0.235,0.285],[0.485,0.535],[0.735,0.785]].forEach(function(pr){
+      const x1=W*pr[0], x2=W*pr[1], y=H*0.36;
+      ctx.beginPath(); ctx.moveTo(x1,y); ctx.lineTo(x2,y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x2,y); ctx.lineTo(x2-7,y-5); ctx.lineTo(x2-7,y+5); ctx.closePath(); ctx.fill();
+    });
+    /* 下：分尺寸 AP 条 */
+    const rows=[['APˢ（小）',30.4,31.4,'+1.0'],['APᵐ（中）',52.6,55.3,'+2.7'],['APᴸ（大）',65.7,70.3,'+4.6']];
+    const bx0=W*0.10, bw=W*0.62, by0=H*0.62;
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('换主干的分尺寸收益（S 档，DEIM → DEIMv2，论文真实读数）', bx0, by0-12);
+    rows.forEach(function(r,i){
+      const y=by0+i*H*0.11, sc=bw/80;
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.fillText(r[0], bx0-70, y+14);
+      ctx.fillStyle='#c96a2b'; ctx.beginPath(); ctx.roundRect(bx0,y,r[1]*sc,10,4); ctx.fill();
+      ctx.fillStyle=ACC; ctx.beginPath(); ctx.roundRect(bx0,y+13,r[2]*sc,10,4); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='700 11px ui-monospace,monospace';
+      ctx.fillText(r[1].toFixed(1)+' → '+r[2].toFixed(1)+'（'+r[3]+'）', bx0+r[2]*sc+8, y+21);
+    });
+    msg.innerHTML='Block '+bk+' → '+BLK[bk].sc+'。STA 本身<b>不含任何可学习参数</b>：多尺度化的语义由 DINOv3 预训练付账，重采样只做搬运；细节支路权重 '+w+'% 决定 CNN 纹理注入强度。'
+      +(w<20?'细节不足时高分辨率支路偏「糊」——小目标 APˢ 最先受害（论文承认小目标仍是短板）。'
+      :w>80?'细节过强会稀释语义一致性，融合特征噪声增大——1×1 conv 对齐 + 逐尺度相加的设计正是为平衡两支。'
+      :'语义与细节均衡：中大目标吃 DINOv3 全局语义红利（APᵐ +2.7 / APᴸ +4.6），小目标仍待原生高分辨率计算补足。');
+  }
+  document.querySelectorAll('[data-bk]').forEach(function(b){
+    b.addEventListener('click',function(){ bk=b.dataset.bk;
+      document.querySelectorAll('[data-bk]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  document.getElementById('sta-w').addEventListener('input',function(e){ w=+e.target.value;
+    document.getElementById('sta-w-v').textContent=w+'%'; draw(); });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

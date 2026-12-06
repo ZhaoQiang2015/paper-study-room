@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RiO-DETR 深度解读：周期角度建模让 DETR 跑进实时旋转框 · 论文精读 第 16 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="riodetr">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 16 篇 · 目标检测 · DETR 家族</div>
+<h1>RiO-DETR：把角度从坐标里「拆」出来——实时端到端旋转框检测</h1>
+<div class="en">RiO-DETR: DETR for Real-time Oriented Object Detection</div>
+<div class="meta"><span class="chip">中科大 + 华为 + 清华 · Zhangchi Hu（D-FINE 重要贡献者）等 · ECCV 2026 Oral</span><span class="chip"><a href="https://arxiv.org/abs/2603.09411" target="_blank">arXiv 2603.09411</a></span><span class="chip">旋转框 OBB · 周期角度建模 · Oriented Dense O2O</span><span class="chip">系列 16 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · ECCV 2026 Oral（arXiv v1 2026-03-10）· 代码开源 github.com/RicePasteM/RiO-DETR（含 RT-DETR-OBB 框架权重）· 基准 DOTA-1.0 / DIOR-R / FAIR-1M-2.0</div>
+<p class="abstract">实时 DETR 在水平框上已经卷到极致——<a href="dfine.html">D-FINE（第 10 篇）</a>的分布回归、<a href="deim.html">DEIM（第 11 篇）</a>的稠密匹配——但遥感、航拍、工业质检里的目标是有<b>朝向</b>的：舰船、飞机、储罐需要旋转框（OBB）。把 DETR 直接搬进 OBB 会撞上三堵墙：<b>角度语义依赖</b>（朝向藏在纹理里，不在坐标里）、<b>角度周期性</b>（\(\theta\) 与 \(\theta+\pi\) 是同一个框，欧氏细化在接缝处崩坏）、<b>搜索空间扩大</b>（收敛被拖慢）。RiO-DETR 给出四件套：Content-Driven Angle Estimation 把角度从位置 query 拆给内容 query；Rotation-Rectified Orthogonal Attention 一半头沿 \(\theta\)、一半沿 \(\theta+\pi/2\) 采样，零额外参数；Decoupled Periodic Refinement 用 tanh 有界化 + 逐层衰减步长 + 最短路径周期 L1 驯服接缝；Oriented Dense O2O 在四图拼接上叠加逐象限旋转增广，60 epoch 收敛（常规 86）。结果：DOTA-1.0 上 n 档 78.4 AP50 @ 2.7 ms、x 档 81.8 AP50 @ 29.9 ms，<b>首个实时端到端旋转框 DETR</b>。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">78.4 AP50</div><div class="k">RiO-DETR-n：DOTA-1.0 单尺度 @ 2.7 ms（T4 TensorRT FP16）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">81.8 AP50</div><div class="k">RiO-DETR-x @ 29.9 ms：YOLO26x-obb 80.4 @ 30.5 ms，RHINO-DETR 79.4 @ 57.0 ms</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">60 epoch</div><div class="k">Oriented Dense O2O 加持下收敛（常规 86 epoch）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">0 开销</div><div class="k">RRO Attention：θ 与 θ+π/2 双向采样，零额外参数与 FLOPs</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：OBB 的三堵墙</a></li>
+<li><a href="#s2">核心思想：四件套总览</a></li>
+<li><a href="#s3">方法细节：角度解耦、正交注意力与周期细化</a></li>
+<li><a href="#s4">代码走读：riodetr_angle.py 最小骨架</a></li>
+<li><a href="#s5">实验：DOTA / FAIR-1M / DIOR-R 主结果</a></li>
+<li><a href="#s6">消融：DIOR-R 路线图与工程细节</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：OBB 的三堵墙</h2>
+<p>水平框检测的端到端化，系列已经写完一部编年史：<a href="detr.html">DETR（第 1 篇）</a>立下集合预测范式，<a href="deformable.html">Deformable DETR（第 2 篇）</a>解决收敛速度，<a href="dfine.html">D-FINE（第 10 篇）</a>与 <a href="deim.html">DEIM（第 11 篇）</a>把实时档精度推平 YOLO。但这些成果默认框是「正」的——\((c_x,c_y,w,h)\) 四个数足矣。遥感与航拍场景不接受这个假设：俯瞰视角下目标任意旋转，水平框要么框进大片背景，要么切掉机翼船艏，必须上<b>旋转框</b> \((c_x,c_y,w,h,\theta)\)。</p>
+<p>把 DETR 直接扩展出第五个回归量 \(\theta\)，论文指出会撞上三堵墙：<b>其一，角度语义依赖</b>——朝向藏在目标的纹理、主轴、头尾结构里，是「内容」属性而非「位置」属性，把它塞给只管坐标的位置 query 是错配；<b>其二，角度周期性破坏欧氏细化</b>——\(\theta\) 与 \(\theta+\pi\) 描述同一个框，角度空间是 \([0,\pi)\) 的环，普通 L1 损失在 \(0/\pi\) 接缝处让目标「绕远路」，梯度方向甚至在接缝两侧反转；<b>其三，搜索空间扩大拖慢收敛</b>——角度维度的加入让一对一匹配的解空间膨胀，水平框时代的训练日程直接失效。</p>
+<div class="callout"><div class="t">为什么是「端到端」值得强调</div>
+OBB 并不缺方案——两阶段的 Oriented R-CNN、RoI Transformer，单阶段的 YOLO-obb 系、ReDet 都能转框。但实时档长期由 YOLO 系把守，DETR 系要么精度够但慢（如 RHINO-DETR，79.4 AP50 需 57.0 ms），要么干脆没有实时形态。RiO-DETR 的旗帜是：<b>第一个把端到端 DETR 范式以实时速度带进旋转框</b>，并在 DOTA-1.0 / DIOR-R / FAIR-1M-2.0 三个基准上同时改写速度-精度权衡。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：四件套总览</h2>
+<p>RiO-DETR 在 RT-DETR 系实时骨架上叠了四个任务原生设计，每件对应一堵墙：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · RiO-DETR 四件套 vs OBB 三堵墙（据论文方法节整理）</caption>
+<tr><th>设计</th><th>对策</th><th>开销</th></tr>
+<tr class="hl"><td>Content-Driven Angle Estimation</td><td>位置 query 只编码 \((c_x,c_y,w,h)\)，角度 \(\theta\) 交给内容 query 从纹理/主轴推断（墙一）</td><td>零</td></tr>
+<tr class="hl"><td>Rotation-Rectified Orthogonal Attention</td><td>一半注意力头沿 \(\theta\) 采样、另一半沿 \(\theta+\pi/2\)，互补捕捉轴向线索（墙一加固）</td><td>零额外参数 / FLOPs</td></tr>
+<tr class="hl"><td>Decoupled Periodic Refinement</td><td>tanh 有界化 + 逐层衰减 \(\alpha_i=\alpha_0^{-i}\) 粗到精，取模回 \([0,\pi)\)；最短路径周期 L1 消除接缝（墙二）</td><td>零</td></tr>
+<tr class="hl"><td>Oriented Dense O2O</td><td>DEIM 四图拼接基础上每象限独立 \(\{0°,90°,180°,270°\}\) 旋转，注入角度多样性（墙三）</td><td>训练期零成本</td></tr>
+</table></div>
+<p>角度细化是全文数学密度最高的部分。decoder 第 \(i\) 层对参考角度 \(\theta_{ref}\) 的更新写成：</p>
+<div class="formula"><div class="cap">Decoupled Periodic Refinement：有界、衰减、取模</div>
+$$\theta_{new} = \big(\theta_{ref} + \tanh(\Delta\theta_i)\cdot \alpha_i\big) \bmod \pi,\qquad \alpha_i = \alpha_0^{-i}$$</div>
+<p>三个因子各有职守：\(\tanh(\Delta\theta_i)\) 把网络原始输出压进 \((-1,1)\)，<b>有界化</b>防止单层大步长把角度甩飞；\(\alpha_i=\alpha_0^{-i}\) 让步长随层数<b>几何衰减</b>——浅层粗调、深层精修，粗到精的节奏与 <a href="dfine.html">D-FINE（第 10 篇）</a>的分布细化异曲同工；最外层的 \(\bmod\ \pi\) 把结果<b>折回周期空间</b> \([0,\pi)\)，从结构上承认角度是环而非线。</p>
+<p>损失侧同步换用<b>最短路径周期 L1</b>，确保接缝两侧的目标走短弧：</p>
+<div class="formula"><div class="cap">Shortest-Path Periodic L1：接缝不绕远</div>
+$$L_{angle} = \min\big(|\theta_{pred}-\theta_{tgt}|,\ \pi - |\theta_{pred}-\theta_{tgt}|\big)$$</div>
+<p>普通 L1 在 \(\theta_{pred}=5°\)、\(\theta_{tgt}=175°\) 时给出 170° 的损失与「穿过 90° 调头」的梯度；周期版取两者最小，损失只剩 10°，梯度指向跨过 \(0/\pi\) 接缝的短弧——第 5 节的演示 1 可以直观看到两条路径的损失曲线差异。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：角度解耦、正交注意力与周期细化</h2>
+<p><b>① Content-Driven Angle Estimation。</b>query 分解是 DETR 系的老话题（<a href="dabdetr.html">DAB-DETR，第 3 篇</a>把 query 显式拆成位置与内容两份）。RiO-DETR 在 OBB 上把这条线推进一步：位置 query 只编码 \((c_x,c_y,w,h)\)，\(\theta\) 完全交给内容 query——因为判断「船头朝哪」必须看纹理与主轴，坐标先验帮不上忙。论文的反向证据很硬：<b>把 \(\theta\) 注入位置 query，AP50 反而从 73.81 掉到 72.34</b>——角度一旦污染位置先验，两 query 分工双输。</p>
+<p><b>② Rotation-Rectified Orthogonal（RRO）Attention。</b>可变形注意力的采样点默认各向同性撒点，对细长旋转目标低效。RRO 的做法是把注意力头对半分：一半沿 \(\theta\) 方向（主轴）采样，另一半沿 \(\theta+\pi/2\)（正交方向）采样——一个负责「顺着船身看」，一个负责「量船有多宽」。由于只是<b>重排既有头的采样方向</b>，参数量与 FLOPs 一分不增（零开销）。</p>
+<p><b>③ Decoupled Periodic Refinement。</b>即上节公式：tanh 有界 + 逐层几何衰减 + 取模回环 + 最短路径周期 L1。它替代的是「把角度当普通连续量回归」的欧氏细化范式——后者在 \([0,\pi)\) 接缝处损失尖峰、梯度反向（演示 1 的红线）。</p>
+<p><b>④ Oriented Dense O2O。</b><a href="deim.html">DEIM（第 11 篇）</a>的 Dense O2O 用四图拼接把一对一匹配的正样本密度翻倍；RiO-DETR 在拼接之后对<b>每个象限独立做 \(\{0°,90°,180°,270°\}\) 随机旋转</b>——同一张图里同一目标以四种朝向出现，角度监督密度乘四，训练收敛从常规 86 epoch 压到 <b>60 epoch</b>，且增广只在训练期，推理零成本。</p>
+<p><b>匹配与损失的组合拳</b>：整体匹配成本融合 RHINO-DETR 的 Hausdorff 距离与 KLD、以及 D-FINE 的通用匹配策略：</p>
+<div class="formula"><div class="cap">匹配成本：分类 + 高斯 KL + Hausdorff 形状距离</div>
+$$\mathcal{C}_{match} = \lambda_{cls}\,\mathcal{C}_{focal} + \lambda_{kld}\,\mathcal{C}_{kld} + \lambda_{haus}\,\mathcal{C}_{hausdorff}$$</div>
+<p>\(\mathcal{C}_{focal}\) 管分类置信度；\(\mathcal{C}_{kld}\) 把旋转框建模为二维高斯后的 KL 散度（旋转 IoU 不可微的经典替代）；\(\mathcal{C}_{hausdorff}\) 来自 RHINO（WACV 2025），直接度量预测框角点集与真值角点集的形状距离——三者合力，让一对一匹配在旋转目标上既看分类、又看重叠、还看形状。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：riodetr_angle.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格示意骨架（官方实现见 github.com/RicePasteM/RiO-DETR，含 RT-DETR-OBB 框架权重）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">riodetr_angle.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">PeriodicRefine</span>(nn.Module):
+    <span class="cm"># Decoupled Periodic Refinement：有界 + 逐层衰减 + 取模回环</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, layer, alpha0=<span class="num">2.0</span>):
+        self.alpha = alpha0 ** (-layer)        <span class="cm"># α_i = α_0^{-i}，深层步长几何衰减</span>
+        self.head  = nn.Linear(D, <span class="num">1</span>)            <span class="cm"># 预测原始角增量 Δθ_i</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, theta_ref, feat):
+        d = torch.tanh(self.head(feat))        <span class="cm"># tanh 有界化到 (-1,1)</span>
+        <span class="kw">return</span> (theta_ref + d * self.alpha) % math.pi   <span class="cm"># 取模回 [0, π)</span>
+
+<span class="kw">def</span> <span class="fn">periodic_l1</span>(pred, tgt):
+    <span class="cm"># 最短路径周期 L1：接缝两侧走短弧，消除梯度反向</span>
+    d = (pred - tgt).abs()
+    <span class="kw">return</span> torch.minimum(d, math.pi - d).mean()
+
+<span class="kw">class</span> <span class="fn">RROAttention</span>(nn.Module):
+    <span class="cm"># Rotation-Rectified Orthogonal Attention：零额外参数/FLOPs</span>
+    <span class="kw">def</span> <span class="fn">sample_offsets</span>(self, theta):
+        <span class="cm"># 一半头沿 θ（主轴），另一半沿 θ + π/2（正交）</span>
+        dirs = torch.stack([theta, theta + math.pi / <span class="num">2</span>], dim=-<span class="num">1</span>)
+        base = torch.tensor([-<span class="num">2.0</span>, -<span class="num">1.0</span>, <span class="num">1.0</span>, <span class="num">2.0</span>])   <span class="cm"># 4 个沿轴采样距离</span>
+        <span class="kw">return</span> base[None, :, None] * torch.stack(
+            [torch.cos(dirs), torch.sin(dirs)], dim=-<span class="num">1</span>)[:, None]
+
+<span class="kw">class</span> <span class="fn">RiOQuery</span>(nn.Module):
+    <span class="cm"># Content-Driven Angle Estimation：位置 query 不含 θ</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.pos = AnchorEmbed(<span class="num">4</span>)              <span class="cm"># 只编码 (cx, cy, w, h)</span>
+        self.ang = nn.Linear(D, <span class="num">1</span>)              <span class="cm"># θ 由内容 query 从纹理/主轴推断</span>
+
+<span class="cm"># ---------- Oriented Dense O2O：四图拼接 + 逐象限旋转 ----------</span>
+<span class="kw">def</span> <span class="fn">oriented_dense_o2o</span>(imgs, boxes):
+    grid = mosaic4(imgs)                       <span class="cm"># DEIM 四图拼接（Dense O2O）</span>
+    <span class="kw">for</span> q <span class="kw">in</span> range(<span class="num">4</span>):                            <span class="cm"># 每象限独立旋转</span>
+        k = random.choice([<span class="num">0</span>, <span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>])           <span class="cm"># {0°,90°,180°,270°}</span>
+        grid[q], boxes[q] = rot90(grid[q], boxes[q], k)
+    <span class="kw">return</span> grid, boxes                         <span class="cm"># 角度监督密度 ×4，60 epoch 收敛</span></code></pre></div>
+<p>三个细节值得停下来读：其一，<code>self.alpha = alpha0 ** (-layer)</code> 一行就是「粗到精」的全部——浅层 decoder 允许大步长拉角度，深层只剩微调，与 tanh 有界化配合杜绝角度震荡；其二，<code>periodic_l1</code> 的 <code>torch.minimum(d, π − d)</code> 是接缝修复的核心，梯度恒指向短弧；其三，<code>RROAttention</code> 里没有任何新参数——它只是把可变形注意力既有头的采样方向按 \(\theta\) 与 \(\theta+\pi/2\) 重排，「零开销」名副其实。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：DOTA / FAIR-1M / DIOR-R 主结果</h2>
+<p>主结果一句话：<b>实时档全线改写速度-精度权衡</b>。DOTA-1.0 单尺度（T4 TensorRT FP16 口径）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · RiO-DETR 主结果（据论文实验节；AP50，延迟 ms）</caption>
+<tr><th>基准</th><th>模型</th><th class="num">AP50</th><th class="num">延迟 (ms)</th><th>备注</th></tr>
+<tr class="hl"><td>DOTA-1.0</td><td>RiO-DETR-n</td><td class="num">78.4</td><td class="num">2.7</td><td>实时档新标杆</td></tr>
+<tr class="hl"><td>DOTA-1.0</td><td>RiO-DETR-x</td><td class="num">81.8</td><td class="num">29.9</td><td>精度最高档</td></tr>
+<tr><td>DOTA-1.0</td><td>YOLO26x-obb</td><td class="num">80.4</td><td class="num">30.5</td><td>同延迟低 1.4 AP50</td></tr>
+<tr><td>DOTA-1.0</td><td>RHINO-DETR</td><td class="num">79.4</td><td class="num">57.0</td><td>精度低 2.4 且慢近一倍</td></tr>
+<tr class="hl"><td>FAIR-1M-2.0</td><td>RiO-DETR-x</td><td class="num">47.4</td><td class="num">—</td><td>细粒度小目标基准</td></tr>
+<tr><td>FAIR-1M-2.0</td><td>YOLO26x-obb</td><td class="num">46.7</td><td class="num">—</td><td>低 0.7</td></tr>
+<tr><td>FAIR-1M-2.0</td><td>ReDet</td><td class="num">43.2</td><td class="num">—</td><td>两阶段经典，低 4.2</td></tr>
+<tr class="hl"><td>DIOR-R</td><td>RiO-DETR</td><td class="num">77.43</td><td class="num">—</td><td>对照 76.48，+0.95</td></tr>
+</table></div>
+<p>三个读数最值得记住：<b>n 档的极致速度</b>——78.4 AP50 只要 2.7 ms，端到端旋转框第一次进得了任何实时管线；<b>x 档的同延迟压制</b>——81.8 对 YOLO26x-obb 的 80.4，延迟还略低（29.9 vs 30.5 ms），对 RHINO-DETR 则是精度高 2.4 的同时快近一倍；<b>FAIR-1M 的泛化</b>——细粒度小目标基准上 47.4 仍压 YOLO26x-obb，说明四件套不是 DOTA 特调。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 角度周期接缝可视化</div><div class="ds">直径线即角度（θ 与 θ+π 同框，故用穿过圆心的直线表示）。绿虚线为目标角 θ_tgt（滑杆可调），蓝实线为预测角 θ_pred。点击播放：普通 L1（红）从 20° 跨圆心绕远路去 175°，损失大而持续；最短路径周期 L1（蓝）跨过 0/π 接缝走短弧，损失快速归零。右下为两种损失随细化进度的曲线</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="am-play">播放</button><button id="am-replay">重播</button>
+<button data-am="l1">普通 L1</button><button data-am="per" class="on">周期 L1</button>
+<div class="dslider">目标角 θ_tgt<input type="range" id="am-tgt" min="5" max="175" value="160"><span class="dv" id="am-tgt-v">160°</span></div>
+</div>
+<canvas id="cv-angle" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>目标角 θ_tgt（虚线）</span><span><i style="background:#2b4acb"></i>预测角 θ_pred（周期 L1 路径）</span><span><i style="background:#c0392b"></i>普通 L1 路径与损失</span><span><i style="background:#c96a2b"></i>0/π 接缝位置</span></div>
+<div class="demo-read" id="am-read"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>消融：DIOR-R 路线图与工程细节</h2>
+<p>论文在 DIOR-R 上给出了一条从裸 OBB 头到完整 RiO-DETR-m 的逐件路线图（arXiv v2 Table 5，18M 参数档）：</p>
+<div class="tblwrap"><table>
+<caption>表 3 · 逐步消融：baseline → RiO-DETR-m（DIOR-R，AP50；据 arXiv 2603.09411 v2 表 5）</caption>
+<tr><th>配置</th><th class="num">AP50</th><th class="num">参数 (M)</th><th class="num">延迟 (ms)</th></tr>
+<tr><td>Oriented RT-DETRv2（作者复现 baseline）</td><td class="num">70.35</td><td class="num">18.61</td><td class="num">5.04</td></tr>
+<tr><td>+ RHINO 的 Hausdorff 匹配 &amp; KLD 损失</td><td class="num">72.86</td><td class="num">18.61</td><td class="num">5.04</td></tr>
+<tr><td>+ D-FINE 通用匹配策略</td><td class="num">73.33</td><td class="num">18.61</td><td class="num">5.04</td></tr>
+<tr><td>+ DEIM Dense O2O（作者实现的强 baseline）</td><td class="num">73.47</td><td class="num">18.61</td><td class="num">5.04</td></tr>
+<tr><td>+ Content-Driven Angle Estimation（几何解耦 query）</td><td class="num">74.18</td><td class="num">18.59</td><td class="num">5.04</td></tr>
+<tr><td>+ Rotation-Rectified Orthogonal Attention</td><td class="num">74.74</td><td class="num">18.67</td><td class="num">5.10</td></tr>
+<tr><td>+ Decoupled Periodic Refinement</td><td class="num">75.46</td><td class="num">18.67</td><td class="num">5.10</td></tr>
+<tr class="hl"><td>+ Oriented Dense O2O（完整 RiO-DETR-m）</td><td class="num">75.73</td><td class="num">18.67</td><td class="num">5.10</td></tr>
+</table></div>
+<p>读这张表的两个要点：<b>每一分钱都花在刀刃上</b>——匹配三件套（Hausdorff+KLD、D-FINE 策略、Dense O2O）先垫 3.1 个点，四件原生设计再叠 2.3 个点，总账 70.35→75.73，参数与延迟几乎不动（18.61M→18.67M，5.04→5.10 ms）；<b>角度三件套全是零成本结构改动</b>——涨点来自「把角度建模对」，而不是堆料。</p>
+<ul>
+<li><b>现象：把 θ 注入位置 query，AP50 从 73.81 掉到 72.34。</b>根因：角度是内容属性，位置 query 学的是坐标先验，混在一起两份职责互相污染。<b>最佳实践</b>：位置 query 只编码 \((c_x,c_y,w,h)\)，角度归内容 query。</li>
+<li><b>现象：目标角跨 0/π 边界时损失尖峰、角度来回甩。</b>根因：欧氏 L1 把环状角度空间当直线，接缝处梯度方向反转。<b>最佳实践</b>：最短路径周期 L1 + 取模细化，预测允许「跨过接缝」走短弧（演示 1）。</li>
+<li><b>现象：decoder 深层角度震荡不收敛。</b>根因：各层恒定步长，精修阶段仍在粗调。<b>最佳实践</b>：tanh 有界化 + \(\alpha_i=\alpha_0^{-i}\) 逐层几何衰减。</li>
+<li><b>现象：Dense O2O 直接搬进 OBB 收敛依然慢。</b>根因：拼接增广只加密了位置与尺度，角度多样性没变。<b>最佳实践</b>：每象限独立四向旋转，角度监督密度乘四，86→60 epoch。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · RRO Attention：θ 与 θ+π/2 双向采样</div><div class="ds">拖动角度滑杆旋转舰船：蓝色采样点沿主轴 θ（顺船身看），橙色沿 θ+π/2（量船宽）。两组点只是可变形注意力既有头采样方向的重排——零额外参数与 FLOPs（采样位置为确定性示意）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<div class="dslider">目标朝向 θ<input type="range" id="rro-th" min="0" max="180" value="35"><span class="dv" id="rro-th-v">35°</span></div>
+</div>
+<canvas id="cv-rro" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>沿 θ 采样的一半头</span><span><i style="background:#c96a2b"></i>沿 θ+π/2 采样的另一半头</span><span><i style="background:#8a90a3"></i>特征网格</span></div>
+<div class="demo-read" id="rro-read"></div>
+</div></div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>主指标是 AP50。</b>遥感社区早有批评（RHINO 论文亦自列）：AP50 对角度误差宽容，AP75 才是严格的朝向考核；RiO-DETR 的高精度档（AP75 口径）表现论文着墨较少，横向比较需注意口径。</li>
+<li><b>角度空间假设 \([0,\pi)\) 无向。</b>\(\theta\) 与 \(\theta+\pi\) 同框的建模对舰船、车辆合适，但对「车头朝哪」「飞机机头方向」这类<b>有向</b>语义需要额外头或任务改造，本文不覆盖。</li>
+<li><b>场景聚焦遥感/航拍。</b>三个基准全为俯瞰视角；通用场景（街景、工业近景）的旋转框表现未系统验证。</li>
+<li><b>数字为 T4 + TensorRT FP16 口径。</b>2.7 ms / 29.9 ms 跨硬件不可直接横比；论文为 ECCV 2026 新科 Oral（arXiv v1 2026-03），第三方复现尚少。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv 2603.09411（v1 2026-03 / v2 2026-07）与官方仓库为准；表 3 消融取自 v2 表 5（DIOR-R，18M 档）。73.81→72.34 的反向证据为论文报告的位置 query 注入 θ 消融。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>RiO-DETR 是系列「效率线」向新维度的延伸：<a href="detr.html">DETR（第 1 篇）</a>立范式、<a href="deformable.html">Deformable DETR（第 2 篇）</a>给收敛、<a href="dfine.html">D-FINE（第 10 篇）</a>给匹配与细化（一作正是本篇核心作者）、<a href="deim.html">DEIM（第 11 篇）</a>给 Dense O2O——RiO-DETR 把这套家底整体平移进旋转空间，再用周期角度建模补上 OBB 特有的一课。同批三篇各守一个维度：<a href="rfdetr.html">RF-DETR（第 14 篇）</a>管「架构身材」，<a href="sam3.html">SAM 3（第 15 篇）</a>管「概念语义」，本篇管「几何朝向」。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2021</div><div class="tl-title">DETR → Deformable DETR</div></div><div class="tl-body"><p>端到端集合预测（<a href="detr.html">第 1 篇</a>）+ 可变形注意力（<a href="deformable.html">第 2 篇</a>）——RiO-DETR 的 RRO Attention 正是在可变形采样点上重排方向。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2025</div><div class="tl-title">旋转检测的匹配探索：RHINO</div></div><div class="tl-body"><p>RHINO（WACV 2025）用 Hausdorff 距离匹配 + KLD 把 DETR 带进 OBB，79.4 AP50 但 57.0 ms——精度立住了，实时没立住。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–2025</div><div class="tl-title">D-FINE → DEIM：实时家底</div></div><div class="tl-body"><p>通用匹配策略与分布细化（<a href="dfine.html">第 10 篇</a>）、Dense O2O 稠密监督（<a href="deim.html">第 11 篇</a>）——RiO-DETR 的匹配三件套与增广骨架直接继承。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.03</div><div class="tl-title">RiO-DETR：实时端到端旋转框（本篇）</div></div><div class="tl-body"><p>角度解耦 + 正交注意力 + 周期细化 + 旋转 Dense O2O：DOTA-1.0 上 78.4 AP50 @ 2.7 ms / 81.8 AP50 @ 29.9 ms，60 epoch 收敛，ECCV 2026 Oral。</p><div class="kv"><span>Content-Driven 角度</span><span>RRO 正交注意力</span><span>周期细化</span><span>Oriented Dense O2O</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">RF-DETR / SAM 3：同批两翼</div></div><div class="tl-body"><p><a href="rfdetr.html">RF-DETR（第 14 篇）</a>用 NAS 管架构身材，<a href="sam3.html">SAM 3（第 15 篇）</a>用 Presence 头管概念语义——与本篇的几何朝向互为正交维度。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">OBB 实时化的下一站</div></div><div class="tl-body"><p>AP75 严格口径、有向角度（机头朝向）、通用场景迁移——旋转框 DETR 的故事刚写完第一章。</p></div></div>
+</div>
+<p>一句话总结：把角度当坐标回归是 OBB 一切痛苦的根源——RiO-DETR 把 \(\theta\) 拆给内容 query、把损失弯回周期环，端到端 DETR 就此转了起来。下一步阅读：<a href="rfdetr.html">RF-DETR（第 14 篇）</a>看 NAS 选架构，<a href="sam3.html">SAM 3（第 15 篇）</a>看概念级提示。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Hu, Z., Zhao, Y., Peng, Y., et al. <i>RiO-DETR: DETR for Real-time Oriented Object Detection</i>. ECCV 2026 (Oral). arXiv:2603.09411（v1 2026-03-10）.（本页主角）</li>
+<li>Lee, M., Kwak, D., Kim, D., et al. <i>Hausdorff Distance Matching with Adaptive Query Denoising for Rotated Detection Transformer (RHINO)</i>. WACV 2025. arXiv:2305.07598.（Hausdorff 匹配来源）</li>
+<li>Peng, Y., Li, H., Wu, Z., et al. <i>D-FINE: Redefining Regression Task of DETRs as Fine-grained Distribution Refinement</i>. ICLR 2025. arXiv:2410.13842.（通用匹配策略来源，<a href="dfine.html">第 10 篇</a>）</li>
+<li>Huang, S., Chen, Z., Liu, S., et al. <i>DEIM: DETR with Improved Matching for Fast Convergence</i>. CVPR 2025. arXiv:2412.04234.（Dense O2O 来源，<a href="deim.html">第 11 篇</a>）</li>
+<li>Zhu, X., Su, W., Lu, L., et al. <i>Deformable DETR: Deformable Transformers for End-to-End Object Detection</i>. ICLR 2021. arXiv:2010.04159.（可变形注意力，<a href="deformable.html">第 2 篇</a>）</li>
+<li>Carion, N., Massa, F., Synnaeve, G., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. arXiv:2005.12872.（范式源头，<a href="detr.html">第 1 篇</a>）</li>
+<li>Zhao, Y., Lv, W., Xu, S., et al. <i>DETRs Beat YOLOs on Real-time Object Detection</i>. CVPR 2024. arXiv:2304.08069.（RT-DETR 实时骨架）</li>
+<li>Han, J., Ding, J., Li, J., Xia, G.-S. <i>Align Deep Features for Oriented Object Detection (ReDet)</i>. TGRS 2022. arXiv:2103.07733.（FAIR-1M 对照）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：角度周期接缝可视化 ---------- */
+(function(){
+  const cv=document.getElementById('cv-angle'); if(!cv) return;
+  const read=document.getElementById('am-read');
+  const tgtEl=document.getElementById('am-tgt'), tgtV=document.getElementById('am-tgt-v');
+  const TH0=20;                            /* 预测角起点（度） */
+  let tgt=160, mode='per', p=0, playing=false, raf=null, t0=0;
+  const DUR=2400;
+  function ease(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+  function thL1(e){ return TH0+(tgt-TH0)*e; }
+  function thPer(e){
+    let d=((tgt-TH0+90)%180+180)%180-90;   /* 最短有符号角差（度） */
+    return ((TH0+d*e)%180+180)%180;
+  }
+  function shortArc(){ let d=((tgt-TH0+90)%180+180)%180-90; return Math.abs(d); }
+  function lossL1(e){ return Math.abs(thL1(e)-tgt); }
+  function lossPer(e){ const d=Math.abs(thPer(e)-tgt); return Math.min(d,180-d); }
+  function diam(ctx,cx,cy,r,deg,style,dash,lw){
+    const a=deg*Math.PI/180, dx=r*Math.cos(a), dy=-r*Math.sin(a);
+    ctx.strokeStyle=style; ctx.lineWidth=lw; ctx.setLineDash(dash||[]);
+    ctx.beginPath(); ctx.moveTo(cx-dx,cy-dy); ctx.lineTo(cx+dx,cy+dy); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function boat(ctx,cx,cy,deg,s,style){
+    const a=deg*Math.PI/180;
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(-a);
+    ctx.fillStyle=style; ctx.globalAlpha=0.92;
+    ctx.beginPath();                          /* 简化船体：长条椭圆 + 船艏三角 */
+    ctx.ellipse(0,0,s*1.15,s*0.42,0,0,7); ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.moveTo(s*0.62,-s*0.20); ctx.lineTo(s*1.02,0); ctx.lineTo(s*0.62,s*0.20); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.globalAlpha=1;
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const e=ease(p);
+    /* ---- 左：角度圆（直径表示） ---- */
+    const cx=W*0.235, cy=H*0.52, r=Math.min(W*0.155,H*0.36);
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('角度空间 [0, π)：直径即朝向', cx, cy-r-14);
+    /* 0/π 接缝标记 */
+    ctx.strokeStyle=WARM; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(cx+r-8,cy-8); ctx.lineTo(cx+r+8,cy+8); ctx.stroke();
+    ctx.fillStyle=WARM; ctx.font='10.5px sans-serif';
+    ctx.fillText('0/π 接缝', cx+r, cy+r*0.42);
+    /* θ 刻度 */
+    ctx.fillStyle=FAINT; ctx.font='10px sans-serif';
+    [0,45,90,135].forEach(function(dg){
+      const a=dg*Math.PI/180;
+      ctx.fillText(dg+'°', cx+(r+18)*Math.cos(a), cy-(r+18)*Math.sin(a)+3);
+    });
+    /* 目标与预测直径 */
+    diam(ctx,cx,cy,r,tgt,GRN,[6,5],2.2);
+    const thCur=mode==='per'?thPer(e):thL1(e);
+    diam(ctx,cx,cy,r,thCur,mode==='per'?ACC:RED,[],2.6);
+    boat(ctx,cx,cy,thCur,r*0.42,mode==='per'?ACC:RED);
+    /* ---- 右：损失曲线 ---- */
+    const px0=W*0.48, pw=W*0.46, py0=H*0.16, ph=H*0.62;
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('损失随细化进度（起点 θ=20° → 目标 '+tgt+'°）', px0, py0-14);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.strokeRect(px0,py0,pw,ph);
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+    for(let g=0;g<=3;g++){ const y=py0+ph*g/3;
+      ctx.fillText((180*(1-g/3)).toFixed(0)+'°', px0-6, y+3);
+      ctx.strokeStyle='rgba(28,32,51,.06)'; ctx.beginPath(); ctx.moveTo(px0,y); ctx.lineTo(px0+pw,y); ctx.stroke(); }
+    function curve(fn,color){
+      ctx.strokeStyle=color; ctx.lineWidth=2.2; ctx.beginPath();
+      for(let k=0;k<=60;k++){
+        const q=k/60, x=px0+pw*q, y=py0+ph*(1-Math.min(1,fn(ease(q))/180));
+        if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+    curve(lossL1,RED); curve(lossPer,ACC);
+    /* 当前进度标记 */
+    const mx=px0+pw*p;
+    [[lossL1,RED],[lossPer,ACC]].forEach(function(pr){
+      const y=py0+ph*(1-Math.min(1,pr[0](e)/180));
+      ctx.fillStyle=pr[1]; ctx.beginPath(); ctx.arc(mx,y,5,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.4; ctx.stroke();
+    });
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('细化进度 →', px0+pw/2, py0+ph+20);
+    /* 状态行 */
+    const l1=lossL1(e), lp=lossPer(e);
+    read.innerHTML='θ_pred = <b>'+thCur.toFixed(1)+'°</b>（'+ (mode==='per'?'最短路径周期 L1':'普通 L1') +' 模式，进度 '+(p*100).toFixed(0)+'%）。'
+      +'此刻普通 L1 损失 <b>'+l1.toFixed(1)+'°</b> vs 周期 L1 损失 <b>'+lp.toFixed(1)+'°</b>。'
+      +(p<1?(mode==='per'?'蓝线跨接缝走短弧，损失单调速降；红线被卡在环内绕远路，前段损失居高不下。':'普通 L1 模式：注意前段平台期——预测被迫穿越整个角度空间，梯度效率极低。')
+        :(mode==='per'?'收敛完成：周期 L1 允许预测「跨过」0/π 接缝，'+shortArc().toFixed(0)+'° 短弧直达目标。':'收敛完成：普通 L1 走了 '+(Math.abs(tgt-TH0)).toFixed(0)+'° 远路，周期 L1 只需 '+shortArc().toFixed(0)+'°——接缝两侧的损失尖峰与梯度反转就此消除。'));
+  }
+  function step(ts){
+    if(!playing) return;
+    if(!t0) t0=ts;
+    p=Math.min(1,(ts-t0)/DUR);
+    draw();
+    if(p<1){ raf=requestAnimationFrame(step); } else { playing=false; document.getElementById('am-play').textContent='播放'; }
+  }
+  function play(){
+    if(playing){ playing=false; cancelAnimationFrame(raf); document.getElementById('am-play').textContent='继续'; return; }
+    if(p>=1){ p=0; t0=0; }
+    playing=true; document.getElementById('am-play').textContent='暂停';
+    raf=requestAnimationFrame(step);
+  }
+  document.getElementById('am-play').addEventListener('click',play);
+  document.getElementById('am-replay').addEventListener('click',function(){
+    playing=false; cancelAnimationFrame(raf); p=0; t0=0;
+    document.getElementById('am-play').textContent='播放'; draw(); });
+  document.querySelectorAll('[data-am]').forEach(function(b){
+    b.addEventListener('click',function(){ mode=b.dataset.am;
+      document.querySelectorAll('[data-am]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      draw(); });
+  });
+  tgtEl.addEventListener('input',function(){ tgt=+tgtEl.value; tgtV.textContent=tgt+'°';
+    playing=false; cancelAnimationFrame(raf); p=0; t0=0;
+    document.getElementById('am-play').textContent='播放'; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+
+/* ---------- 演示 2：RRO Attention 双向采样 ---------- */
+(function(){
+  const cv=document.getElementById('cv-rro'); if(!cv) return;
+  const read=document.getElementById('rro-read');
+  const thEl=document.getElementById('rro-th'), thV=document.getElementById('rro-th-v');
+  let deg=35;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const cx=W*0.5, cy=H*0.54, cell=Math.min(W*0.055,H*0.115);
+    /* 特征网格 */
+    ctx.strokeStyle='rgba(138,144,163,.28)'; ctx.lineWidth=1;
+    for(let gx=-5;gx<=5;gx++){ ctx.beginPath(); ctx.moveTo(cx+gx*cell,cy-3*cell); ctx.lineTo(cx+gx*cell,cy+3*cell); ctx.stroke(); }
+    for(let gy=-3;gy<=3;gy++){ ctx.beginPath(); ctx.moveTo(cx-5*cell,cy+gy*cell); ctx.lineTo(cx+5*cell,cy+gy*cell); ctx.stroke(); }
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('可变形注意力采样点（以 query 参考点为中心）', cx, cy-3*cell-16);
+    const a=deg*Math.PI/180, ca=Math.cos(a), sa=-Math.sin(a);   /* θ 方向单位向量（屏幕坐标 y 翻转） */
+    const cb=Math.cos(a+Math.PI/2), sb=-Math.sin(a+Math.PI/2);
+    /* 舰船：长轴沿 θ */
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(-a);
+    ctx.fillStyle='rgba(43,74,203,.16)'; ctx.strokeStyle=ACC; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(0,0,cell*1.9,cell*0.62,0,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=ACC;
+    ctx.beginPath(); ctx.moveTo(cell*1.1,-cell*0.30); ctx.lineTo(cell*1.75,0); ctx.lineTo(cell*1.1,cell*0.30); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    /* 采样点：沿 θ（蓝）与 θ+π/2（橙） */
+    const offs=[-1.9,-0.95,0.95,1.9];
+    offs.forEach(function(d){
+      const x=cx+d*cell*ca, y=cy+d*cell*sa;
+      ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.stroke();
+      const x2=cx+d*cell*0.62*cb, y2=cy+d*cell*0.62*sb;
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(x2,y2,6,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.stroke();
+    });
+    /* 轴线 */
+    ctx.strokeStyle='rgba(43,74,203,.4)'; ctx.setLineDash([5,4]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(cx-2.4*cell*ca,cy-2.4*cell*sa); ctx.lineTo(cx+2.4*cell*ca,cy+2.4*cell*sa); ctx.stroke();
+    ctx.strokeStyle='rgba(201,106,43,.4)';
+    ctx.beginPath(); ctx.moveTo(cx-1.7*cell*cb,cy-1.7*cell*sb); ctx.lineTo(cx+1.7*cell*cb,cy+1.7*cell*sb); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif';
+    ctx.fillText('θ = '+deg+'° 主轴', cx+2.55*cell*ca, cy+2.55*cell*sa);
+    ctx.fillText('θ+π/2 正交', cx+1.85*cell*cb, cy+1.85*cell*sb);
+    read.innerHTML='θ = <b>'+deg+'°</b>：一半注意力头沿主轴（蓝，4 个采样点顺船身排开），另一半沿 θ+π/2（橙，量取船宽与侧翼上下文）。'
+      +'与默认各向同性撒点相比，细长旋转目标的轴向线索被成对捕捉；由于只是<b>重排既有头的采样方向</b>，参数量与 FLOPs 均零增长（DIOR-R 消融：74.18 → 74.74 AP50）。';
+  }
+  thEl.addEventListener('input',function(){ deg=+thEl.value; thV.textContent=deg+'°'; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

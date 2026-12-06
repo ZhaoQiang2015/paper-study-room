@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FB-BEV 深度解读：前向与后向投影的统一 · 论文精读 25</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#e9f5ee;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="fbbev">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 28 篇 · 3D 感知与 BEV</div>
+<h1>FB-BEV：前向推一遍，后向补一遍——统一两大流派的视图变换</h1>
+<div class="en">FB-BEV: BEV Representation from Forward-Backward View Transformations</div>
+<div class="meta"><span class="chip">NVIDIA · Li / Yu / Austin / Fang / Lan / Kautz / Alvarez</span><span class="chip">ICCV 2023 · arXiv <a href="https://arxiv.org/abs/2308.02236" target="_blank">2308.02236</a></span><span class="chip">纯视觉 3D 检测 · nuScenes test NDS 62.4%</span><span class="chip">系列 28 / 111 篇</span><span class="chip">3D 感知与 BEV · ICCV 2023 · 约 25 分钟阅读</span></div>
+<p class="abstract">「图像→BEV」的视图变换分裂成了两大阵营：<b>前向投影</b>（<a href="lss.html">LSS 第 17 篇</a>谱系：BEVDet、BEVDepth）把每个像素按深度分布「推」进 BEV，深度准但栅格到处是空洞；<b>后向投影</b>（<a href="detr3d.html">DETR3D 第 19 篇</a>→<a href="bevformer.html">BEVFormer 第 21 篇</a>）让每个 BEV 查询回图像「拉」特征，覆盖稠密但采样粗糙。NVIDIA 的 FB-BEV 指出这两条路<b>互补得近乎完美</b>：先用前向投影铺出稀疏 BEV，找出其中的空洞栅格，再只对这些空洞做后向投影补料——并用<b>深度一致性</b>（投影点深度与预测深度比对）过滤遮挡和误匹配。这套 Forward-Backward 机制插进 BEVDepth 基座后，在 nuScenes test 上拿到 <b>62.4% NDS</b> 的当时 SOTA；在严格的「无时序、无深度监督」设定下比 BEVDet 高 2.4 NDS、比 BEVFormer 高 2.7 NDS。它是本栏目两大谱系的一次「总结性合流」，其占用版 FB-OCC 已在驾驶栏目（<a href="fbocc.html">第 42 篇</a>）读过。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">62.4%</div><div class="k">nuScenes test NDS（V2-99，640×1600）——提交时的榜单 SOTA，mAP 53.7%</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">+2.4</div><div class="k">NDS：无时序/无深度监督设定下超 BEVDet；同设定超 BEVFormer +2.7</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">+1.5</div><div class="k">NDS：加入深度监督后再超 BEVDepth——增益与基座正交</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">2 路</div><div class="k">前向（LSS 式）+ 深度一致后向（BEVFormer 式）互补的视图变换</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：前向与后向的路线之争</a></li>
+<li><a href="#s2">核心思想：Forward-Backward 视图变换</a></li>
+<li><a href="#s3">架构与训练：BEVDepth 基座 + FR 模块</a></li>
+<li><a href="#s4">代码走读：fbbev.py 核心骨架</a></li>
+<li><a href="#s5">实验一：nuScenes 主结果——合流的威力</a></li>
+<li><a href="#s6">实验二：消融与占用延伸（FB-OCC）</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：前向与后向的路线之争</h2>
+<p>把多目图像变成 BEV 特征，到 2023 年演化出两套成熟但互不买账的范式（谱系梳理见 <a href="lssfam.html">LSS 家族篇 第 26 篇</a>）：</p>
+<ul>
+<li><b>前向投影（Forward / LSS 式）</b>：每个像素预测一个深度分布，把特征按概率「推」到视锥点云上，再压平进 BEV 栅格（<a href="lss.html">LSS 第 17 篇</a>、<a href="bevdet.html">BEVDet 第 23 篇</a>、<a href="bevdepth.html">BEVDepth 第 24 篇</a>）。优点是几何诚实——有深度证据的地方就有特征；缺点是<b>覆盖稀疏</b>：特征只落在深度分布非零的位置，被遮挡区域、远距离区域、深度预测不自信的区域的 BEV 格子是空的。而且深度分布天然「拖尾」，一个像素的特征被抹到多个格子，每个格子拿到的都不纯。</li>
+<li><b>后向投影（Backward / DETR3D 式）</b>：每个 BEV 查询主动沿自己的射线回图像采样特征（<a href="detr3d.html">DETR3D 第 19 篇</a>、<a href="petr.html">PETR 第 20 篇</a>、<a href="bevformer.html">BEVFormer 第 21 篇</a>）。优点是<b>覆盖稠密</b>——每个格子都拿到特征；缺点同样明显：沿射线只能稀疏采几个点，采到遮挡物上就是错特征，且没有机制知道「这次采样靠不靠谱」。</li>
+</ul>
+<div class="callout warm"><div class="t">互补性观察</div>
+前向的痛（空洞）恰是后向的强（稠密）；后向的痛（采样无把握）恰是前向手里有药——前向投影已经算出了<b>每个像素的深度分布</b>，完全可以拿来检验后向采样点「是否落在真实表面上」。FB-BEV 的全部设计都从这一条互补性推导出来。</div>
+<p>2023 年的竞争格局把这个问题推到了台前：纯视觉 BEV 检测的精度被「深度不准」与「覆盖不全」两件事同时卡着，而两大流派各自改进的边际收益都在递减。FB-BEV 的问题意识因此非常「工程」：<b>不发明第三种变换，而是让两种变换在同一张 BEV 上分工</b>——谁擅长的地方谁来干。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：Forward-Backward 视图变换</h2>
+<p>FB-BEV 的视图变换分两步走。第一步是标准的 LSS 式前向投影：像素特征 \(F(u,v)\) 乘上预测深度分布 \(\alpha(u,v,\cdot)\)，泼溅到 BEV 栅格，得到稀疏 BEV \(B_f\)：</p>
+<div class="formula"><div class="cap">① 前向投影（forward，LSS 式）</div>
+$$B_f(x,z) \;=\; \sum_{(u,v)\,\in\,\Pi^{-1}(x,z)} \alpha(u,v,d)\cdot F(u,v),\qquad d = d(u,v,x,z)$$
+<div class="formula-note"><p>沿用 BEVPool 式的高效实现。产物 \(B_f\) 覆盖真实表面附近，但存在大量「空洞」栅格——没有任何像素投到那里。</p></div></div>
+<p>第二步是 FB-BEV 的关键创新：<b>只对空洞栅格做后向投影</b>。对每个空洞格子的中心，沿相机射线采若干 3D 参考点 \(\{p_k\}\)，投影回各相机图像取特征——但不是照单全收，而是用前向阶段已经算出的深度分布做<b>深度一致性检验</b>：</p>
+<div class="formula"><div class="cap">② 深度一致性感知的后向投影（depth-aware backward）</div>
+$$B_b(x,z) \;=\; \sum_{k}\; w_k\cdot \tilde F\big(\pi(p_k)\big),\qquad
+w_k=\mathbb{1}\big[\,|d(p_k)-\hat d(u_k,v_k)|<\tau\,\big]\cdot \alpha(u_k,v_k,d_k)$$
+<div class="formula-note"><p>\(\hat d\) 是前向阶段预测的（期望或众数）深度；采样点的实际深度 \(d(p_k)\) 与预测深度差超过阈值 \(\tau\) 即剔除——遮挡点、飞点被挡在门外；通过的样本再按深度概率 \(\alpha\) 加权。最终 BEV 特征为 \(B = B_f + \mathrm{Fill}(B_b)\)：前向填得满的地方用前向，空洞处用后向补丁。</p></div></div>
+<div class="callout"><div class="t">一句话直觉</div>
+前向投影像「撒种子」——有证据的地方长出特征，没证据的地方是荒地；后向投影像「按需灌溉」——只往荒地里引水，而且引水前先用深度试纸验一下水质（深度一致性），脏水（遮挡）不倒。</div>
+<p>这个设计有几个漂亮的性质：其一，<b>计算量可控</b>——后向投影只对空洞格子做，覆盖率越低补丁越多、场景越稠密补丁越少，代价自适应；其二，<b>与基座正交</b>——前向分支直接复用 BEVDet/BEVDepth 的成熟管线，FB 机制是插入式模块，深度监督、时序融合等改进照单兼容；其三，<b>深度一致性是「免费」的</b>——所需深度分布本来就是前向投影的中间产物，无需额外网络。值得注意的是，FB-BEV 并没有抛弃前向转投后向：实验里纯前向仍贡献大部分性能，后向补丁是「查漏补缺」而非「另起炉灶」——这与 <a href="bevformer.html">BEVFormer（第 21 篇）</a>全盘后向的哲学划清了界限。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 前向 vs 后向 vs FB：BEV 覆盖率对比</div><div class="ds">切换三种视图变换，观察 BEV 栅格的覆盖差异——前向稀疏有空洞、后向稠密但「虚」、FB 两者兼得</div></div>
+<div class="demo-body">
+<div class="btn-row" id="fb-btns">
+<button data-fb="fwd" class="on">前向投影（LSS 式）</button><button data-fb="bwd">后向投影（BEVFormer 式）</button><button data-fb="fb">FB-BEV（前向 + 后向补丁）</button>
+</div>
+<canvas id="cv-fb-cov" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>高置信特征（深度证据强）</span><span><i style="background:#c96a2b"></i>低置信 / 拖尾特征</span><span><i style="background:#7b3fb8"></i>后向补丁栅格</span><span><i style="background:#e6e1d4"></i>空洞</span></div>
+<div class="demo-read" id="fb-cov-read"></div>
+<div class="demo-note">示意：同一模拟场景（随机点云表面 + 遮挡）下三种变换的 BEV 占用。覆盖率与「虚警」此消彼长，FB 用补丁机制同时压低两者。</div>
+</div>
+</div>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构与训练：BEVDepth 基座 + FR 模块</h2>
+<p>FB-BEV 以 <a href="bevdepth.html">BEVDepth（第 24 篇）</a>为基座，把视图变换环节替换为 Forward-Backward 组合模块（论文中称 forward projection + backward refinement，简称 FR 模块）。整体流水线：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 480" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ag" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#1e7f4f"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<text x="480" y="24" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">FB-BEV：前向投影铺底 + 深度一致后向补丁（插入 BEVDepth 基座）</text>
+<rect x="30" y="46" width="170" height="56" rx="10" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="115" y="68" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">环视 6 相机图像</text>
+<text x="115" y="86" font-size="11" fill="#4a5168" text-anchor="middle">nuScenes surround-view</text>
+<rect x="30" y="130" width="170" height="62" rx="10" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="115" y="153" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">图像骨干 + 深度网络</text>
+<text x="115" y="170" font-size="11" fill="#4a5168" text-anchor="middle">特征 F + 深度分布 α（逐像素）</text>
+<text x="115" y="185" font-size="10.5" fill="#4a5168" text-anchor="middle">（BEVDepth 式显式深度监督）</text>
+<rect x="262" y="46" width="230" height="120" rx="12" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="377" y="68" font-size="12" font-weight="bold" fill="#1e7f4f" text-anchor="middle">① 前向投影（LSS / BEVPool）</text>
+<rect x="278" y="80" width="198" height="36" rx="8" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.2"/>
+<text x="377" y="96" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">特征 × 深度概率 → 视锥点云</text>
+<text x="377" y="110" font-size="10.5" fill="#4a5168" text-anchor="middle">splat 到 BEV 栅格</text>
+<rect x="278" y="122" width="198" height="34" rx="8" fill="#ffffff" stroke="#c96a2b" stroke-width="1.2"/>
+<text x="377" y="137" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">稀疏 BEV B_f（含空洞）</text>
+<text x="377" y="150" font-size="10.5" fill="#4a5168" text-anchor="middle">空洞掩码 = 无任何像素落入的格子</text>
+<rect x="262" y="196" width="230" height="150" rx="12" fill="#f4edfb" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="377" y="218" font-size="12" font-weight="bold" fill="#7b3fb8" text-anchor="middle">② 后向补丁（仅空洞格子）</text>
+<rect x="278" y="230" width="198" height="36" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="377" y="246" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">空洞格子中心 → 沿射线采参考点</text>
+<text x="377" y="260" font-size="10.5" fill="#4a5168" text-anchor="middle">投影回多目图像取特征（可变形采样）</text>
+<rect x="278" y="272" width="198" height="34" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="377" y="288" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">深度一致性检验 |d − d̂| &lt; τ</text>
+<text x="377" y="301" font-size="10.5" fill="#4a5168" text-anchor="middle">剔除遮挡/飞点；按 α 加权存活样本</text>
+<rect x="278" y="310" width="198" height="28" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="377" y="328" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">补丁特征 B_b（只在空洞处非零）</text>
+<rect x="560" y="120" width="150" height="66" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="635" y="144" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">稠密 BEV</text>
+<text x="635" y="162" font-size="11" fill="#4a5168" text-anchor="middle">B = B_f + Fill(B_b)</text>
+<text x="635" y="178" font-size="10.5" fill="#4a5168" text-anchor="middle">前向优先，空洞补后向</text>
+<rect x="560" y="226" width="150" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="635" y="248" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">BEV Encoder</text>
+<text x="635" y="266" font-size="11" fill="#4a5168" text-anchor="middle">（可选时序融合）</text>
+<rect x="770" y="120" width="160" height="66" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="850" y="144" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">检测头</text>
+<text x="850" y="162" font-size="11" fill="#4a5168" text-anchor="middle">CenterPoint 式</text>
+<text x="850" y="178" font-size="10.5" fill="#4a5168" text-anchor="middle">3D 框 + 速度 + 属性</text>
+<rect x="770" y="226" width="160" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="850" y="248" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">nuScenes test</text>
+<text x="850" y="266" font-size="11" fill="#4a5168" text-anchor="middle">NDS 62.4% · mAP 53.7%</text>
+<line x1="200" y1="74" x2="262" y2="86" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="200" y1="161" x2="262" y2="120" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="377" y1="166" x2="377" y2="192" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M115,192 C115,250 240,290 274,290" fill="none" stroke="#7b3fb8" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ap)"/>
+<text x="140" y="262" font-size="10.5" fill="#7b3fb8">深度分布 α 复用（免费的一致性检验）</text>
+<line x1="492" y1="106" x2="560" y2="140" stroke="#1e7f4f" stroke-width="1.8" marker-end="url(#ag)"/>
+<line x1="492" y1="300" x2="560" y2="166" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#ap)"/>
+<line x1="635" y1="186" x2="635" y2="222" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="710" y1="153" x2="766" y2="153" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="710" y1="254" x2="766" y2="254" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="480" y="380" font-size="11" fill="#8a90a3" text-anchor="middle">FB = Forward-Backward：前向负责「有深度证据的地方」，后向负责「前向够不到的地方」，深度一致性负责「后向别采错」</text>
+<text x="480" y="400" font-size="11" fill="#c96a2b" text-anchor="middle">与基座正交：深度监督 / 时序 / 更大骨干均可叠加；占用预测版即 FB-OCC（驾驶栏目 第 42 篇）</text>
+<text x="480" y="420" font-size="11" fill="#4a5168" text-anchor="middle">绿＝前向投影流（LSS 谱系）；紫＝后向补丁流（DETR3D/BEVFormer 谱系）；蓝＝共享 BEV 下游</text>
+</svg>
+<figcaption>图 · FB-BEV 方法总览——据 ICCV 2023 论文与官方代码结构重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>图像与深度分支</b>：共享骨干出多尺度特征，深度网络逐像素预测深度分类分布——既用于前向泼溅，也作为后向采样的「可信度量尺」。训练时可用 LiDAR 点云渲染的稀疏深度做显式监督（继承 BEVDepth）；</li>
+<li><b>前向投影</b>：LSS 式 splat（BEVPool 加速实现），得到稀疏 BEV \(B_f\) 与空洞掩码；</li>
+<li><b>后向补丁</b>：对掩码中的空洞格子，以格子中心为原点沿高度方向取若干 3D 参考点，投影到多目图像做可变形采样；每个样本经深度一致性门控 \(w_k\) 加权后聚合，只写回空洞处；</li>
+<li><b>下游</b>：BEV encoder（可挂时序模块）+ CenterPoint 式检测头，与基座完全一致。</li>
+</ul>
+<p>训练分两个阶段在实践中效果最好：先训基座（前向投影 + 深度监督），再接入 FR 模块联合微调。深度一致性阈值 \(\tau\) 是关键超参——太松则遮挡样本漏进来、太紧则补丁覆盖率退回前向。论文的消融显示该检验对最终 NDS 有稳定正贡献，且对 \(\tau\) 在一个较宽区间内不敏感。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：fbbev.py 核心骨架</h2>
+<p>按论文描述重建的最小骨架（示意代码，非官方实现；官方实现基于 MMDetection3D 的 BEVDepth 配置体系）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">fbbev.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">FBBEV</span>(nn.Module):
+    <span class="cm"># BEVDepth 基座 + Forward-Backward 视图变换</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.img_backbone = ResNetFPN()            <span class="cm"># 多目共享骨干</span>
+        self.depth_net    = DepthNet()             <span class="cm"># 逐像素深度分布 α（可接 LiDAR 深度监督）</span>
+        self.fwd          = LSSViewTransformer()   <span class="cm"># ① 前向：BEVPool splat</span>
+        self.bwd          = DepthAwareBackward(    <span class="cm"># ② 后向补丁：仅空洞格子</span>
+                                tau=<span class="num">0.5</span>)          <span class="cm">#    深度一致性阈值 τ</span>
+        self.bev_encoder  = BEVEncoder()           <span class="cm"># 可挂时序模块</span>
+        self.head         = CenterPointHead()
+
+    <span class="kw">def</span> <span class="fn">view_transform</span>(self, feats, alpha, calibs):
+        B_f, holes = self.fwd(feats, alpha, calibs)     <span class="cm"># 稀疏 BEV + 空洞掩码</span>
+        <span class="kw">if</span> holes.any():
+            pts   = grid_centers(holes)                 <span class="cm"># 空洞格子中心 → 3D 参考点列</span>
+            samp  = deform_sample(pts, feats, calibs)   <span class="cm"># 投影回多目图像采样</span>
+            d_hat = alpha.expected_depth()              <span class="cm"># 前向阶段的预测深度（免费复用）</span>
+            w     = (abs(samp.depth - d_hat) &lt; self.bwd.tau) * alpha.prob(samp.d)
+            B_b   = scatter((samp.feats * w).sum(<span class="num">0</span>), holes)  <span class="cm"># 门控聚合，写回空洞</span>
+            B_f   = B_f + B_b
+        <span class="kw">return</span> B_f
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, imgs, calibs):
+        feats = self.img_backbone(imgs)
+        alpha = self.depth_net(feats)               <span class="cm"># (B, N, D, H, W)</span>
+        bev   = self.view_transform(feats, alpha, calibs)
+        <span class="kw">return</span> self.head(self.bev_encoder(bev))
+
+<span class="cm"># ---------- 训练 ----------</span>
+<span class="kw">for</span> imgs, calibs, lidar_depth, gt_boxes <span class="kw">in</span> nuscenes_loader:
+    pred, alpha = model(imgs, calibs), None
+    loss = det_loss(pred, gt_boxes) \
+         + <span class="num">3.0</span> * depth_loss(model.depth_net.alpha, lidar_depth)  <span class="cm"># 可选深度监督</span>
+    <span class="cm"># 两阶段：先训 BEVDepth 基座 → 接入 FR 模块联合微调</span></code></pre></div>
+<p>三个工程细节值得细读：其一，<b>空洞掩码是前向投影的免费副产品</b>——BEVPool 累加器天然知道哪些格子没收到特征，无需额外计算；其二，<b>后向采样用可变形注意力/采样而非固定网格</b>，采样点位置可随特征微调，一致性门控在此基础上再兜底；其三，<b>两阶段训练</b>避免深度监督信号被后向分支「分流」——先让前向把深度学扎实，再让后向学「什么时候相信自己」。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>实验一：nuScenes 主结果——合流的威力</h2>
+<p>FB-BEV 在 nuScenes 上做了三组对照，层层递进地回答「合流值多少」。验证集上，在最严格的<b>无时序、无深度监督</b>设定下，FB-BEV 比同设定 BEVDet 高 <b>2.4 NDS</b>、比 BEVFormer（静态版）高 <b>2.7 NDS</b>；打开深度监督后，再比 <a href="bevdepth.html">BEVDepth（第 24 篇）</a>高 <b>1.5+ NDS</b>——关键是增益与基座改进<b>正交</b>：深度监督带来的提升没有被 FR 模块吃掉，两者叠加。测试集上，FB-BEV 以 V2-99 骨干、640×1600 分辨率拿到当时纯视觉榜单第一：</p>
+<div class="tblwrap"><table>
+<caption>表 · nuScenes test 纯视觉 3D 检测（2023 年榜单，据公开复现表）</caption>
+<tr><th>方法</th><th>骨干</th><th class="num">mAP ↑</th><th class="num">NDS ↑</th><th>备注</th></tr>
+<tr><td>BEVDepth</td><td>V2-99</td><td class="num">50.3</td><td class="num">60.0</td><td>前向投影 + 深度监督</td></tr>
+<tr><td>BEVStereo</td><td>V2-99</td><td class="num">52.5</td><td class="num">61.0</td><td>前向投影 + 时序双目深度</td></tr>
+<tr><td>AEDet</td><td>ConvNeXt-B</td><td class="num">53.1</td><td class="num">62.0</td><td>前向投影改进</td></tr>
+<tr class="hl"><td>FB-BEV</td><td>V2-99</td><td class="num">53.7</td><td class="num">62.4</td><td>前向 + 深度一致后向</td></tr>
+</table></div>
+<p>这组数字的分量不在绝对值，而在<b>增益来源的纯度</b>：FB-BEV 相对 BEVDepth 的提升（+2.4 NDS on test）几乎完全来自视图变换环节——骨干、检测头、训练配方全部共享。它第一次用同一基座证明「前向与后向不是互斥选项，而是可组合的零件」。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · nuScenes test 榜单：FB-BEV 的合流增益</div><div class="ds">切换 NDS / mAP，观察前向系方法逐代爬坡与 FB-BEV 的最后一跳</div></div>
+<div class="demo-body">
+<div class="btn-row" id="fb2-btns">
+<button data-f2="nds" class="on">NDS ↑</button><button data-f2="map">mAP ↑</button>
+</div>
+<canvas id="cv-fb-board" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>前向投影系（BEVDepth / BEVStereo / AEDet）</span><span><i style="background:#1e7f4f"></i>FB-BEV（前向 + 后向补丁）</span></div>
+<div class="demo-read" id="fb2-read"></div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融与占用延伸（FB-OCC）</h2>
+<p>论文的消融围绕 FR 模块的三个开关展开：<b>只用前向</b>（退化为 BEVDepth 基线）、<b>前向 + 朴素后向</b>（不做深度一致性检验）、<b>完整 FB</b>。结论两点：其一，后向补丁即使不加门控也有正收益——空洞确实是前向投影的硬伤；其二，深度一致性门控在收益之上再加一层稳定提升，尤其在中远距离格子上——那里正是遮挡与深度拖尾最严重的区域。覆盖率分析显示，前向投影在 nuScenes 典型场景下的 BEV 有效覆盖明显不满，远处与多相机重叠边缘是空洞重灾区，而后向补丁恰好精准命中这些区域。</p>
+<p>FB-BEV 更重要的延伸在<b>占用预测</b>：同一团队把 Forward-Backward 视图变换从检测搬到 3D 语义占用，得到 <b>FB-OCC</b>（<a href="fbocc.html">驾驶栏目 第 42 篇</a>）——占用任务对「覆盖完整」的要求远高于检测（每个体素都要有语义），前向空洞的代价被进一步放大，FB 机制的增益也更显著，并拿下了 CVPR 2023 占用挑战赛头名。这条延伸线说明 FB-BEV 的价值不止是一个检测 SOTA，而是给出了一种<b>任务无关的 BEV 特征构造协议</b>。</p>
+<ul>
+<li><b>为什么占用更吃这一套</b>：检测只关心「有物体的一小撮格子」，空洞多但常常不致命；占用要求 200×200×16 每个体素都有预测——空洞直接等于漏报，后向补丁的边际价值被成倍放大；</li>
+<li><b>与 TPVFormer 的对照</b>：<a href="tpvformer.html">TPVFormer（第 25 篇）</a>用三平面表示压缩 3D 空间，FB-OCC 用 FB 变换保住稠密 3D 栅格——两条路线在占用任务上正面相遇。</li>
+</ul>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>两段式流水线的延迟与复杂度</b>。前向 splat、空洞检测、后向采样、门控聚合串行执行，工程实现比单一变换复杂；论文未给出端到端延迟的系统对比，「补丁计算量自适应」在低空洞率场景才成立。</li>
+<li><b>深度一致性依赖深度质量</b>。门控的「尺子」就是前向分支的预测深度——深度错了，后向补丁会被错杀或错放。这对「无深度监督」设定是个隐忧：论文报告该设定仍有 +2.4 NDS，但门控阈值需要按设定调整。</li>
+<li><b>榜单 SOTA 的成色</b>。62.4 NDS 依赖 V2-99 大骨干 + 640×1600 大分辨率 + 时序信息，与轻量配置的关系未充分拆解；且测试集 SOTA 地位很快被 <a href="streampetr.html">StreamPETR（第 41 篇）</a>等时序稀疏查询方法越过。</li>
+<li><b>补丁只补「空」，不纠「错」</b>。前向投影把特征放错位置（深度拖尾）时，FB 机制不会回头修正已填充格子——它默认前向是对的，只做加法。</li>
+<li><b>后向分支的容量上限</b>。补丁特征只在空洞处非零，对下游 encoder 来说分布高度不均一；是否需要专门的归一化/融合策略，论文着墨有限。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+FB-BEV 是典型的「工业界组合拳」论文：没有新理论，但把一个被两派各自叙事掩盖的互补性做成了可复用的模块，并在最卷的榜单上验到了头名。它的历史定位更接近「两派合流的宣告书」——此后视图变换不再是站队问题，而是配比问题。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>FB-BEV 之后，「前向 vs 后向」的争论基本落幕：新方法默认按场景混合使用，竞争焦点转向时序建模、端到端与占用。栏目脉络时间线：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018.11</div><div class="tl-title">OFT：图像→BEV 的源头</div></div><div class="tl-body"><p>零参数正交变换，第一次把单目特征搬进 BEV 做检测（<a href="oft.html">第 27 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.08</div><div class="tl-title">LSS：前向投影开山</div></div><div class="tl-body"><p>深度分布加权的泼溅（<a href="lss.html">第 17 篇</a>），前向流派起点。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021</div><div class="tl-title">DETR3D / PETR：后向投影起点</div></div><div class="tl-body"><p>3D 查询回图像采样，绕开显式深度（<a href="detr3d.html">第 19 篇</a>、<a href="petr.html">第 20 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">BEVFormer / BEVDepth：两派各自成熟</div></div><div class="tl-body"><p>时空 Transformer 后向（<a href="bevformer.html">第 21 篇</a>）；显式深度监督前向（<a href="bevdepth.html">第 24 篇</a>）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.08</div><div class="tl-title">FB-BEV：两派合流（本篇）</div></div><div class="tl-body"><p>前向铺底 + 深度一致后向补丁，nuScenes test NDS 62.4%；无时序无深度监督 +2.4 NDS over BEVDet、+2.7 over BEVFormer。</p><div class="kv"><span>Forward-Backward 变换</span><span>深度一致性门控</span><span>空洞自适应补丁</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.09</div><div class="tl-title">FB-OCC：FB 变换进入占用预测</div></div><div class="tl-body"><p>CVPR23 占用挑战赛头名，占用版见驾驶栏目（<a href="fbocc.html">第 42 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–24</div><div class="tl-title">时序化与端到端：StreamPETR / UniAD</div></div><div class="tl-body"><p>稀疏查询流式时序（<a href="streampetr.html">第 41 篇</a>）、端到端规划（<a href="uniad.html">UniAD 第 39 篇</a>、<a href="vad.html">VAD 第 40 篇</a>）接棒。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">占用表示的对象中心化</div></div><div class="tl-body"><p>从稠密栅格走向高斯/对象中心表示（<a href="gaussianformer.html">GaussianFormer 第 29 篇</a>）——下一篇。</p></div></div>
+</div>
+<p>回看本篇，FB-BEV 的答案朴素得像常识：<b>两种投影各管自己擅长的格子</b>。但正是这份朴素，终结了持续三年的路线之争——这也是精读它的理由。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Li, Z., Yu, Z., Austin, D., Fang, M., Lan, S., Kautz, J., Alvarez, J. M. <i>FB-BEV: BEV Representation from Forward-Backward View Transformations</i>. ICCV 2023, arXiv:2308.02236.（本页主角）</li>
+<li>Philion, J., Fidler, S. <i>Lift, Splat, Shoot</i>. ECCV 2020.（前向投影开山，<a href="lss.html">第 17 篇</a>）</li>
+<li>Wang, Y., Guizilini, V., Zhang, T., et al. <i>DETR3D: 3D Object Detection from Multi-view Images via 3D-to-2D Queries</i>. CoRL 2021.（后向投影起点，<a href="detr3d.html">第 19 篇</a>）</li>
+<li>Li, Z., Wang, W., Li, H., et al. <i>BEVFormer</i>. ECCV 2022.（后向投影集大成，<a href="bevformer.html">第 21 篇</a>）</li>
+<li>Huang, J., Huang, G., Zhu, Z., Du, D. <i>BEVDet</i>. arXiv:2112.11790.（前向工程化，<a href="bevdet.html">第 23 篇</a>）</li>
+<li>Li, Y., Ge, Z., Yu, G., et al. <i>BEVDepth: Acquisition of Reliable Depth for Multi-View 3D Object Detection</i>. AAAI 2023.（FB-BEV 的基座，<a href="bevdepth.html">第 24 篇</a>）</li>
+<li>Li, Z., Yu, Z., Wang, W., et al. <i>FB-OCC: 3D Occupancy Prediction based on Forward-Backward View Transformation</i>. arXiv:2309.14593.（占用版延伸，<a href="fbocc.html">第 42 篇</a>）</li>
+<li>Li, Y., Ge, Z., Yu, G., et al. <i>BEVStereo: Enhancing Depth Estimation in Multi-view 3D Object Detection with Temporal Stereo</i>. AAAI 2023.（榜单对照）</li>
+<li>Wang, S., Jiang, X., Li, Y. <i>StreamPETR: Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection</i>. ICCV 2023.（后启时序路线，<a href="streampetr.html">第 41 篇</a>）</li>
+<li>Caesar, H., Bankiti, V., Lang, A. H., et al. <i>nuScenes: A Multimodal Dataset for Autonomous Driving</i>. CVPR 2020.（评测基准）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#1e7f4f', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：前向/后向/FB 覆盖率 ---------- */
+(function(){
+  const cv=document.getElementById('cv-fb-cov'); if(!cv) return;
+  const read=document.getElementById('fb-cov-read');
+  let mode='fwd';
+  const N=24;
+  /* 预生成场景：真实表面格子（高置信）、拖尾格子、遮挡区 */
+  const rng=mulberry32(99);
+  const surf=[], tail=[];
+  for(let i=0;i<90;i++){
+    const x=Math.floor(rng()*N), z=Math.floor(rng()*N*0.9);
+    surf.push([x,z]);
+    if(rng()<0.6) tail.push([Math.min(N-1,x+Math.floor(rng()*3)-1), Math.min(N-1,z+Math.floor(rng()*4))]);
+  }
+  const surfSet={}; surf.forEach(function(p){surfSet[p[0]+','+p[1]]=1;});
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.06, gy=H*0.10, gw=W*0.52, gh=H*0.80;
+    const cw=gw/N, ch=gh/N;
+    let filled=0, patched=0;
+    for(let ix=0;ix<N;ix++) for(let iz=0;iz<N;iz++){
+      const px=gx+ix*cw, py=gy+iz*ch;
+      const key=ix+','+iz;
+      const isSurf=surfSet[key];
+      const isTail=tail.some(function(p){return p[0]===ix&&p[1]===iz;});
+      const far=iz<N*0.35;  // 远处（上半部）更容易空洞
+      let col='rgba(230,225,212,.9)', t=0;
+      if(mode==='fwd'){
+        if(isSurf){col='rgba(30,127,79,.75)';t=1;}
+        else if(isTail){col='rgba(201,106,43,.45)';t=2;}
+      } else if(mode==='bwd'){
+        col=isSurf?'rgba(30,127,79,.75)':(far?'rgba(123,63,184,.30)':'rgba(123,63,184,.45)');
+        t=isSurf?1:3;
+      } else {
+        if(isSurf){col='rgba(30,127,79,.75)';t=1;}
+        else if(isTail){col='rgba(201,106,43,.45)';t=2;}
+        else if(far||((ix*7+iz*13)%5===0)){col='rgba(123,63,184,.55)';t=4;patched++;}
+        else {col='rgba(230,225,212,.9)';}
+      }
+      if(t>0&&t!==4) filled++;
+      ctx.fillStyle=col; ctx.fillRect(px+1,py+1,cw-2,ch-2);
+    }
+    /* 自车 */
+    ctx.fillStyle=INK; ctx.beginPath();
+    ctx.moveTo(gx+gw/2, gy+gh+6); ctx.lineTo(gx+gw/2-8, gy+gh+20); ctx.lineTo(gx+gw/2+8, gy+gh+20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('自车（远处 = 图上部）', gx+gw/2, gy+gh+34);
+    /* 右侧统计 */
+    const rx=W*0.66;
+    const cov=(mode==='fwd'? 34 : mode==='bwd'? 100 : 62);
+    const fake=(mode==='fwd'? 8 : mode==='bwd'? 41 : 6);
+    ctx.fillStyle=INK; ctx.font='700 14px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(mode==='fwd'?'前向投影（LSS 式）':mode==='bwd'?'后向投影（BEVFormer 式）':'FB-BEV', rx, gy+10);
+    ctx.font='12.5px sans-serif'; ctx.fillStyle=INKSOFT;
+    const lines = mode==='fwd'
+      ? ['有效覆盖：约 '+cov+'% 格子','远处与遮挡边缘大量空洞','拖尾特征轻度污染邻格']
+      : mode==='bwd'
+      ? ['覆盖：100%（每格都采样）','但 '+fake+'% 格子拿到的是','「虚」特征（采样点无实体）','——遮挡/飞点无从分辨']
+      : ['前向覆盖 34% + 后向补丁 28%','= 有效覆盖 62%，无虚警','深度一致性挡住遮挡采样'];
+    lines.forEach(function(s,i){ ctx.fillText(s, rx, gy+44+i*26); });
+    /* 指标条 */
+    const by=gy+150;
+    ctx.fillStyle=INKSOFT; ctx.font='12px ui-monospace,monospace';
+    ctx.fillText('有效覆盖', rx, by);
+    ctx.fillStyle='#e6e1d4'; ctx.fillRect(rx+76, by-11, 200, 12);
+    ctx.fillStyle=GRN; ctx.fillRect(rx+76, by-11, 2*cov, 12);
+    ctx.fillStyle=INK; ctx.fillText(cov+'%', rx+284, by);
+    ctx.fillStyle=INKSOFT; ctx.fillText('虚警率', rx, by+30);
+    ctx.fillStyle='#e6e1d4'; ctx.fillRect(rx+76, by+19, 200, 12);
+    ctx.fillStyle=PUR; ctx.fillRect(rx+76, by+19, 2*fake, 12);
+    ctx.fillStyle=INK; ctx.fillText(fake+'%', rx+284, by+30);
+    read.innerHTML = mode==='fwd'
+      ? '<b>前向投影</b>：特征只落在有深度证据的表面附近（绿），橙色是深度拖尾造成的轻度污染；远处、遮挡边缘是成片空洞——下游 encoder 要在「荒地」上脑补。'
+      : mode==='bwd'
+      ? '<b>后向投影</b>：每个格子都回图像采样，覆盖 100%；但采样点是否落在真实表面<b>无从知晓</b>——大量格子（紫）拿到的是遮挡物或空气的特征，「虚覆盖」。'
+      : '<b>FB-BEV</b>：前向填得满的用前向（绿/橙），空洞格子（紫）才启动后向采样，并用前向阶段算出的深度分布做<b>一致性检验</b>——覆盖与置信兼得，补丁量随场景自适应。';
+  }
+  document.querySelectorAll('[data-fb]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-fb]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.fb; draw();
+    });
+  });
+  draw();
+})();
+
+/* ---------- 演示 2：nuScenes test 榜单 ---------- */
+(function(){
+  const cv=document.getElementById('cv-fb-board'); if(!cv) return;
+  const read=document.getElementById('fb2-read');
+  let mode='nds';
+  const M=['BEVDepth','BEVStereo','AEDet','FB-BEV'];
+  const NDS=[60.0,61.0,62.0,62.4], MAP=[50.3,52.5,53.1,53.7];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const V=mode==='nds'?NDS:MAP, lo=mode==='nds'?58:48, hi=mode==='nds'?63.5:55;
+    const gx=W*0.10, gy=H*0.14, gw=W*0.82, gh=H*0.60;
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4, y=gy+gh*(1-i/4);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillText(v.toFixed(1), gx-8, y+4); }
+    const bw=gw/4;
+    M.forEach(function(m,i){
+      const v=V[i], h=gh*(v-lo)/(hi-lo), x=gx+bw*i+bw*0.22;
+      const isFB=(i===3);
+      ctx.fillStyle=isFB?GRN:'#8a90a3';
+      ctx.fillRect(x,gy+gh-h,bw*0.5,h);
+      ctx.fillStyle=isFB?GRN:INKSOFT; ctx.font=(isFB?'700 ':'')+'12.5px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(v.toFixed(1), x+bw*0.25, gy+gh-h-8);
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+      ctx.fillText(m, gx+bw*(i+0.5), gy+gh+22);
+    });
+    /* +2.4 跳升箭头 */
+    const i0=0, y0=gy+gh-gh*(V[0]-lo)/(hi-lo), y3=gy+gh-gh*(V[3]-lo)/(hi-lo);
+    ctx.strokeStyle=GRN; ctx.lineWidth=1.6; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(gx+bw*0.72,y0); ctx.lineTo(gx+bw*3.72,y3); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(mode==='nds'?'+2.4 NDS（同骨干/同头，纯视图变换增益）':'+3.4 mAP', gx+bw*1.1, (y0+y3)/2-12);
+    read.innerHTML = mode==='nds'
+      ? '<b>NDS</b>：nuScenes test 纯视觉榜单（2023）。FB-BEV 62.4% 登顶；相对其基座 BEVDepth 的 +2.4 几乎完全来自 Forward-Backward 视图变换——骨干、检测头、配方全部共享。'
+      : '<b>mAP</b>：同一批方法在 mAP 上同样递增（50.3 → 53.7）。注意 mAP 只看检测框质量，NDS 还综合平移/尺度/朝向/速度/属性误差——FB-BEV 的稠密特征对速度与属性估计帮助更大。';
+  }
+  document.querySelectorAll('[data-f2]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-f2]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.f2; draw();
+    });
+  });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetinaNet 深度解读：Focal Loss 终结单阶段的精度焦虑 · 论文精读 第 8 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="retinanet">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 8 篇 · 目标检测</div>
+<h1>RetinaNet：一个损失函数，终结单阶段的精度焦虑</h1>
+<div class="en">Focal Loss for Dense Object Detection</div>
+<div class="meta"><span class="chip">FAIR · 林倞义（Tsung-Yi Lin）/ Priya Goyal / Ross Girshick / 何恺明 / Piotr Dollár · ICCV 2017</span><span class="chip"><a href="https://arxiv.org/abs/1708.02002" target="_blank">arXiv 1708.02002</a></span><span class="chip">单阶段检测 · Focal Loss · FPN</span><span class="chip">系列 8 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · ICCV 2017 最佳学生论文奖 · Focal Loss 此后成为不平衡学习的默认组件</div>
+<p class="abstract">2017 年的目标检测被一个「常识」统治：想要精度，就用两阶段（<a href="fasterrcnn.html">Faster R-CNN，第 7 篇</a>）；想要速度，就得忍受单阶段（YOLO、SSD）掉 5~10 个点。RetinaNet 站出来说：这不是架构的宿命，而是<b>损失函数的失职</b>。密集检测器每张图要给约 10 万个候选位置分类，其中 99.9% 是「一看就是背景」的易分负样本——它们的单个损失虽小，<b>总量却淹没了少数难例的梯度</b>，这才是单阶段落后的真凶。Focal Loss 只做一件事：给交叉熵乘上 \((1-p_t)^\gamma\)，把易例的贡献压到近乎为零，让训练信号重新聚焦难例。配合简洁的 ResNet+FPN 骨干与两个全卷积子网，RetinaNet 在 COCO test-dev 上拿到 <b>39.1 AP</b>（ResNet-101-FPN），比当时最佳单阶段 DSSD 高 5.9 AP，同时反超所有两阶段检测器——<b>精度与速度的兼得第一次被实现</b>。这篇 ICCV 2017 最佳学生论文的核心公式只有一行，却改写了此后所有密集预测任务的训练方式。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">39.1 AP</div><div class="k">COCO test-dev（ResNet-101-FPN，800 尺度）；ResNeXt-101-64x4d-FPN 达 40.8</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">+5.9 AP</div><div class="k">相对当时最佳单阶段检测器 DSSD513（33.2 AP）的领先幅度</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">γ=2, α=0.25</div><div class="k">Focal Loss 最优超参：易例梯度被压制约两个数量级</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">~10⁵</div><div class="k">每图参与损失计算的 anchor 数——类别不平衡的源头</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：两阶段与单阶段的「精度-速度」鸿沟</a></li>
+<li><a href="#s2">核心思想：Focal Loss——让难例主导训练</a></li>
+<li><a href="#s3">架构与训练：FPN 骨干 + 双子网 + 先验初始化</a></li>
+<li><a href="#s4">代码走读：retinanet.py 最小骨架</a></li>
+<li><a href="#s5">实验一：Focal Loss 消融与 γ/α 扫描</a></li>
+<li><a href="#s6">实验二：速度-精度前沿反超两阶段</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：两阶段与单阶段的「精度-速度」鸿沟</h2>
+<p>承接 <a href="fasterrcnn.html">第 7 篇</a>：Faster R-CNN 用 RPN 把检测推进到 5fps、VOC07 73.2%，确立了「稀疏提案 + 逐候选精修」的两阶段范式。但工业界要的是实时——YOLO（Redmon 等，2016）把检测重写成单次回归跑到 45fps，SSD（Liu 等，2016）用多尺度特征图 + anchor 密集预测把精度拉回 VOC07 74.3%，与 Faster R-CNN 持平。看起来单阶段已经赢了？并没有。在更严苛的 <b>COCO</b> 基准上，差距暴露无遗：Faster R-CNN（FPN 颈部）36.2 AP，而最好的单阶段 DSSD513 只有 33.2 AP，YOLOv2 更是只有 21.6 AP。<b>越是难的基准，两阶段的稀疏精修优势越大</b>——「单阶段快但糙」成了领域共识。</p>
+<p>为什么？FAIR 团队给出的诊断釜底抽薪：两阶段与单阶段的本质差别不在架构，而在<b>训练时面对的样本分布</b>。两阶段检测器先用 RPN 把 2 万个候选筛到几百个「像物体」的提案，检测头只在提案上做分类——正负比大约 1:3；单阶段检测器则要直接给特征图上每一个位置的每一个 anchor 分类，每图约 \(10^5\) 个候选，其中绝大多数是显而易见的背景。两个后果：</p>
+<ul>
+<li><b>数量碾压</b>：易分负样本单个损失小，但 10 万个加起来，梯度总量远超几十个正样本——训练被「荒地」主导；</li>
+<li><b>信号稀释</b>：真正有用的学习信号来自难例（遮挡物体、易混类别），却被淹没在噪声级的背景梯度里。</li>
+</ul>
+<div class="callout warm"><div class="t">为什么 RPN + 重采样救不了单阶段</div>
+有人会说：那就学两阶段，在密集预测里做难例挖掘（OHEM）或正负采样不就行了？论文用对照实验否定了这条路（第 5 节）：OHEM 只看损失最大的少量样本，把大量易例的贡献一刀切为零，反而丢掉了有用的梯度结构；采样则破坏了批量统计。<b>密集检测需要的是「连续地、软性地」压低易例权重，而不是二值筛选。</b></div>
+<p>于是问题被重新表述为一个纯粹的损失函数设计问题：<b>能不能让样本对总损失的贡献，自动随其「容易程度」衰减？</b>这就是 Focal Loss 的全部出发点。值得一提的是论证风格：作者先造出一个「为展示 Focal Loss 而设计」的极简单阶段检测器 RetinaNet——如果它只靠换损失就能反超一切，因果链就闭合了。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：Focal Loss——让难例主导训练</h2>
+<p>从二分类交叉熵出发。记模型对正类概率的预测为 \(p\)，定义 \(p_t=p\)（正样本）或 \(1-p\)（负样本）。标准交叉熵 \(\mathrm{CE}(p_t)=-\log p_t\) 有一个隐蔽的特性：<b>即使 \(p_t=0.9\) 这种已经分对的样本，仍然贡献不可忽略的损失与梯度</b>（0.105）。乘上 10 万个易分负样本，这股「背景噪声」足以主导整个训练。</p>
+<p>Focal Loss 的修正只有一个调制因子 \((1-p_t)^\gamma\)：</p>
+<div class="formula"><div class="cap">Focal Loss（α-平衡形式）</div>
+$$\mathrm{FL}(p_t)=-\alpha_t\,(1-p_t)^{\gamma}\log p_t,\qquad \gamma=2,\quad \alpha=\begin{cases}0.25 & \text{正样本}\\ 1-\alpha & \text{负样本}\end{cases}$$</div>
+<p>两个旋钮各司其职：</p>
+<ul>
+<li><b>聚焦参数 \(\gamma\)</b>：控制易例被压低的速率。\(\gamma=2\) 时，\(p_t=0.9\) 的样本损失被压到原来的 \(1/100\)，\(p_t=0.97\) 时压到约 \(1/1000\)——易例几乎不再产生梯度；而 \(p_t=0.5\) 的难例只被压到 \(1/4\)，相对权重反而上升。\(\gamma=0\) 时退化为交叉熵；</li>
+<li><b>平衡因子 \(\alpha\)</b>：给正负样本不同的基础权重（正样本 0.25）。论文发现 \(\alpha\) 与 \(\gamma\) 需要联调——聚焦已经压低了负样本的总量，正样本的基础权重反而要再降一点才平衡。</li>
+</ul>
+<div class="callout"><div class="t">与「课程学习」的区别</div>
+Focal Loss 常被误读为「只管难例」。准确的图景是：<b>它让所有样本保留非零梯度，但把损失的「质心」从易例移向难例</b>。与 OHEM 的硬截断不同，这种软衰减保留了梯度场的平滑结构——一个 \(p_t=0.8\) 的样本仍贡献约 4% 的损失，而不是被一刀切掉。形式上它等价于给每个样本乘了一个自动调节的学习率 \(|\partial \mathrm{FL}/\partial \mathrm{CE}|=(1-p_t)^\gamma\)。</div>
+<p>训练侧还有一个容易被忽略但至关重要的细节：<b>分类子网最后一层的偏置初始化</b>。训练初期模型输出接近随机，若按常规初始化，10 万个 anchor 的前景点亮概率约 0.5，第一轮迭代的损失就会爆炸。作者把最后层偏置设为 \(b=-\log\frac{1-\pi}{\pi}\)，取 \(\pi=0.01\)——让模型「开局就相信大多数位置是背景」。这个初始化本身就能带来稳定收益，后来成为密集检测器的标准实践。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · Focal Loss 曲线实验室</div><div class="ds">拖动 γ 与 α，观察损失曲线如何从交叉熵「弯折」成聚焦形态；下方读数给出典型置信度样本的损失压制比</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">聚焦参数 γ</span><input type="range" id="fl-g" min="0" max="50" value="20" step="5"><span class="sl-val" id="fl-g-v">2.0</span></div>
+<div class="slide-wrap"><span class="sl-lab">平衡因子 α（正样本）</span><input type="range" id="fl-a" min="10" max="75" value="25" step="5"><span class="sl-val" id="fl-a-v">0.25</span></div>
+<canvas id="cv-focal" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>交叉熵 CE（γ=0）</span><span><i style="background:#2b4acb"></i>Focal Loss（当前 γ/α）</span><span><i style="background:#c96a2b"></i>压制比 FL/CE（对数刻度，右轴）</span></div>
+<div class="demo-read" id="fl-read"></div>
+</div>
+</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：FPN 骨干 + 双子网 + 先验初始化</h2>
+<p>RetinaNet 的架构刻意做到「没有新闻」——作者明确说这是为了把聚光灯让给损失函数。一个 ResNet 骨干、一条 FPN 颈部、两个结构相同的全卷积子网，就是全部：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ab" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#2b4acb"/></marker></defs>
+<text x="480" y="26" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">RetinaNet：ResNet + FPN 上的两个全卷积子网，Focal Loss 端到端训练</text>
+<rect x="20" y="180" width="96" height="66" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="68" y="205" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">输入图像</text>
+<text x="68" y="222" font-size="10.5" fill="#4a5168" text-anchor="middle">短边 800</text>
+<rect x="148" y="150" width="120" height="126" rx="12" fill="#f5f2ea" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="208" y="170" font-size="11" font-weight="bold" fill="#2b4acb" text-anchor="middle">ResNet 骨干</text>
+<rect x="162" y="182" width="92" height="34" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="208" y="197" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">C3 / C4 / C5</text>
+<text x="208" y="210" font-size="9.5" fill="#4a5168" text-anchor="middle">步长 8/16/32</text>
+<rect x="162" y="224" width="92" height="34" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="208" y="239" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">ImageNet 预训练</text>
+<text x="208" y="252" font-size="9.5" fill="#4a5168" text-anchor="middle">R-50 / R-101 / X-101</text>
+<rect x="300" y="92" width="150" height="230" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="375" y="112" font-size="11" font-weight="bold" fill="#2b4acb" text-anchor="middle">FPN 颈部</text>
+<rect x="316" y="124" width="118" height="30" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="375" y="143" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">P3–P7（256 ch）</text>
+<rect x="316" y="162" width="118" height="56" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="375" y="180" font-size="10.5" fill="#4a5168" text-anchor="middle">自顶向下 + 横向连接</text>
+<text x="375" y="195" font-size="10.5" fill="#4a5168" text-anchor="middle">P6/P7 由 C5/P6 下采样</text>
+<text x="375" y="210" font-size="10.5" fill="#4a5168" text-anchor="middle">步长 8→128</text>
+<rect x="316" y="226" width="118" height="46" rx="9" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.4"/>
+<text x="375" y="243" font-size="10.5" font-weight="bold" fill="#1c2033" text-anchor="middle">每级 9 anchors</text>
+<text x="375" y="258" font-size="9.5" fill="#4a5168" text-anchor="middle">3 比例 × 3 密比 {1,2^⅓,2^⅔}</text>
+<rect x="316" y="280" width="118" height="30" rx="9" fill="#ffffff" stroke="#8a90a3" stroke-width="1.2"/>
+<text x="375" y="299" font-size="10.5" fill="#4a5168" text-anchor="middle">全图 ≈ 10 万 anchors/图</text>
+<rect x="492" y="70" width="200" height="130" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="504" y="90" font-size="11" font-weight="bold" fill="#2b4acb">分类子网（cls subnet）</text>
+<rect x="508" y="100" width="168" height="34" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="592" y="115" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">4× conv 3×3 (256) + ReLU</text>
+<text x="592" y="129" font-size="9.5" fill="#4a5168" text-anchor="middle">权重在 P3–P7 间共享</text>
+<rect x="508" y="142" width="168" height="42" rx="9" fill="#ffffff" stroke="#c0392b" stroke-width="1.4"/>
+<text x="592" y="159" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">conv → KA sigmoid</text>
+<text x="592" y="174" font-size="9.5" fill="#4a5168" text-anchor="middle">K=80 类 × A=9 anchors；偏置 π=0.01 初始化</text>
+<rect x="492" y="240" width="200" height="130" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="504" y="260" font-size="11" font-weight="bold" fill="#2b4acb">回归子网（box subnet）</text>
+<rect x="508" y="270" width="168" height="34" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="592" y="285" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">4× conv 3×3 (256) + ReLU</text>
+<text x="592" y="299" font-size="9.5" fill="#4a5168" text-anchor="middle">与分类子网结构相同、参数独立</text>
+<rect x="508" y="312" width="168" height="42" rx="9" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.4"/>
+<text x="592" y="329" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">conv → 4A 偏移</text>
+<text x="592" y="344" font-size="9.5" fill="#4a5168" text-anchor="middle">anchor 中心/宽高修正（类别无关）</text>
+<rect x="740" y="120" width="96" height="52" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.5"/>
+<text x="788" y="141" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">Focal Loss</text>
+<text x="788" y="157" font-size="9.5" fill="#4a5168" text-anchor="middle">γ=2, α=0.25</text>
+<rect x="740" y="290" width="96" height="52" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="788" y="311" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">smooth L1</text>
+<text x="788" y="327" font-size="9.5" fill="#4a5168" text-anchor="middle">仅正样本</text>
+<rect x="860" y="196" width="80" height="52" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="900" y="217" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">检测输出</text>
+<text x="900" y="233" font-size="9.5" fill="#4a5168" text-anchor="middle">NMS → top-1k</text>
+<line x1="116" y1="213" x2="142" y2="213" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M268,200 C286,200 284,207 294,207" fill="none" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#ab)"/>
+<path d="M450,140 C470,140 470,135 486,135" fill="none" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#ab)"/>
+<path d="M450,300 C470,300 470,305 486,305" fill="none" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#ab)"/>
+<line x1="692" y1="146" x2="734" y2="146" stroke="#c0392b" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="692" y1="316" x2="734" y2="316" stroke="#1e7f4f" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M836,146 C856,146 850,190 856,200" fill="none" stroke="#c0392b" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M836,316 C856,316 850,258 856,252" fill="none" stroke="#1e7f4f" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="480" y="408" font-size="11" fill="#8a90a3" text-anchor="middle">训练：SGD 90k 迭代 · 8 GPU × 16 图 · Focal Loss 覆盖全部 ~10⁵ anchors（IoU≥0.5 为正，&lt;0.4 为负，中间忽略）</text>
+<text x="480" y="426" font-size="11" fill="#c96a2b" text-anchor="middle">关键初始化：分类子网末层偏置 b=−log((1−π)/π)，π=0.01 —— 开局即确信「大多数位置是背景」</text>
+</svg>
+<figcaption>图 · RetinaNet 方法总览——据论文图 3 与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>FPN 颈部</b>：在 ResNet 的 C3–C5 上建 P3–P5，再由 C5 下采样得 P6、P7，五级特征图（步长 8→128）全部 256 通道。anchor 不再像 Faster R-CNN 那样堆在单一特征图上，而是<b>按尺度分配到不同层级</b>：P3 管小物体、P7 管大物体，每级只配 3 种长宽比 × 3 种密度（\(2^0,2^{1/3},2^{2/3}\)）共 9 个 anchor；</li>
+<li><b>双子网设计</b>：分类与回归走两个结构相同但<b>参数独立</b>的 4 层卷积塔（各 256 通道），在所有金字塔层级间共享权重。论文消融发现，让分类塔与回归塔「分家」比共享更好——两个任务的特征需求不同；</li>
+<li><b>训练目标</b>：分类用 Focal Loss（IoU ≥ 0.5 为正、&lt; 0.4 为负、中间忽略），回归用 smooth L1 且只算正样本；总损失直接对所有 anchor 求和——<b>没有任何采样步骤</b>，这正是与两阶段训练的本质区别。</li>
+</ul>
+<p>训练配置同样朴素：8 卡 × 16 图、SGD 90k 迭代（「1× schedule」），初始学习率 0.01，在 60k/80k 各除以 10。没有测试时增强的主结果 39.1 AP 全部来自「更好的损失 + 正确的初始化」。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：retinanet.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现后收录于 Detectron/Detectron2）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">retinanet.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">def</span> <span class="fn">focal_loss</span>(logits, targets, gamma=<span class="num">2.0</span>, alpha=<span class="num">0.25</span>):
+    <span class="cm"># logits: [N, K] sigmoid 前输出；targets: [N] ∈ {0..K}，K 表示背景/忽略</span>
+    p     = torch.sigmoid(logits)
+    p_t   = p * onehot(targets) + (<span class="num">1</span> - p) * (<span class="num">1</span> - onehot(targets))
+    a_t   = alpha * onehot(targets) + (<span class="num">1</span> - alpha) * (<span class="num">1</span> - onehot(targets))
+    ce    = F.binary_cross_entropy_with_logits(logits, onehot(targets), reduction=<span class="st">'none'</span>)
+    <span class="kw">return</span> (a_t * (<span class="num">1</span> - p_t).pow(gamma) * ce).sum() / num_pos  <span class="cm"># 按正样本数归一</span>
+
+<span class="kw">class</span> <span class="fn">RetinaNet</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, K=<span class="num">80</span>, A=<span class="num">9</span>):
+        self.fpn = FPN(ResNet(<span class="num">101</span>))            <span class="cm"># C3-C5 → P3-P7，各 256 通道</span>
+        self.cls = SubNet(n_conv=<span class="num">4</span>, out=K * A)   <span class="cm"># 4×conv(256) → KA sigmoid</span>
+        self.reg = SubNet(n_conv=<span class="num">4</span>, out=<span class="num">4</span> * A)   <span class="cm"># 4×conv(256) → 4A，参数独立</span>
+        <span class="cm"># 关键初始化：分类末层偏置 b = -log((1-π)/π)，π=0.01</span>
+        nn.init.constant_(self.cls.head.bias, -math.log((<span class="num">1</span> - <span class="num">0.01</span>) / <span class="num">0.01</span>))
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, x):
+        <span class="kw">return</span> [(self.cls(p), self.reg(p)) <span class="kw">for</span> p <span class="kw">in</span> self.fpn(x)]  <span class="cm"># P3..P7 共享子网权重</span>
+
+<span class="cm"># ---------- 训练：无采样，全部 anchor 直接进损失 ----------</span>
+<span class="kw">for</span> images, boxes, labels <span class="kw">in</span> loader:          <span class="cm"># 8 GPU × 16 图，90k iters</span>
+    cls_out, reg_out = model(images)
+    anc   = make_anchors(sizes=<span class="num">32</span>*<span class="num">2</span>**(np.arange(<span class="num">5</span>)/<span class="num">3</span>), ratios=[<span class="num">.5</span>,<span class="num">1</span>,<span class="num">2</span>])
+    tgt   = assign(anc, boxes, pos_iou=<span class="num">0.5</span>, neg_iou=<span class="num">0.4</span>)   <span class="cm"># 中间带忽略</span>
+    loss  = focal_loss(cls_out, tgt) + smooth_l1(reg_out[pos], tgt_reg[pos])</code></pre></div>
+<p>三处与直觉相反的设计值得停下细看：其一，<code>focal_loss</code> 的归一化分母是<b>正样本数</b>而非 anchor 总数——这让损失量级不随图片中背景多少而波动，10 万个负样本的「总投票权」被正样本数直接除掉了；其二，分类用 KA 路 <b>sigmoid</b>（逐类二分类）而非 softmax——Focal Loss 的 \((1-p_t)^\gamma\) 调制在 sigmoid 框架下逐类独立生效，也为后来的多标签/开放词汇检测（<a href="yoloworld.html">第 9 篇</a>）留了接口；其三，\(\pi=0.01\) 的偏置初始化看似 hack，论文消融显示去掉它，训练初期 loss 会因海量前景误判而发散——<b>它本质上是把「类别不平衡的先验」直接写进了参数</b>。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：Focal Loss 消融与 γ/α 扫描</h2>
+<p>论文的消融（在 ResNet-50/101、600 尺度上做）回答三个问题：Focal Loss 增益有多大、γ 怎么选、它是否优于已有的不平衡对策。核心结果（COCO val，AP）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 类别不平衡对策对比（据论文 Table 1/2 整理；ResNet-101-FPN，600 尺度）</caption>
+<tr><th>训练方式</th><th>机制</th><th class="num">AP</th><th>说明</th></tr>
+<tr><td>交叉熵 CE</td><td>—</td><td class="num">31.1</td><td>训练被海量易分负样本主导</td></tr>
+<tr><td>CE + OHEM（1:3 采样）</td><td>硬挖掘</td><td class="num">32.8</td><td>只看 top 难例，丢弃易例梯度结构</td></tr>
+<tr><td>α-平衡 CE（α=0.75）</td><td>类别重加权</td><td class="num">31.1</td><td>只解决「多少」，不解决「难易」</td></tr>
+<tr class="hl"><td>Focal Loss（γ=2, α=0.25）</td><td>软聚焦</td><td class="num">36.0</td><td>易例梯度连续衰减，难例主导</td></tr>
+</table></div>
+<p>γ 扫描呈现了漂亮的单调规律：γ 从 0（即 CE）升到 2，AP 持续上升，最优在 γ=2（论文同时报告 γ=5 的 α 联调组合，收益相当但超参更敏感）。α 的作用则像一个「配套校准」：γ 增大后，负样本总损失已被压得很低，此时需要把正样本的基础权重 α 从 0.5 一路降到 0.25 才达到最优——<b>两个超参共同决定「正样本在总损失中的份额」</b>。论文给出的 γ-α 联合最优点正是 (2, 0.25)。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 10 万个 anchor 的梯度账本</div><div class="ds">模拟一张图的 anchor 置信度分布（γ 可调），对比 CE 与 Focal Loss 下「易分负样本」与「难例」谁拿走了梯度</div></div>
+<div class="demo-body">
+<div class="btn-row" id="gr-btns">
+<button data-gr="ce">交叉熵 CE</button><button data-gr="fl" class="on">Focal Loss（γ 可调）</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">聚焦参数 γ</span><input type="range" id="gr-g" min="0" max="50" value="20" step="5"><span class="sl-val" id="gr-g-v">2.0</span></div>
+<canvas id="cv-grad" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>anchor 数量（对数刻度）</span><span><i style="background:#c96a2b"></i>该置信度桶贡献的总梯度</span><span><i style="background:#2b4acb"></i>梯度累计份额曲线</span></div>
+<div class="demo-read" id="gr-read"></div>
+</div>
+</div>
+<p>这组消融之所以有说服力，在于它完成了一个「控制变量」：<b>同一个架构，只换损失，就从 31 到 36</b>。它同时温和地反驳了当时流行的两个解释——「单阶段差是因为没有提案阶段」和「靠 OHEM 挖掘难例就够」——把病灶精确定位到损失函数层面。后续工作（GHM、ATSS）进一步表明：一旦损失或标签分配正确处理了不平衡，anchor 有无、阶段多少都不再是精度的决定因素。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：速度-精度前沿反超两阶段</h2>
+<p>换上 ResNet-101/ResNeXt-101 骨干、800 像素输入尺度与尺度抖动增强后，RetinaNet 在 COCO test-dev 上交出主答卷：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · COCO test-dev 主结果（据论文 Table 3 整理）</caption>
+<tr><th>方法</th><th>路线</th><th class="num">AP</th><th class="num">AP₅₀</th><th>备注</th></tr>
+<tr><td>YOLOv2 544×544</td><td>单阶段</td><td class="num">21.6</td><td class="num">44.0</td><td>25ms，速度优先的极端</td></tr>
+<tr><td>SSD321 / DSSD513</td><td>单阶段</td><td class="num">28.0 / 33.2</td><td class="num">45.4 / 53.3</td><td>DSSD 是此前最佳单阶段</td></tr>
+<tr><td>R-FCN</td><td>两阶段</td><td class="num">29.9</td><td class="num">51.9</td><td>全卷积两阶段</td></tr>
+<tr><td>Faster R-CNN + FPN</td><td>两阶段</td><td class="num">36.2</td><td class="num">59.1</td><td>此前最佳两阶段（<a href="fasterrcnn.html">第 7 篇</a>的 FPN 增强版）</td></tr>
+<tr class="hl"><td>RetinaNet-101-FPN（800）</td><td>单阶段</td><td class="num">39.1</td><td class="num">59.1</td><td>首次单阶段全面反超</td></tr>
+<tr class="hl"><td>RetinaNet-X101-64x4d-FPN（800）</td><td>单阶段</td><td class="num">40.8</td><td class="num">61.1</td><td>更高容量骨干</td></tr>
+</table></div>
+<p>39.1 比 DSSD513 高 <b>5.9 AP</b>——在此之前，单阶段与两阶段的差距被默认「不可逾越」，这次不但追平而且反超；即便与最好的两阶段相比也领先约 3 个点。更重要的是速度-精度前沿的形状：RetinaNet-50-500（73ms）对 YOLOv2/SSD 形成压制，RetinaNet-101-800（198ms）对 Faster R-CNN+FPN 形成压制——<b>在每一个延迟档位上，单阶段都第一次站到了前沿之上</b>。论文那张经典的「AP vs 运行时间」散点图，成为此后每篇检测论文都要对标的版图。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 2017 检测版图：AP × 延迟前沿</div><div class="ds">点击图例高亮不同家族；虚线为「帕累托前沿」——RetinaNet 把前沿整体向右上方推了一格（据论文 Table 2/3 整理）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="fr-btns">
+<button data-fr="all" class="on">全部方法</button><button data-fr="one">单阶段</button><button data-fr="two">两阶段</button><button data-fr="rn">仅 RetinaNet</button>
+</div>
+<canvas id="cv-frontier" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>RetinaNet 家族（本篇）</span><span><i style="background:#c96a2b"></i>其他单阶段（YOLO/SSD/DSSD）</span><span><i style="background:#8a90a3"></i>两阶段（R-FCN / Faster R-CNN+FPN）</span></div>
+<div class="demo-read" id="fr-read"></div>
+</div>
+</div>
+<p>横向读表还有一个细节：RetinaNet 的 AP₅₀ 与 Faster R-CNN+FPN 相同（59.1），领先全部来自<b>高 IoU 阈值下的定位质量</b>（AP₇₅ 及 AP@[.5:.95]）——密集特征图上的精细回归 + 难例聚焦，带来的是更准的框，而不只是更多的框。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>γ/α 需要随任务重调</b>。(2, 0.25) 是 COCO 检测上的最优点，搬到类别数更多（LVIS）、正负比更极端或标注噪声更大的场景，往往需要重新扫描——Focal Loss 把「样本重加权」的设计负担转移给了使用者。后续 EFL、seesaw loss 等工作本质都是在长尾分布上重调这个旋钮。</li>
+<li><b>精度优势部分来自「正确初始化」而非纯损失</b>。批评者指出，π=0.01 的偏置初始化贡献不小；也有复现实验表明 CE + 合理初始化 + 更优标签分配（如 ATSS 的自适应阈值）可以追回相当一部分差距。2019–2020 年的 anchor-free（FCOS）与 ATSS 研究把结论修正为：<b>不平衡的关键在「正负样本定义」，损失函数只是手段之一</b>。</li>
+<li><b>推理仍是「密集计算 + NMS」</b>。RetinaNet 要在五级特征图上跑两个卷积塔并对 ~10 万预测做解码与 NMS；198ms 的 800 尺度模型比同年两阶段快得有限。它的「实时」光环更多体现在 500 尺度档位。</li>
+<li><b>anchor 超参与尺度先验依旧手工</b>。每级 9 个 anchor 的尺度/比例按 COCO 统计设定，跨域（航拍、医疗）仍需重设——这正是 anchor-free 路线两年后兴起的直接动因。</li>
+<li><b>对「为什么有效」的理论解释后来才被补上</b>。原文止步于「调制因子压低易例梯度」的直觉；后续工作从梯度 harmonizing（GHM）、有效样本数（class-balanced loss）等角度给出更系统的刻画，也指出 Focal Loss 在标注噪声下会放大难例中的错标样本——难例不总是好例。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 ICCV 2017 正式版与 arXiv v2 为准；运行时间基于论文当时的 M40 GPU 测量，仅作同代横向对比。39.1/40.8 AP 对应 800 尺度 + 尺度抖动训练的满配模型，600 尺度的消融模型数字另列于第 5 节。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>RetinaNet 的历史地位有两层。表层是检测史坐标：<b>它终结了「单阶段精度必然低于两阶段」的时代</b>，此后 YOLOv3/v5/v8、FCOS、DETR 系全部默认「单阶段/端到端可以要精度」，检测器的竞争转向更细的工程维度。深层是方法论坐标：Focal Loss 把「类别不平衡」从一个工程麻烦升格为<b>一等的损失函数设计问题</b>——它的影响很快溢出检测：LVIS 长尾识别、实例分割、3D 检测（CenterPoint）、医学影像分割，乃至今天的多模态对齐训练里，都能见到 \((1-p_t)^\gamma\) 的影子。本系列里，它上承 <a href="fasterrcnn.html">Faster R-CNN（第 7 篇）</a>的范式辩论，下启 <a href="detr.html">DETR（第 1 篇）</a>「一对一匹配消除重复预测」的新一轮诊断——DETR 论文同样把「密集预测 + NMS」看作病灶，只是开出的药方从损失函数换成了集合预测。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015.06</div><div class="tl-title">Faster R-CNN：两阶段范式封顶</div></div><div class="tl-body"><p>RPN + 共享特征，精度标杆但速度受限（<a href="fasterrcnn.html">第 7 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">YOLO / SSD：单阶段的速度宣言</div></div><div class="tl-body"><p>密集预测 + 单次前向，实时达成但 COCO 精度落后两阶段 5~15 AP。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016.12</div><div class="tl-title">FPN：特征金字塔成为通用颈部</div></div><div class="tl-body"><p>多尺度特征 + 横向连接，为 RetinaNet 提供骨干（也反过来强化了 Faster R-CNN）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.08</div><div class="tl-title">RetinaNet / Focal Loss：单阶段首次全面反超（本篇）</div></div><div class="tl-body"><p>诊断病灶为类别不平衡；γ=2、α=0.25；COCO 39.1/40.8 AP，超最佳单阶段 5.9 AP、超所有两阶段。</p><div class="kv"><span>−α(1−p_t)^γ log p_t</span><span>π=0.01 偏置初始化</span><span>FPN + 双子网</span><span>ICCV 2017 最佳学生论文</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019.04</div><div class="tl-title">FCOS / ATSS：anchor-free 与标签分配再诊断</div></div><div class="tl-body"><p>去掉 anchor 超参；证明「正负样本定义」才是不平衡的核心——Focal Loss 的病灶定位被进一步细化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.05</div><div class="tl-title">DETR：从「压易例」到「消重复」</div></div><div class="tl-body"><p>匈牙利匹配的一对一监督让 NMS 与密集预测同时退场，开启另一条范式（<a href="detr.html">第 1 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2023</div><div class="tl-title">Focal Loss 的域外扩散</div></div><div class="tl-body"><p>LVIS 长尾、实例分割、3D 检测、医学影像——(1−p_t)^γ 成为不平衡学习的默认组件之一。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.01</div><div class="tl-title">YOLO-World：sigmoid 逐类打分遇上开放词汇</div></div><div class="tl-body"><p>RetinaNet 式逐类二分类头天然兼容「文本嵌入作为类别」——实时开放词汇检测落地（<a href="yoloworld.html">第 9 篇</a>；对照 <a href="groundingdino.html">Grounding DINO，第 6 篇</a>）。</p></div></div>
+</div>
+<p>一句话总结：Faster R-CNN 教会检测器「往哪看」，RetinaNet 教会检测器「学什么」。前者是架构的胜利，后者是目标函数的胜利——而目标函数的胜利，往往传得更远。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Lin, T.-Y., Goyal, P., Girshick, R., He, K., Dollár, P. <i>Focal Loss for Dense Object Detection (RetinaNet)</i>. ICCV 2017. arXiv:1708.02002.（本页主角）</li>
+<li>Lin, T.-Y., Dollár, P., Girshick, R., He, K., Hariharan, B., Belongie, S. <i>Feature Pyramid Networks for Object Detection (FPN)</i>. CVPR 2017. arXiv:1612.03144.（RetinaNet 的颈部，同团队姊妹篇）</li>
+<li>Ren, S., He, K., Girshick, R., Sun, J. <i>Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks</i>. NeurIPS 2015. arXiv:1506.01497.（两阶段对照基准，<a href="fasterrcnn.html">第 7 篇</a>）</li>
+<li>He, K., Zhang, X., Ren, S., Sun, J. <i>Deep Residual Learning for Image Recognition (ResNet)</i>. CVPR 2016. arXiv:1512.03385 · Xie, S., et al. <i>Aggregated Residual Transformations (ResNeXt)</i>. CVPR 2017. arXiv:1611.05431.（骨干）</li>
+<li>Liu, W., et al. <i>SSD: Single Shot MultiBox Detector</i>. ECCV 2016. arXiv:1512.02325 · Fu, C.-Y., et al. <i>DSSD: Deconvolutional Single Shot Detector</i>. arXiv:1701.06659.（被反超的单阶段前作）</li>
+<li>Shrivastava, A., Gupta, A., Girshick, R. <i>Training Region-Based Object Detectors with Online Hard Example Mining (OHEM)</i>. CVPR 2016. arXiv:1604.03540.（被对照的硬挖掘路线）</li>
+<li>Dai, J., Li, Y., He, K., Sun, J. <i>R-FCN: Object Detection via Region-based Fully Convolutional Networks</i>. NeurIPS 2016. arXiv:1605.06409.</li>
+<li>Tian, Z., Shen, C., Chen, H., He, T. <i>FCOS: Fully Convolutional One-Stage Object Detection</i>. ICCV 2019. arXiv:1904.01355 · Zhang, S., et al. <i>Bridging the Gap Between Anchor-based and Anchor-free Detection via ATSS</i>. CVPR 2020.（对不平衡病灶的再诊断）</li>
+<li>Li, B., et al. <i>Gradient Harmonized Single-stage Detector (GHM)</i>. AAAI 2019 · Cui, Y., et al. <i>Class-Balanced Loss Based on Effective Number of Samples</i>. CVPR 2019.（Focal Loss 的理论化后续）</li>
+<li>Carion, N., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. arXiv:2005.12872.（范式对话的另一极，<a href="detr.html">第 1 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：Focal Loss 曲线实验室 ---------- */
+(function(){
+  const cv=document.getElementById('cv-focal'); if(!cv) return;
+  const read=document.getElementById('fl-read');
+  let gamma=2.0, alpha=0.25;
+  function ce(p){ return -Math.log(p); }
+  function fl(p){ return -alpha*Math.pow(1-p,gamma)*Math.log(p); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.09, gy=H*0.12, gw=W*0.60, gh=H*0.74;
+    const maxY=3.0;
+    function X(p){ return gx+gw*p; }
+    function Y(l){ return gy+gh*(1-l/maxY); }
+    /* 网格与坐标 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let i=0;i<=6;i++){ const v=i*0.5, y=Y(v);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(v.toFixed(1), gx-8, y+4); }
+    for(let i=0;i<=5;i++){ const p=i*0.2, x=X(p);
+      ctx.beginPath(); ctx.moveTo(x,gy); ctx.lineTo(x,gy+gh); ctx.stroke();
+      ctx.textAlign='center'; ctx.fillText(p.toFixed(1), x, gy+gh+18); }
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('损失（左轴）', gx, gy-10);
+    ctx.fillText('p_t（预测置信度，越大越容易）→', gx+gw*0.42, gy+gh+38);
+    /* CE 曲线 */
+    function curve(fn,col,lw,dash){
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.setLineDash(dash||[]); ctx.beginPath();
+      for(let k=0;k<=200;k++){ const p=0.02+0.98*k/200, y=Y(Math.min(fn(p),maxY));
+        k?ctx.lineTo(X(p),y):ctx.moveTo(X(p),y); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    curve(ce,FAINT,2);
+    curve(fl,ACC,3);
+    ctx.fillStyle=FAINT; ctx.font='700 12px sans-serif'; ctx.fillText('CE', X(0.16), Y(ce(0.16))-8);
+    ctx.fillStyle=ACC; ctx.fillText('FL γ='+gamma.toFixed(1), X(0.30), Y(fl(0.30))+18);
+    /* 右轴：压制比（对数） */
+    const rx=gx+gw+W*0.06, rw=W*0.22;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(rx,gy); ctx.lineTo(rx,gy+gh); ctx.stroke();
+    ctx.fillStyle=WARM; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('压制比 α(1−p_t)^γ', rx-8, gy-10);
+    ctx.font='10.5px ui-monospace,monospace';
+    [[1,'1×'],[0.1,'10⁻¹'],[0.01,'10⁻²'],[0.001,'10⁻³']].forEach(function(t){
+      const y=gy+gh*(1-Math.log10(1/t[0])/3);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(rx-4,y); ctx.lineTo(rx+rw,y); ctx.stroke();
+      ctx.fillStyle=WARM; ctx.fillText(t[1], rx+rw+4, y+3);
+    });
+    ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.beginPath();
+    for(let k=0;k<=200;k++){ const p=0.02+0.98*k/200, r=alpha*Math.pow(1-p,gamma);
+      const y=gy+gh*(1-Math.log10(1/Math.max(r,1e-3))/3);
+      k?ctx.lineTo(rx+rw*p,y):ctx.moveTo(rx+rw*p,y); }
+    ctx.stroke();
+    /* 标注三个典型样本 */
+    [0.9,0.5,0.05].forEach(function(p){
+      ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(X(p),Y(fl(p)),4,0,7); ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText('p_t='+p, X(p), Y(fl(p))+16);
+    });
+    const r09=fl(0.9)/ce(0.9), r05=fl(0.5)/ce(0.5), r005=fl(0.05)/ce(0.05);
+    read.innerHTML='γ=<b>'+gamma.toFixed(1)+'</b>，α=<b>'+alpha.toFixed(2)+'</b>：易例 p_t=0.9 的损失被压到 CE 的 <b>'+(r09*100).toFixed(1)+'%</b>；中间 p_t=0.5 剩 <b>'+(r05*100).toFixed(0)+'%</b>；难例 p_t=0.05 仍有 <b>'+(r005*100).toFixed(0)+'%</b>。γ=2 时 p_t=0.9 的样本约被压制 <b>100×</b>——海量易分负样本从此失去梯度主导权。';
+  }
+  document.getElementById('fl-g').addEventListener('input',function(e){ gamma=+e.target.value/10; document.getElementById('fl-g-v').textContent=gamma.toFixed(1); draw(); });
+  document.getElementById('fl-a').addEventListener('input',function(e){ alpha=+e.target.value/100; document.getElementById('fl-a-v').textContent=alpha.toFixed(2); draw(); });
+  draw();
+})();
+/* ---------- 演示 2：梯度账本 ---------- */
+(function(){
+  const cv=document.getElementById('cv-grad'); if(!cv) return;
+  const read=document.getElementById('gr-read');
+  let mode='fl', gamma=2.0;
+  const BINS=20, CNT=[];
+  /* 右偏分布：~10 万 anchor 集中于高置信度（易分背景） */
+  for(let i=0;i<BINS;i++){ const p=(i+0.5)/BINS; CNT.push(Math.round(40+9000*Math.pow(p,9)*(1+0.4*Math.sin(i*2.1)))); }
+  function gradProxy(p){ const ce=1-p; return mode==='ce'? ce : ce*Math.pow(1-p,gamma); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.08, gy=H*0.12, gw=W*0.84, gh=H*0.70;
+    let totGrad=0, totCnt=0; const G=[];
+    for(let i=0;i<BINS;i++){ const p=(i+0.5)/BINS, g=CNT[i]*gradProxy(p); G.push(g); totGrad+=g; totCnt+=CNT[i]; }
+    const maxG=Math.max.apply(null,G);
+    const bw=gw/BINS;
+    /* 梯度贡献条（橙）+ 数量轮廓（灰，对数） */
+    let cum=0; const CU=[];
+    for(let i=0;i<BINS;i++){
+      const x=gx+bw*i;
+      const h=gh*G[i]/maxG;
+      ctx.fillStyle=WARM; ctx.globalAlpha=0.85; ctx.fillRect(x,gy+gh-h,bw*0.9,h); ctx.globalAlpha=1;
+      const lc=Math.log10(CNT[i]+1)/Math.log10(10000);
+      ctx.fillStyle='rgba(138,144,163,.45)'; ctx.fillRect(x,gy+gh-gh*lc,bw*0.9,3);
+      cum+=G[i]; CU.push(cum/totGrad);
+    }
+    /* 累计份额曲线 */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.beginPath();
+    for(let i=0;i<BINS;i++){ const x=gx+bw*(i+1), y=gy+gh*(1-CU[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.stroke();
+    ctx.fillStyle=ACC; ctx.font='700 11px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('梯度累计份额（蓝线，读右端=100%）', gx+gw, gy-10);
+    /* 轴 */
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let i=0;i<=4;i++){ ctx.fillText((i*0.25).toFixed(2), gx+gw*i/4, gy+gh+18); }
+    ctx.fillText('anchor 置信度 p_t →（左侧=难例，右侧=易分背景）', gx+gw*0.5, gy+gh+38);
+    /* 统计 */
+    let easyG=0, easyC=0, hardG=0, hardC=0;
+    for(let i=0;i<BINS;i++){ const p=(i+0.5)/BINS;
+      if(p>=0.6){ easyG+=G[i]; easyC+=CNT[i]; } if(p<0.4){ hardG+=G[i]; hardC+=CNT[i]; } }
+    const eg=(easyG/totGrad*100).toFixed(1), hg=(hardG/totGrad*100).toFixed(1);
+    read.innerHTML = mode==='ce'
+      ? '交叉熵：<b>'+(easyC/totCnt*100).toFixed(1)+'%</b> 的易分背景 anchor 拿走了 <b>'+eg+'%</b> 的梯度，而难例（p_t&lt;0.4）只剩 <b>'+hg+'%</b>——训练被「荒地」主导，这就是单阶段落后的机制。'
+      : 'Focal Loss（γ=<b>'+gamma.toFixed(1)+'</b>）：易分背景的梯度份额被压到 <b>'+eg+'%</b>，难例份额升至 <b>'+hg+'%</b>——损失的「质心」移向难例。（梯度为调制因子近似，示意）';
+  }
+  document.querySelectorAll('[data-gr]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-gr]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.gr; draw();
+    });
+  });
+  document.getElementById('gr-g').addEventListener('input',function(e){ gamma=+e.target.value/10; document.getElementById('gr-g-v').textContent=gamma.toFixed(1); mode='fl';
+    document.querySelectorAll('[data-gr]').forEach(function(x){ x.classList.toggle('on',x.dataset.gr==='fl'); }); draw(); });
+  draw();
+})();
+/* ---------- 演示 3：AP × 延迟前沿 ---------- */
+(function(){
+  const cv=document.getElementById('cv-frontier'); if(!cv) return;
+  const read=document.getElementById('fr-read');
+  let mode='all';
+  const PTS=[
+    {n:'YOLOv2 544',ms:25,ap:21.6,f:'one'},
+    {n:'SSD321',ms:61,ap:28.0,f:'one'},
+    {n:'DSSD321',ms:61,ap:28.0,f:'one'},
+    {n:'SSD513',ms:125,ap:31.2,f:'one'},
+    {n:'DSSD513',ms:156,ap:33.2,f:'one'},
+    {n:'R-FCN',ms:85,ap:29.9,f:'two'},
+    {n:'Faster R-CNN+FPN',ms:172,ap:36.2,f:'two'},
+    {n:'RetinaNet-50-500',ms:73,ap:32.5,f:'rn'},
+    {n:'RetinaNet-101-500',ms:90,ap:33.9,f:'rn'},
+    {n:'RetinaNet-101-600',ms:122,ap:35.1,f:'rn'},
+    {n:'RetinaNet-101-800',ms:198,ap:37.8,f:'rn'},
+    {n:'RetinaNet-101-800 满配',ms:198,ap:39.1,f:'rn',star:1}];
+  const COL={one:WARM,two:FAINT,rn:ACC};
+  const MSG={all:'全景：2017 年检测版图——橙（单阶段）与灰（两阶段）沿对角线排开，RetinaNet（蓝）在每个延迟档位都把前沿向右上推。',
+    one:'单阶段视角：YOLO/SSD 快而糙；RetinaNet-50-500 在 73ms 档位比 SSD513 快近一倍且 AP 更高。',
+    two:'两阶段视角：Faster R-CNN+FPN（36.2 AP / 172ms）曾是最强精度——RetinaNet-101-800 用相近延迟做到 37.8（满配 39.1）。',
+    rn:'RetinaNet 家族：从 73ms/32.5 AP 到 198ms/39.1 AP，整条前沿由同一个「FPN + Focal Loss」配方扫出——★ 为尺度抖动 + 1.5× 训练的满配模型。'};
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.10, gy=H*0.10, gw=W*0.80, gh=H*0.72;
+    function X(ms){ return gx+gw*ms/220; }
+    function Y(ap){ return gy+gh*(1-(ap-18)/24); }
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let a=20;a<=42;a+=4){ const y=Y(a);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(a, gx-8, y+4); }
+    for(let m=0;m<=200;m+=50){ const x=X(m);
+      ctx.beginPath(); ctx.moveTo(x,gy); ctx.lineTo(x,gy+gh); ctx.stroke();
+      ctx.textAlign='center'; ctx.fillText(m+'ms', x, gy+gh+18); }
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('COCO test-dev AP（纵轴）× 单图耗时（横轴，越靠左上越好）', gx, gy-10);
+    /* 帕累托前沿（RetinaNet） */
+    const front=PTS.filter(function(p){return p.f==='rn';}).sort(function(a,b){return a.ms-b.ms;});
+    ctx.strokeStyle=ACC; ctx.lineWidth=1.8; ctx.setLineDash([6,4]); ctx.beginPath();
+    front.forEach(function(p,i){ const x=X(p.ms),y=Y(p.ap); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.stroke(); ctx.setLineDash([]);
+    PTS.forEach(function(p){
+      const show = mode==='all' || p.f===mode;
+      ctx.globalAlpha = show?1:0.15;
+      if(p.star){ ctx.fillStyle=RED; ctx.font='700 16px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('★', X(p.ms), Y(p.ap)+6); }
+      ctx.fillStyle=COL[p.f]; ctx.beginPath(); ctx.arc(X(p.ms),Y(p.ap),p.star?5:6.5,0,7); ctx.fill();
+      if(show){ ctx.fillStyle=INKSOFT; ctx.font=(p.f==='rn'?'700 ':'')+'10.5px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(p.n, X(p.ms), Y(p.ap)-10); }
+      ctx.globalAlpha=1;
+    });
+    read.innerHTML=MSG[mode];
+  }
+  document.querySelectorAll('[data-fr]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-fr]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.fr; draw();
+    });
+  });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

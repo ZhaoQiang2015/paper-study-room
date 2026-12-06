@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dreamer：在「潜在想象」中训练 Actor-Critic · 论文精读 79</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dreamer">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 94 篇 · 世界模型</div>
+<h1>Dreamer：在「潜在想象」中训练 Actor-Critic</h1>
+<div class="en">Dreamer: Dream to Control — Learning Behaviors by Latent Imagination</div>
+<div class="meta"><span class="chip">Google Brain × DeepMind × 多伦多大学 · ICLR 2020</span><span class="chip">arXiv <a href="https://arxiv.org/abs/1912.01603" target="_blank">1912.01603</a></span><span class="chip">潜在想象 · λ-return · Actor-Critic</span><span class="chip">系列 94 / 111 篇</span></div>
+<p class="abstract">PlaNet 每走一步都要在潜空间里跑一轮 CEM 搜索：规划成本高、模型只被用作「开环前瞻」，规划得来的动作知识不沉淀为任何策略。<b>Dreamer</b>（Hafner、Lillicrap、Ba、Norouzi）换了个用法：把同一个 RSSM 世界模型当作<b>可微分模拟器</b>——从真实轨迹编码出的隐状态出发，在紧凑潜空间里展开 <b>15 步想象 rollout</b>，用 <b>λ-return</b> 做价值自举，直接在这些想象轨迹上训练 <b>actor-critic</b>，且奖励对动作参数的梯度可穿过动态链解析回传。策略由此不再依赖真实环境试错：DeepMind Control Suite 20 个视觉控制任务上，Dreamer 以 5×10⁶ 步交互取得平均 823 分，<b>数据效率、最终性能与计算耗时三线同时刷新纪录</b>。它确立了「世界模型 + 想象学习」的范式，此后的 DreamerV2（离散表征制霸 Atari）、DreamerV3（一套超参横扫 150+ 任务）都是这条线的延伸。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">20 任务</div><div class="k">DeepMind Control Suite 视觉控制，当时 SOTA（平均 823 分）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">15 步</div><div class="k">想象 rollout 长度 H，价值函数兜底视野之外</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">≈2.5×</div><div class="k">渐进性能 vs PlaNet（823 vs 333，同为 5×10⁶ 步）</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">λ-return</div><div class="k">多步价值自举（λ=0.95），平滑插值 TD 与 MC</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：PlaNet 规划范式的天花板</a></li>
+      <li><a href="#s2">总览：学模型 → 想象 → 学策略的三循环</a></li>
+      <li><a href="#s3">想象 rollout：从隐状态出发的 15 步可微展开</a></li>
+      <li><a href="#s4">Actor-Critic 与 λ-return 价值目标</a></li>
+      <li><a href="#s5">三个网络的联合训练：交替、分工与冻结</a></li>
+      <li><a href="#s6">代码实现：想象展开与 λ-return 核心片段</a></li>
+      <li><a href="#s7">实验：Control Suite 20 任务主结果与消融</a></li>
+      <li><a href="#s8">局限与后续进展：V2 离散表征、V3 大一统、真机延伸</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：PlaNet 规划范式的天花板</h2>
+<p>2018 年底的 <b>PlaNet</b>（arXiv 1811.04551，<a href="planet.html">系列精读 · PlaNet</a>）首次证明：仅凭像素输入也能学出足够精确的世界模型，并在压缩后的潜空间里"规划"出高难度连续控制行为。它的决策方式是<b>在线规划（online planning）</b>——每遇到一个真实状态，agent 把当前信念状态交给学好的 RSSM 动态模型，用交叉熵方法（CEM）在十余步视野内迭代优化上千条候选动作序列，执行第一个动作、观测新图像、然后<b>从头再规划一遍</b>。这条"模型 + 搜索"的路线数据效率惊人，但天花板也很快显露：</p>
+<ul>
+<li><b>计算天花板</b>：规划成本随"候选数 × 迭代轮数 × 视野长度"乘性增长，且每个真实控制步都要支付一次。论文实测：在线规划的 PlaNet 每 10⁶ 环境步训练耗时约 <b>17 小时</b>，而 Dreamer 仅需约 <b>10 小时</b>（D4PG 达到相近性能要约 24 小时）；</li>
+<li><b>经验不沉淀</b>：模型只被当作"开环前瞻模拟器"，规划得到的动作知识不写入任何策略网络——同一个状态被访问一千次，就要原地重新搜索一千次，规划经验零复用；</li>
+<li><b>视野近视</b>：CEM 视野受模型误差限制只能取十余步，视野之外没有价值函数兜底。遇到奖励延迟的长程任务直接"失明"——在论文统一复跑的基准中，PlaNet 在 Acrobot Swingup 仅得 <b>3.2 分</b>、Hopper Hop 仅 <b>0.4 分</b>、Pendulum Swingup 仅 <b>3.3 分</b>（满分 1000）。</li>
+</ul>
+<div class="callout"><span class="t">Dreamer 的转念</span>同一份世界模型，不从里面"搜索动作"，而是把它当作一台<b>可微分模拟器</b>：在模型内部批量生成想象轨迹，直接在想象中训练 actor-critic。规划是"每步重新发明轮子"，学习则是"把轮子攒成一辆车"。模型由此从<b>推理工具</b>升格为<b>训练环境</b>——这是 Dreamer 相对 PlaNet 的范式跃迁。</div>
+<p>值得注意的是，PlaNet 的近视并非"模型不够好"，而是<b>决策机制本身</b>的缺陷：即便模型完全精确，有限视野的开环规划依然看不到视野外的奖励。要破局，需要两样东西——一个能把瞬时经验固化为策略的 <b>actor</b>，和一个能把视野外价值"折叠"回视野内的 <b>critic</b>。这正是 Dreamer 的全部构造。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">Dreamer：从像素学世界模型，行为学习全在潜空间想象中</text>
+<rect x="30" y="55" width="360" height="300" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/>
+<text x="45" y="77" font-size="11" fill="#4a5168">世界模型学习（真实回放数据）</text>
+<rect x="55" y="90" width="140" height="54" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="125" y="113" font-size="13" text-anchor="middle" fill="#1c2033">像素观察 x_t</text>
+<text x="125" y="132" font-size="11" text-anchor="middle" fill="#4a5168">回放序列</text>
+<rect x="230" y="90" width="140" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="300" y="113" font-size="13" text-anchor="middle" fill="#1c2033">观察编码器</text>
+<text x="300" y="132" font-size="11" text-anchor="middle" fill="#4a5168">CNN → 嵌入</text>
+<line x1="197" y1="117" x2="224" y2="117" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="230" y="180" width="140" height="64" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="300" y="205" font-size="13" text-anchor="middle" fill="#1c2033">RSSM 序列模型</text>
+<text x="300" y="225" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">h_t（GRU）+ s_t（随机）</text>
+<line x1="300" y1="146" x2="300" y2="174" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="55" y="180" width="140" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="125" y="203" font-size="13" text-anchor="middle" fill="#1c2033">解码器</text>
+<text x="125" y="222" font-size="11" text-anchor="middle" fill="#4a5168">重建图像 x̂_t</text>
+<path d="M228,212 L201,212" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="55" y="275" width="220" height="55" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="165" y="298" font-size="13" text-anchor="middle" fill="#1c2033">奖励头 r̂ + 继续标志 ĉ</text>
+<text x="165" y="317" font-size="11" text-anchor="middle" fill="#4a5168">橙虚线：预测损失</text>
+<path d="M260,246 C240,262 220,268 208,274" stroke="#c96a2b" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="440" y="55" width="480" height="300" rx="12" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="455" y="77" font-size="11" fill="#7b3fb8">行为学习：纯潜空间想象展开（不渲染像素）</text>
+<rect x="465" y="100" width="120" height="50" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="525" y="122" font-size="12" text-anchor="middle" fill="#1c2033">从后验状态</text>
+<text x="525" y="140" font-size="11" text-anchor="middle" fill="#4a5168">s_t 出发</text>
+<rect x="630" y="90" width="150" height="70" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="705" y="116" font-size="13" text-anchor="middle" fill="#1c2033">RSSM 想象展开</text>
+<text x="705" y="136" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">ŝ_t+1 … ŝ_t+H，H=15</text>
+<line x1="587" y1="125" x2="624" y2="125" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="465" y="210" width="140" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="535" y="233" font-size="13" text-anchor="middle" fill="#1c2033">Actor 策略</text>
+<text x="535" y="252" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">â_t ~ π(a|ŝ_t)</text>
+<rect x="640" y="210" width="150" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="715" y="233" font-size="13" text-anchor="middle" fill="#1c2033">Critic 价值</text>
+<text x="715" y="252" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">v_ψ(ŝ_t)</text>
+<path d="M705,162 L705,204" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M660,160 C600,180 570,190 545,206" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M535,210 C560,180 590,168 626,148" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="640" y="290" width="230" height="50" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="755" y="312" font-size="13" text-anchor="middle" fill="#1c2033">λ-return 价值目标 G_λ</text>
+<text x="755" y="330" font-size="11" text-anchor="middle" fill="#4a5168">多步自举平滑偏差-方差</text>
+<path d="M715,268 L745,286" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="465" y="330" font-size="11" fill="#7b3fb8">紫虚线环：想象轨迹上训练 Actor·Critic，梯度只走潜空间</text>
+<path d="M372,212 C420,200 440,180 462,142" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+</svg>
+
+<figcaption>图 · Dreamer 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>总览：学模型 → 想象 → 学策略的三循环</h2>
+<p>Dreamer 由三个神经网络组成：<b>世界模型</b>（沿用 PlaNet 的 RSSM，从像素序列学习潜空间动态、奖励与重构）、<b>动作模型</b>（actor，输出动作分布）、<b>价值模型</b>（critic，估计状态的期望回报）。三者被组织成一个永动循环：真实数据训练模型，模型生成想象，想象训练策略，策略回到真实环境收集新数据：</p>
+<table>
+<tr><th style="width:20%">组件</th><th style="width:34%">输入 → 输出</th><th style="width:22%">训练数据</th><th>训练目标</th></tr>
+<tr><td>世界模型 RSSM</td><td>图像 \(o_t\)、动作 \(a_t\) → 隐状态 \((h_t,z_t)\)、重构 \(\hat{o}_t\)、奖励 \(\hat{r}_t\)</td><td>真实回放序列</td><td>ELBO：重构 + 奖励预测 + KL 正则</td></tr>
+<tr><td>动作模型 actor \(\pi_\phi\)</td><td>想象隐状态 \(s_\tau\) → 动作分布 \(a_\tau\)</td><td><b>想象轨迹</b></td><td>最大化 λ-return 期望（式 5）</td></tr>
+<tr><td>价值模型 critic \(V_\psi\)</td><td>想象隐状态 \(s_\tau\) → 标量价值</td><td><b>想象轨迹</b></td><td>回归 λ-return 目标（式 4）</td></tr>
+</table>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">Algorithm 1 · Dreamer 主循环（三循环交替）</span><button class="copybtn">复制</button></div><pre><code class="language-python"># 冷启动：随机策略收集 5 个种子 episodes，填充回放缓冲 D
+while True:
+    # ---- 循环 A：学世界模型（只看真实数据）----
+    for _ in range(100):                      # 每批 50 条 × 50 步的真实序列
+        seq = D.sample(batch=50, length=50)   # 图像、动作、奖励序列
+        rssm.update(seq)                      # 最小化 ELBO：重构 + 奖励 + KL
+
+    # ---- 循环 B：在想象中学习行为（不碰真实环境）----
+    states = rssm.encode(D.batch_states)      # 把批内真实步全部编码为隐状态 s_t
+    imagined = rollout(rssm, actor, states, H=15)   # 15 步想象 rollout（式 2）
+    returns  = lambda_return(imagined, critic, gamma=0.99, lam=0.95)  # 式 3
+    critic.update(imagined.states, returns)   # 回归 λ-return（式 4）
+    actor.update(returns)                     # 梯度穿过动态链解析回传（式 5）
+
+    # ---- 循环 C：执行与收集（策略下真实环境）----
+    episode = env.run(actor, explore_noise=0.3)     # 动作加高斯探索噪声
+    D.append(episode)</code></pre></div>
+<p>三个循环各司其职，且耦合极松：<b>模型只在真实数据上训练</b>（想象轨迹不给模型梯度），<b>actor 与 critic 只在想象上训练</b>（真实环境一步都不多走）。想象 rollout 发生在 230 维的潜空间而非 12288 维的像素空间，一步想象的成本是一次 GRU + MLP 前向——比渲染物理引擎便宜几个数量级，这正是"免费试错"的来源。策略一旦学好，部署时<b>不再规划</b>：一次 actor 前向即得动作，推理成本与无模型方法无异。</p>
+</section>
+<section id="s3"><h2><span>03</span>想象 rollout：从隐状态出发的 15 步可微展开</h2>
+<p>RSSM（Recurrent State-Space Model）把历史压缩为一对状态：确定性路径 \(h_t\)（GRU 隐状态，负责记忆长程规律）与随机性路径 \(z_t\)（对角高斯变量，负责建模世界的偶然性）。编码时用后验（看得到当前图像），想象时用先验（只凭动态推演）：</p>
+<div class="formula"><div class="cap">式 (1) · RSSM 的"两条腿"：记忆靠 \(h\)，想象靠先验 \(p(z_t\mid h_t)\)</div>
+$$h_t = f_\theta(h_{t-1}, z_{t-1}, a_{t-1}), \qquad \underbrace{z_t \sim q_\theta(z_t \mid h_t, o_t)}_{\text{后验：编码真实序列}}, \qquad \underbrace{z_t \sim p_\theta(z_t \mid h_t)}_{\text{先验：想象中推演}} \tag{1}$$
+<div class="formula-note"><p>奖励与图像同样从状态解码：\(\hat{r}_t \sim p_\theta(r_t \mid h_t, z_t)\)，\(\hat{o}_t \sim p_\theta(o_t \mid h_t, z_t)\)。确定性部分 \(h_t\) 为 200 维 GRU 隐状态，随机部分 \(z_t\) 为 30 维对角高斯（附录 B 超参）。</p></div></div>
+<p>想象的起点不是"空气"，而是<b>真实轨迹的每一个编码步</b>：把回放缓冲里的一批真实序列跑过后验，得到落在真实数据流形上的隐状态 \(s_t=(h_t,z_t)\)；从每个 \(s_t\) 出发，只用先验向前推演 \(H=15\) 步，动作由当前 actor 给出，奖励由奖励头读出：</p>
+<div class="formula"><div class="cap">式 (2) · 想象轨迹：模型是环境，actor 是住民</div>
+$$\hat{\tau} = \{(h_\tau, z_\tau, a_\tau, r_\tau)\}_{\tau=t+1}^{t+H}, \qquad a_\tau \sim \pi_\phi(a_\tau \mid h_\tau, z_\tau), \quad r_\tau = R_\theta(h_\tau, z_\tau) \tag{2}$$
+<div class="formula-note"><p>整个 rollout 不渲染一帧图像、不查询一次物理引擎；batch 内数千条想象轨迹并行生成。起点锚定在真实流形上，保证了想象的"出发点分布"始终是策略真正会到达的状态。</p></div></div>
+<p>关键在于：这条想象链对 actor 参数 \(\phi\) 是<b>全程可微</b>的。用重参数化技巧（reparameterization trick）把采样写成 \(z = \mu_\theta(\cdot) + \sigma_\theta(\cdot)\odot \epsilon\)、\(a = \mu_\phi(\cdot) + \sigma_\phi(\cdot)\odot \epsilon\)，随机性被剥离为与参数无关的外生噪声，于是链式法则可以沿着"actor → 动态 → 奖励 → 动态 → 奖励 …"一路解析地传回 \(\phi\)：</p>
+$$\frac{\partial r_\tau}{\partial \phi} = \frac{\partial r_\tau}{\partial s_\tau}\left(\frac{\partial s_\tau}{\partial a_{\tau-1}}\frac{\partial a_{\tau-1}}{\partial \phi} + \frac{\partial s_\tau}{\partial s_{\tau-1}}\frac{\partial s_{\tau-1}}{\partial \phi}\right) \;\longrightarrow\; \nabla_\phi \sum_\tau r_\tau \ \ \text{解析可得}$$
+<div class="cap">对比 PlaNet 的 CEM：那是<b>零阶优化</b>——批量评估候选、选优重采样，模型只贡献"打分"；Dreamer 是<b>一阶优化</b>——模型贡献"梯度"。同一个 RSSM，被榨出的信息量完全不同。当然，穿过 15 步动态的梯度也有方差大、易被模型误差带偏的风险，这正是下一节 λ-return 与价值自举要处理的问题。</div>
+<div class="demo"><div class="demo-t">演示 1 · 想象展开与价值自举：为什么 H 取 15</div><div class="demo-s">拖动滑杆改变想象长度 H（1–25）。左侧：从真实轨迹末端（黑点）展开的想象扇形——步数越远扇面越散，示意模型误差随步数累积；H 以内的部分为实线，之外渐隐。右侧："策略得分–H"曲线（示意）：H 太短则价值近视，H 太长则模型误差发散，呈倒 U；切换按钮可对比"无价值模型"变体（论文 Fig.4 的消融对象）。</div>
+<canvas id="cv-imagine" width="960" height="420"></canvas>
+<div class="demo-btns">
+<span class="dslider">想象长度 H <input type="range" id="sl-h" min="1" max="25" value="15"><span class="dv" id="dv-h">15</span></span>
+<button class="btn ghost on" data-cur="dreamer">Dreamer（含价值自举）</button>
+<button class="btn ghost on" data-cur="novalue">无价值模型（消融）</button>
+</div>
+<div class="demo-read" id="read-imagine"></div>
+<div class="demo-note">示意性演示：扇形与倒 U 曲线为按论文定性结论构造的示意刻度（论文 Fig.4 实测"含价值模型的 Dreamer 对 H 鲁棒、无价值变体短视且长 H 崩塌"，峰值取论文默认 H=15）。数值由页内公式 score(H)=850−myopia(H)−divergence(H) 实时计算，读数自洽。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>Actor-Critic 与 λ-return 价值目标</h2>
+<p>想象只有 15 步，视野之外的长期回报必须靠价值函数"折叠"回来。定义想象轨迹上的 n 步自举回报（n-step return）：</p>
+<div class="formula"><div class="cap">n 步回报：前 n−1 步用模型奖励，第 n 步用价值自举</div>
+$$V_N^{k}(s_\tau) \doteq \mathbb{E}\Big[\sum_{n=\tau}^{k-1}\gamma^{\,n-\tau}\, r_n + \gamma^{\,k-\tau}\, V_\psi(s_k)\Big]$$
+<div class="formula-note"><p>\(\gamma=0.99\)。\(k\) 越小越依赖 critic（偏差大、方差小），\(k\) 越大越依赖模型展开（把模型误差全额吃进）。</p></div></div>
+<p>Dreamer 不押注单一 \(k\)，而是用几何加权把所有 \(k=1..H\) 的估计混合成 <b>λ-return</b>——这是 TD(λ) 在想象轨迹上的化身：</p>
+<div class="formula"><div class="cap">式 (3) · λ-return：所有步长自举的几何混合</div>
+$$V^\lambda(s_\tau) = (1-\lambda)\sum_{n=1}^{H-1}\lambda^{\,n-1}\, V_N^{n}(s_\tau) \;+\; \lambda^{\,H-1}\, V_N^{H}(s_\tau) \tag{3}$$
+<div class="formula-note"><p>论文取 \(\lambda=0.95\)：\(\lambda\to0\) 退化为 1 步 TD（近视但稳），\(\lambda\to1\) 退化为全展开蒙特卡洛（看得远但把 15 步模型误差照单全收）。混合权重 \(w_n=(1-\lambda)\lambda^{n-1}\) 随步长几何衰减，末端剩余质量 \(\lambda^{H-1}\) 全部压在最远自举上。</p></div></div>
+<p>critic 向 λ-return 回归（sg 表示 stop-gradient，目标值不回传）：</p>
+<div class="formula"><div class="cap">式 (4) · 价值模型损失</div>
+$$\min_\psi\; \mathbb{E}_{\hat{\tau}}\Big[\sum_{\tau=t+1}^{t+H} \tfrac{1}{2}\big\| V_\psi(s_\tau) - \mathrm{sg}\big(V^\lambda(s_\tau)\big) \big\|^2 \Big] \tag{4}$$</div>
+<p>actor 则最大化想象轨迹上各步的 λ-return 期望——注意其中动作项 \(r_\tau\) 对 \(\phi\) 可微（上一节的解析回传），因此这等价于<b>直接对"长期回报"做梯度上升</b>，而不是无模型方法里那种"用采样回报估计梯度"的策略梯度：</p>
+<div class="formula"><div class="cap">式 (5) · 动作模型目标（重参数化回传）</div>
+$$\max_\phi\; J(\phi) = \mathbb{E}_{\hat{\tau}}\Big[\sum_{\tau=t+1}^{t+H} V^\lambda(s_\tau)\Big] \tag{5}$$
+<div class="formula-note"><p>论文还验证了 dynamics backprop（对整条奖励链回传）与 reparameterization 两种梯度估计，后者方差更低、为主用配置。探索靠执行时给动作加 \(\mathcal{N}(0,0.3)\) 高斯噪声。</p></div></div>
+<div class="callout warm"><span class="t">为什么 λ 可以取到 0.95 这么"激进"的远视值？</span>因为回报是在<b>学好的模型内部</b>计算的：环境随机性已经被 z 的先验分布平滑掉，多步展开的方差远小于真实环境蒙特卡洛。剩下的主要风险是模型偏差——而这由 critic 的自举与 H=15 的截断共同对冲。λ-return 在这里同时扮演"方差旋钮"与"模型不信任旋钮"。</div>
+<div class="demo"><div class="demo-t">演示 2 · λ-return 的权重结构与偏差–方差权衡</div><div class="demo-s">拖动滑杆改变 λ。左侧：H=15 时各步长自举的混合权重 \(w_n=(1-\lambda)\lambda^{n-1}\)（末端橙色柱为压在最远自举上的剩余质量 \(\lambda^{14}\)）。右侧：偏差–方差权衡示意曲线，竖线标出当前 λ。</div>
+<canvas id="cv-lambda" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">λ <input type="range" id="sl-lam" min="0" max="100" value="95"><span class="dv" id="dv-lam">0.95</span></span>
+<button class="btn ghost on" data-lamcurve="bias">偏差曲线</button>
+<button class="btn ghost on" data-lamcurve="var">方差曲线</button>
+</div>
+<div class="demo-read" id="read-lambda"></div>
+<div class="demo-note">示意曲线：偏差随 λ 增大而下降、方差随 λ 增大而上升；论文取 λ=0.95——想象回报的环境方差已被模型平滑，可以把权重压向远端自举。有效自举深度为按权重加权的平均回报步长。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>三个网络的联合训练：交替、分工与冻结</h2>
+<p>三个网络共享同一条数据流，但训练节奏与梯度路径有严格分工，其中最关键的一条纪律是：<b>actor 的梯度穿过世界模型，却不更新世界模型</b>。模型参数 \(\theta\) 只由真实数据上的 ELBO 驱动。原因很简单——若让"最大化想象奖励"的梯度回流模型，模型会学到"报喜不报忧"的动态：把难状态推向幻想中的高奖励区域，actor 则在幻想里自我陶醉（model exploitation）。把模型锁死在"对真实数据负责"的目标上，想象才有信用。</p>
+<table>
+<tr><th style="width:30%">超参数（论文附录 B）</th><th style="width:24%">取值</th><th>备注</th></tr>
+<tr><td>观测 / episode</td><td>64×64×3 像素，1000 步</td><td>动作 1–12 维，奖励 ∈ [0,1]，初始状态随机</td></tr>
+<tr><td>action repeat</td><td>R = 2</td><td>全任务统一（PlaNet 复跑亦对齐 R=2）</td></tr>
+<tr><td>RSSM 状态</td><td>GRU 200 维 + 高斯 30 维</td><td>确定性 + 随机性双路径</td></tr>
+<tr><td>actor / critic 架构</td><td>3 层 × 300 单元（ELU）</td><td>tanh 高斯策略；critic 输出标量</td></tr>
+<tr><td>想象长度 H</td><td><b>15</b></td><td>从批内每个真实编码步出发展开</td></tr>
+<tr><td>折扣 γ / λ</td><td>0.99 / 0.95</td><td>λ-return 几何混合</td></tr>
+<tr><td>优化器 / 学习率</td><td>Adam；模型 6×10⁻⁴，actor、critic 8×10⁻⁵</td><td>模型学习率显著更高</td></tr>
+<tr><td>模型训练批次</td><td>50 序列 × 50 步</td><td>从回放缓冲均匀采样</td></tr>
+<tr><td>硬件 / 训练耗时</td><td>单张 V100 + 10 CPU 核</td><td>约 10 小时 / 10⁶ 环境步（PlaNet 17h，D4PG 达相近性能约 24h）</td></tr>
+</table>
+<p>交替次序上，<b>模型先行</b>：每轮先在真实序列上做多步 ELBO 更新，再冻结模型、批量生成想象并更新 actor-critic，最后才用新 actor 回真实环境收集一个 episode。这个次序保证 actor-critic 永远面对"当前最准"的模拟器，而收集到的数据又立刻修补模型的盲区——三循环互为踏板。工程上还有一处值得注意：actor 训练时的起点分布取的是<b>回放缓冲里所有真实步的编码</b>而非 episode 起点，等价于在"策略实际访问得到的状态流形"上密集播种想象，信用分配由此覆盖整条轨迹。</p>
+</section>
+<section id="s6"><h2><span>06</span>代码实现：想象展开与 λ-return 核心片段</h2>
+<p>下面是与论文机制一一对应的 PyTorch 骨架（省略编码器/解码器细节）。两个函数是全篇的心脏：<code>imagine</code> 把"模型当模拟器"展开 15 步并保持全程可微；<code>lambda_return</code> 按式 (3) 从最远端回溯混合各步长自举：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">dreamer_core.py · 想象 rollout + λ-return（PyTorch 骨架，教学版）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.distributions as D
+
+H, GAMMA, LAM = 15, 0.99, 0.95   # 想象长度 / 折扣 / λ（论文附录 B）
+
+def imagine(rssm, actor, reward_fn, start_states):
+    """从真实轨迹编码出的隐状态出发，在潜空间展开 H 步想象。
+    全程保持计算图：奖励对 actor 参数的梯度可穿过动态链回传。"""
+    h, z = start_states                       # (B, 200), (B, 30)：后验编码的锚点
+    states, actions, rewards = [], [], []
+    for _ in range(H):
+        feat = torch.cat([h, z], dim=-1)      # 拼接确定性 + 随机性路径
+        mu, std = actor(feat)                 # actor：tanh 高斯策略
+        a = mu + std * torch.randn_like(mu)   # 重参数化采样：a 对 phi 可微
+        a = torch.tanh(a)
+        h = rssm.gru(torch.cat([z, a], -1), h)      # 确定性路径推进一步
+        mu_p, std_p = rssm.prior(h)                 # 先验：想象中没有图像可看
+        z = mu_p + std_p * torch.randn_like(mu_p)   # 随机路径：先验采样
+        r = reward_fn(torch.cat([h, z], -1))        # 奖励头读出想象奖励
+        states.append(feat); actions.append(a); rewards.append(r)
+    # stack 到 (H, B, ...)：时间维在前，便于回溯；末态特征用于自举
+    final_feat = torch.cat([h, z], dim=-1)
+    return (torch.stack(states), torch.stack(actions),
+            torch.stack(rewards), final_feat)
+
+def lambda_return(rewards, values, gamma=GAMMA, lam=LAM):
+    """式 (3) 的回溯形式：从最远端向前混合各步长自举。
+    rewards: (H, B)；values: (H+1, B)，values[H] 为末端自举 V(s_{t+H})。"""
+    next_v = values[-1]                        # 末端：剩余质量 λ^{H-1} 压在最远自举
+    returns = []
+    for t in reversed(range(rewards.shape[0])):
+        td1 = rewards[t] + gamma * values[t + 1]       # 1 步自举目标
+        # λ-return = (1-λ)·TD(1) + λ·(奖励 + γ·下一步的 λ-return)
+        next_v = (1 - lam) * td1 + lam * (rewards[t] + gamma * next_v)
+        returns.append(next_v)
+    return torch.stack(list(reversed(returns)))        # (H, B)，与 states 对齐
+
+# ---- 三个网络的损失（一轮循环 B）----
+states, actions, rewards, final_feat = imagine(rssm, actor, reward_fn, anchor)
+with torch.no_grad():                          # 目标值不回传（即式 4 的 sg）
+    values = critic(torch.cat([states, final_feat.unsqueeze(0)], 0))  # (H+1, B)
+    lam_ret = lambda_return(rewards, values)
+
+value_loss = ((critic(states) - lam_ret) ** 2).mean()          # 式 (4)
+actor_loss = -lam_ret.sum(dim=0).mean()                        # 式 (5)
+# 注意：actor_loss 的梯度穿过 imagine 的计算图回流 actor 参数，
+# 但 rssm / reward_fn 参数始终设为 requires_grad_(False) ——模型被冻结。</code></pre></div>
+<p>读这段代码时盯紧三个细节：其一，<code>imagine</code> 里所有采样都走重参数化，<b>没有任何 <code>.detach()</code></b>——梯度通路是 actor 优化的生命线；其二，λ-return 的回溯递推把"几何混合"折成了一次 O(H) 循环，与式 (3) 的展开形式严格等价；其三，目标值计算整体包在 <code>no_grad</code> 里（即式 (4) 的 sg），critic 朝着一个"当前冻结"的目标回归，避免自我指涉的漂移。</p>
+</section>
+<section id="s7"><h2><span>07</span>实验：Control Suite 20 任务主结果与消融</h2>
+<p>评测平台为 DeepMind Control Suite 的 20 个连续控制任务：仅 64×64×3 像素输入，覆盖部分可观测、稀疏奖励、接触动力学与 3D 场景。对比基线取当时各自模态的最强者——A3C（状态输入，10⁹ 步）、D4PG（像素输入，10⁹ 步，无模型最强）、PlaNet（像素，5×10⁶ 步，作者统一 R=2 复跑）。下表节选自论文附录 G（5 种子均值）：</p>
+<table>
+<caption>表 1 · 主结果节选：Dreamer 以 1/200 的交互量超过无模型最强基线</caption>
+<tr><th>任务</th><th class="num">A3C（状态）</th><th class="num">D4PG（像素）</th><th class="num">PlaNet（像素）</th><th class="num">Dreamer（像素）</th></tr>
+<tr><td>Acrobot Swingup</td><td class="num">41.9</td><td class="num">91.7</td><td class="num">3.2</td><td class="num"><b>365.3</b></td></tr>
+<tr><td>Cartpole Balance</td><td class="num">951.6</td><td class="num">992.8</td><td class="num">452.6</td><td class="num">979.6</td></tr>
+<tr><td>Cartpole Swingup Sparse</td><td class="num">179.8</td><td class="num">482.0</td><td class="num">0.6</td><td class="num"><b>812.2</b></td></tr>
+<tr><td>Cheetah Run</td><td class="num">213.9</td><td class="num">523.8</td><td class="num">496.1</td><td class="num"><b>894.6</b></td></tr>
+<tr><td>Cup Catch</td><td class="num">104.7</td><td class="num">980.5</td><td class="num">456.0</td><td class="num">962.5</td></tr>
+<tr><td>Finger Spin</td><td class="num">129.4</td><td class="num"><b>985.7</b></td><td class="num">495.3</td><td class="num">498.9</td></tr>
+<tr><td>Hopper Hop</td><td class="num">0.5</td><td class="num">242.0</td><td class="num">0.4</td><td class="num"><b>369.0</b></td></tr>
+<tr><td>Hopper Stand</td><td class="num">27.9</td><td class="num">929.9</td><td class="num">6.0</td><td class="num">923.7</td></tr>
+<tr><td>Pendulum Swingup</td><td class="num">48.6</td><td class="num">680.9</td><td class="num">3.3</td><td class="num"><b>833.0</b></td></tr>
+<tr><td>Quadruped Walk</td><td class="num">—</td><td class="num">—</td><td class="num">238.9</td><td class="num"><b>931.6</b></td></tr>
+<tr><td>Reacher Hard</td><td class="num">39.7</td><td class="num"><b>957.1</b></td><td class="num">187.0</td><td class="num">817.1</td></tr>
+<tr><td>Walker Walk</td><td class="num">311.0</td><td class="num">968.3</td><td class="num">944.7</td><td class="num">961.7</td></tr>
+<tr class="hl"><td>平均（20 任务）</td><td class="num">243.7</td><td class="num">786.3</td><td class="num">333.0</td><td class="num">823.4</td></tr>
+</table>
+<ul>
+<li><b>渐进性能</b>：5×10⁶ 步时 Dreamer 平均 823 分，为同预算 PlaNet（333）的约 <b>2.5×</b>，并超过消耗 10⁹ 步（<b>200× 数据</b>）的 D4PG（786）；</li>
+<li><b>长程信用分配</b>：Acrobot、Hopper、Pendulum 这类"先蓄能后收获"的任务上 Dreamer 与短视基线拉开数量级差距（Hopper Stand：923.7 vs PlaNet 6.0）——价值自举把视野外的奖励成功折叠进 15 步想象；</li>
+<li><b>例外也诚实</b>：Finger Spin、Reacher Hard 等少数反应式任务 D4PG 仍领先；Walker Walk 上 PlaNet 已达 944.7——视野内就有奖励的任务，规划本来就够用，Dreamer 的优势在长程而非反应式场景；</li>
+<li><b>计算耗时</b>：Dreamer 每 10⁶ 步约 10 小时（V100 单卡），PlaNet 在线规划 17 小时，D4PG 达相近性能约 24 小时——"学策略"同时赢下了数据与墙钟两条效率线。</li>
+</ul>
+<div class="demo"><div class="demo-t">演示 3 · 数据效率全景：得分 vs 环境交互步数（对数轴）</div><div class="demo-s">四个基线的"平均得分–交互预算"落点。注意横轴是对数刻度：Dreamer 与 PlaNet 的预算（5×10⁶）在最左侧竖线上，D4PG/A3C 的预算（10⁹）在其右侧 200 倍处。</div>
+<canvas id="cv-eff" width="960" height="400"></canvas>
+<div class="demo-btns"><button class="btn ghost on" id="btn-eff-annot">显示参考线与标注</button></div>
+<div class="demo-read" id="read-eff"></div>
+<div class="demo-note">数据为论文附录 G 报告值（5 种子均值）：Dreamer 823.4、PlaNet 333.0（均 5×10⁶ 步）；D4PG 786.3、A3C 243.7（均 10⁹ 步）。</div></div>
+<h3><span class="no">7.1</span>消融一：价值模型让想象长度不再敏感</h3>
+<p>论文 Fig.4 系统扫描了想象视野，对比三种"从模型到行为"的路径：完整 Dreamer（actor + critic）、去掉价值模型只优化窗口内想象奖励的 actor、以及 PlaNet 式在线规划。结论：后两者都近视——窗口短则看不到奖励，窗口拉长又被模型误差侵蚀；<b>含价值自举的 Dreamer 对 H 最鲁棒，短视野下依然坚挺</b>（critic 兜底），20 任务中 15–16 项胜出、其余打平。演示 1 的倒 U 曲线正是这组实验的示意复现。</p>
+<h3><span class="no">7.2</span>消融二：表征学习目标决定上限</h3>
+<p>Dreamer 的算法与表征学习目标正交，论文 Fig.8 对比三种：像素重构（默认）在多数任务最优；对比估计（contrastive）次之；<b>纯奖励预测解不出任何任务</b>——不看"世界长什么样"，只盯着奖励的隐状态丢失了动态所需的绝大部分信息。这一结论后来成为系列演化的伏笔：V3 之前，重构目标"浪费容量建模无关背景"的问题一直存在，也正是后续工作换表征、换目标的动因之一。</p>
+</section>
+<section id="s8"><h2><span>08</span>局限与后续进展：V2 离散表征、V3 大一统、真机延伸</h2>
+<ul>
+<li><b>模型偏差封顶策略</b>：actor 的整个世界就是模型——模型错的地方，策略照单全收。H=15 的截断 + critic 自举只是对冲，不是消除；模型误差大的任务（如 Finger Spin）正是 Dreamer 落后的地方；</li>
+<li><b>重构目标浪费容量</b>：像素 ELBO 会认真建模背景纹理、光影等任务无关细节，表征效率受限；</li>
+<li><b>高斯隐变量表达力有限</b>：单模态连续变量难以刻画 Atari 里"进房间、吃豆消失"这类离散突变与多模态动态——V1 在 Atari 上只报告了有限子集，表现平平；</li>
+<li><b>跨域泛化未解决</b>：单任务从头训练，奖励尺度、超参敏感——"换个环境就要重调"的问题留给了 V3。</li>
+</ul>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2018.11 · PlaNet（前传）</div>
+      <div class="tl-title">RSSM + 潜空间 CEM 规划：本文直接对标并超越的对象</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/1811.04551" target="_blank">arXiv 1811.04551</a>（ICML 2019）· <a href="planet.html">系列精读 · PlaNet</a>：同一批作者的前作，奠定了 RSSM 世界模型；Dreamer 保留了它的模型，把"规划"换成了"学习"。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.10 · DreamerV2</div>
+      <div class="tl-title">离散表征制霸 Atari：世界模型首次达到人类水平</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2010.02193" target="_blank">arXiv 2010.02193</a>（ICLR 2021）：隐变量换为 32×32 类别分布 + KL balancing，直击 V1 高斯表征的痛点；在 Atari 55 游戏上成为<b>首个达到人类水平的世界模型 agent</b>，200M 帧预算内超过单卡 Rainbow 与 IQN；同时保持连续控制优势（复杂人形机器人从像素学会站立行走）。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · DayDreamer</div>
+      <div class="tl-title">把"做梦"带上真机：1–2 小时在线学会真实机器人任务</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2206.14176" target="_blank">arXiv 2206.14176</a>：Dreamer 直接应用于 4 台真实机器人、4 项任务，<b>无需仿真器与演示数据</b>，纯在线交互约 1–2 小时从零学会（拾取放置、四足行走等）——想象学习的样本效率第一次直接兑换成"真机墙钟时间"。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.01 · DreamerV3</div>
+      <div class="tl-title">大一统：一套超参横扫 150+ 任务，Minecraft 无师自通挖钻石</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2301.04104" target="_blank">arXiv 2301.04104</a> · <a href="dreamerv3.html">系列精读 · DreamerV3</a>：symlog 变换、two-hot 分布回归、KL 平衡 + free bits、unimix、百分位回报归一化等一整套鲁棒技术，让<b>同一组超参数</b>横跨连续/离散、像素/状态、稠密/稀疏奖励的 150+ 任务；并成为首个<b>不用任何人类数据</b>在 Minecraft 中从零挖到钻石的算法。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.04 · Nature 正刊版</div>
+      <div class="tl-title">Mastering Diverse Control Tasks through World Models</div></div>
+      <div class="tl-body">DreamerV3 正式发表于 <b>Nature</b>（2025），世界模型路线获得主流科学期刊背书；官方 JAX 实现开源，pydreamer、dreamer-torch 等社区 PyTorch 复现亦被验证可用，"想象学习"成为 MBRL 的事实标准范式。</div>
+    </div>
+</div>
+<h3><span class="no">8.1</span>总结：世界模型的正确打开方式是"做梦"</h3>
+<p>Dreamer 的贡献可以浓缩为一句话：<b>把世界模型从"推理时搜索的道具"变成"训练时策略的道场"</b>。技术上它只是把三块已有积木——RSSM、actor-critic、λ-return——严丝合缝地拼在一起，但拼接处满是洞见：想象起点锚定真实流形、梯度解析穿过 15 步动态、λ-return 兼任方差旋钮与"模型不信任旋钮"、模型参数对行为目标绝缘。历史意义则更为深远：它证明了"在潜空间里做梦"足以超越精心调优的无模型巨兽，此后 V2 补表征、V3 补鲁棒、DayDreamer 补真机，整条主线都从这篇论文的 15 步想象中生长出来。今天回望，Dreamer 之于模型强化学习，正如 DQN 之于深度 Q 学习——不是终点，而是范式的原点。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>D. Hafner, T. Lillicrap, J. Ba, M. Norouzi. <a href="https://arxiv.org/abs/1912.01603" target="_blank">Dream to Control: Learning Behaviors by Latent Imagination（Dreamer，本篇）</a>. ICLR 2020 · 项目页 <a href="https://danijar.com/dreamer" target="_blank">danijar.com/dreamer</a>.</li>
+      <li>D. Hafner et al. <a href="https://arxiv.org/abs/1811.04551" target="_blank">Learning Latent Dynamics for Planning from Pixels（PlaNet）</a>. ICML 2019 · <a href="planet.html">系列精读 · PlaNet</a>.</li>
+      <li>D. Hafner et al. <a href="https://arxiv.org/abs/2010.02193" target="_blank">Mastering Atari with Discrete World Models（DreamerV2）</a>. ICLR 2021.</li>
+      <li>D. Hafner et al. <a href="https://arxiv.org/abs/2301.04104" target="_blank">Mastering Diverse Domains through World Models（DreamerV3）</a>. 2023 · <a href="dreamerv3.html">系列精读 · DreamerV3</a>.</li>
+      <li>T. Haarnoja et al. <a href="https://arxiv.org/abs/1801.01290" target="_blank">Soft Actor-Critic: Off-Policy Maximum Entropy Deep RL（SAC）</a>. ICML 2018.</li>
+      <li>P. Wu et al. <a href="https://arxiv.org/abs/2206.14176" target="_blank">DayDreamer: World Models for Physical Robot Learning</a>. CoRL 2022.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 想象展开与价值自举 ================= */
+(function(){
+  const cv=document.getElementById('cv-imagine'); if(!cv) return;
+  const sl=document.getElementById('sl-h'), dv=document.getElementById('dv-h'),
+        read=document.getElementById('read-imagine');
+  let H=15, showDreamer=true, showNoValue=true;
+  const HMAX=25;
+  /* —— 策略得分曲线（与 Python 核算一致的示意公式，峰值 H=15）—— */
+  function sd(h){ return 850 - (h<15 ? 210*Math.exp(-0.30*(h-1)) : 0) - (h>15 ? 46*(Math.exp(0.16*(h-15))-1) : 0); }
+  function sn(h){ return 830 - (h<=12 ? 560*Math.exp(-0.34*(h-1)) : 0) - (h>12 ? 22*(Math.exp(0.24*(h-12))-1) : 0); }
+  /* —— 预生成 10 条想象轨迹（固定种子，步数越远越发散）—— */
+  const rng=mulberry32(1912016);
+  const SX=88, SY=200, GX=392, GY=118;   // 左侧面板坐标：起点（黑点）与目标
+  const NTR=10, trajs=[];
+  for(let j=0;j<NTR;j++){
+    const pts=[[SX,SY]];
+    let x=SX, y=SY, ph=j*0.7;
+    for(let k=1;k<=HMAX;k++){
+      const dx=GX-x, dy=GY-y, d=Math.hypot(dx,dy)+1e-6;
+      const err=0.10+0.055*k;                       // 模型误差随步数累积
+      const wander=Math.sin(k*0.55+ph)*0.45;
+      let nx=x+dx/d*12.5 + (-dy/d)*wander*9 + gauss(rng)*err*26;
+      let ny=y+dy/d*12.5 + ( dx/d)*wander*9 + gauss(rng)*err*26;
+      pts.push([nx,ny]); x=nx; y=ny;
+    }
+    trajs.push(pts);
+  }
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], Hc=cw[2];
+    ctx.clearRect(0,0,W,Hc);
+    const LX=Math.min(452, W*0.47);                  // 左右面板分界
+    /* ===== 左侧：想象扇形 ===== */
+    ctx.fillStyle=FAINT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('潜在空间中的想象展开（前 '+H+' 步高亮）', 18, 26);
+    /* 价值等值背景：围绕目标的同心环 */
+    for(let r=4;r>=1;r--){
+      ctx.strokeStyle='rgba(201,106,43,'+(0.10+0.06*(4-r))+')'; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.arc(GX,GY,r*17,0,Math.PI*2); ctx.stroke();
+    }
+    /* 想象轨迹：H 内实线，H 外渐隐 */
+    trajs.forEach(function(pts){
+      for(let k=1;k<=HMAX;k++){
+        if(k<=H){
+          ctx.strokeStyle='rgba(43,74,203,'+(0.62-0.30*k/HMAX)+')'; ctx.lineWidth=1.8;
+        }else{
+          ctx.strokeStyle='rgba(138,144,163,0.10)'; ctx.lineWidth=1.2;
+        }
+        ctx.beginPath(); ctx.moveTo(pts[k-1][0],pts[k-1][1]); ctx.lineTo(pts[k][0],pts[k][1]); ctx.stroke();
+      }
+      /* H 处端点 */
+      const p=pts[H];
+      ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(p[0],p[1],3.2,0,Math.PI*2); ctx.fill();
+    });
+    /* 起点与目标 */
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(SX,SY,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('真实轨迹末端', SX+10, SY+22);
+    ctx.fillStyle=WARM; ctx.beginPath();
+    ctx.moveTo(GX,GY-9); ctx.lineTo(GX+8,GY); ctx.lineTo(GX,GY+9); ctx.lineTo(GX-8,GY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.textAlign='center'; ctx.fillText('高价值区', GX, GY+26);
+    /* ===== 右侧：得分–H 倒 U 曲线 ===== */
+    const M={l:LX+46,r:18,t:34,b:44}, iw=W-M.l-M.r, ih=Hc-M.t-M.b;
+    const X=function(h){ return M.l+iw*(h-1)/(HMAX-1); },
+          Y=function(s){ return M.t+ih*(1-(s-200)/700); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    [200,400,600,800].forEach(function(s){
+      ctx.fillText(String(s), M.l-8, Y(s)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(s)); ctx.lineTo(M.l+iw,Y(s)); ctx.stroke();
+    });
+    ctx.textAlign='center';
+    [1,5,10,15,20,25].forEach(function(h){ ctx.fillText(String(h), X(h), M.t+ih+17); });
+    ctx.fillText('想象长度 H →', M.l+iw-52, M.t+ih+34);
+    ctx.textAlign='left'; ctx.fillText('策略得分（示意）', M.l+2, M.t-12);
+    /* 论文取值虚线 */
+    ctx.strokeStyle='rgba(28,32,51,.35)'; ctx.setLineDash([4,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(X(15),M.t); ctx.lineTo(X(15),M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.textAlign='center'; ctx.fillText('论文 H=15', X(15), M.t+ih+31);
+    /* 两条曲线 */
+    function curve(fn,col){
+      ctx.strokeStyle=col; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let h=1;h<=HMAX;h++){ const x=X(h), y=Y(fn(h)); if(h===1) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+      ctx.stroke();
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(X(H),Y(fn(H)),4.5,0,Math.PI*2); ctx.fill();
+    }
+    if(showNoValue) curve(sn,WARM);
+    if(showDreamer) curve(sd,ACC);
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    let ly=M.t+14;
+    if(showDreamer){ ctx.strokeStyle=ACC; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(M.l+8,ly-4); ctx.lineTo(M.l+30,ly-4); ctx.stroke(); ctx.fillStyle=INKSOFT; ctx.fillText('Dreamer（含价值自举）', M.l+36, ly); ly+=20; }
+    if(showNoValue){ ctx.strokeStyle=WARM; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(M.l+8,ly-4); ctx.lineTo(M.l+30,ly-4); ctx.stroke(); ctx.fillStyle=INKSOFT; ctx.fillText('无价值模型（消融）', M.l+36, ly); }
+  }
+  function upd(){
+    dv.textContent=String(H);
+    read.innerHTML='H = <b>'+H+'</b>：Dreamer（含价值自举）≈ <b>'+sd(H).toFixed(0)+'</b> · 无价值模型 ≈ <b style="color:'+WARM+'">'+sn(H).toFixed(0)+'</b>'
+      +(H===15 ? ' —— 论文默认取值，恰为倒 U 峰值' : (H<15 ? ' —— H 偏短：视野近视，远期奖励进入不了训练信号' : ' —— H 偏长：模型误差沿想象链累积发散'));
+    draw();
+  }
+  sl.addEventListener('input', function(){ H=+sl.value; upd(); });
+  document.querySelectorAll('[data-cur]').forEach(function(b){
+    b.addEventListener('click', function(){
+      b.classList.toggle('on');
+      if(b.dataset.cur==='dreamer') showDreamer=b.classList.contains('on');
+      else showNoValue=b.classList.contains('on');
+      draw();
+    });
+  });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · λ-return 权重与偏差-方差 ================= */
+(function(){
+  const cv=document.getElementById('cv-lambda'); if(!cv) return;
+  const sl=document.getElementById('sl-lam'), dv=document.getElementById('dv-lam'),
+        read=document.getElementById('read-lambda');
+  let lam=0.95, showBias=true, showVar=true;
+  const H=15;
+  function weights(l){
+    const w=[];
+    for(let n=1;n<=H-1;n++) w.push((1-l)*Math.pow(l,n-1));
+    w.push(Math.pow(l,H-1)); return w;   // 末端：剩余质量 λ^{H-1}
+  }
+  const bias=function(l){ return 0.9*Math.pow(1-l,2); };
+  const vfunc=function(l){ return 0.85*Math.pow(l,12); };
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], Hc=cw[2];
+    ctx.clearRect(0,0,W,Hc);
+    const LX=Math.min(452, W*0.47);
+    /* ===== 左侧：权重柱状图 ===== */
+    const M={l:52,r:16,t:34,b:44}, iw=LX-M.l-M.r, ih=Hc-M.t-M.b;
+    const w=weights(lam), wmax=Math.max.apply(null,w.concat([0.15]));
+    const X=function(i){ return M.l+iw*(i+0.5)/H; },
+          Y=function(v){ return M.t+ih*(1-v/wmax); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    [1,3,5,7,9,11,13,15].forEach(function(n){ ctx.fillText(String(n), X(n-1), M.t+ih+16); });
+    ctx.fillText('自举步长 n →', M.l+iw-46, M.t+ih+34);
+    ctx.textAlign='left'; ctx.fillText('混合权重 w', M.l-6, M.t-12);
+    const bw=iw/H*0.62;
+    w.forEach(function(v,i){
+      ctx.fillStyle=(i===H-1)?'rgba(201,106,43,.85)':'rgba(43,74,203,.75)';
+      ctx.fillRect(X(i)-bw/2, Y(v), bw, M.t+ih-Y(v));
+    });
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('λ = '+lam.toFixed(2)+' 时各步长自举的混合权重', M.l-6, M.t-26+8);
+    /* ===== 右侧：偏差-方差曲线 ===== */
+    const M2={l:LX+46,r:18,t:34,b:44}, iw2=W-M2.l-M2.r, ih2=Hc-M2.t-M2.b;
+    const X2=function(l){ return M2.l+iw2*l; }, Y2=function(v){ return M2.t+ih2*(1-v/1.0); };
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M2.l,M2.t); ctx.lineTo(M2.l,M2.t+ih2); ctx.lineTo(M2.l+iw2,M2.t+ih2); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    [0,0.25,0.5,0.75,1].forEach(function(l){ ctx.fillText(l.toFixed(2), X2(l), M2.t+ih2+16); });
+    ctx.fillText('λ →', M2.l+iw2-16, M2.t+ih2+34);
+    ctx.textAlign='left'; ctx.fillText('估计误差（示意）', M2.l+2, M2.t-12);
+    function curve(fn,col){
+      ctx.strokeStyle=col; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let i=0;i<=100;i++){ const l=i/100, x=X2(l), y=Y2(Math.min(1,fn(l))); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+      ctx.stroke();
+    }
+    if(showBias) curve(bias,GRN);
+    if(showVar) curve(vfunc,RED);
+    curve(function(l){ return Math.min(1.4,bias(l)+vfunc(l)); }, PUR);
+    /* 当前 λ 竖线 */
+    ctx.strokeStyle='rgba(28,32,51,.4)'; ctx.setLineDash([4,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(X2(lam),M2.t); ctx.lineTo(X2(lam),M2.t+ih2); ctx.stroke(); ctx.setLineDash([]);
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const lg=[[PUR,'总误差'],[GRN,'偏差（近视）'],[RED,'方差（模型误差）']];
+    lg.forEach(function(g,i){
+      const y=M2.t+14+i*19;
+      ctx.strokeStyle=g[0]; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(M2.l+8,y-4); ctx.lineTo(M2.l+30,y-4); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.fillText(g[1], M2.l+36, y);
+    });
+  }
+  function upd(){
+    dv.textContent=lam.toFixed(2);
+    const w=weights(lam);
+    let heff=0; w.forEach(function(v,i){ heff+=v*(i+1); });
+    read.innerHTML='λ = <b>'+lam.toFixed(2)+'</b>：1 步自举权重 w₁ = <b>'+w[0].toFixed(3)+'</b> · 末端剩余质量 λ¹⁴ = <b style="color:'+WARM+'">'+w[H-1].toFixed(3)+'</b> · 有效自举深度 ≈ <b>'+heff.toFixed(1)+' 步</b>'
+      +(Math.abs(lam-0.95)<0.001 ? '（论文取值：远视但由 critic 兜底）' : '');
+    draw();
+  }
+  sl.addEventListener('input', function(){ lam=+sl.value/100; upd(); });
+  document.querySelectorAll('[data-lamcurve]').forEach(function(b){
+    b.addEventListener('click', function(){
+      b.classList.toggle('on');
+      if(b.dataset.lamcurve==='bias') showBias=b.classList.contains('on');
+      else showVar=b.classList.contains('on');
+      draw();
+    });
+  });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 3 · 数据效率全景 ================= */
+(function(){
+  const cv=document.getElementById('cv-eff'); if(!cv) return;
+  const read=document.getElementById('read-eff');
+  let annot=true;
+  /* [名称, 环境步数, 平均得分, 颜色, 模态] —— 论文附录 G（5 种子均值） */
+  const PTS=[
+    ['Dreamer', 5e6, 823.4, ACC, '像素'],
+    ['PlaNet',  5e6, 333.0, WARM, '像素'],
+    ['D4PG',    1e9, 786.3, PUR, '像素'],
+    ['A3C',     1e9, 243.7, FAINT, '状态']
+  ];
+  const LOG0=6.0, LOG1=9.4;
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], Hc=cw[2];
+    ctx.clearRect(0,0,W,Hc);
+    const M={l:58,r:20,t:26,b:44}, iw=W-M.l-M.r, ih=Hc-M.t-M.b;
+    const X=function(steps){ return M.l+iw*(Math.log10(steps)-LOG0)/(LOG1-LOG0); },
+          Y=function(s){ return M.t+ih*(1-s/1000); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    [0,250,500,750,1000].forEach(function(s){
+      ctx.fillText(String(s), M.l-9, Y(s)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(s)); ctx.lineTo(M.l+iw,Y(s)); ctx.stroke();
+    });
+    ctx.textAlign='center';
+    ['10⁶','10⁷','10⁸','10⁹'].forEach(function(t,i){
+      const x=X(Math.pow(10,6+i));
+      ctx.fillText(t, x, M.t+ih+17);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(x,M.t); ctx.lineTo(x,M.t+ih); ctx.stroke();
+    });
+    ctx.fillText('环境交互步数（对数刻度）→', M.l+iw-92, M.t+ih+36);
+    ctx.textAlign='left'; ctx.fillText('Control Suite 20 任务平均得分', M.l-10, M.t-9);
+    if(annot){
+      /* 预算参考线 5×10⁶ */
+      ctx.strokeStyle='rgba(30,127,79,.55)'; ctx.setLineDash([5,4]); ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(X(5e6),M.t); ctx.lineTo(X(5e6),M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=GRN; ctx.font='12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('数据预算 5×10⁶', X(5e6)+7, M.t+16);
+      /* Dreamer 与 D4PG 的等分虚线：分数更高、数据 1/200 */
+      ctx.strokeStyle='rgba(123,63,184,.5)'; ctx.setLineDash([3,4]);
+      ctx.beginPath(); ctx.moveTo(X(5e6),Y(823.4)); ctx.lineTo(X(1e9),Y(823.4)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    PTS.forEach(function(p){
+      const x=X(p[1]), y=Y(p[2]);
+      ctx.fillStyle=p[3]; ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle=INK; ctx.font='bold 12.5px sans-serif'; ctx.textAlign='left';
+      const dy=(p[0]==='PlaNet')?24:(p[0]==='A3C')?24:-12;
+      ctx.fillText(p[0]+'（'+p[4]+'）', x+11, y+dy);
+      ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+      ctx.fillText(p[2].toFixed(0)+' 分', x+11, y+dy+14);
+    });
+  }
+  function upd(){
+    read.innerHTML='同为 <b>5×10⁶</b> 步：Dreamer <b>823</b> vs PlaNet <b style="color:'+WARM+'">333</b>（≈2.5×）；D4PG 达到 <b style="color:'+PUR+'">786</b> 需 <b>10⁹</b> 步——Dreamer 以 1/200 的数据反超无模型最强基线';
+    draw();
+  }
+  const btn=document.getElementById('btn-eff-annot');
+  btn.addEventListener('click', function(){
+    btn.classList.toggle('on'); annot=btn.classList.contains('on'); draw();
+  });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DriveTransformer 深度解读：无 BEV 的任务查询并行统一 · 论文精读 32</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="drivetransformer">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 35 篇 · 3D 感知与 BEV 表示</div>
+<h1>DriveTransformer：不建 BEV——三类任务查询在每个 block 里直接对话的端到端驾驶</h1>
+<div class="en">DriveTransformer: Unified Transformer for Scalable End-to-End Autonomous Driving</div>
+<div class="meta"><span class="chip">上海交通大学 · Xiaosong Jia / Junqi You / Zhiyuan Zhang / Junchi Yan 等</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2503.07656" target="_blank">2503.07656</a> · 2025.03 · ICLR 2025</span><span class="chip">无 BEV 稀疏查询 · 任务并行交互 · FIFO 流式记忆</span><span class="chip">系列 35 / 111 篇</span></div>
+<p class="abstract">UniAD（<a href="uniad.html">第 39 篇</a>）证明了端到端驾驶的价值，但留下了两道账单：<b>稠密 BEV 特征</b>的构建成本随感知范围平方增长，<b>串行任务栈</b>（检测→预测→规划逐级传递）让误差沿管线累积、训练需要多阶段预训练。DriveTransformer 的回答激进而干净：<b>抛弃 BEV 这个中间商</b>。检测+预测共享的 agent 查询、在线建图的 map 查询、规划的 ego 查询三类任务 token，在每一个 Transformer block 内依次完成传感器交叉注意力（PETR 式 3D 位置编码直查图像特征）、时序交叉注意力（回看 FIFO 队列中的历史查询，含 ego 变换与速度补偿 ada-LN）、任务自注意力（跨任务任意交互）——所有任务<b>并行、同层、粗到细</b>地协同收敛，单阶段即可训练。结果：Bench2Drive 闭环 DS 63.46 / SR 35.01%，大幅领先 UniAD-Base（45.81 / 16.36%）与 VAD-Base（42.35 / 15.00%）；闭环平均步时 211.7 ms，约为 UniAD 的三分之一；A800 上 batch size 12 可训（UniAD 只能 bs=1）；解码器从 L3-D256 扩到 L12-D768，DS 提升 18.22 且比换大 backbone 快 34%——端到端驾驶第一次展现出清晰的 Transformer 缩放律。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">63.46 / 35.01%</div><div class="k">Bench2Drive 闭环 Driving Score / Success Rate——vs UniAD-Base 45.81 / 16.36%</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">211.7 ms</div><div class="k">A6000 闭环平均步时：UniAD 663.4 ms、VAD 278.3 ms——无 BEV 的直接红利</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">bs=12</div><div class="k">A800(80G) 单阶段训练批大小：UniAD 仅 bs=1、VAD bs=4——训练成本数量级下降</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">+18.22 DS</div><div class="k">解码器 L3-D256→L12-D768 的缩放收益，且比换大 backbone 快 34%——可缩放性坐实</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：BEV 中间商与串行任务栈的两道账单</a></li>
+<li><a href="#s2">核心思想：任务查询的并行三路注意力</a></li>
+<li><a href="#s3">架构拆解：block 结构与 FIFO 流式记忆</a></li>
+<li><a href="#s4">代码走读：单阶段前向与流式队列</a></li>
+<li><a href="#s5">实验一：Bench2Drive 闭环主结果</a></li>
+<li><a href="#s6">实验二：消融、缩放律与鲁棒性</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：BEV 中间商与串行任务栈的两道账单</h2>
+<p>端到端自动驾驶的两代范式各有代价。UniAD（<a href="uniad.html">第 39 篇</a>，CVPR 2023 最佳论文）用稠密 BEV 特征做「全局工作台」，检测、预测、建图、规划依次在 BEV 上读写—— Pipeline 清晰，但<b>串行堆叠</b>意味着上游误差原样传给下游，且各模块需要分阶段预训练才能稳定收敛。VAD（<a href="vad.html">第 40 篇</a>）把场景表示向量化、砍掉稠密 BEV 的一部分成本，却保留了串行栈结构。两条线共享的隐性假设是：<b>任务之间必须通过某种共享场景表示（BEV 或向量）间接对话</b>。</p>
+<p>稠密 BEV 的账单尤其刺眼：BEV 网格的 token 数随感知范围的<b>平方</b>增长——看得越远，BEV 注意力越贵；而无论场景多空旷，网格都要等密度铺满。这与稀疏查询路线（<a href="detr3d.html">DETR3D 第 19 篇</a>、<a href="petr.html">PETR 第 20 篇</a>、<a href="sparse4dv2.html">Sparse4D v2 第 31 篇</a>）十年来的经验相反：<b>场景里有意义的对象只有几百个，为什么表示要按面积计费？</b></p>
+<div class="callout"><b>范式对照一句话：</b>BEV 路线把「场景」当作一张要铺满的地图，任务在地图上读写；DriveTransformer 把「场景」当作一组要精炼的对象级查询，任务之间直接对话。前者成本按面积计，后者按对象数计——400 m 级长距感知下两者分道扬镳。</div>
+<p>形式化地写，BEV 路线的任务链是串行函数复合：</p>
+$$
+\hat{y}_{plan} = f_{plan}\big( f_{pred}( f_{det}( BEV(F_{img}) ) ) \big), \qquad BEV \in \mathbb{R}^{H\times W\times C}
+$$
+<p>每一级 \(f\) 的输入都是上一级的输出——误差复合、训练需要逐级预热。DriveTransformer 要把它改写成<b>并行联立</b>：所有任务查询在同一个表示空间里同步精炼。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：任务查询的并行三路注意力</h2>
+<p>DriveTransformer 的全部表示是三类<b>任务查询</b>的拼接：</p>
+$$
+Q = [\, Q_{agent};\; Q_{map};\; Q_{ego} \,], \qquad Q_{agent}\in\mathbb{R}^{N_a\times D},\; Q_{map}\in\mathbb{R}^{N_m\times D},\; Q_{ego}\in\mathbb{R}^{1\times D}
+$$
+<p>\(Q_{agent}\) 同时服务检测与运动预测（同一物体特征天然免关联）；\(Q_{map}\) 服务在线建图（点级位置编码复制到每个地图点）；\(Q_{ego}\) 由 canbus 信号经 MLP 初始化，服务规划。每个 Transformer block 内，\(Q\) 依次经过三路注意力：</p>
+$$
+Q' = Q + \mathrm{SCA}\big(Q,\; F_{img} + PE_{3D}\big) \quad\text{传感器交叉：直查图像，不建 BEV}
+$$
+$$
+Q'' = Q' + \mathrm{TCA}\big(Q',\; \mathrm{AdaLN}(\mathcal{T}_{queue},\, v_{ego})\big) \quad\text{时序交叉：回看 FIFO 历史查询}
+$$
+$$
+Q''' = Q'' + \mathrm{TSA}(Q'') + \mathrm{FFN} \quad\text{任务自注意：agent/map/ego 任意交互}
+$$
+<p>三路各有分工：<b>SCA</b> 继承 PETR 式 3D-to-2D 范式——沿相机光线采 3D 点编码位置，查询直接读原始图像 token，BEV 被彻底跳过；<b>TCA</b> 让当前查询回看 FIFO 队列里保存的历史任务查询，先做 ego 位姿变换，再用<b>速度条件化的 ada-LN</b> 做运动补偿——历史不是以特征图而是以「已消化的查询」形式复用，与 <a href="sparse4dv2.html">Sparse4D v2 第 31 篇</a>的 recurrent 传播同源；<b>TSA</b> 是范式转换的关键——三类任务查询在同一自注意力里任意交互，规划查询可以直接「看见」检测与建图查询的内部状态，而不是等它们输出后再消费。</p>
+<p>规划头采用 <b>6 模态 GMM + winner-take-all</b>：预测 6 条模态轨迹的分布参数，训练时只监督与真值最近的模态：</p>
+$$
+k^* = \arg\min_{k} \|\mu_k - \tau^{gt}\|_2, \qquad \mathcal{L}_{plan} = -\log \mathcal{N}\big(\tau^{gt};\, \mu_{k^*},\, \Sigma_{k^*}\big) - \log w_{k^*}
+$$
+<p>多模态避免「平均轨迹」坍缩（直行与左转的均值是撞墙），WTA 让各模态自由分化。每层 block 之后，DETR 式任务头做<b>粗到细</b>的预测与位置编码更新——查询逐层收敛，末层输出最终结果并把 top-K 查询推入 FIFO 队列供下一帧使用。</p>
+<div class="callout green"><span class="t">为什么「并行 + 单阶段」能成立？</span>UniAD 需要多阶段训练，因为串行栈中下游模块要面对上游未收敛时的垃圾输入。DriveTransformer 里所有任务共享同一套逐层精炼机制，每层都是「粗预测 → 交互 → 细化」——即使早期层的检测不准，规划查询在 TSA 中拿到的也是<b>同步不精确</b>的同伴表示而非累积误差。消融（§6）证实：两阶段感知预训练<b>无收益</b>，单阶段即可收敛。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构拆解：block 结构与 FIFO 流式记忆</h2>
+<p>完整前向五步：多视角图像过 backbone 得到 sensor tokens，按相机光线采 3D 点生成 PETR 式 3D 位置编码（不建 BEV）；初始化三类任务查询（agent / map / ego）；N 层 block 内依次做 SCA → TCA → TSA + FFN，每层后 DETR 式任务头粗到细更新预测与位置编码；末层输出检测、预测、建图与规划结果；末层 top-K 任务查询推入 <b>FIFO 记忆队列</b>，下一帧时序交叉注意力直接复用。</p>
+<div class="arch-fig"><img src="arch/drivetransformer.svg" alt="DriveTransformer 架构图" style="width:100%"><div class="ac">图 1 · DriveTransformer 总览：sensor tokens（PETR 式 3D PE，不建 BEV）与三类任务查询进入 N 层 block；每层内 SCA / TCA / TSA 三路注意力并行精炼；末层 top-K 查询推入 FIFO 队列实现流式时序——闭环 DS 63.46、211.7 ms</div></div>
+<p>几个值得圈出的设计细节：</p>
+<ol>
+<li><b>检测/预测共享 agent 特征</b>：预测不再依赖检测输出的后处理关联（传统栈里跟踪 ID 是手工环节），同一查询的特征直接回归未来轨迹——「免关联」设计消除了一个误差接口；</li>
+<li><b>map 查询的点级 PE 复制</b>：地图元素（车道线等）以点集表示，每个点查询携带自身位置编码，建图精度不靠 BEV 网格密度；</li>
+<li><b>TCA 的运动补偿</b>：历史查询先做 ego 位姿变换对齐坐标系，再经速度条件化 ada-LN 调制——高速行驶时历史信息按速度加权，低速时更信任历史；</li>
+<li><b>FIFO 队列的流式性</b>：每帧只推入/弹出一次，队列长度固定，时序成本与历史长度无关——与 Sparse4D v2 的 O(1) recurrent、<a href="gaussianworld.html">GaussianWorld 第 33 篇</a>的高斯记忆同属「状态传递优于特征缓存」家族。</li>
+</ol>
+<div class="callout"><b>与 UniAD 的结构差异总结：</b>UniAD = 稠密 BEV + 串行任务栈 + 多阶段训练；DriveTransformer = 稀疏任务查询 + 并行同层交互 + 单阶段训练。前者像工厂流水线，后者像圆桌会议——所有部门（任务）每轮（每层）都在场同步对齐。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：单阶段前向与流式队列</h2>
+<p>官方实现已开源（github.com/Thinklab-SJTU/DriveTransformer，245★）。下面骨架对应论文的三路注意力 block、任务头粗到细更新与 FIFO 流式记忆（教学化简写，保留真实数据流）。</p>
+<div class="codeblock"><div class="cb-head"><span>drivetransformer_stream.py · 并行三路注意力 + FIFO 流式（教学化简写）</span><button class="copybtn">复制</button></div><pre><code class="language-python">class DTBlock(nn.Module):
+    """一个 block 内的三路注意力：SCA → TCA → TSA"""
+    def forward(self, q, img_tok, hist, v_ego):
+        q = q + self.sca(q, img_tok + self.pe3d)      # ① 传感器交叉：直查图像，无 BEV
+        if hist is not None:
+            h = ego_align(hist, self.ego_pose)        #    历史查询对齐当前坐标系
+            h = adaln(h, v_ego)                       #    速度条件化运动补偿
+            q = q + self.tca(q, h)                    # ② 时序交叉：回看 FIFO 队列
+        q = q + self.tsa(q)                           # ③ 任务自注意：agent/map/ego 任意交互
+        return q + self.ffn(q)
+
+class DriveTransformer(nn.Module):
+    def __init__(self, L=12, D=768, K=256, T_queue=4):
+        super().__init__()
+        self.blocks = nn.ModuleList(DTBlock() for _ in range(L))
+        self.queue  = deque(maxlen=T_queue)           # FIFO 流式记忆
+    def init_queries(self, canbus):
+        q_agent = self.agent_embed.weight             # 检测+预测共享，免关联
+        q_map   = self.map_embed.weight + self.point_pe   # 点级 PE 复制
+        q_ego   = self.canbus_mlp(canbus)             # 规划：canbus → ego 查询
+        return torch.cat([q_agent, q_map, q_ego], dim=1)
+    def forward_frame(self, imgs, canbus, v_ego):
+        img_tok = self.backbone(imgs)                 # sensor tokens
+        q = self.init_queries(canbus)
+        hist = torch.cat(list(self.queue), dim=1) if self.queue else None
+        for blk in self.blocks:
+            q = blk(q, img_tok, hist, v_ego)
+            det, traj, map_ = self.heads(q)           # DETR 式粗到细
+            q = self.update_pe(q, det, map_)          # 位置编码同步更新
+        # —— 规划：6 模态 GMM，winner-take-all ——
+        plan = gmm_wta(self.plan_head(q), n_modes=6)
+        # —— 末层 top-K 推入 FIFO，供下一帧 TCA ——
+        topk = det.score.topk(256).indices
+        self.queue.append(q[:, topk].detach())        # 队满自动弹出最旧帧
+        return det, traj, map_, plan</code></pre></div>
+<p>三个结构观察：①<font face="monospace">img_tok</font> 全程以原始多视角特征形态存在，<b>没有任何一步把它拍成 BEV 网格</b>——位置信息靠 <code>pe3d</code> 注入注意力；②<font face="monospace">heads</font> 在每个 block 后都调用一次（DETR 式逐层精炼），预测与位置编码同步变准；③<font face="monospace">queue</font> 用 <code>deque(maxlen=T)</code> 实现 FIFO——新帧 top-K 查询推入、最旧帧自动弹出，时序记忆成本为常数。整个模型<b>一次反向传播联合训练</b>，无多阶段预热。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：Bench2Drive 闭环主结果</h2>
+<p>闭环才是端到端驾驶的试金石——开环 L2 可以被 ego-status 泄漏粉饰，闭环的成功率是硬通货。Bench2Drive（CARLA）上，DriveTransformer-Large 拿到 <b>DS 63.46 / SR 35.01%</b> / Avg L2 0.62 m，把此前的端到端方法整体甩开：UniAD-Base 45.81 / 16.36%，VAD-Base 42.35 / 15.00%，SparseDrive 44.54 / 16.71%，AD-MLP 18.05 / 0%。<b>成功率翻倍以上</b>，且驾驶分数的提升幅度大于舒适性/效率分项（舒适性 20.78、效率 100.64）——提升主要来自「不撞、能到」，而非「开得更丝滑」。</p>
+<p>效率侧同样一边倒：A6000 闭环平均步时 <b>211.7 ms vs UniAD 663.4 ms、VAD 278.3 ms</b>——比 UniAD 快 3 倍以上，比向量化的 VAD 也快约 24%。训练侧：A800(80G) 上 <b>batch size 12 单阶段可训</b>，而 UniAD 只能 bs=1、VAD bs=4 且需多阶段——训练成本下降一个数量级，这是「可缩放（scalable）」宣言的底气。</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>方法（Bench2Drive 闭环）</th><th class="num">DS ↑</th><th class="num">SR(%) ↑</th><th class="num">Avg L2(m) ↓</th><th class="num">步时(ms) ↓</th><th>备注</th></tr>
+<tr class="hl"><td><b>DriveTransformer-Large（本篇）</b></td><td class="num"><b>63.46</b></td><td class="num"><b>35.01</b></td><td class="num"><b>0.62</b></td><td class="num"><b>211.7</b></td><td>无 BEV · 单阶段 · 并行交互</td></tr>
+<tr><td>UniAD-Base</td><td class="num">45.81</td><td class="num">16.36</td><td class="num">—</td><td class="num">663.4</td><td>稠密 BEV + 串行栈（<a href="uniad.html">第 39 篇</a>）</td></tr>
+<tr><td>VAD-Base</td><td class="num">42.35</td><td class="num">15.00</td><td class="num">—</td><td class="num">278.3</td><td>向量化场景（<a href="vad.html">第 40 篇</a>）</td></tr>
+<tr><td>SparseDrive</td><td class="num">44.54</td><td class="num">16.71</td><td class="num">—</td><td class="num">—</td><td>稀疏查询端到端（2024）</td></tr>
+<tr><td>AD-MLP</td><td class="num">18.05</td><td class="num">0.00</td><td class="num">—</td><td class="num">—</td><td>开环强基线的闭环崩塌对照</td></tr>
+</table></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 无 BEV 的三类任务查询并行注意力</div><div class="ds">中央为 agent / map / ego 三类任务查询；点击切换注意力类型，观察 SCA（→相机图像 token）、TCA（→FIFO 历史查询）、TSA（任务间互查）三类连边——所有交互在一个 block 内并行完成，全程无 BEV</div></div>
+<div class="demo-body">
+<div class="btn-row" id="dt-attn-btns"></div>
+<canvas id="cv-dt-attn" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="dt-attn-msg"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融、缩放律与鲁棒性</h2>
+<p>消融（Table 5）干净验证了三个设计抉择：</p>
+<ul>
+<li><b>撤掉传感器交叉注意力</b>：模型「盲开」——查询失去图像信息，只剩任务先验，闭环直接失败；</li>
+<li><b>撤掉任务自注意力</b>：DS 明显下降——跨任务交互是并行范式的核心收益；</li>
+<li><b>两阶段感知预训练</b>：<b>无收益</b>——单阶段联合训练即可收敛，UniAD 式逐级预热在并行结构下不再必要。</li>
+</ul>
+<p>缩放实验（Dev10 子集）是论文最有前瞻性的部分：解码器从 L3-D256 扩到 L12-D768，<b>DS 提升 18.22，且比换大 backbone 的方案快 34%</b>；感知侧 NDS 随解码器规模从 65.4 提升到 70.2（Fig. 7）。端到端驾驶第一次出现「加层加宽稳定涨点」的 Transformer 缩放律迹象——而 BEV 路线的瓶颈恰在 BEV 本身，算力投向被网格密度锁定。鲁棒性方面，v2 附录报告相机损毁、运动模糊、高斯噪声、标定错误四类腐蚀下退化均小于 BEV 基线——没有中间表示意味着少一个被污染的环节。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · FIFO 流式队列动画</div><div class="ds">播放流式推进：每帧末层 top-K 任务查询经 ego 变换后推入队列（容量 T=4），最旧帧自动弹出；下方显示当前帧 TCA 可见的历史查询——时序记忆成本恒定，与已流逝帧数无关</div></div>
+<div class="demo-body">
+<div class="btn-row"><button id="dt-fifo-play">播放流式推进</button><button id="dt-fifo-step">单步一帧</button><button id="dt-fifo-reset">重置</button></div>
+<canvas id="cv-dt-fifo" width="1040" height="360" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="dt-fifo-msg"></div>
+</div></div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>开环协议的遗留争议</b>：开环规划指标沿用 VAD 式 L2/碰撞率协议，该协议受 ego-status 泄漏争议影响（输入 canbus 中的历史轨迹可「抄近路」），论文未完全规避——闭环数字才是本篇的硬证据；</li>
+<li><b>闭环仅限仿真</b>：全部闭环结果来自 CARLA/Bench2Drive，无真车或真实闭环数据——仿真到现实的鸿沟未测；</li>
+<li><b>纯相机长距感知权衡未充分讨论</b>：400 m 级感知与高帧率之间的折中、以及恶劣天气下的表现，留待后续；</li>
+<li><b>时序记忆为固定超参</b>：T_queue 固定、top-K 固定，自适应记忆长度（按场景动态伸缩）未探索；</li>
+<li><b>驾驶分数结构不均</b>：舒适性 20.78、效率 100.64 并不突出，DS 主要靠成功率拉动——「开得到」与「开得好」之间还有距离。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线与系列脉络</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–22</div><div class="tl-title">3D-to-2D 稀疏查询奠基</div></div><div class="tl-body"><p><a href="detr3d.html">DETR3D 第 19 篇</a> → <a href="petr.html">PETR 第 20 篇</a>：查询直查图像特征、跳过显式 BEV 的范式起点。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">端到端驾驶立题：UniAD × VAD</div></div><div class="tl-body"><p>稠密 BEV 串行栈（<a href="uniad.html">UniAD 第 39 篇</a>）与向量化表示（<a href="vad.html">VAD 第 40 篇</a>）确立任务，也留下两道账单。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">稀疏查询的流式化</div></div><div class="tl-body"><p><a href="sparse4dv2.html">Sparse4D v2 第 31 篇</a>的 recurrent 实例传播与 StreamPETR 的查询传递——「状态传递优于特征缓存」，DriveTransformer 的 FIFO 队列正是此思想的全栈化。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.03</div><div class="tl-title">DriveTransformer（本篇）：无 BEV 的全栈统一</div></div><div class="tl-body"><p>任务查询并行注意力 + FIFO 流式记忆 + 单阶段训练，闭环 DS 63.46 / SR 35.01%，ICLR 2025。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025+</div><div class="tl-title">2025 端到端浪潮</div></div><div class="tl-body"><p>DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）以截断扩散做实时规划，ORION 等跟进——DriveTransformer 处于这波浪潮的起点位置。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">并行线</div><div class="tl-title">稠密 BEV vs 纯稀疏查询</div></div><div class="tl-body"><p>BEV 占用线仍在推进：<a href="occprophet.html">OccProphet 第 34 篇</a>的 4D 预报、<a href="gaussianworld.html">GaussianWorld 第 33 篇</a>的流式高斯记忆——两条范式的对照将贯穿系列后半程。</p></div></div>
+</div>
+<p>本篇为「3D 感知与 BEV 表示」方向收官：从 <a href="lss.html">LSS 第 17 篇</a>的显式抬升，到 <a href="bevformer.html">BEVFormer 第 21 篇</a>的稠密网格，再到 <b>DriveTransformer 第 35 篇</b>把 BEV 本身请下舞台——表示之争并未终结，但「按对象计费」的稀疏范式已在检测、占用、规划三条战线上全面立足。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Jia, X., You, J., Zhang, Z., Yan, J. <i>DriveTransformer: Unified Transformer for Scalable End-to-End Autonomous Driving</i>. arXiv:2503.07656, ICLR 2025.（本页主角；代码：github.com/Thinklab-SJTU/DriveTransformer）</li>
+<li>Hu, Y., et al. <i>Planning-oriented Autonomous Driving (UniAD)</i>. CVPR 2023 Best Paper.（串行 BEV 范式对照，<a href="uniad.html">第 39 篇</a>）</li>
+<li>Jiang, B., et al. <i>VAD: Vectorized Scene Representation for Efficient Autonomous Driving</i>. ICCV 2023.（向量化对照，<a href="vad.html">第 40 篇</a>）</li>
+<li>Weng, S., et al. <i>SparseDrive: End-to-End Autonomous Driving with Sparse Scene Representation</i>. 2024.（稀疏端到端对照）</li>
+<li>Liu, Y., et al. <i>PETR: Position Embedding Transformation for Multi-View 3D Object Detection</i>. ECCV 2022.（SCA 的 3D 位置编码源头，<a href="petr.html">第 20 篇</a>）</li>
+<li>Wang, Y., et al. <i>DETR3D: 3D Object Detection from Multi-view Images via 3D-to-2D Queries</i>. CoRL 2021.（稀疏查询起点，<a href="detr3d.html">第 19 篇</a>）</li>
+<li>Lin, X., et al. <i>Sparse4D v2: Recurrent Temporal Fusion with Sparse Model</i>. arXiv:2305.14018, 2023.（FIFO/recurrent 时序思想来源，<a href="sparse4dv2.html">第 31 篇</a>）</li>
+<li>Wang, S., et al. <i>StreamPETR: Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection</i>. ICCV 2023.（查询传播平行线，<a href="streampetr.html">第 41 篇</a>）</li>
+<li>Jia, X., et al. <i>Bench2Drive: Towards Multi-Ability Benchmarking of Closed-Loop End-to-End Autonomous Driving</i>. NeurIPS 2024.（闭环评测基准）</li>
+<li>Liao, B., et al. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025.（后续扩散规划路线，<a href="diffusiondrive.html">第 47 篇</a>）</li>
+<li>Li, Z., et al. <i>BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers</i>. ECCV 2022.（稠密 BEV 范式代表，<a href="bevformer.html">第 21 篇</a>）</li>
+</ol>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ---------- 演示 1：无 BEV 的三类任务查询并行注意力 ---------- */
+(function(){
+  const cv=document.getElementById('cv-dt-attn'); if(!cv) return;
+  const MODES=[
+    {k:'sca', name:'① 传感器交叉 SCA', c:'#2b4acb', desc:'任务查询 → 6 路相机图像 token（PETR 式 3D PE）——直查原始特征，全程不建 BEV'},
+    {k:'tca', name:'② 时序交叉 TCA',   c:'#7b3fb8', desc:'任务查询 → FIFO 历史查询（ego 变换 + 速度补偿 ada-LN）——历史以查询形态复用'},
+    {k:'tsa', name:'③ 任务自注意 TSA', c:'#1e7f4f', desc:'agent / map / ego 同层任意互查——规划直接「看见」检测与建图的内部状态'},
+  ];
+  const on={sca:true,tca:true,tsa:true};
+  const rng=mulberry32(20250307);
+  const btns=document.getElementById('dt-attn-btns');
+  MODES.forEach(m=>{
+    const b=document.createElement('button'); b.textContent='✓ '+m.name;
+    b.onclick=()=>{ on[m.k]=!on[m.k]; b.textContent=(on[m.k]?'✓ ':'✗ ')+m.name; b.style.opacity=on[m.k]?1:0.5; };
+    btns.appendChild(b);
+  });
+  let t0=performance.now();
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const t=(performance.now()-t0)/1000;
+    /* 左：6 路相机 sensor tokens */
+    const camX=56, camW=128;
+    ctx.fillStyle=INK; ctx.font='bold 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('sensor tokens（6 相机 × 图像特征 + 3D PE）', camX, 30);
+    const camYs=[];
+    for(let i=0;i<6;i++){
+      const y=48+i*((H-90)/6)+8, hh=(H-90)/6-16;
+      camYs.push(y+hh/2);
+      ctx.fillStyle='#fff'; ctx.strokeStyle='#2b4acb'; ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.roundRect(camX,y,camW,hh,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('CAM '+['FL','F','FR','BL','B','BR'][i], camX+camW/2, y+hh/2+3.5);
+    }
+    /* 中：三类任务查询 */
+    const qX=W*0.42, qW=190;
+    const groups=[
+      {n:'agent 查询 ×N_a', s:'检测+预测共享 · 免关联', y:H*0.20, c:'#1e7f4f', dots:7},
+      {n:'map 查询 ×N_m',   s:'在线建图 · 点级 PE',     y:H*0.50, c:'#2b4acb', dots:6},
+      {n:'ego 查询 ×1',     s:'规划 · canbus MLP',      y:H*0.80, c:'#c96a2b', dots:1},
+    ];
+    const qPos=[];
+    groups.forEach(g=>{
+      ctx.fillStyle='#fff'; ctx.strokeStyle=g.c; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.roundRect(qX,g.y-34,qW,68,9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INK; ctx.font='bold 11.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(g.n, qX+qW/2, g.y-12);
+      ctx.fillStyle=INKSOFT; ctx.font='10px sans-serif';
+      ctx.fillText(g.s, qX+qW/2, g.y+26);
+      for(let d=0;d<g.dots;d++){
+        const dx=qX+qW/2+(d-(g.dots-1)/2)*Math.min(22,qW/(g.dots+2)), dy=g.y+7;
+        ctx.fillStyle=g.c; ctx.beginPath(); ctx.arc(dx,dy,4.2,0,7); ctx.fill();
+        qPos.push([dx,dy,g]);
+      }
+    });
+    /* 右：FIFO 历史队列 */
+    const hX=W-190, hW=140;
+    ctx.fillStyle=INK; ctx.font='bold 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('FIFO 历史查询队列', hX-6, 30);
+    const hYs=[];
+    for(let i=0;i<4;i++){
+      const y=52+i*62;
+      hYs.push(y+20);
+      ctx.fillStyle='#f6f3ea'; ctx.strokeStyle='#7b3fb8'; ctx.lineWidth=1.2; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.roundRect(hX,y,hW,40,7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('t-'+(4-i)+' top-K 查询', hX+hW/2, y+24);
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('ego 变换 + ada-LN 速度补偿', hX+hW/2, 52+4*62+16);
+    /* 连边动画 */
+    function edge(x1,y1,x2,y2,c,alpha){
+      ctx.strokeStyle=c; ctx.globalAlpha=alpha; ctx.lineWidth=1.1;
+      ctx.beginPath(); ctx.moveTo(x1,y1);
+      ctx.quadraticCurveTo((x1+x2)/2,(y1+y2)/2-14,x2,y2); ctx.stroke(); ctx.globalAlpha=1;
+      /* 脉冲 */
+      const p=(t*0.9+rng())%1;
+      const mx=(1-p)*(1-p)*x1+2*(1-p)*p*(x1+x2)/2+p*p*x2;
+      const my=(1-p)*(1-p)*y1+2*(1-p)*p*((y1+y2)/2-14)+p*p*y2;
+      ctx.fillStyle=c; ctx.beginPath(); ctx.arc(mx,my,2.6,0,7); ctx.fill();
+    }
+    if(on.sca) qPos.forEach((q,i)=>{ const cy=camYs[i%6]; edge(q[0]-95,q[1],camX+camW,cy,'#2b4acb',0.35); });
+    if(on.tca) qPos.forEach((q,i)=>{ const hy=hYs[i%4]; edge(q[0]+95,q[1],hX,hy,'#7b3fb8',0.35); });
+    if(on.tsa){
+      for(let i=0;i<groups.length;i++) for(let j=i+1;j<groups.length;j++){
+        edge(qX+qW/2-30+i*30, groups[i].y+34, qX+qW/2-30+j*30, groups[j].y-34, '#1e7f4f', 0.7);
+      }
+    }
+    /* 「无 BEV」印记 */
+    ctx.strokeStyle='#c0392b'; ctx.lineWidth=1.6;
+    ctx.fillStyle='rgba(192,57,43,.06)';
+    ctx.beginPath(); ctx.roundRect(W/2-64,H-44,128,30,8); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle='#c0392b'; ctx.beginPath(); ctx.moveTo(W/2-58,H-38); ctx.lineTo(W/2+58,H-20); ctx.stroke();
+    ctx.fillStyle='#c0392b'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('无 BEV 网格', W/2, H-24);
+    const act=MODES.filter(m=>on[m.k]);
+    document.getElementById('dt-attn-msg').textContent = act.length
+      ? '当前在线：'+act.map(m=>m.name).join('、')+'。'+act[act.length-1].desc+'。'
+      : '全部注意力已关闭——查询失去一切信息来源（消融里撤掉 SCA 即为「盲开」）。';
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+<script>
+/* ---------- 演示 2：FIFO 流式队列动画 ---------- */
+(function(){
+  const cv=document.getElementById('cv-dt-fifo'); if(!cv) return;
+  const CAP=4; let frame=0, queue=[], playing=false, timer=null;
+  const cols=['#1e7f4f','#2b4acb','#7b3fb8','#c96a2b','#c0392b','#8a90a3','#b8860b','#0e7490'];
+  function pushFrame(){
+    frame++;
+    queue.push({f:frame, c:cols[(frame-1)%cols.length]});
+    if(queue.length>CAP) queue.shift();   // FIFO：最旧帧弹出
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle=INK; ctx.font='bold 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('FIFO 记忆队列（容量 T=4，每帧推入末层 top-K 任务查询）', 40, 30);
+    /* 队列槽位：右端为最新 */
+    const sW=150, sH=86, gap=26, x0=W-40-sW, y=58;
+    for(let i=0;i<CAP;i++){
+      const x=x0-i*(sW+gap);
+      const q=queue[queue.length-1-i];
+      ctx.fillStyle=q?'#fff':'#f6f3ea';
+      ctx.strokeStyle=q?q.c:LINE; ctx.lineWidth=q?2:1.2;
+      if(!q) ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.roundRect(x,y,sW,sH,9); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      if(q){
+        ctx.fillStyle=q.c; ctx.font='bold 13px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('帧 t-'+i+'（帧号 '+q.f+'）', x+sW/2, y+26);
+        ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+        ctx.fillText('top-K 查询（detach）', x+sW/2, y+46);
+        ctx.fillText(i===0?'最新入队':(i===CAP-1&&queue.length===CAP?'下次将被弹出':''), x+sW/2, y+64);
+        /* 查询点 */
+        for(let d=0;d<5;d++){
+          ctx.fillStyle=q.c; ctx.globalAlpha=.8;
+          ctx.beginPath(); ctx.arc(x+22+d*26, y+74, 3.4, 0, 7); ctx.fill(); ctx.globalAlpha=1;
+        }
+      } else {
+        ctx.fillStyle='#c9c3b2'; ctx.font='11px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('空槽', x+sW/2, y+48);
+      }
+    }
+    /* 入队/出队箭头 */
+    ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(W-24,y+sH+14); ctx.lineTo(x0+sW/2,y+sH+4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0+sW/2+7,y+sH+9); ctx.lineTo(x0+sW/2,y+sH+4); ctx.lineTo(x0+sW/2+2,y+sH+13); ctx.stroke();
+    ctx.fillStyle='#1e7f4f'; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('push：当前帧 top-K →', W-30, y+sH+30);
+    if(queue.length===CAP){
+      const xOld=x0-(CAP-1)*(sW+gap);
+      ctx.strokeStyle='#c0392b'; ctx.lineWidth=1.6; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(xOld+sW/2,y+sH+6); ctx.lineTo(xOld+sW/2,y+sH+34); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='#c0392b'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('evict（FIFO）', xOld+sW/2, y+sH+48);
+    }
+    /* 下方：当前帧 TCA 读取 */
+    const cy=H-92;
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#7b3fb8'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.roundRect(W/2-170,cy,340,54,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('帧 '+Math.max(frame,1)+' 的时序交叉注意力（TCA）', W/2, cy+22);
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+    ctx.fillText('回看 '+queue.length+' 帧历史查询 · ego 变换 + ada-LN 速度补偿', W/2, cy+40);
+    queue.forEach((q,qi)=>{
+      const i=queue.length-1-qi;
+      const sx=x0-i*(sW+gap)+sW/2;
+      ctx.strokeStyle=q.c; ctx.globalAlpha=.5; ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.moveTo(sx,y+sH); ctx.quadraticCurveTo((sx+W/2)/2,(y+sH+cy)/2+10,W/2,cy); ctx.stroke();
+      ctx.globalAlpha=1;
+    });
+    /* 复杂度标注 */
+    ctx.fillStyle='#1e7f4f'; ctx.font='bold 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('时序成本 = O(K·T)：与已流逝总帧数无关（已过 '+frame+' 帧，队列仍 '+queue.length+'/'+CAP+'）', 40, H-24);
+    document.getElementById('dt-fifo-msg').textContent =
+      frame===0 ? '尚未开始：点击「播放」或「单步」推入第一帧查询。'
+      : '帧 '+frame+' 完成：top-K 查询入队，队列深度 '+queue.length+'/'+CAP
+      +(queue.length===CAP?'（已满，下一帧将弹出最旧的 t-3）：':'：')
+      +' 这正是 Sparse4D v2 式 O(1) 时序在全栈端到端上的形态。';
+  }
+  function tick(){ pushFrame(); draw(); }
+  document.getElementById('dt-fifo-step').onclick=()=>{ if(!playing) tick(); };
+  document.getElementById('dt-fifo-reset').onclick=()=>{ playing=false; clearInterval(timer);
+    document.getElementById('dt-fifo-play').textContent='播放流式推进'; frame=0; queue=[]; draw(); };
+  document.getElementById('dt-fifo-play').onclick=()=>{
+    if(playing){ playing=false; clearInterval(timer); document.getElementById('dt-fifo-play').textContent='播放流式推进'; }
+    else { playing=true; document.getElementById('dt-fifo-play').textContent='暂停'; tick(); timer=setInterval(tick,1100); }
+  };
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlaNet 深度解读 · 在潜空间里做规划（RSSM + CEM）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft);padding:0 22px}
+.tl-item.open .tl-body{max-height:680px;padding:4px 22px 14px}
+.tl-body p{margin:10px 0 4px}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="planet">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 93 篇 · 世界模型</div>
+<h1>PlaNet：在潜空间里做规划</h1>
+<div class="en">PlaNet: Learning Latent Dynamics for Planning from Pixels</div>
+<div class="meta"><span class="chip">Google Brain × DeepMind · ICML 2019</span><span class="chip"><a href="https://arxiv.org/abs/1811.04551" target="_blank">arXiv 1811.04551</a></span><span class="chip">RSSM · 潜空间动力学 · CEM 规划</span><span class="chip">系列 93 / 111 篇</span></div>
+<p class="abstract">World Models 的 RNN 是「开环做梦」——策略在幻觉里一次性练好，部署后不再调整：模型误差随步数累积，策略还会钻模型的空子。PlaNet（Deep Planning Network）换了一条路线：提出 <b>RSSM（循环状态空间模型）</b>，把状态拆成<b>确定性记忆 h 与随机变量 z</b>，用变分推断从 64×64 像素序列学出紧凑的潜空间动力学；控制时不训练任何策略网络，而是在潜空间里用 <b>CEM（交叉熵方法）</b>在线搜索动作序列——<b>走一步、重规划一次</b>。在 DeepMind Control Suite 的 6 个连续控制任务上，它从像素直接达到甚至超越当时最强的 model-free 方法 D4PG，<b>平均数据效率提升约 200 倍</b>。它是「结构化世界模型」的起点——Dreamer 全家的地基，正是 RSSM。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">6 任务</div><div class="k">DeepMind Control Suite 从像素全部攻破</div></div>
+<div class="hs" style="--hc:#7b3fb8"><div class="v">RSSM</div><div class="k">确定性 h（200 维）+ 随机 z（30 维）混合状态</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">12 步</div><div class="k">潜空间 CEM 前瞻：1000 候选 × 10 轮迭代</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">≈0</div><div class="k">在线规划消耗的真实环境交互（训练仅约 1000 episodes）</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：从「开环做梦」到在线规划</a></li>
+      <li><a href="#s2">总体框架：学模型 → 潜空间规划</a></li>
+      <li><a href="#s3">RSSM：确定性 + 随机的混合状态</a></li>
+      <li><a href="#s4">变分学习：ELBO、重建 + KL 与 Latent Overshooting</a></li>
+      <li><a href="#s5">潜空间 CEM 规划：走一步、重规划一次</a></li>
+      <li><a href="#s6">代码实现：RSSM 单步推断与 CEM 核心</a></li>
+      <li><a href="#s7">实验：Control Suite 六任务主表与消融</a></li>
+      <li><a href="#s8">局限、后续进展与总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="s1"><h2><span>01</span>背景：从「开环做梦」到在线规划</h2>
+<p>2018 年的 <a href="worldmodels.html">World Models</a>（Ha &amp; Schmidhuber）第一次让「在梦里学控制」出圈：VAE 把画面压成潜向量，MDN-RNN 学会预测下一个潜向量，然后在一个完全不碰真实环境的「梦境」里用 CMA-ES 进化出一个极小的控制器。这个想法惊艳，但它的控制器是<b>开环（open-loop）</b>的——策略在幻觉中训练好之后就被冻结，部署时照本宣科，于是三道裂缝随之而来：</p>
+<div class="callout warm"><span class="t">「开环做梦」的三道裂缝</span>
+<b>① 误差累积</b>：梦境由模型自回归展开，每一步的预测误差都叠加到下一步的输入上，梦境越长越失真，训练出的策略建立在越来越不可靠的想象之上；<b>② 模型被钻空子</b>：控制器会在模型的缺陷区域找到「幻觉奖励」——在梦里得分很高、在真实环境里一败涂地（论文中赛车 agent 的知名翻车案例）；<b>③ 无法边做边改</b>：部署时环境出现任何意外（初始状态不同、动力学微变），冻结的策略没有任何纠偏机制。</div>
+<p>与此同时，另一条更古老的技术线——<b>模型预测控制（MPC, Model Predictive Control）</b>——恰好站在对面：它有一个动力学模型，但<b>从不固化策略</b>，而是每到一个新状态就重新搜索一小段最优动作序列、只执行第一个动作、观测新状态后再搜索。这种「走一步、重规划一次」的闭环方式天然抵消模型误差：误差还没来得及累积，规划就已经基于最新观测重来了。PILCO 用高斯过程、PETS 用概率集成网络，都把这条路在低维状态上走得很好——但它们都吃不下<b>像素</b>。</p>
+<p>PlaNet 的设问由此而来：<b>能不能直接从像素学出一个足够紧凑、足够准确的潜空间动力学模型，让 MPC 式的在线规划第一次在高维观测上跑起来？</b>若模型每步预测误差为 \(\epsilon\)，开环展开 \(H\) 步的偏差随步数近似线性增长，而闭环重规划把误差始终压在单步量级：</p>
+$$\underbrace{\big\|\hat{s}_{t+H}-s_{t+H}\big\| \;\sim\; \epsilon\,H}_{\text{开环做梦：误差随视野累积}} \qquad\gg\qquad \underbrace{\big\|\hat{s}_{t+1}-s_{t+1}\big\| \;\sim\; \epsilon}_{\text{闭环重规划：每步重新出发}}$$
+<div class="cap">这不是严格的误差界，而是两种范式的定性对比：开环把同一份「旧信念」用到 \(H\) 步之外，闭环则每步都用最新观测刷新信念。下面的演示用一条圆轨道把这个差异画出来。</div>
+<div class="demo"><div class="demo-t">演示 1 · 开环梦境的误差累积 vs 闭环重规划</div><div class="demo-s">目标沿圆形轨道运动（灰虚线）。红虚线是「开环做梦」：从当前信念一次性外推 60 步，模型每步带 ε 弧度的相位误差；蓝线是「闭环重规划」：每步用最新观测重新锚定。拖动滑杆改变单步模型误差 ε，观察两者在 60 步后的位置偏差（右图纵轴：以轨道半径为单位）。</div>
+<canvas id="cv-openloop" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">单步模型误差 ε <input type="range" id="sl-eps" min="1" max="20" value="6"><span class="dv" id="dv-eps">0.006 rad</span></span>
+<button class="btn on" data-ol="60">视野 60 步</button><button class="btn" data-ol="30">视野 30 步</button>
+</div>
+<div class="demo-read" id="read-openloop"></div>
+<div class="demo-note">示意模型：圆轨道半径 1、目标角速度 0.07 rad/步；开环位置误差按弦长 \(2R\sin(\varepsilon t/2)\) 解析计算，重规划误差按单步弦长 \(2R\sin(\varepsilon/2)\) 计算。真实系统是混沌时开环发散更快（指数级），这里的线性发散已是保守估计。</div></div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">PlaNet：RSSM 世界模型 + 潜空间 CEM 规划</text>
+<rect x="40" y="70" width="150" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="115" y="96" font-size="13" text-anchor="middle" fill="#1c2033">观察编码器</text>
+<text x="115" y="116" font-size="11" text-anchor="middle" fill="#4a5168">图像 x_t → 特征</text>
+<rect x="250" y="50" width="340" height="230" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/>
+<text x="265" y="72" font-size="11" fill="#4a5168">RSSM（循环状态空间模型）</text>
+<rect x="275" y="90" width="140" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="345" y="113" font-size="13" text-anchor="middle" fill="#1c2033">确定性状态 h_t</text>
+<text x="345" y="132" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">GRU 更新</text>
+<rect x="450" y="90" width="120" height="56" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="510" y="113" font-size="13" text-anchor="middle" fill="#1c2033">随机状态 s_t</text>
+<text x="510" y="132" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">高斯后验 q</text>
+<line x1="192" y1="100" x2="268" y2="112" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="192" y1="118" x2="443" y2="120" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="417" y1="118" x2="443" y2="118" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="275" y="180" width="295" height="70" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="422" y="206" font-size="12" text-anchor="middle" fill="#1c2033">时间递推：h_t+1 = GRU(h_t, s_t, a_t)</text>
+<text x="422" y="228" font-size="11" text-anchor="middle" fill="#4a5168">先验 p(s_t+1 | h_t+1)：不看图像也能想象</text>
+<line x1="345" y1="148" x2="360" y2="174" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="510" y1="148" x2="490" y2="174" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="40" y="200" width="150" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="115" y="226" font-size="13" text-anchor="middle" fill="#1c2033">重建解码器</text>
+<text x="115" y="246" font-size="11" text-anchor="middle" fill="#4a5168">x̂_t 像素重建</text>
+<path d="M450,146 C350,170 240,190 196,214" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="250" y="310" width="190" height="54" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="345" y="333" font-size="13" text-anchor="middle" fill="#1c2033">奖励预测头 r̂_t</text>
+<text x="345" y="352" font-size="11" text-anchor="middle" fill="#4a5168">规划所需的标量信号</text>
+<path d="M510,252 C500,285 470,300 444,318" stroke="#c96a2b" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="640" y="50" width="280" height="330" rx="12" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="655" y="74" font-size="11" fill="#7b3fb8">潜空间规划（CEM）：纯想象滚动，不碰像素</text>
+<text x="655" y="126" font-size="11" fill="#4a5168">候选 1</text>
+<rect x="700" y="104" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="730" y="128" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₁</text>
+<line x1="762" y1="124" x2="766" y2="124" stroke="#4a5168" stroke-width="1.6"/>
+<rect x="770" y="104" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="800" y="128" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₂</text>
+<rect x="840" y="104" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="870" y="121" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₃</text>
+<text x="870" y="137" font-size="11" text-anchor="middle" fill="#4a5168">Σr=5.1</text>
+<text x="655" y="206" font-size="11" fill="#1e7f4f">候选 2 ✓最优</text>
+<rect x="700" y="184" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="730" y="208" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₁</text>
+<rect x="770" y="184" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="800" y="208" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₂</text>
+<rect x="840" y="184" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="870" y="201" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₃</text>
+<text x="870" y="217" font-size="11" text-anchor="middle" fill="#1e7f4f">Σr=8.7</text>
+<text x="655" y="286" font-size="11" fill="#4a5168">候选 3</text>
+<rect x="700" y="264" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="730" y="288" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₁</text>
+<rect x="770" y="264" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="800" y="288" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₂</text>
+<rect x="840" y="264" width="60" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="870" y="281" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">ŝ₃</text>
+<text x="870" y="297" font-size="11" text-anchor="middle" fill="#4a5168">Σr=2.4</text>
+<path d="M575,118 C620,140 650,160 692,196" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="700" y="322" width="180" height="44" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="790" y="349" font-size="13" text-anchor="middle" fill="#1c2033">执行最优首动作 a_t</text>
+<line x1="800" y1="226" x2="795" y2="316" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+</svg>
+
+<figcaption>图 · PlaNet 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>总体框架：学模型 → 潜空间规划</h2>
+<p>PlaNet 把智能体组织成一个<b>两阶段交替的闭环</b>：一边从已收集的轨迹里学世界模型，一边用世界模型在潜空间里做 MPC 规划、再带着探索噪声去收集新数据。没有策略网络、没有价值函数——「智能」完全寄生于「模型 + 搜索」：</p>
+<ol>
+<li><b>冷启动</b>：用随机动作先收集 \(S=5\) 个种子 episode（每个 1000 帧）；</li>
+<li><b>学模型</b>：从回放缓冲区采样序列，训练 RSSM 动力学 + 图像编码器/解码器 + 奖励预测器（变分目标，见第 04 节）；</li>
+<li><b>潜空间规划</b>：对当前观测编码得到 \((h_t, z_t)\)，用 CEM 搜索长度为 \(H=12\) 的动作序列，只执行第一个动作（见第 05 节）；</li>
+<li><b>带噪收集</b>：执行动作时叠加探索噪声 \(\epsilon \sim \mathcal{N}(0, 0.3)\)，每 \(C=100\) 次梯度更新收集 1 个新 episode，回到第 2 步。</li>
+</ol>
+<p>整个系统由五个可微模块组成，全部用 TensorFlow Probability 实现，除动作重复（action repeat）外<b>六个任务共用一套超参数</b>：</p>
+<table>
+<tr><th style="width:20%">模块</th><th style="width:34%">结构与尺寸</th><th>职责</th></tr>
+<tr><td>观测编码器 \(e_\theta(x_t)\)</td><td>4 层卷积（32/64/128/256 通道，stride 2）</td><td>把 64×64×3 图像压成 1024 维嵌入</td></tr>
+<tr><td>RSSM 转移 \(f_\theta\)</td><td>GRU（200 维 h）+ 30 维高斯 z</td><td>潜空间一步动力学：先验 \(p(z_t\mid h_t)\)</td></tr>
+<tr><td>推断网络 \(q_\theta\)</td><td>MLP，输入 h 与图像嵌入</td><td>后验 \(q(z_t\mid h_t, x_t)\)，仅训练时用</td></tr>
+<tr><td>奖励预测器</td><td>2 层 MLP（128 单元）</td><td>\(p(r_t\mid h_t, z_t)\)，规划时的打分器</td></tr>
+<tr><td>图像解码器</td><td>4 层转置卷积（与编码器镜像）</td><td>提供重建学习信号；<b>规划时不用</b></td></tr>
+</table>
+<div class="callout"><span class="t">关键洞察：规划的廉价来自「不解码」</span>
+在像素空间做 MPC 是不可想象的——每评估一条候选序列都要渲染 12 帧画面。PlaNet 的奖励模型直接在 \((h, z)\) 上打分，于是每条候选 rollout 只是 12 次「GRU + 小 MLP」前向；一次决策要比较 <b>1000 候选 × 10 轮迭代 = 10,000 条动作序列</b>，在单张 V100 上依然实时。训练一个任务全程只需 10–20 小时，与 model-free 基线相当，但环境交互少两个数量级。</div>
+<p>动作重复按任务难度设定：cartpole \(R=8\)、reacher/cheetah/cup \(R=4\)、finger/walker \(R=2\)——相当于给规划器一个时间抽象， horizon 12 步实际覆盖 24–96 个原始环境步。</p>
+</section>
+<section id="s3"><h2><span>03</span>RSSM：确定性 + 随机的混合状态</h2>
+<p>PlaNet 的核心贡献是 <b>RSSM（Recurrent State-Space Model，循环状态空间模型）</b>：把潜状态显式拆成两部分——<b>确定性分量 \(h_t\)</b>（GRU 隐状态，负责长期记忆）与<b>随机分量 \(z_t\)</b>（对角高斯，负责表达「未来不止一种可能」）。一步动力学由三个方程定义：</p>
+$$h_t = f_\theta(h_{t-1}, z_{t-1}, a_{t-1}) \tag{1a}$$
+$$\text{先验（想象用）：}\quad p_\theta(z_t \mid h_t) = \mathcal{N}\big(\mu_\theta(h_t),\, \sigma_\theta^2(h_t)\big) \tag{1b}$$
+$$\text{后验（学习用）：}\quad q_\theta(z_t \mid h_t, x_t) = \mathcal{N}\big(\mu_\theta(h_t, e_\theta(x_t)),\, \sigma_\theta^2(h_t, e_\theta(x_t))\big) \tag{1c}$$
+<div class="cap">式 (1a) 是纯确定性的记忆递推：不看新观测就能往前「想象」；式 (1b) 是转移先验，规划时从这里采样未来；式 (1c) 在每收到一帧新图像时把 \(z_t\) 校准到真实状态附近。奖励与图像生成都以完整状态 \(s_t=(h_t, z_t)\) 为条件：\(p_\theta(r_t\mid h_t,z_t)\)、\(p_\theta(x_t\mid h_t,z_t)\)。</div>
+<h3><span class="no">3.1</span>为什么必须「混合」？</h3>
+<p>论文系统对比了三种状态设计，结论是「确定性负责记住，随机性负责想象」，缺一不可：</p>
+<table>
+<tr><th style="width:18%">模型</th><th style="width:30%">状态形式</th><th style="width:26%">短板</th><th>论文实验结论</th></tr>
+<tr><td>纯 RNN（GRU）</td><td>只有确定性 h</td><td>一个状态只能展开一种未来，无法建模多模态与部分可观测</td><td>多数任务明显落后 RSSM</td></tr>
+<tr><td>纯 SSM</td><td>只有随机 z，z 间直接转移</td><td>噪声通道难以长期记住确定信息（如移出视野的小车）</td><td>多数任务明显落后 RSSM</td></tr>
+<tr class="hl"><td><b>RSSM</b></td><td>h 记长期、z 表随机，h 携带 z 递推</td><td>—</td><td><b>6 任务全面最优</b></td></tr>
+</table>
+<p>两个细节值得玩味。其一，作者发现<b>确定性分量甚至更重要</b>——没有它 agent 基本学不起来，因为 cartpole 的小车会移出固定相机的视野，模型必须把「看不见的东西」在 h 里记上几十帧；而随机分量之所以必要，是因为从 agent 的视角看任务是随机的（初始状态部分可观测），采样出的多种未来还给规划目标加了一层「安全边际」，让搜出的动作序列更鲁棒。其二，与 World Models 的 MDN-RNN 相比，RSSM 不是简单地把 RNN 输出改成混合高斯，而是<b>把「记忆」与「随机性」分解到两条通路</b>：MDN-RNN 的全部历史都要穿过采样噪声，RSSM 的长期记忆则走无噪声的 GRU 通道。这个分解后来被 Dreamer 系列原样继承。</p>
+</section>
+<section id="s4"><h2><span>04</span>变分学习：ELBO、重建 + KL 与 Latent Overshooting</h2>
+<p>RSSM 的训练是标准的<b>变分推断</b>：把 \(z_{1:T}\) 当作隐变量，最大化观测序列（图像 + 奖励）在动作条件下的证据下界（ELBO）。后验 \(q\) 看到真实图像，先验 \(p\) 只能靠自己，KL 项把两者拉拢——这就是「想象」与「现实」的对齐过程：</p>
+$$\ln p(x_{1:T}, r_{1:T} \mid a_{1:T}) \;\ge\; \sum_{t=1}^{T}\Big( \mathbb{E}_{q}\big[\ln p_\theta(x_t \mid h_t, z_t) + \ln p_\theta(r_t \mid h_t, z_t)\big] \;-\; \beta\,\mathrm{KL}\big[\,q_\theta(z_t \mid h_t, x_t) \,\|\, p_\theta(z_t \mid h_t)\,\big] \Big) \tag{2}$$
+<div class="cap">式 (2) 三项分工：<b>图像重建</b>迫使状态编码完整视觉信息；<b>奖励预测</b>让状态编码与任务相关的信息（规划只依赖这一项）；<b>KL 正则</b>保证「不看图像的想象 rollout」不偏离「看了图像的后验轨迹」——规划能不能信任模型，全看这一项学得好不好。\(\beta\) 是论文点名的重要超参之一。</div>
+<h3><span class="no">4.1</span>Latent Overshooting：把单步目标推广到多步</h3>
+<p>式 (2) 的 KL 只约束<b>单步</b>先验——但规划要在想象里连走 12 步，单步准确不代表多步不漂。PlaNet 提出 <b>latent overshooting（潜空间越步）</b>：从同一条后验轨迹出发，把先验「越步」展开 \(d\) 步，再与 \(d\) 步之后的后验对齐，对所有距离 \(d=1\dots D\) 求和：</p>
+$$\mathcal{L}_{\mathrm{over}} \;=\; \sum_{t}\sum_{d=1}^{D} \beta_d\; \mathbb{E}\,\mathrm{KL}\big[\, q(z_t \mid h_t, x_t) \,\|\, p(z_t \mid s_{t-d}) \,\big], \qquad D=5 \tag{3}$$
+<div class="cap">其中 \(p(z_t\mid s_{t-d})\) 表示从 \(d\) 步前的状态出发、用式 (1a)(1b) 开环展开 \(d\) 步得到的先验分布。这个目标的漂亮之处在于<b>所有项都活在潜空间</b>：不需要把多步想象解码成图像再比较，所以它是一个计算上几乎免费的正则器，而且与具体序列模型无关——任何 latent sequence model 都能套上。它可以被理解为蒸馏数据增强/时序一致性在动力学学习上的对应物。</div>
+<p>消融结论：latent overshooting 在 <b>walker 与 cup</b> 两个任务上是成功的必要条件——cup 的奖励极度稀疏（只有球落进杯子那一刻才给分），没有准确的长程预测，规划根本「看不见」奖励；它会让 finger 任务早期学习略慢，但提升 cartpole 与 cheetah 的最终性能。这一思想在 DreamerV2 中被更简洁的 KL balancing 部分取代，但「训练目标必须覆盖多步一致性」的原则保留了下来。</p>
+</section>
+<section id="s5"><h2><span>05</span>潜空间 CEM 规划：走一步、重规划一次</h2>
+<p>控制阶段，PlaNet 是一个纯粹的 <b>MPC 控制器</b>。每收到一帧图像 \(x_t\)：先用式 (1a)(1c) 把信念推进到 \((h_t, z_t)\)，然后在这个信念之上求解一个短视野最优控制问题：</p>
+$$a_{t:t+H}^{*} \;=\; \arg\max_{a_{t:t+H}}\; \mathbb{E}_{p_\theta}\Big[\sum_{k=1}^{H} r(h_{t+k}, z_{t+k})\Big], \qquad \text{只执行 } a_t^{*}\text{，下一帧重新规划} \tag{4}$$
+<div class="cap">期望对模型的随机性 \(z\) 取值——候选序列在 RSSM 中采样展开，用奖励模型逐站打分。视野 \(H=12\)（乘以动作重复后覆盖数十个原始步）。</div>
+<p>式 (4) 没有解析解，PlaNet 用<b>交叉熵方法（CEM, Cross-Entropy Method）</b>——一种无梯度的人口进化式优化——迭代逼近。它维护一个随时间变化的对角高斯信念 \(\mathcal{N}(\mu_{t:t+H}, \sigma^2_{t:t+H})\)：</p>
+<ol>
+<li><b>采样</b>：从当前信念采 \(J=1000\) 条候选动作序列（首轮从 0 均值出发，后续轮以上一步规划右移一位的信念热启动）；</li>
+<li><b>评估</b>：每条序列在 RSSM 中从 \((h_t, z_t)\) 采样展开 12 步，累计预测奖励；</li>
+<li><b>精炼</b>：取回报最高的 \(K=100\) 条精英，把高斯的均值/方差重新拟合到精英上；</li>
+<li>重复 \(I=10\) 轮，最终<b>只执行信念均值的第一个动作</b>，观测新图像，整个循环从头再来。</li>
+</ol>
+<p>一次决策比较 10,000 条想象轨迹，却全程不碰真实环境、不解码图像——这正是第 02 节强调的「廉价」。CEM 的选择也耐人寻味：它对非凸、非可微的目标稳健，天然适合采样式 rollout；代价是<b>每次决策都要付出一笔搜索开销</b>，且视野之外没有任何价值兜底——这两个缺口，正是下一年 Dreamer 要补的（见第 08 节）。</p>
+<div class="demo"><div class="demo-t">演示 2 · 潜空间 CEM 重规划</div><div class="demo-s">合成 2D 点质量环境：灰色虚线是目标（菱形标记）的未来轨迹，蓝实线是智能体已经走出的轨迹。点击「规划一步」：从当前状态弹出 20 条候选动作序列的半透明扇形线，CEM 迭代 3 轮向精英收缩（橙 → 绿），随后执行首动作、智能体前移一格。可拖滑杆改变前瞻步长 H，或开自动运行连续观察重规划循环。</div>
+<canvas id="cv-cem" width="960" height="400"></canvas>
+<div class="demo-btns">
+<button class="btn" id="btn-cem-step">规划一步</button>
+<button class="btn ghost" id="btn-cem-auto">▶ 自动运行</button>
+<button class="btn ghost" id="btn-cem-reset">重置</button>
+<span class="dslider">前瞻 H <input type="range" id="sl-h" min="5" max="15" value="10"><span class="dv" id="dv-h">10 步</span></span>
+</div>
+<div class="demo-read" id="read-cem"></div>
+<div class="demo-note">示意性环境（点质量：v ← 0.92v + 0.11a，奖励 = −距目标 − 0.01‖a‖²），候选数 20、精英 4、迭代 3 轮（论文为 1000 / 100 / 10 轮，此处等比缩小以便看清扇形收缩）。真实 PlaNet 的 rollout 发生在 230 维潜状态里，评估靠奖励模型而非真实距离。</div></div>
+</section>
+<section id="s6"><h2><span>06</span>代码实现：RSSM 单步推断与 CEM 核心</h2>
+<p>下面是一份 PyTorch 教学版骨架，对应论文的两个核心：RSSM 的一步「观察（后验）/想象（先验）」双通道更新，以及潜空间 CEM 的采样—评估—精炼循环。真实实现为 TensorFlow Probability，此处仅保留算法结构：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">planet_core.py · RSSM 单步 + CEM 规划核心（教学版）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from torch.distributions import Normal, kl_divergence
+
+class RSSM(nn.Module):
+    """循环状态空间模型：确定性 h_t + 随机 z_t 的混合状态（式 1a-1c）"""
+    def __init__(self, stoch=30, deter=200, act_dim=6, embed=1024):
+        super().__init__()
+        self.gru  = nn.GRUCell(stoch + act_dim, deter)        # h_t = f(h_{t-1}, z_{t-1}, a_{t-1})
+        self.prior     = nn.Linear(deter, 2 * stoch)          # p(z_t | h_t)：先验，规划时想象未来
+        self.posterior = nn.Linear(deter + embed, 2 * stoch)  # q(z_t | h_t, x_t)：后验，学习时校准
+        self.reward    = nn.Sequential(nn.Linear(deter + stoch, 128), nn.ELU(),
+                                       nn.Linear(128, 1))     # 奖励模型 p(r_t | h_t, z_t)：规划打分器
+
+    def imagine(self, h, z, a):
+        """不看图像向前想象一步：GRU 递推 + 先验采样（重参数化）"""
+        h = self.gru(torch.cat([z, a], -1), h)                # 确定性记忆走无噪声通道
+        mu, logs = self.prior(h).chunk(2, -1)
+        std = F.softplus(logs) + 0.1                          # 最小标准差，防数值塌陷
+        z = mu + std * torch.randn_like(std)                  # z ~ p(z_t | h_t)
+        return h, z
+
+    def observe(self, h, z, a, embed):
+        """收到一帧图像后的信念更新：返回新状态与单步 KL（式 2 的正则项）"""
+        h = self.gru(torch.cat([z, a], -1), h)
+        mu_p, ls_p = self.prior(h).chunk(2, -1)
+        mu_q, ls_q = self.posterior(torch.cat([h, embed], -1)).chunk(2, -1)
+        p = Normal(mu_p, F.softplus(ls_p) + 0.1)
+        q = Normal(mu_q, F.softplus(ls_q) + 0.1)
+        z = q.rsample()                                       # 后验采样（可微）
+        kl = kl_divergence(q, p).sum(-1)                      # KL(q || p)，越步版对多步先验求和
+        return h, z, kl
+
+@torch.no_grad()
+def cem_planner(model, h0, z0, H=12, J=1000, I=10, K=100, act_dim=6):
+    """潜空间交叉熵方法：比较 1000 条想象序列，迭代 10 轮，只执行首动作（式 4）"""
+    mean = torch.zeros(H, act_dim)                            # 随时间变化的对角高斯信念
+    std  = torch.ones(H, act_dim)                             # 实际实现用上一步规划右移一位热启动
+    for _ in range(I):
+        cands = (mean + std * torch.randn(J, H, act_dim)).clamp(-1, 1)   # 采样 J 条候选
+        h = h0.repeat(J, 1); z = z0.repeat(J, 1)              # 所有候选共享当前信念起点
+        ret = torch.zeros(J)
+        for k in range(H):                                    # 纯潜空间展开，不解码图像
+            h, z = model.imagine(h, z, cands[:, k])
+            ret = ret + model.reward(torch.cat([h, z], -1)).squeeze(-1)  # 奖励模型直接打分
+        elite = cands[ret.topk(K).indices]                    # 取回报最高的 K 条精英
+        mean, std = elite.mean(0), elite.std(0) + 1e-4        # 向精英重新拟合高斯
+    return mean[0]                                            # MPC：只执行第一个动作，下一步重新规划</code></pre></div>
+<p>三处值得对照论文细读：其一，<code>observe</code> 与 <code>imagine</code> 共用同一个 GRU——先验与后验的差别只在 \(z\) 从哪个分布采样，这正是「同一模型、两种用法」的结构基础；其二，CEM 全程 <code>no_grad</code>，规划不反传任何梯度，模型学习与动作搜索完全解耦；其三，<code>elite.std + 1e-4</code> 一类的最小方差保护是 CEM 实用细节，防止信念过早坍缩导致探索死亡。</p>
+</section>
+<section id="s7"><h2><span>07</span>实验：Control Suite 六任务主表与消融</h2>
+<p>实验平台是 DeepMind Control Suite 的 6 个<b>纯图像</b>连续控制任务（64×64×3 第三人称相机）：cartpole swingup（小车会移出视野，考记忆）、reacher easy（稀疏奖励）、cheetah run（接触多、关节多）、finger spin（双物体接触）、cup catch（奖励只在接住球的一刻出现，考长程预测）、walker walk（先学会从地上爬起来再走路，接触复杂）。主表复刻论文 Table 1（5 种子 × 10 条轨迹的最终均值）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 最终性能对比（满分 1000）与数据效率 —— PlaNet 仅用 1000 episodes</caption>
+<tr><th>方法</th><th>输入</th><th class="num">Episodes</th><th class="num">Cartpole Swingup</th><th class="num">Reacher Easy</th><th class="num">Cheetah Run</th><th class="num">Finger Spin</th><th class="num">Cup Catch</th><th class="num">Walker Walk</th></tr>
+<tr><td>A3C</td><td>proprioceptive</td><td class="num">100,000</td><td class="num">558</td><td class="num">285</td><td class="num">214</td><td class="num">129</td><td class="num">105</td><td class="num">311</td></tr>
+<tr><td>D4PG</td><td>pixels</td><td class="num">100,000</td><td class="num">862</td><td class="num">967</td><td class="num">524</td><td class="num">985</td><td class="num">980</td><td class="num">968</td></tr>
+<tr class="hl"><td><b>PlaNet（本篇）</b></td><td>pixels</td><td class="num">1,000</td><td class="num">821</td><td class="num">832</td><td class="num">662</td><td class="num">700</td><td class="num">930</td><td class="num">951</td></tr>
+<tr><td>CEM + 真值模拟器（上界）</td><td>simulator state</td><td class="num">0</td><td class="num">850</td><td class="num">964</td><td class="num">656</td><td class="num">825</td><td class="num">993</td><td class="num">994</td></tr>
+<tr><td>相对 D4PG 的数据效率倍数</td><td>—</td><td class="num">—</td><td class="num">250×</td><td class="num">40×</td><td class="num">500+×</td><td class="num">300×</td><td class="num">100×</td><td class="num">90×</td></tr>
+</table></div>
+<ul>
+<li><b>100 episodes 即超越 A3C 用 100,000 episodes（从状态输入！）训练的最终成绩</b>，六个任务无一例外；</li>
+<li>500 episodes 后追平 D4PG（10 万 episodes、像素输入）的最终水平，仅 finger spin 除外；<b>cheetah run 反超 D4PG 约 26%</b>（662 vs 524）；</li>
+<li>与「CEM + 真值模拟器」的规划上界对比，PlaNet 在多数任务上已接近——说明瓶颈逐渐从「模型学不准」转向「规划器本身」；</li>
+<li>训练时间单任务 10–20 小时（单张 V100），与 model-free 基线相当；平均数据效率提升约 <b>200 倍</b>。</li>
+</ul>
+<div class="demo"><div class="demo-t">演示 3 · 六任务数据卡：最终得分与数据效率</div><div class="demo-s">切换两种视图：「最终得分」为表 1 的四方法分组柱状图；「数据效率」为 D4PG 达到 PlaNet 最终成绩所需 episodes 的倍数（全部为论文真实数值）。</div>
+<canvas id="cv-table" width="960" height="400"></canvas>
+<div class="demo-btns"><button class="btn on" data-tbl="score">最终得分对比</button><button class="btn" data-tbl="gain">数据效率倍数</button></div>
+<div class="demo-read" id="read-table"></div>
+<div class="demo-note">数值取自论文 Table 1（ICML 2019 版，5 seeds × 10 trajectories 均值）。cheetah 的数据效率标为 500+×：D4PG 在整个训练曲线内从未达到 PlaNet 的最终得分。</div></div>
+<h3><span class="no">7.1</span>消融：每个设计都在「上分」</h3>
+<ul>
+<li><b>状态分解</b>（第 03 节）：纯 GRU 与纯 SSM 在多数任务上显著落后 RSSM——确定性与随机性通路缺一不可；</li>
+<li><b>latent overshooting</b>（第 04 节）：walker 与 cup 上为成功必要条件，这两个任务都要求长程准确预测；</li>
+<li><b>在线数据收集</b>：换成固定的随机数据集后，finger 与 walker 直接失败——模型必须能随着规划器的行为分布演化而持续纠错；</li>
+<li><b>CEM vs 随机射击（random shooting）</b>：同样 1000 条候选，不做迭代精炼、直接选最高分，性能明显更差——迭代收缩的 10 轮是真的在「优化」；</li>
+<li><b>多任务单模型</b>：一个共享 RSSM 同时学 6 个任务（动作空间做 padding），只需 5 帧上下文即可推断当前是哪个任务，并能对给定动作序列做 <b>50 步开环视频预测</b>——walker 上甚至出现正迁移。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>局限、后续进展与总结</h2>
+<h3><span class="no">8.1</span>局限</h3>
+<ul>
+<li><b>每次决策都要现场搜索</b>：10,000 条想象序列换来一步动作，控制频率受搜索开销硬约束，也没有把经验「摊销」进任何策略网络——同样的局面见过一万次，第一万零一次仍要重新搜；</li>
+<li><b>短视野 + 无价值兜底</b>：\(H=12\) 之外是一片空白，奖励超出视野就「看不见」（cup 任务必须靠 overshooting 把预测精度顶上去才行）；论文自己也把「学一个价值函数近似视野外回报」列为首要未来工作；</li>
+<li><b>CEM 的可扩展性</b>：高维动作、离散动作、极长视野下，采样式搜索的效率急剧下降；</li>
+<li><b>模型仍会被利用</b>：闭环重规划压住了误差累积，但 planner 依然倾向于选择模型「过度乐观」的序列，只是每次只执行一步、危害有限。</li>
+</ul>
+<h3><span class="no">8.2</span>后续进展：RSSM 长成了一棵家族树</h3>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2018.03 · World Models</div>
+      <div class="tl-title">前史：开环做梦的先驱</div></div>
+      <div class="tl-body"><p>Ha &amp; Schmidhuber 的 VAE + MDN-RNN + CMA-ES 控制器（<a href="https://arxiv.org/abs/1803.10122" target="_blank">arXiv 1803.10122</a>，本系列精读：<a href="worldmodels.html">worldmodels.html</a>）。它证明了「在梦里学控制」可行，也暴露了开环做梦的误差累积与模型被钻空子问题——PlaNet 正是带着这两个问题登场的。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2018.11 · 本篇：PlaNet（ICML 2019）</div>
+      <div class="tl-title">结构化世界模型 + 在线规划的起点</div></div>
+      <div class="tl-body"><p>RSSM 混合状态 + latent overshooting + 潜空间 CEM/MPC（<a href="https://arxiv.org/abs/1811.04551" target="_blank">arXiv 1811.04551</a>）。第一次从像素出发，把「学模型」与「在线规划」闭合成一个高数据效率的系统，平均 200× 于 D4PG 的样本效率宣告 model-based RL 在高维观测上翻身。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2019.12 · Dreamer</div>
+      <div class="tl-title">把规划换成「想象的 actor-critic」</div></div>
+      <div class="tl-body"><p><a href="https://arxiv.org/abs/1912.01603" target="_blank">arXiv 1912.01603</a>（本系列精读：<a href="dreamer.html">dreamer.html</a>）。同一个 RSSM，但放弃每步 CEM，改在想象轨迹里用 actor-critic 直接训策略与价值函数——行为学习从「搜索」变成「梯度」，决策开销从 10,000 条 rollout 降为一次前向，长视野信用分配也由价值函数兜底，性能与效率双双反超 PlaNet。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.10 · DreamerV2</div>
+      <div class="tl-title">离散潜变量，攻下 Atari 人类水平</div></div>
+      <div class="tl-body"><p><a href="https://arxiv.org/abs/2010.02193" target="_blank">arXiv 2010.02193</a>。把 z 换成 32 组 32 类分类变量（straight-through 梯度）+ KL balancing，成为第一个纯从图像在 Atari 55 游戏达到人类水平的 model-based agent。2023 年的 DreamerV3（arXiv 2301.04104）进一步固定一套超参横扫 150+ 任务，并零人工调参收集 Minecraft 钻石。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.03 · TD-MPC</div>
+      <div class="tl-title">规划与价值的复合体</div></div>
+      <div class="tl-body"><p><a href="https://arxiv.org/abs/2203.04955" target="_blank">arXiv 2203.04955</a>。回到 PlaNet 的 MPC 框架，但补上两个缺口：学一个 TD 价值函数为短视野兜底，用策略先验引导 CEM 采样——在 DMControl 与 Meta-World 上同时拿到当时最强的数据效率与最终性能，可视为「PlaNet 路线的完全体」。</p></div>
+    </div>
+</div>
+<h3><span class="no">8.3</span>总结</h3>
+<p>PlaNet 的历史位置可以用一句话概括：<b>它把「世界模型」从一句比喻变成了一个可复用的结构</b>。World Models 证明了「做梦」的想象力，PlaNet 则给出了做梦的正确姿势——状态要拆成确定记忆与随机变量（RSSM），训练要覆盖多步一致性（latent overshooting），使用要走一步、重规划一次（潜空间 MPC）。6 个任务、1000 episodes、平均 200× 的数据效率，第一次让 model-based 方法在高维观测上全面压过 model-free 的样本曲线。更深远的影响在谱系上：Dreamer 三代、TD-MPC、乃至今天的通用决策 agent，地基里都有 RSSM 的影子——PlaNet 埋下的不是一篇论文，而是一整个家族的第一块砖。</p>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Hafner, D., Lillicrap, T., Fischer, I., Villegas, R., Ha, D., Lee, H., Davidson, J. <a href="https://arxiv.org/abs/1811.04551" target="_blank">Learning Latent Dynamics for Planning from Pixels（PlaNet，本篇）</a>. ICML 2019 / arXiv:1811.04551. 项目页：danijar.com/planet。</li>
+      <li>Ha, D., Schmidhuber, J. <a href="https://arxiv.org/abs/1803.10122" target="_blank">World Models</a>. arXiv:1803.10122, 2018 · 本系列精读：<a href="worldmodels.html">worldmodels.html</a>.</li>
+      <li>Hafner, D., Lillicrap, T., Ba, J., Norouzi, M. <a href="https://arxiv.org/abs/1912.01603" target="_blank">Dream to Control: Learning Behaviors by Latent Imagination（Dreamer）</a>. ICLR 2020 · 本系列精读：<a href="dreamer.html">dreamer.html</a>.</li>
+      <li>Hafner, D., Lillicrap, T., Norouzi, M., Ba, J. <a href="https://arxiv.org/abs/2010.02193" target="_blank">Mastering Atari with Discrete World Models（DreamerV2）</a>. ICLR 2021.</li>
+      <li>Hansen, N., Wang, X., Su, H. <a href="https://arxiv.org/abs/2203.04955" target="_blank">Temporal Difference Learning for Model Predictive Control（TD-MPC）</a>. ICML 2022.</li>
+      <li>Chua, K., Calandra, R., McAllister, R., Levine, S. <a href="https://arxiv.org/abs/1805.12114" target="_blank">Deep Reinforcement Learning in a Handful of Trials using Probabilistic Dynamics Models（PETS）</a>. NeurIPS 2018 · Tassa, Y. et al. <a href="https://arxiv.org/abs/1801.00690" target="_blank">DeepMind Control Suite</a>. arXiv:1801.00690.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 开环误差累积 vs 闭环重规划 ================= */
+(function(){
+  const cv=document.getElementById('cv-openloop'); if(!cv) return;
+  const sl=document.getElementById('sl-eps'), dv=document.getElementById('dv-eps'), read=document.getElementById('read-openloop');
+  let eps=0.006, T=60;
+  const W=0.07, TH0=-1.2; // 目标角速度 rad/步，起始相位
+  const chord=function(t){ return 2*Math.abs(Math.sin(eps*t/2)); };
+  const repl=function(){ return 2*Math.abs(Math.sin(eps/2)); };
+  function draw(){
+    const cW=fitCanvas(cv), ctx=cW[0], Wd=cW[1], H=cW[2];
+    ctx.clearRect(0,0,Wd,H);
+    const M={l:46,r:20,t:20,b:44}, iw=Wd-M.l-M.r, ih=H-M.t-M.b;
+    const lw=iw*0.44, rx0=M.l+lw+30; // 左：轨道图；右：误差曲线
+    /* ---- 左：圆轨道 ---- */
+    const cx=M.l+lw/2, cy=M.t+ih/2, rr=Math.min(lw,ih)*0.40;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(cx,cy,rr,0,Math.PI*2); ctx.stroke();
+    // 真实轨迹（灰虚线）
+    ctx.strokeStyle=FAINT; ctx.lineWidth=2; ctx.setLineDash([5,4]); ctx.beginPath();
+    for(let t=0;t<=T;t+=1){
+      const a=TH0+W*t, px=cx+rr*Math.cos(a), py=cy-rr*Math.sin(a);
+      if(t===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    // 开环做梦（红虚线，相位带累积误差）
+    ctx.strokeStyle=RED; ctx.lineWidth=2; ctx.beginPath();
+    for(let t=0;t<=T;t+=1){
+      const a=TH0+(W+eps)*t, px=cx+rr*Math.cos(a), py=cy-rr*Math.sin(a);
+      if(t===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    // 闭环重规划（蓝实线，恒定单步偏差）
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.setLineDash([]); ctx.beginPath();
+    for(let t=0;t<=T;t+=1){
+      const a=TH0+W*t+eps, px=cx+rr*Math.cos(a), py=cy-rr*Math.sin(a);
+      if(t===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    // 起止标记
+    const endT=[cx+rr*Math.cos(TH0+W*T), cy-rr*Math.sin(TH0+W*T)];
+    const endO=[cx+rr*Math.cos(TH0+(W+eps)*T), cy-rr*Math.sin(TH0+(W+eps)*T)];
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(cx+rr*Math.cos(TH0),cy-rr*Math.sin(TH0),4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=FAINT; ctx.beginPath(); ctx.arc(endT[0],endT[1],5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(endO[0],endO[1],5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('轨道视图（半径 = 1）', cx, M.t+ih+18);
+    ctx.fillStyle=FAINT; ctx.fillText('真实终点', endT[0]-6, endT[1]-10);
+    ctx.fillStyle=RED; ctx.fillText('开环终点', endO[0]+4, endO[1]+16);
+    /* ---- 右：误差曲线 ---- */
+    const rw=Wd-rx0-M.r, rm={l:44};
+    const X=function(t){ return rx0+rm.l+(rw-rm.l-6)*t/T; };
+    const yMax=Math.max(0.55, chord(T)*1.12);
+    const Y=function(v){ return M.t+ih*(1-v/yMax); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(rx0+rm.l,M.t); ctx.lineTo(rx0+rm.l,M.t+ih); ctx.lineTo(rx0+rw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let i=0;i<=3;i++){ const t=T*i/3; ctx.fillText(String(Math.round(t)), X(t), M.t+ih+17); }
+    ctx.textAlign='right';
+    const yStep=(yMax>1.2)?0.5:0.25;
+    for(let v=0;v<=yMax+1e-9;v+=yStep){
+      ctx.fillText(v.toFixed(2), rx0+rm.l-7, Y(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(rx0+rm.l,Y(v)); ctx.lineTo(rx0+rw,Y(v)); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillStyle=FAINT; ctx.fillText('步数 t →', rx0+rw-52, M.t+ih+36);
+    // 开环误差（红）
+    ctx.strokeStyle=RED; ctx.lineWidth=2.4; ctx.beginPath();
+    for(let t=0;t<=T;t+=1){ const v=chord(t); if(t===0) ctx.moveTo(X(t),Y(v)); else ctx.lineTo(X(t),Y(v)); }
+    ctx.stroke();
+    // 重规划误差（蓝，含轻微波动示意）
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.beginPath();
+    for(let t=0;t<=T;t+=1){ const v=repl()*(1+0.25*Math.sin(t*0.9)); if(t===0) ctx.moveTo(X(t),Y(v)); else ctx.lineTo(X(t),Y(v)); }
+    ctx.stroke();
+    ctx.font='12px sans-serif';
+    const lg=[[RED,'开环做梦：2R·|sin(εt/2)|'],[ACC,'闭环重规划：≈R·ε（每步重锚）'],[FAINT,'灰虚线：真实轨迹']];
+    lg.forEach(function(L,i){
+      const x=rx0+rm.l+10, y=M.t+18+i*21;
+      ctx.strokeStyle=L[0]; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,y-4); ctx.lineTo(x+22,y-4); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.textAlign='left'; ctx.fillText(L[1], x+28, y);
+    });
+    ctx.fillStyle=FAINT; ctx.textAlign='center'; ctx.fillText('位置误差（×轨道半径）', rx0+rm.l+(rw-rm.l)/2, M.t+ih+18);
+  }
+  function upd(){
+    dv.textContent=(+sl.value/1000).toFixed(3)+' rad';
+    eps=+sl.value/1000;
+    const oc=chord(T), rp=repl();
+    read.innerHTML='ε = <b>'+eps.toFixed(3)+'</b> rad/步，T = '+T+'：开环末端误差 <b style="color:'+RED+'">'+oc.toFixed(3)+' R</b>（占轨道周长 '+(oc/(2*Math.PI)*100).toFixed(1)+'%）· 重规划误差 <b style="color:'+ACC+'">'+rp.toFixed(4)+' R</b> —— 相差约 <b>'+(rp>1e-9?Math.round(oc/rp):0)+'×</b>';
+    draw();
+  }
+  sl.addEventListener('input', upd);
+  document.querySelectorAll('[data-ol]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-ol]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      T=+b.dataset.ol; upd();
+    });
+  });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · 潜空间 CEM 重规划 ================= */
+(function(){
+  const cv=document.getElementById('cv-cem'); if(!cv) return;
+  const read=document.getElementById('read-cem');
+  const btnStep=document.getElementById('btn-cem-step'), btnAuto=document.getElementById('btn-cem-auto'),
+        btnReset=document.getElementById('btn-cem-reset'), slH=document.getElementById('sl-h'), dvH=document.getElementById('dv-h');
+  let rng=mulberry32(20240407);
+  const gn=function(){ return gauss(rng); };
+  let H=10; const J=20, K=4, ITER=3;
+  let tau=0, agent, traj, cumR, lastR, nPlans, plan, phase, stepTimer=null, autoTimer=null;
+  function reset(){
+    if(stepTimer){clearInterval(stepTimer);stepTimer=null;}
+    if(autoTimer){clearInterval(autoTimer);autoTimer=null;btnAuto.textContent='▶ 自动运行';}
+    rng=mulberry32(20240407);
+    tau=0; agent={x:0,y:0,vx:0,vy:0}; traj=[[0,0]]; cumR=0; lastR=null; nPlans=0; plan=null; phase='idle';
+  }
+  function target(t){ return [1.05*Math.sin(0.05*t), 0.6*Math.sin(0.11*t+0.9)]; }
+  function clampA(a){ return [Math.max(-1,Math.min(1,a[0])), Math.max(-1,Math.min(1,a[1]))]; }
+  function simStep(s,a){
+    const vx=0.92*s.vx+0.11*a[0], vy=0.92*s.vy+0.11*a[1];
+    return {x:s.x+vx, y:s.y+vy, vx:vx, vy:vy};
+  }
+  function rollout(s,t0,acts){ // 返回 {path, ret}
+    const path=[[s.x,s.y]]; let ret=0, cur={x:s.x,y:s.y,vx:s.vx,vy:s.vy};
+    for(let k=0;k<acts.length;k++){
+      cur=simStep(cur,acts[k]);
+      const tg=target(t0+k+1);
+      ret+=-Math.hypot(cur.x-tg[0],cur.y-tg[1])-0.01*(acts[k][0]*acts[k][0]+acts[k][1]*acts[k][1]);
+      path.push([cur.x,cur.y]);
+    }
+    return {path:path, ret:ret};
+  }
+  function cem(){
+    const mean=[], std=[];
+    for(let k=0;k<H;k++){ mean.push([0,0]); std.push([0.55,0.55]); }
+    const iters=[];
+    for(let it=0;it<ITER;it++){
+      const paths=[], rets=[], cands=[];
+      for(let j=0;j<J;j++){
+        const acts=[];
+        for(let k=0;k<H;k++) acts.push(clampA([mean[k][0]+std[k][0]*gn(), mean[k][1]+std[k][1]*gn()]));
+        const r=rollout(agent,tau,acts);
+        cands.push(acts); paths.push(r.path); rets.push(r.ret);
+      }
+      const idx=rets.map(function(v,i){return i;}).sort(function(a,b){return rets[a]-rets[b];}).slice(-K);
+      iters.push({paths:paths, rets:rets, elites:idx, best:Math.max.apply(null,rets)});
+      for(let k=0;k<H;k++){ // 向精英重新拟合
+        let m0=0,m1=0;
+        idx.forEach(function(i){ m0+=cands[i][k][0]; m1+=cands[i][k][1]; });
+        m0/=K; m1/=K; let v0=0,v1=0;
+        idx.forEach(function(i){ v0+=(cands[i][k][0]-m0)*(cands[i][k][0]-m0); v1+=(cands[i][k][1]-m1)*(cands[i][k][1]-m1); });
+        mean[k]=[m0,m1]; std[k]=[Math.sqrt(v0/K)+0.05, Math.sqrt(v1/K)+0.05];
+      }
+    }
+    const meanPath=rollout(agent,tau,mean).path;
+    return {iters:iters, mean:mean, meanPath:meanPath};
+  }
+  function doStep(){
+    if(phase!=='idle') return;
+    plan=cem(); phase=0; draw(); updRead('CEM 迭代 1/3：20 条候选散开');
+    stepTimer=setInterval(function(){
+      phase++;
+      if(phase<ITER){
+        draw(); updRead('CEM 迭代 '+(phase+1)+'/3：'+(phase<2?'向精英收缩':'收缩完成，执行首动作'));
+      }else{
+        clearInterval(stepTimer); stepTimer=null;
+        const a=plan.mean[0];
+        agent=simStep(agent,clampA(a)); tau++;
+        const tg=target(tau), d=Math.hypot(agent.x-tg[0],agent.y-tg[1]);
+        lastR=-d-0.01*(a[0]*a[0]+a[1]*a[1]); cumR+=lastR;
+        traj.push([agent.x,agent.y]); nPlans++;
+        plan=null; phase='idle'; draw(); updRead('');
+      }
+    },750);
+  }
+  function draw(){
+    const cW=fitCanvas(cv), ctx=cW[0], Wd=cW[1], Hh=cW[2];
+    ctx.clearRect(0,0,Wd,Hh);
+    const M={l:40,r:20,t:20,b:36}, iw=Wd-M.l-M.r, ih=Hh-M.t-M.b;
+    const X=function(x){ return M.l+iw*(x+1.35)/2.7; };
+    const Y=function(y){ return M.t+ih*(1-(y+1.05)/2.1); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.strokeRect(M.l,M.t,iw,ih);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('2D 点质量环境 · 世界坐标 x∈[−1.35,1.35], y∈[−1.05,1.05]', M.l+4, M.t+ih+24);
+    // 目标未来轨迹（灰虚线）
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.8; ctx.setLineDash([5,4]); ctx.beginPath();
+    for(let dt=0;dt<=70;dt+=1){
+      const tg=target(tau+dt);
+      if(dt===0) ctx.moveTo(X(tg[0]),Y(tg[1])); else ctx.lineTo(X(tg[0]),Y(tg[1]));
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    // 目标当前位置（菱形）
+    const tg=target(tau);
+    ctx.fillStyle=FAINT; ctx.beginPath();
+    ctx.moveTo(X(tg[0]),Y(tg[1])-7); ctx.lineTo(X(tg[0])+7,Y(tg[1])); ctx.lineTo(X(tg[0]),Y(tg[1])+7); ctx.lineTo(X(tg[0])-7,Y(tg[1]));
+    ctx.closePath(); ctx.fill();
+    // CEM 候选扇形线
+    if(plan&&typeof phase==='number'){
+      const colA=[[WARM,0.16],[WARM,0.42],[GRN,0.45]];
+      const iter=plan.iters[phase], ca=colA[phase];
+      ctx.strokeStyle=ca[0]; ctx.globalAlpha=ca[1]; ctx.lineWidth=1;
+      iter.paths.forEach(function(p){
+        ctx.beginPath(); ctx.moveTo(X(p[0][0]),Y(p[0][1]));
+        for(let k=1;k<p.length;k++) ctx.lineTo(X(p[k][0]),Y(p[k][1]));
+        ctx.stroke();
+      });
+      // 精英加粗
+      ctx.globalAlpha=0.85; ctx.lineWidth=1.8;
+      iter.elites.forEach(function(i){
+        const p=iter.paths[i];
+        ctx.beginPath(); ctx.moveTo(X(p[0][0]),Y(p[0][1]));
+        for(let k=1;k<p.length;k++) ctx.lineTo(X(p[k][0]),Y(p[k][1]));
+        ctx.stroke();
+      });
+      ctx.globalAlpha=1;
+      // 最终信念均值（第 3 轮时显示）
+      if(phase===ITER-1){
+        const p=plan.meanPath;
+        ctx.strokeStyle=GRN; ctx.lineWidth=3; ctx.beginPath();
+        ctx.moveTo(X(p[0][0]),Y(p[0][1]));
+        for(let k=1;k<p.length;k++) ctx.lineTo(X(p[k][0]),Y(p[k][1]));
+        ctx.stroke();
+      }
+    }
+    // 已执行轨迹（蓝实线）
+    if(traj.length>1){
+      ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.beginPath();
+      ctx.moveTo(X(traj[0][0]),Y(traj[0][1]));
+      for(let k=1;k<traj.length;k++) ctx.lineTo(X(traj[k][0]),Y(traj[k][1]));
+      ctx.stroke();
+    }
+    // 智能体
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(X(agent.x),Y(agent.y),6,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(X(agent.x),Y(agent.y),6,0,Math.PI*2); ctx.stroke();
+    // 图例
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const lg=[[ACC,'已执行轨迹'],[FAINT,'目标未来轨迹'],[WARM,'CEM 候选（第 1–2 轮）'],[GRN,'精英 / 最终信念均值']];
+    lg.forEach(function(L,i){
+      const x=M.l+10+i*172, y=M.t+16;
+      ctx.strokeStyle=L[0]; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,y-4); ctx.lineTo(x+20,y-4); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.fillText(L[1], x+25, y);
+    });
+  }
+  function updRead(status){
+    const tg=target(tau), d=Math.hypot(agent.x-tg[0],agent.y-tg[1]);
+    let s='步数 t = <b>'+tau+'</b> · 距目标 <b>'+d.toFixed(3)+'</b>';
+    if(lastR!==null) s+=' · 上一步奖励 <b>'+lastR.toFixed(3)+'</b>';
+    s+=' · 累计奖励 <b>'+cumR.toFixed(2)+'</b> · 已完成重规划 <b>'+nPlans+'</b> 次';
+    if(plan&&typeof phase==='number') s+=' · 本轮最优预测回报 <b>'+plan.iters[phase].best.toFixed(2)+'</b>';
+    if(status) s+=' &nbsp;│&nbsp; '+status;
+    read.innerHTML=s;
+  }
+  btnStep.addEventListener('click', doStep);
+  btnAuto.addEventListener('click', function(){
+    if(autoTimer){ clearInterval(autoTimer); autoTimer=null; btnAuto.textContent='▶ 自动运行'; }
+    else{ autoTimer=setInterval(function(){ if(phase==='idle') doStep(); },220); btnAuto.textContent='⏸ 暂停'; }
+  });
+  btnReset.addEventListener('click', function(){ reset(); draw(); updRead(''); });
+  slH.addEventListener('input', function(){ H=+slH.value; dvH.textContent=H+' 步'; });
+  reset(); draw(); updRead('点击「规划一步」，看 20 条候选如何在 3 轮迭代内收缩成一条绿色精英轨迹');
+})();
+</script>
+<script>
+/* ================= 演示 3 · 六任务数据卡 ================= */
+(function(){
+  const cv=document.getElementById('cv-table'); if(!cv) return;
+  const read=document.getElementById('read-table');
+  const tasks=['Cartpole','Reacher','Cheetah','Finger','Cup','Walker'];
+  const full=['Cartpole Swingup','Reacher Easy','Cheetah Run','Finger Spin','Cup Catch','Walker Walk'];
+  const series=[
+    {lb:'A3C（状态，10 万 ep）', c:FAINT, v:[558,285,214,129,105,311]},
+    {lb:'D4PG（像素，10 万 ep）', c:PUR, v:[862,967,524,985,980,968]},
+    {lb:'PlaNet（像素，1 千 ep）', c:ACC, v:[821,832,662,700,930,951]},
+    {lb:'CEM + 真值模拟器', c:GRN, v:[850,964,656,825,993,994]}
+  ];
+  const gain=[250,40,500,300,100,90], gainLb=['250×','40×','500+×','300×','100×','90×'];
+  let mode='score';
+  function draw(){
+    const cW=fitCanvas(cv), ctx=cW[0], Wd=cW[1], H=cW[2];
+    ctx.clearRect(0,0,Wd,H);
+    const M={l:52,r:20,t:44,b:52}, iw=Wd-M.l-M.r, ih=H-M.t-M.b;
+    const yMax=(mode==='score')?1000:550;
+    const Y=function(v){ return M.t+ih*(1-v/yMax); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    const step=(mode==='score')?250:100;
+    for(let v=0;v<=yMax;v+=step){
+      ctx.fillText(String(v), M.l-8, Y(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke();
+    }
+    const gw=iw/6;
+    if(mode==='score'){
+      const bw=Math.min(20,(gw-34)/4);
+      series.forEach(function(s,si){
+        s.v.forEach(function(v,gi){
+          const x=M.l+gw*gi+gw/2+(si-1.5)*(bw+3)-bw/2;
+          ctx.fillStyle=s.c; ctx.fillRect(x,Y(v),bw,ih-(Y(v)-M.t));
+          ctx.fillStyle=INKSOFT; ctx.font='9.5px sans-serif'; ctx.textAlign='center';
+          ctx.save(); ctx.translate(x+bw/2,Y(v)-4); ctx.rotate(-Math.PI/2.6); ctx.textAlign='right'; ctx.fillText(String(v),0,3); ctx.restore();
+        });
+      });
+      ctx.font='12px sans-serif'; ctx.textAlign='left';
+      series.forEach(function(s,i){
+        const x=M.l+10+i*218, y=20;
+        ctx.fillStyle=s.c; ctx.fillRect(x,y-9,14,10);
+        ctx.fillStyle=INKSOFT; ctx.fillText(s.lb, x+19, y);
+      });
+    }else{
+      const bw=Math.min(64,gw*0.5);
+      gain.forEach(function(v,gi){
+        const x=M.l+gw*gi+gw/2-bw/2;
+        ctx.fillStyle=ACC; ctx.fillRect(x,Y(v),bw,ih-(Y(v)-M.t));
+        ctx.fillStyle=INKSOFT; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(gainLb[gi], x+bw/2, Y(v)-7);
+      });
+      ctx.font='12px sans-serif'; ctx.textAlign='left'; ctx.fillStyle=INKSOFT;
+      ctx.fillText('D4PG 达到 PlaNet 最终成绩所需的 episodes 倍数（论文 Table 1）', M.l+10, 20);
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    tasks.forEach(function(t,gi){ ctx.fillText(t, M.l+gw*gi+gw/2, M.t+ih+20); });
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+    if(mode==='score') tasks.forEach(function(t,gi){ ctx.fillText('(满分 1000)', M.l+gw*gi+gw/2, M.t+ih+36); });
+  }
+  function upd(){
+    if(mode==='score'){
+      read.innerHTML='当前视图：<b>最终得分</b> —— PlaNet 仅用 D4PG 1% 的 episodes 即在 6 任务上达到其最终水平的 <b>96% 均值</b>，Cheetah 反超 <b style="color:'+ACC+'">+26%</b>（662 vs 524），仅 Finger Spin 差距明显（700 vs 985）';
+    }else{
+      read.innerHTML='当前视图：<b>数据效率</b> —— 六任务倍数 <b>250× / 40× / 500+× / 300× / 100× / 90×</b>，平均约 <b>200×</b>；Cheetah 标 500+× 因为 D4PG 全程未追上 PlaNet';
+    }
+    draw();
+  }
+  document.querySelectorAll('[data-tbl]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-tbl]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.tbl; upd();
+    });
+  });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

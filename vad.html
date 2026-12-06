@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAD 深度解读 · 把场景「矢量化」，让规划快而稳</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="vad">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 40 篇 · 端到端自动驾驶</div>
+<h1>VAD：把场景「矢量化」，让规划快而稳</h1>
+<div class="en">VAD: Vectorized Scene Representation for Efficient Autonomous Driving</div>
+<div class="meta"><span class="chip">华中科大 × 地平线 · ICCV 2023</span><span class="chip"><a href="https://arxiv.org/abs/2303.12077" target="_blank">arXiv 2303.12077</a></span><span class="chip">矢量化表示 · 规划约束 · 实时端到端</span><span class="chip">系列 40 / 111 篇</span></div>
+<p class="abstract">UniAD 证明了端到端的价值，但<b>稠密 BEV 光栅 + 占据预测</b>带来巨大开销，规划只能跑到 2 FPS 左右。VAD（Vectorized Autonomous Driving）走了另一条路：把地图元素（车道线、路沿、人行横道）与动态障碍物全部表示为<b>矢量</b>——折线与运动轨迹，而非栅格——再在矢量空间里对规划轨迹施加<b>碰撞、越界、方向</b>三类可微约束，不用稠密占据图也能保证安全。结果：端到端速度提到 <b>4.5 FPS</b>（UniAD 的 2.5×），平均位移误差 0.72 m、碰撞率 0.22%，精度反而更好。它开启了「矢量化端到端」支线，直接影响了 PARA-Drive、SparseDrive 乃至同门的 VADv2 与 DiffusionDrive（本系列 <a href="uniad.html">UniAD 页</a>的姊妹篇）。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">4.5 FPS</div><div class="k">端到端实时推理（RTX 3090），远快于 UniAD 的 1.8 FPS</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">0.72 m</div><div class="k">nuScenes 平均规划 L2 误差（无自车状态协议）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">0.22%</div><div class="k">平均碰撞率，较 UniAD 降低 29.0%</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">1st</div><div class="k">「矢量化端到端」范式的开创者</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：UniAD 之后，稠密表示的成本之痛</a></li>
+      <li><a href="#s2">矢量化场景表示：地图矢量 + 障碍物运动矢量</a></li>
+      <li><a href="#s3">矢量规划约束：碰撞 / 越界 / 方向三类可微损失</a></li>
+      <li><a href="#s4">整体架构：BEV 编码 → 矢量化场景学习 → 规划头</a></li>
+      <li><a href="#s5">代码实现：矢量约束损失核心片段</a></li>
+      <li><a href="#s6">实验：nuScenes 主表、与 UniAD 全面对比、消融</a></li>
+      <li><a href="#s7">局限：开环评估争议与闭环短板</a></li>
+      <li><a href="#s8">后续进展与总结：矢量化支线的繁茂</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：UniAD 之后，稠密表示的成本之痛</h2>
+<p>2022–2023 年，端到端自动驾驶完成了从「分模块拼接」到「一个网络直达规划」的范式跃迁。ST-P3 与 <a href="uniad.html">UniAD</a> 证明了：把感知、预测、规划放进同一个可微框架、以规划目标反传梯度，能显著提升最终轨迹质量。但这条路线有一个沉重的遗产——<b>稠密栅格表示（dense rasterized representation）</b>：语义地图要渲染成 BEV 分割图，动态世界要预测成未来多帧的<b>占据栅格（occupancy）</b>与流场，规划还要在稠密 cost map 上用人工规则搜索最小代价轨迹。</p>
+<p>稠密表示的代价是双重的。其一是<b>算力</b>：占据预测需要对每个 BEV 格子、每个未来时刻做稠密解码与后处理，UniAD 端到端只能跑到 1.8 FPS（A100），ST-P3 更低至 1.6 FPS——离车载实时（10 FPS 级）差一个数量级。其二是<b>信息</b>：栅格化把「一辆车的未来轨迹」打散成一片概率云，<b>实例级（instance-level）结构信息</b>——这是一条车道、那是一辆意图左转的车——在渲染与采样中被抹平，规划器只能看到「哪里有东西」，看不到「哪个对象在怎么动」。</p>
+<div class="tblwrap"><table>
+<caption>稠密栅格 vs 矢量表示：VAD 的问题定义</caption>
+<tr><th style="width:20%">维度</th><th style="width:40%">稠密栅格（ST-P3 / UniAD）</th><th>矢量表示（VAD）</th></tr>
+<tr><td>场景载体</td><td>BEV 分割图、占据栅格、流场、cost map</td><td><b>地图矢量</b>（折线）+ <b>运动矢量</b>（轨迹）+ 自车矢量</td></tr>
+<tr><td>实例结构</td><td>被栅格化抹平，需后处理恢复</td><td>天然保留：每条矢量就是一个实例</td></tr>
+<tr><td>规划安全</td><td>在占据图/cost map 上检查，依赖人工规则</td><td>对轨迹施加<b>可微的实例级约束</b>（碰撞/越界/方向）</td></tr>
+<tr><td>计算开销</td><td>占据预测 + 稠密后处理，~2 FPS</td><td>无稠密解码、无后处理，<b>4.5 FPS</b>（Tiny 16.8 FPS）</td></tr>
+<tr><td>可解释性</td><td>栅格置信度难以归因</td><td>每条约束损失可定位到具体对象/车道</td></tr>
+</table></div>
+<p>VAD 的赌注是：<b>规划真正需要的不是「每个格子的占据概率」，而是「车道在哪、他车往哪开」</b>——而后者用矢量表达既紧凑又精确。高清地图行业早就用矢量（折线 + 拓扑）描述道路，VectorNet、MapTR 等感知工作也证明了矢量在线建图的可行性；VAD 把这一思想贯穿到预测与规划，让整个 pipeline 彻底告别栅格。这是本篇与 UniAD 页对照阅读时最值得记住的分岔点：<b>UniAD 做「全任务的稠密联合」，VAD 做「矢量的精简直达」</b>。</p>
+<div class="callout warm"><span class="t">一页纸看懂 VAD</span>多视角图像 → BEV 特征 →（地图查询 / 智能体查询）矢量化的地图与运动预测 → 自车查询经两轮交互吸收场景信息 → MLP 规划头输出 3 秒轨迹。训练时用<b>矢量规划约束</b>把「别撞车、别压路沿、顺着车道开」写成三个 hinge/角度损失直接反传——安全不再依赖稠密占据图和人工后处理。</div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 300" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">VAD：全面向量化的端到端自动驾驶</text><rect x="24" y="80" width="100" height="64" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="74.0" y="109.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">多目图像</text><text x="74.0" y="126.0" font-size="11" fill="#4a5168" text-anchor="middle">环视</text><rect x="150" y="80" width="120" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="210.0" y="109.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">BEV 特征</text><text x="210.0" y="126.0" font-size="11" fill="#4a5168" text-anchor="middle">图像主干+BEV 编码</text><line x1="126" y1="112" x2="148" y2="112" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><rect x="300" y="40" width="400" height="170" rx="12" fill="#f1eaf9" stroke="#e6e1d4" stroke-width="1.2"/><text x="312" y="60" font-size="11" font-weight="bold" fill="#7b3fb8">一切向量化：场景统一表示为向量集合</text><rect x="320" y="70" width="170" height="54" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="405.0" y="94.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">地图向量</text><text x="405.0" y="111.0" font-size="11" fill="#4a5168" text-anchor="middle">车道线/边界/人行横道</text><rect x="510" y="70" width="170" height="54" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="595.0" y="94.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">目标向量</text><text x="595.0" y="111.0" font-size="11" fill="#4a5168" text-anchor="middle">检测框→实例查询向量</text><line x1="272" y1="104" x2="318" y2="92" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><line x1="272" y1="124" x2="508" y2="92" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><rect x="320" y="140" width="360" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="500.0" y="165.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">向量化运动预测</text><text x="500.0" y="182.0" font-size="11" fill="#4a5168" text-anchor="middle">目标向量 × 地图向量交互 → 多模态轨迹</text><line x1="405" y1="126" x2="405" y2="138" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><line x1="595" y1="126" x2="595" y2="138" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><rect x="730" y="70" width="200" height="56" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="830.0" y="95.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">向量化规划约束</text><text x="830.0" y="112.0" font-size="11" fill="#4a5168" text-anchor="middle">碰撞 / 越界 / 舒适性</text><rect x="730" y="150" width="200" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="830.0" y="177.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">规划输出轨迹</text><text x="830.0" y="194.0" font-size="11" fill="#4a5168" text-anchor="middle">自车安全路径</text><line x1="682" y1="168" x2="728" y2="168" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="830" y1="128" x2="830" y2="148" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><text x="480" y="258" font-size="11" fill="#4a5168" text-anchor="middle">摒弃密集栅格后处理：向量查询贯穿检测、建图、预测、规划，轻量且可微</text></svg>
+<figcaption>图 · VAD 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>矢量化场景表示：地图矢量 + 障碍物运动矢量</h2>
+<p>VAD 把整个驾驶场景压缩为两类矢量，全部由查询（query）从共享 BEV 特征中解码而来，感知范围纵向 60 m、横向 30 m。</p>
+<h3><span class="no">2.1</span>地图矢量：车道线、路沿、人行横道都是折线</h3>
+<p>沿袭 MapTR 的在线矢量化建图思路，VAD 用 \(N_m=100\) 个地图查询（map query）从 BEV 特征中提取地图信息，每个查询解码出一条折线与一个类别分数：</p>
+<div class="formula"><div class="cap">地图矢量预测</div>
+$$\hat{V}_m \in \mathbb{R}^{N_m \times N_p \times 2},\qquad N_m=100,\; N_p=20$$
+<div class="formula-note"><p>每条折线含 20 个点，覆盖三类元素：<b>车道分隔线</b>（lane divider，提供方向先验）、<b>道路边界</b>（road boundary，界定可行驶区）、<b>人行横道</b>（pedestrian crossing）。回归用曼哈顿（L1）距离，分类用 focal loss，合记为 \(\mathcal{L}_{map}\)。</p></div></div>
+<p>与 HDMapNet「先分割再后处理矢量化」不同，这里是<b>端到端直接出矢量</b>——没有聚类、没有骨架提取，折线坐标就是网络输出，因而可以作为可微量直接进入下游损失。</p>
+<h3><span class="no">2.2</span>运动矢量：每个他车的多模态未来</h3>
+<p>动态侧，300 个智能体查询（agent query）经可变形注意力从 BEV 特征学习实例特征，先解码出位置、朝向、尺寸、类别等属性；再做<b>agent-agent 与 agent-map 两轮交互</b>（受 PIP 启发），让每个他车「知道」彼此与车道的存在，最后输出多模态未来轨迹：</p>
+<div class="formula"><div class="cap">运动矢量预测（多模态）</div>
+$$\hat{V}_a \in \mathbb{R}^{N_a \times N_k \times T_f \times 2}$$
+<div class="formula-note"><p>\(N_a\) 个智能体、\(N_k\) 种模态（每种对应一种驾驶意图，带概率分数）、\(T_f\) 个未来时刻。训练时对匹配上的真值智能体取 <b>minFDE</b> 模态做 L1 回归，分类用 focal loss，合记为 \(\mathcal{L}_{mot}\)。VAD 用 2 秒历史信息，预测未来 3 秒。</p></div></div>
+<p>这两类矢量随后以<b>双重身份</b>参与规划：<b>隐式</b>地，地图/智能体查询特征通过注意力喂给自车查询（见 §4）；<b>显式</b>地，折线与轨迹的几何坐标直接进入三类规划约束损失（见 §3）。一鱼两吃，是 VAD 设计的精妙处。</p>
+<div class="callout"><span class="t">为什么矢量比栅格「省」？</span>一条 60 m 的车道线，栅格要几百个像素 + 逐像素分类；矢量只要 20 个 \((x,y)\) 坐标。整个场景（100 条地图折线 + 300 个智能体 × 多模态轨迹）的显式表达只有几万维，比一张 \(200\times200\times T\) 的占据栅格小几个数量级——这正是规划模块只需 3.4 ms 的根本原因。</div>
+</section>
+<section id="s3"><h2><span>03</span>矢量规划约束：碰撞 / 越界 / 方向三类可微损失</h2>
+<p>这是全文的题眼。传统 pipeline 里，「安全」靠规划器在占据图上做碰撞检查；VAD 则把安全写成<b>可微的损失项</b>，在训练阶段直接压进规划头——推理时不需要任何后处理，轨迹天生「知道」该躲开什么。三个约束分别对应驾驶常识的三句话：<b>别撞车、别上马路牙子、顺着车道方向开</b>。</p>
+<h3><span class="no">3.1</span>自车-智能体碰撞约束（Ego-Agent Collision）</h3>
+<p>先用置信度阈值 \(\epsilon_a=0.5\) 过滤低分预测，多模态轨迹取最高分模态。对每个未来时刻，在范围 \(\delta_a=3.0\) m 内找最近的他车，分别计算纵向（X）与横向（Y）距离 \(d_a^{it}\)。若小于对应方向的安全阈值，则产生 hinge 惩罚（论文式 4）：</p>
+<div class="formula"><div class="cap">碰撞约束 · 横纵向非对称的 hinge 损失</div>
+$$\mathcal{L}_{col}=\frac{1}{T_f}\sum_{t=1}^{T_f}\sum_{i\in\{X,Y\}}\mathcal{L}_{col}^{it},\qquad \mathcal{L}_{col}^{it}=\max\big(0,\; \delta_i - d_a^{it}\big) \tag{1}$$
+<div class="formula-note"><p>阈值<b>横纵非对称</b>：\(\delta_X=1.5\) m（横向，并排行车可以很近）、\(\delta_Y=3.0\) m（纵向，需要更长制动余量）。这是一个典型的 hinge/合页损失——距离越侵入安全区，惩罚线性越大；一旦退出安全区即归零，不给梯度。对比 UniAD 式的稠密占据碰撞检查：这里每次只需对「最近的一个实例」算两个标量距离，计算量可忽略，且梯度路径清晰（直接作用于违规的轨迹点）。</p></div></div>
+<h3><span class="no">3.2</span>自车-边界越界约束（Ego-Boundary Overstepping）</h3>
+<p>对规划轨迹的每个路点，找最近的<b>道路边界折线</b>并算距离 \(d_{bd}^{t}\)，距离小于阈值 \(\delta_{bd}=1.0\) m 即惩罚（论文式 5）：</p>
+$$\mathcal{L}_{bd}=\frac{1}{T_f}\sum_{t=1}^{T_f}\mathcal{L}_{bd}^{t},\qquad \mathcal{L}_{bd}^{t}=\max\big(0,\; \delta_{bd}-d_{bd}^{t}\big) \tag{2}$$
+<div class="cap">作用是把轨迹「推离」路沿、保持在可行驶区内。栅格方案要做到同样的事，需要整张可行驶区分割图 + 逐点查表；矢量方案只需「点-折线距离」这一个解析运算。</div>
+<h3><span class="no">3.3</span>自车-车道方向约束（Ego-Lane Directional）</h3>
+<p>先验：车的运动方向应与所在车道的方向一致。对每个规划路点，在 \(\delta_{dir}=2.0\) m 内找最近的<b>车道分隔线矢量</b> \(\hat{v}_m^t\)，令其方向与自车运动方向（相邻两路点构成的矢量 \(\hat{v}_{ego}^t\)）的角差最小（论文式 6）：</p>
+$$\mathcal{L}_{dir}=\frac{1}{T_f}\sum_{t=1}^{T_f} \mathrm{F}_{ang}\big(\hat{v}_m^{t},\; \hat{v}_{ego}^{t}\big) \tag{3}$$
+<div class="cap">其中 \(\mathrm{F}_{ang}\) 为两矢量夹角。这个约束不显式管「安全」，管的是「合理」——逆行、横穿的轨迹即便没撞没压线，也会因方向与车道相悖而被惩罚。它把车道的「语义方向」变成了规划的软引导。</div>
+<p>三个约束全部建立在显式矢量几何上：点-框距离、点-折线距离、矢量夹角，<b>全部有解析梯度</b>，与 imitation 损失（对专家轨迹的 L1，论文式 7）加权和即得总损失（论文式 8）：</p>
+<div class="formula"><div class="cap">端到端总损失</div>
+$$\mathcal{L}=\omega_1\mathcal{L}_{map}+\omega_2\mathcal{L}_{mot}+\omega_3\mathcal{L}_{col}+\omega_4\mathcal{L}_{bd}+\omega_5\mathcal{L}_{dir}+\omega_6\mathcal{L}_{imi},\qquad \mathcal{L}_{imi}=\frac{1}{T_f}\sum_{t=1}^{T_f}\big\|V_{ego}^{t}-\hat{V}_{ego}^{t}\big\|_1 \tag{4}$$
+<div class="formula-note"><p>注意 \(\mathcal{L}_{col/bd/dir}\) 的作用对象是规划轨迹 \(\hat{V}_{ego}\)，而距离所依赖的地图/运动矢量本身也是网络输出——梯度会同时修正「规划头」与「感知头」，这就是「端到端」的完整含义。</p></div></div>
+<div class="demo"><div class="demo-t">演示 1 · 矢量约束下的轨迹修正</div><div class="demo-s">俯视自车坐标系（单位：米）。灰色区域为可行驶区（边界折线 y=±5.5，虚线为车道分隔线），红色框为两个障碍车（含各自运动矢量箭头）。蓝色虚线是「未加约束」的规划轨迹：穿过障碍车、尾部逼近路沿。点击「施加约束」观察轨迹在三类约束梯度下逐渐修正为绿色安全轨迹；拖动滑杆改变碰撞安全阈值 δ，观察 hinge 损失读数变化。红圈标记当前违规的路点（共 T_f=6 个，对应 0.5 s × 6 = 3 s）。</div>
+<canvas id="cv-vad" width="960" height="400"></canvas>
+<div class="demo-btns">
+<button class="btn on" id="btn-vad-apply">施加约束 ▶</button><button class="btn ghost" id="btn-vad-reset">重置</button>
+<span class="dslider">碰撞安全阈值 δ <input type="range" id="sl-delta" min="50" max="300" value="150"><span class="dv" id="dv-delta">1.5 m</span></span>
+</div>
+<div class="demo-read" id="read-vad"></div>
+<div class="demo-note">示意场景与解析合成的三次贝塞尔轨迹。距离为「点-矩形」与「点-边界折线」的解析距离，损失按论文式 (1)(2) 的 hinge 形式逐点计算，数值完全自洽：未约束轨迹最小障碍距离 0.00 m（穿模）、近界点占比 16%；约束后最小障碍距离 2.66 m、各项损失归零。动画插值仅用于可视化「梯度下降把轨迹推出安全区」的过程。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>整体架构：BEV 编码 → 矢量化场景学习 → 规划头</h2>
+<p>VAD 全 pipeline 分四段，全部可微、端到端训练。骨干用 ResNet-50 提取多视角图像特征（输入 1280×720），BEVFormer 式编码器以 \(200\times200\) 个 BEV 查询把图像特征提升到鸟瞰平面；随后的矢量化场景学习（§2）与规划推理全部在查询层面完成：</p>
+<div class="diagram">
+<svg viewBox="0 0 980 340" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a90a3"/></marker>
+  </defs>
+  <!-- 阶段分隔 -->
+  <rect x="10" y="14" width="180" height="312" rx="12" fill="#f2efe6"/>
+  <rect x="205" y="14" width="330" height="312" rx="12" fill="#eef1fd"/>
+  <rect x="550" y="14" width="240" height="312" rx="12" fill="#e9f5ee"/>
+  <rect x="805" y="14" width="165" height="312" rx="12" fill="#fdf1e7"/>
+  <text x="100" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#8a90a3">Backbone</text>
+  <text x="370" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#2b4acb">矢量化场景学习</text>
+  <text x="670" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#1e7f4f">规划推理（隐式）</text>
+  <text x="887" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#c96a2b">训练期约束</text>
+  <!-- Backbone -->
+  <rect x="30" y="70" width="140" height="56" rx="8" fill="#fff" stroke="#c9c3b2"/>
+  <text x="100" y="93" text-anchor="middle" font-size="13" fill="#1c2033">多视角图像</text>
+  <text x="100" y="112" text-anchor="middle" font-size="11" fill="#8a90a3">6 相机 · 2 s 历史</text>
+  <rect x="30" y="160" width="140" height="56" rx="8" fill="#fff" stroke="#c9c3b2"/>
+  <text x="100" y="183" text-anchor="middle" font-size="13" fill="#1c2033">ResNet-50</text>
+  <text x="100" y="202" text-anchor="middle" font-size="11" fill="#8a90a3">1280×720</text>
+  <rect x="30" y="250" width="140" height="56" rx="8" fill="#fff" stroke="#c9c3b2"/>
+  <text x="100" y="273" text-anchor="middle" font-size="13" fill="#1c2033">BEV Encoder</text>
+  <text x="100" y="292" text-anchor="middle" font-size="11" fill="#8a90a3">200×200 BEV 查询</text>
+  <line x1="100" y1="126" x2="100" y2="160" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="100" y1="216" x2="100" y2="250" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- 场景学习 -->
+  <rect x="225" y="70" width="140" height="72" rx="8" fill="#fff" stroke="#2b4acb"/>
+  <text x="295" y="97" text-anchor="middle" font-size="13" font-weight="700" fill="#2b4acb">地图 Transformer</text>
+  <text x="295" y="116" text-anchor="middle" font-size="11" fill="#4a5168">100×20 地图查询</text>
+  <text x="295" y="132" text-anchor="middle" font-size="11" fill="#8a90a3">→ 地图矢量（折线）</text>
+  <rect x="380" y="70" width="140" height="72" rx="8" fill="#fff" stroke="#2b4acb"/>
+  <text x="450" y="97" text-anchor="middle" font-size="13" font-weight="700" fill="#2b4acb">运动 Transformer</text>
+  <text x="450" y="116" text-anchor="middle" font-size="11" fill="#4a5168">300 智能体查询</text>
+  <text x="450" y="132" text-anchor="middle" font-size="11" fill="#8a90a3">→ 多模态运动矢量</text>
+  <rect x="225" y="180" width="295" height="50" rx="8" fill="#fff" stroke="#c9c3b2"/>
+  <text x="372" y="200" text-anchor="middle" font-size="12.5" fill="#1c2033">agent-agent / agent-map 交互</text>
+  <text x="372" y="218" text-anchor="middle" font-size="11" fill="#8a90a3">注意力机制（受 PIP 启发）</text>
+  <rect x="225" y="262" width="295" height="44" rx="8" fill="#fff" stroke="#c9c3b2"/>
+  <text x="372" y="281" text-anchor="middle" font-size="12.5" fill="#1c2033">显式矢量输出</text>
+  <text x="372" y="297" text-anchor="middle" font-size="11" fill="#8a90a3">折线坐标 · 轨迹坐标 · 置信度</text>
+  <line x1="170" y1="278" x2="225" y2="278" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="170" y1="240" x2="240" y2="142" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="170" y1="240" x2="395" y2="142" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="372" y1="142" x2="372" y2="180" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="372" y1="230" x2="372" y2="262" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- 规划 -->
+  <rect x="568" y="70" width="204" height="60" rx="8" fill="#fff" stroke="#1e7f4f"/>
+  <text x="670" y="95" text-anchor="middle" font-size="13" font-weight="700" fill="#1e7f4f">自车查询 × 2 轮交互</text>
+  <text x="670" y="114" text-anchor="middle" font-size="11" fill="#4a5168">ego↔agent · ego↔map（式 5-6）</text>
+  <rect x="568" y="160" width="204" height="56" rx="8" fill="#fff" stroke="#1e7f4f"/>
+  <text x="670" y="183" text-anchor="middle" font-size="13" font-weight="700" fill="#1e7f4f">MLP 规划头</text>
+  <text x="670" y="202" text-anchor="middle" font-size="11" fill="#4a5168">+ 驾驶指令（左转/右转/直行）</text>
+  <rect x="568" y="246" width="204" height="60" rx="8" fill="#1e7f4f"/>
+  <text x="670" y="270" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">自车矢量（3 s 轨迹）</text>
+  <text x="670" y="290" text-anchor="middle" font-size="11" fill="#d8efe2">T_f×2 路点 · 仅 3.4 ms</text>
+  <line x1="520" y1="106" x2="568" y2="95" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="520" y1="284" x2="620" y2="216" stroke="#8a90a3" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="670" y1="130" x2="670" y2="160" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="670" y1="216" x2="670" y2="246" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- 约束 -->
+  <rect x="820" y="70" width="135" height="52" rx="8" fill="#fff" stroke="#c96a2b"/>
+  <text x="887" y="92" text-anchor="middle" font-size="12.5" font-weight="700" fill="#c96a2b">碰撞约束</text>
+  <text x="887" y="110" text-anchor="middle" font-size="11" fill="#8a90a3">hinge δ_X/δ_Y</text>
+  <rect x="820" y="144" width="135" height="52" rx="8" fill="#fff" stroke="#c96a2b"/>
+  <text x="887" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#c96a2b">越界约束</text>
+  <text x="887" y="184" text-anchor="middle" font-size="11" fill="#8a90a3">hinge δ_bd=1m</text>
+  <rect x="820" y="218" width="135" height="52" rx="8" fill="#fff" stroke="#c96a2b"/>
+  <text x="887" y="240" text-anchor="middle" font-size="12.5" font-weight="700" fill="#c96a2b">方向约束</text>
+  <text x="887" y="258" text-anchor="middle" font-size="11" fill="#8a90a3">车道方向角差</text>
+  <line x1="772" y1="276" x2="842" y2="270" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <line x1="520" y1="292" x2="820" y2="244" stroke="#c96a2b" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+</svg>
+<div class="figcap">图 1 · VAD 总览（据论文 Fig.2 重绘）。橙虚线为仅训练期存在的约束通路：约束以地图/运动矢量为参照、以规划轨迹为作用对象，反向传播时同时修正规划头与感知头。</div>
+</div>
+<h3><span class="no">4.1</span>规划即交互：自车查询如何「吸收」场景</h3>
+<p>规划侧不重建任何稠密图，而是让一个随机初始化的<b>自车查询（ego query）</b>通过两轮 Transformer 解码器交互吸收场景——先与智能体查询交互（论文式 1），再与地图查询交互（论文式 2），位置经 MLP 编码为位置嵌入注入注意力：</p>
+<div class="formula"><div class="cap">Ego-Agent / Ego-Map 交互</div>
+$$Q_{ego}'=\mathrm{Dec}(q{=}Q_{ego},\, k{=}v{=}Q_a),\qquad Q_{ego}''=\mathrm{Dec}(q{=}Q_{ego}',\, k{=}v{=}Q_m) \tag{5}$$
+<div class="formula-note"><p>位置嵌入 \(q_{pos}=\mathrm{PE}_1(p_{ego}),\ k_{pos}=\mathrm{PE}_1(p_a)\)（地图侧换用 \(\mathrm{PE}_2\)），让注意力「知道」他车/车道相对自车的方位。这是矢量的<b>隐式</b>用法：场景信息以特征形式流入规划。</p></div></div>
+<p>随后一个轻量 MLP 规划头把「交互后的自车查询 + 可选自车状态 + 高层驾驶指令（左转/右转/直行）」解码为 3 秒轨迹（论文式 3）：</p>
+$$\hat{V}_{ego}=\mathrm{PlanHead}\big(\mathrm{ft}=[Q_{ego}',\,Q_{ego}'',\,s_{ego}],\; \mathrm{cmd}=c\big)\in\mathbb{R}^{T_f\times 2} \tag{6}$$
+<div class="cap">因为不依赖高精地图，导航以三类离散驾驶指令注入。整个规划模块的推理耗时只有 3.4 ms——对比 UniAD 的占据预测 + 后处理，这就是矢量化红利最直接的一帧。</div>
+<div class="callout green"><span class="t">设计点评：隐式与显式的分工</span>隐式交互（特征层）负责「理解」——让规划头感知场景上下文与意图；显式约束（几何层）负责「底线」——把不可妥协的安全规则写成损失。VAD 的消融表明两者缺一不可：去掉交互，L2 误差与碰撞率显著恶化；去掉约束，碰撞率回升。这种「特征理解 + 几何兜底」的双通道设计，后来被 SparseDrive 等稀疏范式工作完整继承。</div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：矢量约束损失核心片段</h2>
+<p>下面这段 PyTorch 风格的伪代码对应论文式 (1)(2)(3)（依据官方仓库 hustvl/VAD 的实现逻辑改写）。核心观察：<b>三个约束都不需要任何神经网络层</b>——全是解析几何运算，因此开销几乎为零，且天然可微。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">planning_constraint.py · 矢量规划约束损失（核心片段）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def vectorized_constraint_loss(plan_traj, agent_box, map_bound, lane_vec,
+                               delta_a=3.0, d_x=1.5, d_y=3.0,
+                               delta_bd=1.0, delta_dir=2.0,
+                               eps_a=0.5, eps_m=0.5):
+    """
+    plan_traj : (T_f, 2)      规划轨迹路点（ ego 系，网络输出 ）
+    agent_box : (N_a, T_f, 4) 各他车未来框 (cx, cy, w, l)，已取最高分模态
+    map_bound : (N_m, N_p, 2) 道路边界折线（矢量地图输出）
+    lane_vec  : (N_l, 2, 2)   车道分隔线矢量（起点, 终点）
+    """
+    # ---------- 0. 低置信度过滤（论文: eps_a = eps_m = 0.5）----------
+    # agent_box / map_bound 进入本函数前已按置信度阈值筛选
+
+    # ---------- 1. 碰撞约束 L_col：横/纵向分离的 hinge ----------
+    # 每个未来时刻，在 delta_a 范围内找最近他车
+    rel = agent_box[..., :2][None] - plan_traj[:, None, :, None]  # (T_f, N_a, T_f, 2)
+    rel = torch.diagonal(rel, dim1=0, dim2=2)                     # 取同一时刻: (N_a, T_f, 2)
+    # 减去半车尺寸 → 边界到边界的净距离（分方向）
+    half = agent_box[..., 2:4] / 2                                # (N_a, T_f, 2)
+    d_xy = rel.abs() - half                                       # 纵(X)/横(Y) 净距离
+    near = (d_xy.abs() < delta_a).all(dim=-1)                     # 仅约束附近的实例
+    d_xy = torch.where(near[..., None], d_xy, torch.full_like(d_xy, 1e4))
+    d_min, _ = d_xy.min(dim=0)                                    # 最近他车: (T_f, 2)
+    thresh = torch.tensor([d_y, d_x])                             # 纵向 3.0m / 横向 1.5m
+    l_col = F.relu(thresh - d_min).sum(-1).mean()                 # hinge: max(0, δ - d)
+
+    # ---------- 2. 越界约束 L_bd：路点到最近边界折线的距离 ----------
+    # 点-折线距离：向各线段投影取最小（解析、可微）
+    p = plan_traj[:, None, None, :]                               # (T_f, 1, 1, 2)
+    a = map_bound[:, :-1][None]                                   # (1, N_m*(N_p-1), 2)
+    b = map_bound[:, 1:][None]
+    t_ = ((p - a) * (b - a)).sum(-1) / ((b - a) ** 2).sum(-1).clamp_min(1e-6)
+    proj = a + t_.clamp(0, 1)[..., None] * (b - a)                # 最近投影点
+    d_bd = (p - proj).norm(dim=-1).min(dim=-1).values             # (T_f,)
+    l_bd = F.relu(delta_bd - d_bd).mean()                         # 距路沿 < 1m 即罚
+
+    # ---------- 3. 方向约束 L_dir：运动方向 vs 最近车道方向 ----------
+    ego_dir = plan_traj[1:] - plan_traj[:-1]                      # (T_f-1, 2) 自车矢量
+    lane_dir = lane_vec[:, 1] - lane_vec[:, 0]                    # (N_l, 2)
+    # 每个路点找 delta_dir 范围内最近车道线，取夹角
+    cos = F.cosine_similarity(ego_dir[:, None], lane_dir[None], dim=-1)
+    l_dir = (1.0 - cos.max(dim=-1).values).mean()                 # 角差惩罚（余弦形式）
+
+    return l_col + l_bd + l_dir   # 加权后并入总损失（论文式 8）</code></pre></div>
+<div class="callout purple"><span class="t">走读要点</span>① 碰撞损失的关键是<b>分方向取阈值</b>——纵向（行驶方向）要 3 m 余量，横向 1.5 m 即可，否则并排合法行车会被误罚；② 越界损失的本质是<b>点-折线距离</b>，矢量地图让这个计算变成一次投影而非整张栅格查表；③ 三个损失全部作用于同一条规划轨迹，梯度沿 \(\hat{V}_{ego}\) 回传到规划头与上游查询——「安全」是这样被<i>训练进去</i>而非<i>检查出来</i>的。</div>
+</section>
+<section id="s6"><h2><span>06</span>实验：nuScenes 主表、与 UniAD 全面对比、消融</h2>
+<h3><span class="no">6.1</span>开环主表：更快，而且更准</h3>
+<p>nuScenes val 上的开环规划结果（论文 Table 1；为公平比较，主结果<b>关闭自车状态输入</b>，‡ 行为使用自车状态的参考结果）：</p>
+<div class="tblwrap"><table>
+<caption>开环规划性能（nuScenes val；L2 单位 m，碰撞率单位 %）</caption>
+<tr><th>方法</th><th class="num">L2@1s</th><th class="num">L2@2s</th><th class="num">L2@3s</th><th class="num">L2 Avg</th><th class="num">Col@1s</th><th class="num">Col@2s</th><th class="num">Col@3s</th><th class="num">Col Avg</th><th class="num">延迟 (ms)</th><th class="num">FPS</th></tr>
+<tr><td>ST-P3（相机）</td><td class="num">1.33</td><td class="num">2.11</td><td class="num">2.90</td><td class="num">2.11</td><td class="num">0.23</td><td class="num">0.62</td><td class="num">1.27</td><td class="num">0.71</td><td class="num">628.3</td><td class="num">1.6</td></tr>
+<tr><td>UniAD（相机，A100 测速）</td><td class="num">0.48</td><td class="num">0.96</td><td class="num">1.65</td><td class="num">1.03</td><td class="num">0.05</td><td class="num">0.17</td><td class="num">0.71</td><td class="num">0.31</td><td class="num">555.6</td><td class="num">1.8</td></tr>
+<tr><td>VAD-Tiny</td><td class="num">0.46</td><td class="num">0.76</td><td class="num">1.12</td><td class="num">0.78</td><td class="num">0.21</td><td class="num">0.35</td><td class="num">0.58</td><td class="num">0.38</td><td class="num">59.5</td><td class="num">16.8</td></tr>
+<tr class="hl"><td>VAD-Base</td><td class="num">0.41</td><td class="num">0.70</td><td class="num">1.05</td><td class="num">0.72</td><td class="num">0.07</td><td class="num">0.17</td><td class="num">0.41</td><td class="num">0.22</td><td class="num">224.3</td><td class="num">4.5</td></tr>
+<tr><td>VAD-Base ‡（用自车状态）</td><td class="num">0.17</td><td class="num">0.34</td><td class="num">0.60</td><td class="num">0.37</td><td class="num">0.07</td><td class="num">0.10</td><td class="num">0.24</td><td class="num">0.14</td><td class="num">224.3</td><td class="num">4.5</td></tr>
+</table></div>
+<p>对 UniAD 的三连击：平均 L2 降 <b>30.1%</b>（1.03 → 0.72 m）、平均碰撞率降 <b>29.0%</b>（0.31% → 0.22%）、速度快 <b>2.5×</b>（1.8 → 4.5 FPS，且 UniAD 还是在更强的 A100 上测的）。轻量版 VAD-Tiny 以可比的精度把速度推到 <b>16.8 FPS（9.3×）</b>——首次让端到端规划摸到了车载实时的门槛。</p>
+<h3><span class="no">6.2</span>消融：每个设计都在出力</h3>
+<ul>
+<li><b>交互的作用</b>：去掉 ego-map 交互，规划位移误差明显变大（地图是规划的关键引导）；去掉 ego-agent 交互，碰撞率显著升高（不理解他车意图就无法避让）；</li>
+<li><b>约束的作用</b>：越界、方向、碰撞三个约束单独加入都能降低碰撞率；<b>三者同用时碰撞率最低、L2 也最优</b>——约束之间是互补而非冗余；</li>
+<li><b>矢量 vs 栅格地图</b>：把地图头换成 BEV 分割（栅格化变体）、其余不变，碰撞率明显变差——矢量化的收益不只来自「快」，也来自「实例级结构」；</li>
+<li><b>模块耗时</b>（VAD-Tiny）：大头在骨干与 BEV 编码器；运动 + 地图模块共占 34.6%；<b>规划模块仅 3.4 ms</b>——稀疏矢量 + 极简规划头的直接红利。</li>
+</ul>
+<h3><span class="no">6.3</span>闭环与定性</h3>
+<p>在 CARLA Town05 基准上，VAD 也报告了闭环成绩：Long 基准 <b>DS 30.31 / RC 75.20</b>，路线完成率较此前视觉方法大幅提升（56.36 → 75.20），驾驶分接近当时的 LiDAR 方案。定性结果（论文 Fig.4）显示：多模态运动预测、矢量地图与规划轨迹在直行、左转、礼让行人等场景中均合理——<b>全程没有用到任何稠密地图或人工后处理</b>。但要注意，30 分的 DS 绝对值并不高，闭环短板留到 §7 细说。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：开环评估争议与闭环短板</h2>
+<ul>
+<li><b>开环指标的「自车状态」幽灵</b>：后续的 BEV-Planner（《Is Ego Status All You Need》，CVPR 2024）复现发现，VAD 的 0.72 m 其实依赖 BEV 编码阶段混入的自车状态；完全剔除后 L2 退化到 1.25 m、碰撞率 1.09%。更尖锐的是，一个只看自车状态的 Ego-MLP 都能拿到 0.35 m——nuScenes 开环 L2/碰撞率大量反映「直线惯性外推」，而非场景理解。VAD 论文主动在主表关闭自车状态输入（反捷径学习），在当时已属自觉，但这场争议提醒我们：<b>主表数字要打折看</b>。</li>
+<li><b>闭环能力弱</b>：开环之星未必闭环能打。CARLA Town05 Long 上 DS 仅 30.31，与实用相距甚远；开环训练（行为克隆 + 约束）不处理分布偏移与误差累积，这正是后来 VADv2 转向概率规划、以及 NAVSIM 等闭环式基准兴起的动因。</li>
+<li><b>约束是「软」的</b>：hinge 损失只在训练期起作用，推理时没有硬性安全保障；碰撞约束还只取<b>最高置信度的单一模态</b>，多模态未来的不确定性被丢弃（论文在结论中自认这是待解问题）。</li>
+<li><b>交通要素不全</b>：无红绿灯、交通标志、限速语义；闭环实验甚至要额外加一个前视红绿灯分类分支才能跑 CARLA。</li>
+</ul>
+<div class="callout red"><span class="t">一句话评价</span>VAD 的历史地位不在于「分数无懈可击」，而在于<b>证明了矢量化表示足以同时支撑精度与实时性</b>——它把端到端规划从「研究原型」向「车载可部署」推了一大步，代价（开环协议的失真、闭环的羸弱）则留给了整条后续支线去偿还。</div>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：矢量化支线的繁茂</h2>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · VAD（本篇）</div>
+      <div class="tl-title">矢量化端到端的开山之作</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2303.12077" target="_blank">arXiv 2303.12077</a>（ICCV 2023）：全矢量化场景表示 + 三类矢量规划约束，4.5 FPS 实时，开启「无稠密占据」的端到端支线。代码开源（hustvl/VAD），与 <a href="uniad.html" target="_blank">UniAD</a> 并称 2023 年端到端双子星。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.05–12 · 开环协议大复盘</div>
+      <div class="tl-title">Rethinking 与 BEV-Planner 的当头棒喝</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2305.10430" target="_blank">Rethinking Open-Loop Evaluation（arXiv 2305.10430）</a>与 <a href="https://arxiv.org/abs/2312.03031" target="_blank">BEV-Planner（arXiv 2312.03031，CVPR 2024）</a>先后指出 nuScenes 开环指标的失真：自车状态捷径、L2 与真实驾驶能力脱钩。VAD 的 0.72 m 被重新审视，直接推动社区转向 NAVSIM 等更可信的评测。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.02 · VADv2</div>
+      <div class="tl-title">从回归一条轨迹到「规划词表」上的概率分布</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2402.13243" target="_blank">arXiv 2402.13243</a>：同一团队的直接续作。受语言模型启发，把动作空间离散化为<b>规划词表</b>（默认 4096 条候选轨迹），学习场景条件下的概率分布再采样执行——用概率建模正面回应规划的多模态不确定性，在 CARLA Town05 闭环上大幅超越前作（Long 基准 DS 85+ 量级），补上 VAD 最大的短板。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.03 · PARA-Drive</div>
+      <div class="tl-title">并行化：把 UniAD 的串行栈拆开，向 VAD 的效率看齐</div></div>
+      <div class="tl-body">NVIDIA 与 Stanford 的 <a href="paradrive.html">PARA-Drive</a>（CVPR 2024，本系列另页详读）：诊断出 UniAD 串行流水线的「头重脚轻」，将各任务头并行化重排、按需激活——吸收 VAD 的效率教训，同时保留稠密监督的精度收益。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.05 · SparseDrive</div>
+      <div class="tl-title">连 BEV 也不要：全稀疏场景表示</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2405.19620" target="_blank">arXiv 2405.19620</a>：把 VAD 的矢量化推向极致——<b>连稠密 BEV 特征图都取消</b>，全部任务在稀疏实例查询上完成（对称稀疏感知 + 并行规划器），多模态规划与运动预测的联动也更充分，精度与速度再进一步。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.11 · DiffusionDrive</div>
+      <div class="tl-title">截断扩散：多模态规划的实时化解法</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2411.15139" target="_blank">arXiv 2411.15139</a>（CVPR 2025 Highlight，同门 hustvl）：用锚定高斯分布截断扩散过程，<b>2 步去噪</b>即得多模态轨迹（原生扩散需 20 步），NAVSIM 上 88.1 PDMS、45 FPS 实时——可视为 VAD 矢量支线与扩散策略合流的标志。</div>
+    </div>
+</div>
+<h3><span class="no">8.1</span>总结</h3>
+<p>回看 2023 年的分岔：UniAD 选择「稠密全栈联合」，VAD 选择「矢量精简直达」。两年后复盘，VAD 这条支线展现出了更强的生命力——VADv2 的规划词表、SparseDrive 的全稀疏、DiffusionDrive 的锚定扩散，骨干思想都是 VAD 确立的两件事：<b>场景用实例级矢量表达，安全用可微约束注入</b>。它的教训同样宝贵：开环 L2 与碰撞率可以被自车状态捷径「刷」得很漂亮，真实部署价值必须用闭环检验。对今天的读者，VAD 最合适的读法是把它当作一座桥——一边连着 BEV 感知时代的稠密世界观，一边通向以稀疏实例与生成式规划为主导的新范式。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Bo Jiang, Shaoyu Chen, Qing Xu, Bencheng Liao, Jiajie Chen, Helong Zhou, Qian Zhang, Wenyu Liu, Chang Huang, Xinggang Wang. <a href="https://arxiv.org/abs/2303.12077" target="_blank">VAD: Vectorized Scene Representation for Efficient Autonomous Driving（本篇）</a>. ICCV 2023.</li>
+      <li>Yihan Hu et al. <a href="https://arxiv.org/abs/2212.10156" target="_blank">Planning-oriented Autonomous Driving（UniAD）</a>. CVPR 2023 Best Paper · <a href="uniad.html">本系列 UniAD 精读页</a>.</li>
+      <li>Shaoyu Chen et al. <a href="https://arxiv.org/abs/2402.13243" target="_blank">VADv2: End-to-End Vectorized Autonomous Driving via Probabilistic Planning</a>. arXiv:2402.13243, 2024.02.</li>
+      <li>Xinshuo Weng et al. <a href="paradrive.html">PARA-Drive: Parallelized Architecture for Real-time Autonomous Driving</a>. CVPR 2024.</li>
+      <li>Wenchao Sun et al. <a href="https://arxiv.org/abs/2405.19620" target="_blank">SparseDrive: End-to-End Autonomous Driving via Sparse Scene Representation</a>. arXiv:2405.19620, 2024.05.</li>
+      <li>Bencheng Liao et al. <a href="https://arxiv.org/abs/2411.15139" target="_blank">DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</a>. CVPR 2025 · Zhiqi Li et al. <a href="https://arxiv.org/abs/2312.03031" target="_blank">Is Ego Status All You Need（BEV-Planner）</a>. CVPR 2024.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 矢量约束下的轨迹修正 ================= */
+(function(){
+  const cv=document.getElementById('cv-vad'); if(!cv) return;
+  const read=document.getElementById('read-vad');
+  const sl=document.getElementById('sl-delta'), dv=document.getElementById('dv-delta');
+  const btnA=document.getElementById('btn-vad-apply'), btnR=document.getElementById('btn-vad-reset');
+  /* ---- 场景常量（米，ego 系）---- */
+  const ROAD=5.5;                       // 可行驶区 y ∈ [-5.5, 5.5]
+  const BOXES=[[10,-3.75,14.5,-1.75],[20,-3.75,24.5,-1.75]];
+  const P_INIT=[[0,-2.75],[11,-2.75],[24,-3.4],[33,-5.3]];
+  const P_CON =[[0,-2.75],[11,3.6],[23,3.6],[33,-2.75]];
+  let alpha=0, delta=1.5, anim=null;
+  /* ---- 解析几何 ---- */
+  function bez(P,t){
+    const u=1-t;
+    return [u*u*u*P[0][0]+3*u*u*t*P[1][0]+3*u*t*t*P[2][0]+t*t*t*P[3][0],
+            u*u*u*P[0][1]+3*u*u*t*P[1][1]+3*u*t*t*P[2][1]+t*t*t*P[3][1]];
+  }
+  function blend(t){ /* alpha 混合两条贝塞尔（模拟约束梯度下降的修正过程） */
+    const a=bez(P_INIT,t), b=bez(P_CON,t);
+    return [a[0]*(1-alpha)+b[0]*alpha, a[1]*(1-alpha)+b[1]*alpha];
+  }
+  function dRect(px,py,b){
+    const dx=Math.max(b[0]-px,0,px-b[2]), dy=Math.max(b[1]-py,0,py-b[3]);
+    return Math.hypot(dx,dy);
+  }
+  function minBoxDist(px,py){ return Math.min(dRect(px,py,BOXES[0]), dRect(px,py,BOXES[1])); }
+  function metrics(){
+    /* 稠密采样：最小障碍距离 / 最小边界距离 */
+    let dmin=1e9, dbdMin=1e9;
+    for(let i=0;i<=300;i++){
+      const p=blend(i/300);
+      dmin=Math.min(dmin, minBoxDist(p[0],p[1]));
+      dbdMin=Math.min(dbdMin, ROAD-Math.abs(p[1]));
+    }
+    /* T_f=6 路点：hinge 损失与违规计数 */
+    let lcol=0, lbd=0, ncol=0, nbd=0;
+    const wps=[];
+    for(let k=1;k<=6;k++){
+      const p=blend(k/6); wps.push(p);
+      const d=minBoxDist(p[0],p[1]), db=ROAD-Math.abs(p[1]);
+      lcol+=Math.max(0,delta-d); lbd+=Math.max(0,1.0-db);
+      if(d<delta) ncol++; if(db<1.0) nbd++;
+    }
+    return {dmin:dmin, dbdMin:dbdMin, lcol:lcol/6, lbd:lbd/6, ncol:ncol, nbd:nbd, wps:wps};
+  }
+  /* ---- 颜色插值 ACC -> GRN ---- */
+  function lerpC(a,b,t){
+    const pa=[43,74,203], pb=[30,127,79];
+    const c=pa.map(function(v,i){ return Math.round(v+(pb[i]-v)*t); });
+    return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
+  }
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], H=cw[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const sc=Math.min(iw/40, ih/15.5);
+    const X=function(x){ return M.l+(x+4)*sc; };
+    const Y=function(y){ return M.t+ih/2-y*sc; };
+    /* 可行驶区 */
+    ctx.fillStyle='#f0ede2';
+    ctx.fillRect(X(-4),Y(ROAD),36*sc,2*ROAD*sc);
+    /* 边界折线（路沿） */
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=3;
+    [-ROAD,ROAD].forEach(function(y){
+      ctx.beginPath(); ctx.moveTo(X(-4),Y(y)); ctx.lineTo(X(32),Y(y)); ctx.stroke();
+    });
+    /* 路沿内侧 δ_bd=1m 提示带 */
+    ctx.strokeStyle='rgba(201,106,43,.45)'; ctx.lineWidth=1; ctx.setLineDash([3,5]);
+    [-ROAD+1,ROAD-1].forEach(function(y){
+      ctx.beginPath(); ctx.moveTo(X(-4),Y(y)); ctx.lineTo(X(32),Y(y)); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    /* 车道分隔线 y=0 */
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.6; ctx.setLineDash([12,9]);
+    ctx.beginPath(); ctx.moveTo(X(-4),Y(0)); ctx.lineTo(X(32),Y(0)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('车道分隔线（矢量 · 方向 →）', X(-3.4), Y(0)-7);
+    ctx.fillText('道路边界（折线）', X(-3.4), Y(ROAD)+16);
+    /* 比例尺 */
+    ctx.textAlign='right'; ctx.fillStyle=FAINT;
+    ctx.fillText('5 m', X(31.6), Y(-6.6)+14);
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(X(26.6),Y(-6.6)+8); ctx.lineTo(X(31.6),Y(-6.6)+8); ctx.stroke();
+    /* 障碍车 + 运动矢量 */
+    BOXES.forEach(function(b,i){
+      ctx.fillStyle='rgba(192,57,43,.16)';
+      ctx.fillRect(X(b[0]),Y(b[3]),(b[2]-b[0])*sc,(b[3]-b[1])*sc);
+      ctx.strokeStyle=RED; ctx.lineWidth=2;
+      ctx.strokeRect(X(b[0]),Y(b[3]),(b[2]-b[0])*sc,(b[3]-b[1])*sc);
+      const cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
+      ctx.strokeStyle=RED; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(X(cx),Y(cy)); ctx.lineTo(X(cx+2.6),Y(cy)); ctx.stroke();
+      ctx.fillStyle=RED;
+      ctx.beginPath();
+      ctx.moveTo(X(cx+3.3),Y(cy)); ctx.lineTo(X(cx+2.3),Y(cy)-4.5); ctx.lineTo(X(cx+2.3),Y(cy)+4.5);
+      ctx.closePath(); ctx.fill();
+      ctx.font='11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('障碍车（运动矢量）', X(cx), Y(b[1])+15);
+    });
+    /* 当前轨迹 */
+    const col=lerpC(0,0,alpha);
+    ctx.strokeStyle=col; ctx.lineWidth=3;
+    if(alpha<0.995) ctx.setLineDash([9,7]);
+    ctx.beginPath();
+    for(let i=0;i<=160;i++){
+      const p=blend(i/160);
+      if(i===0) ctx.moveTo(X(p[0]),Y(p[1])); else ctx.lineTo(X(p[0]),Y(p[1]));
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    /* 路点与违规标记 */
+    const m=metrics();
+    m.wps.forEach(function(p,k){
+      const d=minBoxDist(p[0],p[1]), db=ROAD-Math.abs(p[1]);
+      const bad=(d<delta)||(db<1.0);
+      ctx.fillStyle=bad?RED:'#fff';
+      ctx.strokeStyle=bad?RED:col; ctx.lineWidth=2.2;
+      ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),5,0,7); ctx.fill(); ctx.stroke();
+      if(bad){
+        ctx.strokeStyle='rgba(192,57,43,.55)'; ctx.lineWidth=1.4;
+        ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),9.5,0,7); ctx.stroke();
+      }
+    });
+    /* 最小障碍距离连线 */
+    let bp=null,bd=1e9,bq=null;
+    for(let i=0;i<=300;i++){
+      const p=blend(i/300), d=minBoxDist(p[0],p[1]);
+      if(d<bd){ bd=d; bp=p; }
+    }
+    if(bp){
+      let bb=BOXES[0];
+      if(dRect(bp[0],bp[1],BOXES[1])<dRect(bp[0],bp[1],BOXES[0])) bb=BOXES[1];
+      const qx=Math.max(bb[0],Math.min(bp[0],bb[2])), qy=Math.max(bb[1],Math.min(bp[1],bb[3]));
+      ctx.strokeStyle=WARM; ctx.lineWidth=1.6; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(X(bp[0]),Y(bp[1])); ctx.lineTo(X(qx),Y(qy)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=WARM; ctx.font='700 11.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('d_min='+bd.toFixed(2)+' m', (X(bp[0])+X(qx))/2, (Y(bp[1])+Y(qy))/2-8);
+    }
+    /* 自车 */
+    ctx.fillStyle='rgba(43,74,203,.16)';
+    ctx.fillRect(X(-2.2),Y(-3.75),4.4*sc,2*sc);
+    ctx.strokeStyle=ACC; ctx.lineWidth=2;
+    ctx.strokeRect(X(-2.2),Y(-3.75),4.4*sc,2*sc);
+    ctx.fillStyle=ACC; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('自车', X(0), Y(-2.75)+4);
+    /* 状态角标 */
+    ctx.textAlign='left'; ctx.font='700 13px sans-serif';
+    ctx.fillStyle=alpha<0.5?ACC:GRN;
+    ctx.fillText(alpha<0.995?(alpha>0.005?'约束梯度下降中… α='+(alpha*100).toFixed(0)+'%':'未加约束的规划轨迹（穿模 + 逼近路沿）'):'约束后的规划轨迹（安全 · 合规）', M.l+4, M.t+14);
+  }
+  function upd(){
+    const m=metrics();
+    dv.textContent=delta.toFixed(1)+' m';
+    const cD=m.dmin<0.01?RED:(m.dmin<delta?WARM:GRN);
+    read.innerHTML='约束强度 α = <b>'+(alpha*100).toFixed(0)+'%</b>'
+      +' · 最小障碍距离 <b style="color:'+cD+'">'+m.dmin.toFixed(2)+' m</b>'
+      +' · 近界路点(&lt;1.0m) <b>'+m.nbd+'/6</b>'
+      +' · 碰撞违规路点(δ='+delta.toFixed(1)+'m) <b>'+m.ncol+'/6</b>'
+      +' · L_col = <b>'+m.lcol.toFixed(3)+'</b>'
+      +' · L_bd = <b>'+m.lbd.toFixed(3)+'</b>';
+    draw();
+  }
+  function animate(){
+    if(anim) cancelAnimationFrame(anim);
+    const t0=performance.now(), a0=alpha, target=1;
+    function step(now){
+      const u=Math.min(1,(now-t0)/1600);
+      const e=u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;   /* easeInOut */
+      alpha=a0+(target-a0)*e;
+      upd();
+      if(u<1) anim=requestAnimationFrame(step); else anim=null;
+    }
+    anim=requestAnimationFrame(step);
+  }
+  btnA.addEventListener('click', function(){ if(alpha<1) animate(); });
+  btnR.addEventListener('click', function(){ if(anim) cancelAnimationFrame(anim), anim=null; alpha=0; upd(); });
+  sl.addEventListener('input', function(){ delta=+sl.value/100; upd(); });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · Autograd 自动微分</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="autograd">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 2 篇 · 基础篇</div>
+<h1>Autograd——一行 .backward()，让梯度自己流动</h1>
+<div class="en">torch.autograd：define-by-run 动态计算图上的自动微分引擎，PyTorch 的训练之心</div>
+<div class="meta"><span class="chip">PyTorch 2.x · Python API</span><span class="chip"><a href="https://pytorch.org/docs/stable/autograd.html" target="_blank">官方文档</a></span><span class="chip">难度 ★★☆☆☆</span><span class="chip">PyTorch 2 / 13 篇</span></div>
+<p class="abstract">训练一个神经网络，本质是对百万甚至万亿个参数各求一次偏导——<b>手推是不可能的，数值微分是不可用的</b>。PyTorch 的答案是 <code>torch.autograd</code>：你在前向传播里写什么，它就<b>在运行时</b>把计算过程录成一张有向无环图（define-by-run），随后一行 <code>loss.backward()</code> 沿图回溯，用<b>向量-雅可比积（VJP）</b>把梯度精确地送达每个 <code>requires_grad=True</code> 的叶子张量。它既不是符号微分（不生成表达式），也不是数值微分（没有截断误差），而是「记录 + 链式法则」的<b>自动微分</b>。本篇用 8 节讲清计算图、梯度累积、三挡梯度开关与自定义 Function——读懂它，你才能真正读懂每一个训练循环。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">1 行</div><div class="k">loss.backward() 从标量损失出发，启动全图反向传播</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">0 行</div><div class="k">手写求导代码——define-by-run 在运行时自动建图</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">3 挡</div><div class="k">梯度开关：no_grad / inference_mode / detach，各司其职</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 个</div><div class="k">静态方法即可自定义可微算子：forward + backward</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">为什么需要 Autograd</a></li>
+<li><a href="#s2">核心概念：计算图、叶子节点与链式法则</a></li>
+<li><a href="#s3">API 全景：反向传播的十二个入口</a></li>
+<li><a href="#s4">代码实战：从 backward 到自定义 Function</a></li>
+<li><a href="#s5">交互演示：前向建图与反向梯度流</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与 Tensor、nn.Module、Optimizer 的协作</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>为什么需要 Autograd</h2>
+<p>上一篇（<a href="tensor.html">第 1 篇 · Tensor</a>）结尾留了一个钩子：<code>requires_grad</code> 让张量「长出梯度」。本篇回答：梯度到底怎么长出来的。先看问题的规模——一个 7B 参数模型，训练一次要对 <b>70 亿个参数</b>各算一个偏导数，而损失函数是几十层算子的复合。候选方案有三个：</p>
+<ul>
+<li><b>手工推导演析梯度</b>：每个新模型重新推公式、写反向代码——研究迭代速度被数学推导锁死，且手写反向极易出错（错了一位下标，梯度静默地错）；</li>
+<li><b>数值微分</b>（有限差分）：每个参数扰动一次估一个导数，7B 参数要 70 亿次前向，且浮点截断误差不可控——只配用来做梯度检验（<code>gradcheck</code> 正是它）；</li>
+<li><b>符号微分</b>：对表达式树求导，表达式会指数膨胀，且无法处理「运行时才确定的控制流」（循环次数依赖数据）。</li>
+</ul>
+<p><b>自动微分（AD）的反向模式</b>是唯一的工程答案：把计算分解为基本算子的序列，每个算子的局部导数是已知的，链式法则把它们乘起来——一次前向 + 一次反向，梯度精确到浮点精度，代价仅为前向的常数倍。剩下的问题是<b>何时建图</b>：</p>
+<div class="callout"><div class="t">define-by-run：图是「跑」出来的，不是「画」出来的</div>
+早期框架（Theano、TF 1.x）用<b>静态图</b>：先用专门语言把图定义好、编译，再喂数据执行——调试时你面对的不是自己的代码。PyTorch 反过来：<b>前向代码执行到哪里，图就建到哪里</b>（define-by-run）。Python 原生的 if/for/print/pdb 全部可用，每次迭代的图甚至可以不一样（变长序列、条件分支）。代价是放弃了图级全局优化——这个代价后来由 <code>torch.compile</code>（2.0）在基本不改用户代码的前提下部分收回。</div>
+<p>所以 Autograd 的心智模型只有一句话：<b>它是贴在张量运算上的一台录音机</b>——<code>requires_grad=True</code> 打开录音，算子逐个登记自己的「反传方法」，<code>.backward()</code> 按下倒放键。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：计算图、叶子节点与链式法则</h2>
+<p>把一次前向传播画出来，就是一张<b>有向无环图（DAG）</b>：节点是张量，边是算子。以第 5 节演示用的微型网络为例：\(y = w\cdot x + b\)，\(L = (y - t)^2\)。参与计算的每个张量只有两个身份之一：</p>
+<ul>
+<li><b>叶子节点（leaf）</b>：由用户直接创建、<code>requires_grad=True</code> 的张量（如 \(x, w, b\)）——反向传播的终点，梯度累积进它们的 <code>.grad</code>；</li>
+<li><b>中间节点</b>：由算子产生的张量（如 \(y, L\)）——它们携带 <code>grad_fn</code>，指回「我是哪个算子算出来的」，反向时该算子的反传函数被调用，梯度继续上溯。默认情况下中间节点的梯度<b>不保留</b>（可用 <code>retain_grad()</code> 改变）。</li>
+</ul>
+<p>反向传播的数学内核是链式法则。单变量情形：</p>
+<div class="formula"><div class="cap">链式法则（单变量复合函数）</div>
+$$\frac{\partial L}{\partial x} \;=\; \frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial x}$$
+<div class="formula-note"><p>代入演示数值 \(x=2,\,w=3,\,b=1,\,t=5\)：\(y=7,\;L=4\)。\(\partial L/\partial y = 2(y-t)=4\)，于是 \(\partial L/\partial x = 4\cdot w = 12\)，\(\partial L/\partial w = 4\cdot x = 8\)，\(\partial L/\partial b = 4\cdot 1 = 4\)——与 <code>.backward()</code> 的输出逐一对应。</p></div></div>
+<p>张量情形要换一个更精确的说法：<b>Autograd 从不显式构造雅可比矩阵，它计算的是向量-雅可比积（VJP）</b>。设 \(y = f(x)\)（\(x, y\) 均为张量），上游传来回传梯度 \(\bar{y} = \partial L/\partial y\)，算子只需实现：</p>
+<div class="formula"><div class="cap">向量-雅可比积（Vector-Jacobian Product）</div>
+$$\bar{x} \;=\; J_{f}(x)^{\top}\, \bar{y}, \qquad J_f = \frac{\partial f}{\partial x}$$
+<div class="formula-note"><p>这就是为什么 <code>.backward()</code> 默认只能作用于<b>标量</b>：标量 \(L\) 的「上游梯度」天然是 \(1\)。对非标量张量反传，必须显式提供外重向量 <code>gradient</code> 作为 \(\bar{y}\)。自定义 <code>autograd.Function</code> 的 <code>backward</code> 方法写的也正是这个 VJP（见第 4 节）。</p></div></div>
+<p>还有三个工程语义必须刻进肌肉记忆：<b>① 梯度是累积的</b>——每次 <code>backward()</code> 把新梯度<b>加到</b> <code>.grad</code> 上而非覆盖（这是梯度累加训练大 batch 的原理，也是忘记清零就翻车的根源）；<b>② 图是用完即弃的</b>——默认一次 <code>backward()</code> 后图被释放以回收内存，再次反传需 <code>retain_graph=True</code>；<b>③ 图是每步重建的</b>——动态图的代价是每步前向都重新记录，收益是控制流完全自由。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>API 全景：反向传播的十二个入口</h2>
+<p>Autograd 的 API 面其实很窄——训练 99% 的场景只用前六个，其余是排错与进阶工具：</p>
+<div class="tblwrap"><table>
+<caption>torch.autograd 高频 API 速查（算子 / 方法 · 功能 · 示例）</caption>
+<thead><tr><th>算子 / 方法</th><th>功能</th><th>示例</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>requires_grad=True</code></td><td>创建时标记叶子，开始记录运算</td><td><code>torch.tensor([2.], requires_grad=True)</code></td></tr>
+<tr><td><code>x.requires_grad_()</code></td><td>原地切换梯度标记</td><td><code>x.requires_grad_(True)</code></td></tr>
+<tr class="hl"><td><code>loss.backward()</code></td><td>标量反向传播，梯度累积进叶子 <code>.grad</code></td><td><code>loss.backward()</code></td></tr>
+<tr><td><code>.backward(gradient=g)</code></td><td>非标量反传，显式给外重向量</td><td><code>y.backward(torch.ones_like(y))</code></td></tr>
+<tr><td><code>torch.autograd.grad</code></td><td>返回式求导：梯度作为返回值，<b>不写 .grad、不累积</b></td><td><code>autograd.grad(loss, w)</code></td></tr>
+<tr class="hl"><td><code>optimizer.zero_grad() / x.grad.zero_()</code></td><td>清零累积梯度，每个训练步开头调用</td><td><code>optimizer.zero_grad()</code></td></tr>
+<tr><td><code>x.grad / x.is_leaf / x.grad_fn</code></td><td>读梯度 / 判叶子 / 看来源算子</td><td><code>loss.grad_fn</code> → <code>PowBackward0</code></td></tr>
+<tr class="hl"><td><code>x.detach()</code></td><td>返回共享数据但脱离图的新张量</td><td><code>h = h.detach()</code></td></tr>
+<tr><td><code>torch.no_grad()</code></td><td>上下文内不建图（验证 / 推理标配）</td><td><code>with torch.no_grad():</code></td></tr>
+<tr><td><code>torch.inference_mode()</code></td><td>更激进的推理模式：连版本计数也关闭，更快更省</td><td><code>with torch.inference_mode():</code></td></tr>
+<tr><td><code>retain_graph=True</code></td><td>反传后保留计算图，允许再次 backward</td><td><code>loss.backward(retain_graph=True)</code></td></tr>
+<tr><td><code>autograd.Function</code></td><td>自定义可微算子：forward + backward 两个静态方法</td><td><code>class MyFn(Function): ...</code></td></tr>
+<tr><td><code>gradcheck / gradgradcheck</code></td><td>用数值微分验证解析梯度 / 二阶梯度</td><td><code>gradcheck(f, (x.double(),))</code></td></tr>
+</tbody>
+</table></div>
+<p>三组对照关系最值得记：<b>① <code>backward</code> vs <code>autograd.grad</code></b>——前者把梯度写进叶子的 <code>.grad</code>（副作用、累积），后者把梯度作为返回值（纯净、不累积），做元学习或只需要梯度本身时用后者；<b>② <code>no_grad</code> vs <code>inference_mode</code></b>——后者连张量版本计数都跳过，开销更小，但产出的张量是「inference 张量」，之后不能在 autograd 语境里原地修改；<b>③ <code>detach</code> vs 前两者</b>——detach 是张量级的「摘出」，前两者是代码块级的「暂停录音」。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：从 backward 到自定义 Function</h2>
+<p>第一段代码用纯张量（不借助 <code>nn</code> 与 <code>optim</code>）走完一次完整的「前向 → 反向 → 读梯度」流程，数值与第 5 节演示完全对应，PyTorch 2.x 直接可运行：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">autograd_basics.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch
+
+<span class="cm"># ---------- 1. 叶子张量与 requires_grad ----------</span>
+x = torch.tensor([<span class="num">2.0</span>], requires_grad=<span class="kw">True</span>)   <span class="cm"># 叶子节点：打开「录音」</span>
+w = torch.tensor([<span class="num">3.0</span>], requires_grad=<span class="kw">True</span>)
+b = torch.tensor([<span class="num">1.0</span>], requires_grad=<span class="kw">True</span>)
+<span class="fn">print</span>(x.is_leaf)                            <span class="cm"># True</span>
+
+<span class="cm"># ---------- 2. 前向：define-by-run 动态建图 ----------</span>
+y = w * x + b                                 <span class="cm"># y = 7.0；每个算子在输出上挂 grad_fn</span>
+t = torch.tensor([<span class="num">5.0</span>])                       <span class="cm"># 目标值：常数，不在图里</span>
+loss = (y - t) ** <span class="num">2</span>                           <span class="cm"># loss = 4.0（标量）</span>
+<span class="fn">print</span>(y.grad_fn, loss.grad_fn)              <span class="cm"># &lt;AddBackward0&gt; &lt;PowBackward0&gt;</span>
+
+<span class="cm"># ---------- 3. 反向：一行启动 VJP 链 ----------</span>
+loss.backward()                               <span class="cm"># 从标量出发，沿图回溯</span>
+<span class="fn">print</span>(x.grad, w.grad, b.grad)               <span class="cm"># 12.0 / 8.0 / 4.0（手算见第 2 节）</span>
+<span class="fn">print</span>(y.grad)                               <span class="cm"># None：中间节点梯度默认不保留</span>
+
+<span class="cm"># ---------- 4. 梯度累积与清零 ----------</span>
+loss2 = ((w * x + b) - t) ** <span class="num">2</span>                <span class="cm"># 新一轮前向：图已重建</span>
+loss2.backward()                              <span class="cm"># 梯度「累加」而非覆盖！</span>
+<span class="fn">print</span>(w.grad)                               <span class="cm"># 16.0 = 8 + 8</span>
+w.grad.zero_()                                <span class="cm"># 手动清零（训练里用 optimizer.zero_grad()）</span>
+
+<span class="cm"># ---------- 5. 三挡梯度开关 ----------</span>
+<span class="kw">with</span> torch.no_grad():                       <span class="cm"># ① 暂停录音：验证 / 推理标配</span>
+    pred = w * x + b
+<span class="fn">print</span>(pred.requires_grad)                   <span class="cm"># False</span>
+y_det = y.detach()                          <span class="cm"># ② 张量级摘出：共享数据、脱离图</span>
+<span class="kw">with</span> torch.inference_mode():                <span class="cm"># ③ 极致推理：连版本计数都关闭</span>
+    fast = w * x + b
+
+<span class="cm"># ---------- 6. 非标量反传与 retain_graph ----------</span>
+v = torch.tensor([<span class="num">1.0</span>, <span class="num">2.0</span>, <span class="num">3.0</span>], requires_grad=<span class="kw">True</span>)
+s = v ** <span class="num">2</span>                                    <span class="cm"># 非标量张量</span>
+s.backward(torch.ones_like(s))                <span class="cm"># 必须显式传入外重向量 gradient</span>
+<span class="fn">print</span>(v.grad)                               <span class="cm"># [2., 4., 6.] = 2v</span>
+q = (v ** <span class="num">3</span>).sum()
+q.backward(retain_graph=<span class="kw">True</span>)                <span class="cm"># 保留计算图：允许再次反传</span>
+q.backward()                                  <span class="cm"># 第二次反传，梯度再次累加</span>
+<span class="fn">print</span>(v.grad)                               <span class="cm"># [2,4,6] + 2×[3,12,27] = [8,28,60]</span></code></pre></div>
+<p>第二段是进阶必备：<b>自定义可微算子</b>。当内置算子无法满足需求（新激活函数、稀疏操作、数值技巧）时，继承 <code>autograd.Function</code>，实现 <code>forward</code> 与 <code>backward</code> 两个静态方法——backward 里写的就是第 2 节的 VJP：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">custom_function.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch
+<span class="kw">from</span> torch.autograd <span class="kw">import</span> Function, gradcheck
+
+<span class="kw">class</span> <span class="fn">MyReLU</span>(Function):
+    <span class="str">"""手写可微算子：forward 定义数值，backward 定义 VJP"""</span>
+    <span class="meta">@staticmethod</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(ctx, x):
+        ctx.save_for_backward(x)              <span class="cm"># 把反传需要的张量存进 ctx</span>
+        <span class="kw">return</span> x.clamp(min=<span class="num">0</span>)               <span class="cm"># 前向：ReLU(x) = max(x, 0)</span>
+
+    <span class="meta">@staticmethod</span>
+    <span class="kw">def</span> <span class="fn">backward</span>(ctx, grad_out):
+        x, = ctx.saved_tensors                <span class="cm"># 取回保存的张量</span>
+        grad_in = grad_out.clone()            <span class="cm"># VJP：上游梯度 × 局部导数</span>
+        grad_in[x &lt; <span class="num">0</span>] = <span class="num">0</span>                   <span class="cm"># ReLU 局部导数：x&gt;0 为 1，否则 0</span>
+        <span class="kw">return</span> grad_in                        <span class="cm"># 按 forward 入参个数逐个返回梯度</span>
+
+<span class="cm"># 使用：与内置算子完全一致的可微体验</span>
+z = torch.randn(<span class="num">5</span>, dtype=torch.float64, requires_grad=<span class="kw">True</span>)
+out = MyReLU.apply(z)                         <span class="cm"># .apply 触发建图（不是直接调用 forward）</span>
+out.sum().backward()
+
+<span class="cm"># 梯度检验：数值微分 vs 你的解析梯度（要求 float64 输入）</span>
+ok = gradcheck(MyReLU.apply, (z,), eps=<span class="num">1e-6</span>)
+<span class="fn">print</span>(ok)                                   <span class="cm"># True → 解析梯度与数值梯度吻合</span></code></pre></div>
+<p>三个易错细节：<b>①</b> 调用入口是 <code>MyReLU.apply(...)</code> 而非 <code>MyReLU.forward(...)</code>——apply 负责建图、创建 ctx、串接前后向；<b>②</b> 反传需要的张量必须经 <code>ctx.save_for_backward</code> 存取，直接闭包捕获会绕过版本检查；<b>③</b> <code>backward</code> 的返回值个数必须与 <code>forward</code> 的输入（除 ctx 外）一一对应，不需要梯度的输入返回 <code>None</code>。<code>gradcheck</code> 用双边有限差分验证解析梯度，是自定义算子的「单元测试」——养成写完 Function 必跑 gradcheck 的习惯。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：前向建图与反向梯度流</h2>
+<p>下面把第 2、4 节的微型网络 \(y = w\cdot x + b\)、\(L = (y-t)^2\) 画成有向图动画：<b>金色脉冲</b>沿边前向流动（建图与求值同时发生），<b>红色脉冲</b>随后沿边反向回流，每经过一个算子就乘以局部导数——边上标注的正是 <code>.backward()</code> 算出的梯度数值。拖动学习率滑杆，观察一步梯度下降如何把 \(x\) 拉向让损失变小的方向：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 计算图正反向传播：x=2, w=3, b=1, t=5 → y=7, L=4</div><div class="ds">播放一轮：金色前向脉冲建图求值 → 红色反向脉冲携带 VJP 梯度回流到叶子节点；梯度数值与 autograd_basics.py 的输出一致</div></div></div>
+<div class="demo-body">
+<canvas id="cv-graph" width="1040" height="440" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="ag-play" class="on">⏸ 暂停</button><button id="ag-replay">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">学习率 lr</span><input type="range" id="ag-lr" min="1" max="25" value="10" step="1"><span class="sl-val" id="ag-lrv">0.10</span></div>
+<div class="legend"><span><i style="background:#a16207"></i>前向脉冲（建图 + 求值）</span><span><i style="background:#c0392b"></i>反向脉冲（VJP 梯度流）</span><span><i style="background:#4a5168"></i>叶子节点（.grad 累积处）</span></div>
+<div class="demo-read msg" id="ag-msg"></div>
+<div class="demo-note">数值预设：x=2, w=3, b=1, t=5。∂L/∂y = 2(y−t) = 4；∂L/∂x = 4·w = 12；∂L/∂w = 4·x = 8；∂L/∂b = 4·1 = 4。一步更新 x ← x − lr·∂L/∂x。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 忘记清零梯度：越训越大的「幽灵 batch」</div>
+<code>.grad</code> 是<b>累加</b>语义：每个 step 的 backward 都往上一步的残值里加。忘记 <code>optimizer.zero_grad()</code>，等效于把历史所有 batch 的梯度混在一起更新——loss 曲线常常表现为「初期下降、随后震荡发散」，极其迷惑。<b>最佳实践</b>：训练循环固定三件套：<code>optimizer.zero_grad() → loss.backward() → optimizer.step()</code>；做梯度累加时，清零节奏改到累加窗口边界。</div>
+<div class="callout red"><div class="t">坑 2 · 原地修改叶子或反向所需张量</div>
+对 <code>requires_grad=True</code> 的叶子做 <code>x.add_(1)</code> 直接报错：<code>a leaf Variable that requires grad is being used in an in-place operation</code>。更隐蔽的是对中间张量原地改：前向保存的数值被改写，反向算出的梯度<b>静默错误</b>（版本计数器只能拦住一部分情形）。<b>最佳实践</b>：训练路径上默认非原地写法；参数更新交给优化器，不要手写 <code>param.data.add_</code>。</div>
+<div class="callout warm"><div class="t">坑 3 · 推理 / 验证时忘关梯度，显存被图吃满</div>
+<code>model.eval()</code> <b>不关闭梯度</b>——它只切 Dropout/BatchNorm 的行为。若验证循环没有 <code>with torch.no_grad():</code>，每个 batch 都在建图，显存一路涨到 OOM。<b>最佳实践</b>：评估与部署一律 <code>torch.no_grad()</code> 或 <code>torch.inference_mode()</code>（后者更快，但产出的 inference 张量不能再参与 autograd 原地操作）；<code>eval()</code> 与关梯度是两件事，都要写。</div>
+<div class="callout warm"><div class="t">坑 4 · detach 当成「复制」用</div>
+<code>y = x.detach()</code> 共享存储：改 <code>y</code> 会动 <code>x</code> 的数据，且反向时不会经过这条边——切断梯度是它唯一的功能。想「脱离图且数据独立」，用 <code>x.detach().clone()</code>。典型场景：强化学习里 target network 的输入、GAN 里给判别器喂生成样本时要 <code>fake.detach()</code>，否则梯度会错误地流回生成器。</div>
+<div class="callout"><div class="t">坑 5 · 非标量 backward 与重复 backward 的报错</div>
+<code>y.backward()</code> 对非标量 <code>y</code> 报 <code>grad can be implicitly created only for scalar outputs</code>——要么先 <code>.sum()/.mean()</code> 聚合成标量，要么显式传 <code>gradient=</code>。而第二次 <code>backward()</code> 报 <code>Trying to backward through the graph a second time</code>——图已释放，确需多次反传（如多损失共享子图）加 <code>retain_graph=True</code>，但注意它会持有整图内存直到释放。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 自定义 Function 写完必跑 <code>gradcheck</code>（float64 输入）；② 调试梯度先 <code>print(loss.grad_fn)</code> 顺藤摸瓜，再检查可疑张量的 <code>requires_grad / is_leaf</code>；③ 梯度异常时 <code>torch.autograd.set_detect_anomaly(True)</code> 可定位产生 NaN 的算子；④ 只想要梯度不想要副作用时用 <code>torch.autograd.grad</code>；⑤ 大数据验证集推理开 <code>inference_mode</code>。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 Tensor、nn.Module、Optimizer 的协作</h2>
+<p>Autograd 处于 PyTorch 训练栈的正中心——上承张量，下启模块与优化器。把四个角色放进同一个训练循环看：</p>
+<ul>
+<li><b>上承 Tensor（<a href="tensor.html">第 1 篇</a>）</b>：<code>requires_grad</code> 是张量的属性，<code>.grad</code> 是张量，<code>grad_fn</code> 记录的也是张量间的算子——Autograd 没有自己的数据结构，它的一切状态都<b>长</b>在 Tensor 上。上一篇「视图共享存储」的规则，在这里对应「in-place 改写共享存储会破坏反向」的约束；</li>
+<li><b>下启 nn.Module（第 3 篇）</b>：<code>nn.Linear</code> 里的权重是 <code>nn.Parameter</code>——一个默认 <code>requires_grad=True</code> 的张量子类。Module 的 <code>forward</code> 里写什么算子，Autograd 就录什么图；<code>module.parameters()</code> 本质是把所有叶子张量打包交给优化器；</li>
+<li><b>与 Optimizer 的分工</b>：Autograd 只负责「算梯度、存进 <code>.grad</code>」，从不更新参数——<code>optimizer.step()</code> 读 <code>.grad</code> 原地改写 <code>.data</code>，<code>optimizer.zero_grad()</code> 把 <code>.grad</code> 清零。三者职责泾渭分明：<b>Module 组织参数、Autograd 计算梯度、Optimizer 更新参数</b>；</li>
+<li><b>与损失函数 / DataLoader 的接口</b>：<code>nn.CrossEntropyLoss</code> 等损失输出标量——正是 <code>.backward()</code> 需要的起点；DataLoader 产出的输入张量通常 <code>requires_grad=False</code>（数据不是参数），它们以「常数」身份进入计算图。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+训练循环的每一行都能归位：<code>model(x)</code> 是 Module 组织张量做前向（Autograd 录音），<code>loss.backward()</code> 是 Autograd 倒放录音算出梯度，<code>optimizer.step()</code> 是优化器消费梯度更新张量——<b>看懂这条链，就看懂了 PyTorch 训练的全部本质</b>。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>本篇要点回顾：define-by-run 让计算图随前向代码即时生成；叶子节点的 <code>.grad</code> 以累加方式接收梯度；反向传播的本质是沿图回传的向量-雅可比积；<code>no_grad / inference_mode / detach</code> 三挡开关分别对应「块级暂停、块级极致推理、张量级摘出」；自定义算子只需实现 forward 与 backward 并用 gradcheck 验证。下面用时间线回顾自动微分在 PyTorch 中的演进与后续路线：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015</div><div class="tl-title">Chainer 首创 define-by-run</div></div><div class="tl-body"><p>Preferred Networks 的 Chainer 首次提出「图由运行定义」——PyTorch 的 Autograd 设计直接继承这一思想，并最终让动态图成为主流。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.01</div><div class="tl-title">PyTorch 0.1：Variable 时代的 Autograd</div></div><div class="tl-body"><p>初版需要把 Tensor 包进 <code>Variable</code> 才能记录梯度，API 割裂但动态图体验已完整——eager 调试成为 PyTorch 的招牌。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018.04</div><div class="tl-title">v0.4：requires_grad 并入 Tensor</div></div><div class="tl-body"><p>Variable 退役，梯度标记成为张量原生属性——本篇的全部语义（叶子、grad_fn、.grad）自此定型，沿用至今。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2023</div><div class="tl-title">inference_mode / functorch / torch.compile</div></div><div class="tl-body"><p>1.9 引入 <code>inference_mode</code>（v1.10 稳定）；functorch 带来函数式 <code>grad/vmap/jacrev</code> 变换（后并入 torch.func）；2.0 的 <code>torch.compile</code> 在保持动态图写法的同时做图级优化——动态与静态的十年之争走向融合。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → nn.Module 模块系统</div></div><div class="tl-body"><p>建议动手清单：① 手算第 4 节每个 <code>.grad</code> 并与输出核对；② 故意触发梯度累积、in-place、非标量反传三个报错并读懂信息；③ 给自定义 Function 写一个会让 gradcheck 失败的 backward，看报错形态；④ 进入第 3 篇 nn.Module，看 Parameter 如何把「叶子张量」组织成可训练的模型。</p><div class="kv"><span>Tensor 张量</span><span>Autograd 自动微分（本篇）</span><span>→ nn.Module 模块系统</span><span>→ Optimizer 优化器</span></div></div></div>
+</div>
+<p>动手建议：把第 4 节两段代码跑通后，试着只用 <code>torch.tensor</code> 与 <code>.backward()</code> 手写一个线性回归的完整训练循环（不许用 nn 与 optim）——当你能预测每一步 <code>.grad</code> 的数值时，Autograd 就算真正内化了。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/autograd.html" target="_blank">torch.autograd</a>——自动微分包的完整 API 参考（本页主角）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/notes/autograd.html" target="_blank">Autograd Mechanics</a>——计算图、叶子节点、in-place 语义的权威解释（本文概念出处）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html" target="_blank">A Gentle Introduction to torch.autograd</a>——入门向梯度教程。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/notes/extending.html" target="_blank">Extending torch.autograd</a>——自定义 Function 的官方指南（forward/backward 契约）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/generated/torch.autograd.gradcheck.html" target="_blank">torch.autograd.gradcheck</a>——数值梯度检验工具。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/generated/torch.inference_mode.html" target="_blank">torch.inference_mode</a> 与 <a href="https://pytorch.org/docs/stable/generated/torch.no_grad.html" target="_blank">torch.no_grad</a>——两挡梯度开关的语义差异。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：计算图正反向传播 ================= */
+(function(){
+  const cv=document.getElementById('cv-graph'); if(!cv) return;
+  const msg=document.getElementById('ag-msg');
+  const INK='#1c2033', SOFT='#4a5168', FAINT='#8a90a3', RED='#c0392b';
+  let playing=true, t=0, lastTs=null;
+  /* 预设数值：y = w*x + b, L = (y - t)^2 */
+  const X=2, Wv=3, Bv=1, T=5;
+  const Y=Wv*X+Bv, L=(Y-T)*(Y-T);
+  const dY=2*(Y-T), dX=dY*Wv, dW=dY*X, dB=dY*1;
+  const sl=document.getElementById('ag-lr'), sv=document.getElementById('ag-lrv');
+
+  /* 节点定义：位置为画布比例 */
+  const NODES={
+    w:{fx:0.13, fy:0.20, label:'w', val:'3.0', leaf:true},
+    x:{fx:0.13, fy:0.50, label:'x', val:'2.0', leaf:true},
+    b:{fx:0.13, fy:0.80, label:'b', val:'1.0', leaf:true},
+    y:{fx:0.56, fy:0.50, label:'y = w·x + b', val:'7.0', leaf:false},
+    L:{fx:0.88, fy:0.50, label:'L = (y − t)²', val:'4.0', leaf:false}
+  };
+  /* 边：from → to；fwin = 前向脉冲窗口（在 f∈[0,1] 内），bwin = 反向窗口；grad = 反向标注 */
+  const EDGES=[
+    {a:'w', b:'y', fwin:[0.05,0.45], bwin:[0.45,0.85], g:'∂L/∂w = 4×x = 8'},
+    {a:'x', b:'y', fwin:[0.05,0.45], bwin:[0.45,0.85], g:'∂L/∂x = 4×w = 12'},
+    {a:'b', b:'y', fwin:[0.05,0.45], bwin:[0.45,0.85], g:'∂L/∂b = 4×1 = 4'},
+    {a:'y', b:'L', fwin:[0.50,0.85], bwin:[0.05,0.40], g:'∂L/∂y = 2(y−t) = 4'}
+  ];
+  function nodePos(key,W,H){ const n=NODES[key]; return [n.fx*W, n.fy*H]; }
+
+  function pulse(ctx,x1,y1,x2,y2,p,col){
+    if(p<0||p>1) return;
+    /* 拖尾 */
+    for(let k=0;k<3;k++){
+      const pk=p-k*0.04; if(pk<0) continue;
+      const px=x1+(x2-x1)*pk, py=y1+(y2-y1)*pk;
+      ctx.globalAlpha=0.25*(3-k)/3+0.1;
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(px,py,5-k*1.2,0,7); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    const px=x1+(x2-x1)*p, py=y1+(y2-y1)*p;
+    ctx.fillStyle=col; ctx.beginPath(); ctx.arc(px,py,7,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+  }
+  function arrow(ctx,x1,y1,x2,y2,col,alpha){
+    const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy);
+    const ux=dx/len, uy=dy/len;
+    const ex=x2-ux*30, ey=y2-uy*30;         /* 终点留出节点半径 */
+    ctx.globalAlpha=alpha;
+    ctx.strokeStyle=col; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(x1+ux*30,y1+uy*30); ctx.lineTo(ex,ey); ctx.stroke();
+    /* 箭头 */
+    const a=Math.atan2(uy,ux);
+    ctx.fillStyle=col; ctx.beginPath();
+    ctx.moveTo(ex+ux*9,ey+uy*9);
+    ctx.lineTo(ex+Math.cos(a+2.6)*9, ey+Math.sin(a+2.6)*9);
+    ctx.lineTo(ex+Math.cos(a-2.6)*9, ey+Math.sin(a-2.6)*9);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  function drawNode(ctx,px,py,n,glow,valShown,gradTxt,gradAlpha){
+    const r= n.leaf?26:30;
+    if(glow>0){ ctx.globalAlpha=glow*0.35; ctx.fillStyle=ACC;
+      ctx.beginPath(); ctx.arc(px,py,r+10*glow,0,7); ctx.fill(); ctx.globalAlpha=1; }
+    ctx.fillStyle= n.leaf?'#fdf8ec':'#f3efe4';
+    ctx.strokeStyle= n.leaf?ACC:SOFT; ctx.lineWidth= n.leaf?2.4:2;
+    ctx.beginPath(); ctx.arc(px,py,r,0,7); ctx.fill(); ctx.stroke();
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    if(n.leaf){   /* 短标签放圆内：上标签下数值 */
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif';
+      ctx.fillText(n.label, px, py-(valShown?7:0));
+      if(valShown){ ctx.fillStyle=SOFT; ctx.font='600 12px sans-serif';
+        ctx.fillText(n.val, px, py+9); }
+    } else {      /* 长标签放圆上方，圆内只留数值 */
+      ctx.fillStyle=INK; ctx.font='700 12px sans-serif'; ctx.textBaseline='alphabetic';
+      ctx.fillText(n.label, px, py-40);
+      ctx.textBaseline='middle';
+      if(valShown){ ctx.fillStyle=SOFT; ctx.font='700 13px sans-serif';
+        ctx.fillText(n.val, px, py+1); }
+    }
+    if(gradTxt && gradAlpha>0){
+      ctx.globalAlpha=gradAlpha;
+      ctx.fillStyle=RED; ctx.font='700 12px sans-serif';
+      ctx.fillText(gradTxt, px, py+r+16);
+      ctx.globalAlpha=1;
+    }
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const period=7.0;
+    const tt=(t%period)/period;                  /* 0..1 */
+    const hold=0.12;                             /* 首尾停顿 */
+    const ph=Math.min(Math.max((tt-hold/2)/(1-hold),0),1);
+    const fwd=Math.min(ph/0.48,1);               /* 前向阶段 0..1 */
+    const bwd=Math.min(Math.max((ph-0.52)/0.48,0),1); /* 反向阶段 0..1 */
+    /* 阶段标题 */
+    ctx.fillStyle= bwd>0&&bwd<1?RED:ACC; ctx.font='700 13px sans-serif';
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.fillText( ph<0.5? '① 前向传播：执行算子、录制计算图（define-by-run）'
+                        : '② 反向传播：VJP 沿边回流，梯度累积进叶子 .grad', W*0.04, H*0.075);
+    /* 边 */
+    EDGES.forEach(function(e){
+      const [x1,y1]=nodePos(e.a,W,H), [x2,y2]=nodePos(e.b,W,H);
+      const col = bwd>0? 'rgba(192,57,43,.55)':'rgba(74,81,104,.45)';
+      arrow(ctx,x1,y1,x2,y2,col,0.9);
+      /* 前向金色脉冲：a→b */
+      if(fwd<1){
+        const p=(fwd-e.fwin[0])/(e.fwin[1]-e.fwin[0]);
+        pulse(ctx,x1,y1,x2,y2,p,ACC);
+      }
+      /* 反向红色脉冲：b→a */
+      if(bwd>0){
+        const p=(bwd-e.bwin[0])/(e.bwin[1]-e.bwin[0]);
+        pulse(ctx,x2,y2,x1,y1,p,RED);
+      }
+      /* 反向梯度标注（边中点） */
+      const ga=Math.min(Math.max((bwd-0.55)/0.3,0),1);
+      if(ga>0){
+        ctx.globalAlpha=ga;
+        ctx.fillStyle=RED; ctx.font='600 12px sans-serif'; ctx.textAlign='center';
+        const mx=(x1+x2)/2, my=(y1+y2)/2;
+        ctx.fillStyle='#fdf2f0';
+        const tw=ctx.measureText(e.g).width;
+        ctx.beginPath(); ctx.roundRect(mx-tw/2-6,my-20,tw+12,16,5); ctx.fill();
+        ctx.strokeStyle='rgba(192,57,43,.5)'; ctx.lineWidth=1; ctx.stroke();
+        ctx.fillStyle=RED; ctx.fillText(e.g,mx,my-8);
+        ctx.globalAlpha=1;
+      }
+    });
+    /* 节点 */
+    const yShow = fwd>0.55, LShow = fwd>0.92;
+    const leafGlow = fwd<0.5? fwd*2 : 1;
+    const yGlow = fwd>0.4&&fwd<0.7? 1-(fwd-0.4)/0.3 : (bwd>0.05&&bwd<0.4? 0.8:0);
+    const LGlow = (fwd>0.8&&fwd<1)? (fwd-0.8)*4 : (bwd>0&&bwd<0.25? 1:0);
+    const gradA = Math.min(Math.max((bwd-0.75)/0.25,0),1);
+    Object.keys(NODES).forEach(function(k){
+      const n=NODES[k]; const [px,py]=nodePos(k,W,H);
+      let vs=true, glow=0, gtxt=null;
+      if(k==='y'){ vs=yShow; glow=yGlow; }
+      else if(k==='L'){ vs=LShow; glow=LGlow; }
+      else { glow= n.leaf? (fwd<1? 0.25+0.4*leafGlow*0 : (bwd>0.75? gradA*0.7:0)) : 0;
+             if(bwd>0.85) glow=0.5;
+             gtxt = k==='x'? '.grad = 12.0' : (k==='w'? '.grad = 8.0' : '.grad = 4.0'); }
+      drawNode(ctx,px,py,n,glow,vs,gtxt,gradA);
+    });
+    /* 目标 t 标注 */
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('目标 t = 5（常数，不入图）', NODES.L.fx*W, NODES.L.fy*H+56);
+    /* 消息区：学习率联动 */
+    const lr=(+sl.value)/100;
+    const xNew=X-lr*dX, yNew=Wv*xNew+Bv, lNew=(yNew-T)*(yNew-T);
+    sv.textContent=lr.toFixed(2);
+    msg.innerHTML='把 <b>x</b> 当作待优化参数：x ← x − lr·∂L/∂x = 2 − '+lr.toFixed(2)+'×12 = <b>'+xNew.toFixed(2)+'</b>；'+
+      '新损失 L = (3×'+xNew.toFixed(2)+' + 1 − 5)² = <b>'+lNew.toFixed(2)+'</b>（原 4.00）。'+
+      (lNew< L? '✓ 损失下降——梯度指向损失增大方向，负梯度即下降方向。':'lr 过大，步子跨过极小点（x* = 4/3 ≈ 1.33），损失反而上升——这就是学习率要调的原因。');
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing) t+=dt;
+    draw();
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('ag-play').addEventListener('click',function(){
+    playing=!playing;
+    this.textContent= playing?'⏸ 暂停':'▶ 播放';
+    this.classList.toggle('on', playing);
+  });
+  document.getElementById('ag-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('ag-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  sl.addEventListener('input', draw);
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(tick);
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

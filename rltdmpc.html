@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>潜空间规划与 TD-MPC2 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rltdmpc">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>潜空间规划与 TD-MPC2</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="latent">
+      <h2>世界模型学到能用于规划的状态</h2>
+      <p>TD-MPC 用编码器将观测映为潜状态 \(z=h(o)\)，学习动作条件动力学 \(z'=d(z,a)\)，同时拟合奖励和动作价值，并训练一个可供规划采样的动作先验。潜动态用从真实后继编码得到的状态作一致性监督。它以奖励和价值等控制信号约束潜表示，避免把训练预算用在逐像素重建。</p>
+      <p>TD-MPC2 延续隐式潜模型与在线规划。在同一实现家族中加入以 task embedding 为条件的多任务设置、Q 集成与 SimNorm 等改动。SimNorm 将一个向量分为多组，对组内做 softmax，使每组可作为一组软选择。阅读模型代码时可分别记录 latent 形状以及奖励、价值头的输出如何映回标量。</p>
+    </section>
+    <section id="score">
+      <h2>短期奖励看模型，远期价值看 critic</h2>
+      <p>用简化评分解释两部分怎样拼接。每条候选含 \(H\) 个控制动作，先逐步预测奖励，然后加上终点估计：</p>
+      <p>\[\mathrm{score}(\mathbf a)=\sum_{k=0}^{H-1}\gamma^k \widehat r(z_k,a_k)+\gamma^H\widehat V(z_H),\qquad z_{k+1}=d(z_k,a_k).\]</p>
+      <p>终点价值可由策略先验和 Q 头组合估计。规划器维护动作序列采样分布，评估一批候选后利用高分序列调整分布。每次只执行第一步，再从真实新观测重新编码和规划。原论文包含具体采样、更新和价值聚合设置。</p>
+      <div class="rl-figure"><figure><figcaption>一个 receding-horizon 循环</figcaption><ol><li>编码当前观测，生成 <code>[候选数,H,动作维度]</code> 的动作张量。</li><li>对候选批量滚动 \(H\) 步，记下各步奖励与末端价值。</li><li>更新采样分布，执行选定首步，等待下一条真实观测。</li></ol></figure></div>
+    </section>
+    <section id="example">
+      <h2>终点价值可以改变候选排序</h2>
+      <pre><code class="language-python">from math import isclose
+
+def score(rewards, tail_value, gamma=0.9):
+    head = sum(gamma ** step * r for step, r in enumerate(rewards))
+    return head + gamma ** len(rewards) * tail_value
+
+first = score([1, 1], 2)
+second = score([2, -1], 2)
+assert isclose(first, 3.52) and isclose(second, 2.72)
+assert score([2, -1], 4) &gt; first</code></pre>
+      <p>这个反转只说明 critic 会影响短视候选的评分。可以固定同一批候选，记录模型中每一步的回报、末端估计以及实际闭环回报。长 horizon 可能减少对 critic 的依赖，也会让潜动态误差和在线计算量增长。</p>
+    </section>
+    <section id="comparison">
+      <h2>在同一预算下比较在线搜索和想象训练</h2>
+      <p>TD-MPC 在执行时重新评估候选轨迹。<a href="rldreamer.html">DreamerV3</a>主要用潜空间想象训练 actor，执行时可直接从 actor 取动作。两者都使用潜动态，模型计算发生在不同环节。</p>
+      <p>固定任务与环境步数后，再分别报告训练更新次数、单次决策时延和实际成功率。比较 TD-MPC2 的规划长度与候选数，要说明单次决策进行了几轮重采样。在模型误差高的区域，很多候选可能把最乐观的误差推到第一名。</p>
+      <details class="rl-review"><summary>为何执行一整条开环候选与只走一步常得到不同结果？</summary><p>模型滚动使用的是预测潜状态。每执行一步从真实新观察开始规划，可以纠正偏差，也会占用在线计算预算。用相同起点加入一个扰动，记录两种频率下的路径和误差。</p></details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MuZero：不懂规则，照样「算无遗策」｜论文精读 80</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="muzero">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 95 篇 · 世界模型</div>
+<h1>MuZero：不懂规则，照样「算无遗策」</h1>
+<div class="en">MuZero: Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model</div>
+<div class="meta"><span class="chip">DeepMind · Nature 2020</span><span class="chip">arXiv <a href="https://arxiv.org/abs/1911.08265" target="_blank">1911.08265</a></span><span class="chip">价值等效模型 · MCTS · 表示-动力学-预测三网络</span><span class="chip">系列 95 / 111 篇</span></div>
+<p class="abstract">AlphaZero 的强大建立在一个人造前提上：<b>规则手册免费发放</b>——给定完美模拟器，MCTS 负责深算，自我对弈负责变强。可现实世界没人把规则递到你手上。MuZero 的答案干脆利落：<b>不预测下一帧画面，只学一个「价值等效」模型</b>——表示网络 h 把历史观测压成隐状态，动力学网络 g 预测「采取动作后隐状态怎么变、奖励是多少」，预测网络 f 输出策略与价值；然后 MCTS 就在这个<b>学出来的抽象模型</b>上展开。模型存在的唯一理由是为规划服务，无需重建像素——这与 PlaNet/Dreamer 的「重建式世界模型」形成鲜明对照。结果：对规则一无所知，却在围棋、国际象棋、将棋上追平甚至反超 AlphaZero，并在 Atari 57 上以 median 2041% 的人类归一化得分创下当时新纪录。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">4 域</div><div class="k">围棋 · 国际象棋 · 将棋 · Atari 57 全制霸</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">0 条</div><div class="k">需要被告知的游戏规则</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">3 网络</div><div class="k">h 表示 / g 动力学 / f 预测</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">SOTA</div><div class="k">Atari 57 median 2041.1%，远超当时所有方法</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：AlphaZero 的规则依赖与「模型该学什么」之问</a></li>
+      <li><a href="#s2">总览：h / g / f 三网络与 MCTS 的耦合</a></li>
+      <li><a href="#s3">价值等效原则：只预测奖励、价值与策略，不重建观测</a></li>
+      <li><a href="#s4">MuZero 的 MCTS：PUCT 在隐状态树上展开</a></li>
+      <li><a href="#s5">训练：K 步展开一致性损失与 Reanalyze</a></li>
+      <li><a href="#s6">代码实现：MCTS 选择、扩展与备份核心片段</a></li>
+      <li><a href="#s7">实验：棋盘三杰、Atari 57 与「完美模型」消融</a></li>
+      <li><a href="#s8">局限与后续进展：样本效率、随机性与两条世界模型路线</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：AlphaZero 的规则依赖与「模型该学什么」之问</h2>
+<p>DeepMind 的棋类三部曲，本质上是一部「逐步拿掉人类假设」的历史：<b>AlphaGo</b>（2016）依赖人类棋谱与手工特征；<b>AlphaGo Zero</b>（2017）拿掉棋谱，从零自我对弈；<b>AlphaZero</b>（2018）再拿掉围棋特有的领域知识，一套算法通吃围棋、国际象棋与将棋。但到 AlphaZero 为止，仍有一个最关键的人类假设没有被拿掉——<b>游戏规则本身</b>。MCTS 每做一次模拟，都要向模拟器询问「这步棋落子后局面变成什么样、是否终局、谁赢」。这个完美模拟器（perfect model）是人类工程师按规则手册逐行实现的，它免费、精确、可无限回滚。</p>
+<p>现实世界没有这样的手册。Atari 的像素背后是一套只给帧画面、不给源码的模拟器；机器人面对的物理世界更是连「状态」都要自己定义。这引出了一个 model-based RL 的核心问题：<b>如果必须从头学一个模型，这个模型到底该学什么？</b>在 MuZero 之前，主流答案分两派，各有死穴：</p>
+<div class="tblwrap"><table>
+<tr><th style="width:20%">范式</th><th style="width:26%">模型从哪来</th><th style="width:24%">代表工作</th><th>死穴</th></tr>
+<tr><td>完美模型规划</td><td>规则手册，人工实现</td><td>AlphaZero</td><td>现实任务无规则可给</td></tr>
+<tr><td>无模型 RL</td><td>不学模型，直接学价值/策略</td><td>Rainbow · R2D2</td><td>样本效率低，测试时无规划能力</td></tr>
+<tr><td>重建式世界模型</td><td>学「预测下一帧观测」</td><td>PlaNet · Dreamer（本系列 <a href="dreamer.html">第 94 篇</a>）</td><td>算力耗在与决策无关的像素细节上</td></tr>
+<tr class="hl"><td><b>价值等效模型</b></td><td><b>只学对规划有用的量</b></td><td><b>MuZero（本篇）</b></td><td>隐状态失去可解释语义</td></tr>
+</table></div>
+<p>重建式路线的隐痛在于：模型为了降低像素级预测误差，不得不把容量花在「背景墙上砖块的纹理」「云往哪飘」这类与奖励毫无关系的细节上；而一旦预测目标与决策脱节，学出来的隐状态未必支持深搜。MuZero 换了一个追问方式——模型的好坏不该用「重建得像不像」衡量，而该用<b>「在它上面做规划，能不能做出好决策」</b>衡量。这个看似朴素的标准转换，就是价值等效（value equivalence）原则，也是整篇论文的支点。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 430" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">MuZero：h·g·f 三网络 + MCTS 搜索 + K 步展开对齐</text>
+<rect x="40" y="80" width="140" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="110" y="106" font-size="13" text-anchor="middle" fill="#1c2033">历史观察</text>
+<text x="110" y="126" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">o_1 … o_t</text>
+<line x1="182" y1="110" x2="212" y2="110" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="220" y="80" width="130" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="285" y="106" font-size="13" text-anchor="middle" fill="#1c2033">h 表示网络</text>
+<text x="285" y="126" font-size="11" text-anchor="middle" fill="#4a5168">→ 隐藏态 s⁰</text>
+<line x1="352" y1="110" x2="382" y2="110" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="390" y="88" width="90" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="435" y="115" font-size="13" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">s⁰</text>
+<line x1="482" y1="110" x2="512" y2="110" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="520" y="70" width="150" height="80" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="595" y="96" font-size="13" text-anchor="middle" fill="#1c2033">f 预测网络</text>
+<text x="595" y="116" font-size="11" text-anchor="middle" fill="#4a5168">策略 p，价值 v</text>
+<text x="595" y="136" font-size="11" text-anchor="middle" fill="#4a5168">供 MCTS 使用</text>
+<rect x="220" y="220" width="160" height="70" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="300" y="247" font-size="13" text-anchor="middle" fill="#1c2033">g 动力学网络</text>
+<text x="300" y="267" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">(sᵏ⁻¹, aᵏ) → sᵏ, rᵏ</text>
+<path d="M425,134 C400,170 350,195 318,214" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<line x1="382" y1="255" x2="404" y2="255" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="410" y="233" width="80" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="450" y="260" font-size="13" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">s¹</text>
+<line x1="492" y1="255" x2="522" y2="255" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="530" y="222" width="150" height="66" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="605" y="248" font-size="13" text-anchor="middle" fill="#1c2033">f 再预测</text>
+<text x="605" y="268" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">p¹, v¹（r¹ 来自 g）</text>
+<text x="700" y="260" font-size="11" fill="#4a5168">… 展开 K 步</text>
+<rect x="700" y="60" width="230" height="230" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/>
+<text x="715" y="82" font-size="11" fill="#4a5168">MCTS 树（p 引导扩展，v 回传评估）</text>
+<circle cx="815" cy="110" r="14" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="815" y="114" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">v</text>
+<line x1="808" y1="122" x2="760" y2="158" stroke="#4a5168" stroke-width="1.4"/>
+<line x1="815" y1="124" x2="815" y2="158" stroke="#4a5168" stroke-width="1.4"/>
+<line x1="822" y1="122" x2="870" y2="158" stroke="#4a5168" stroke-width="1.4"/>
+<circle cx="755" cy="170" r="11" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<circle cx="815" cy="170" r="11" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<circle cx="875" cy="170" r="11" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="755" y="174" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">p₁</text>
+<text x="815" y="174" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">p₂</text>
+<text x="875" y="174" font-size="11" text-anchor="middle" fill="#1c2033" font-family="ui-monospace,monospace">p₃</text>
+<line x1="748" y1="180" x2="725" y2="216" stroke="#4a5168" stroke-width="1.4"/>
+<line x1="762" y1="180" x2="780" y2="216" stroke="#4a5168" stroke-width="1.4"/>
+<line x1="810" y1="181" x2="810" y2="216" stroke="#4a5168" stroke-width="1.4"/>
+<line x1="870" y1="181" x2="860" y2="216" stroke="#4a5168" stroke-width="1.4"/>
+<circle cx="722" cy="228" r="9" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<circle cx="782" cy="228" r="9" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<circle cx="812" cy="228" r="9" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<circle cx="862" cy="228" r="9" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="715" y="262" font-size="11" fill="#4a5168">访问计数 → 改进策略 π</text>
+<line x1="672" y1="110" x2="694" y2="110" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="710" y="310" width="190" height="50" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="805" y="332" font-size="13" text-anchor="middle" fill="#1c2033">采样动作 a_t → 环境</text>
+<text x="805" y="350" font-size="11" text-anchor="middle" fill="#4a5168">树搜索后执行</text>
+<path d="M815,292 L812,304" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="220" y="340" width="440" height="55" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="440" y="363" font-size="13" text-anchor="middle" fill="#1c2033">训练：展开 K=5 步逐步对齐</text>
+<text x="440" y="383" font-size="11" text-anchor="middle" fill="#4a5168">pᵏ↔MCTS 策略 π，vᵏ↔累计回报，rᵏ↔真实奖励</text>
+<path d="M300,292 C320,315 340,325 360,336" stroke="#c96a2b" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M605,290 C590,312 570,322 545,336" stroke="#c96a2b" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+</svg>
+
+<figcaption>图 · MuZero 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>总览：h / g / f 三网络与 MCTS 的耦合</h2>
+<p>MuZero 把「模型」拆成三个相互咬合的网络，全部端到端联合训练。它们不建模观测，只建模<b>一条隐藏的决策链</b>：</p>
+<div class="formula"><div class="cap">式 (1)(2) · 表示、动力学与预测</div>
+$$s^0 = h_\theta(o_1, o_2, \dots, o_t) \tag{1}$$
+$$(r^k, s^k) = g_\theta(s^{k-1}, a^{k-1}), \qquad (p^k, v^k) = f_\theta(s^k) \tag{2}$$
+<div class="formula-note">
+<p>\(h\)（representation，表示网络）：把历史观测序列压缩成隐状态 \(s^0\)——这是搜索树的根，<b>它没有义务还原任何一帧画面</b>；</p>
+<p>\(g\)（dynamics，动力学网络）：在隐空间里推一步：给定 \(s^{k-1}\) 与动作 \(a^{k-1}\)，输出即时奖励 \(r^k\) 与下一隐状态 \(s^k\)——它扮演的就是「规则」的角色，只不过是从数据里学来的；</p>
+<p>\(f\)（prediction，预测网络）：对任意隐状态输出策略先验 \(p^k\) 与价值 \(v^k\)，为 MCTS 的选择与评估供料。</p>
+</div></div>
+<div class="tblwrap"><table>
+<tr><th style="width:14%">网络</th><th style="width:28%">输入 → 输出</th><th style="width:28%">在系统中的角色</th><th>训练信号（目标）</th></tr>
+<tr><td>\(h\) 表示</td><td>观测历史 \(o_{1..t}\) → 隐状态 \(s^0\)</td><td>把「看得见的世界」翻译成「可规划的 latent」</td><td>无直接监督，靠下游三项损失端到端塑形</td></tr>
+<tr><td>\(g\) 动力学</td><td>\((s^{k-1}, a^{k-1})\) → \((r^k, s^k)\)</td><td>学出来的规则手册，MCTS 的模拟器</td><td>奖励 \(r^k\) 对齐真实奖励 \(u_k\)</td></tr>
+<tr><td>\(f\) 预测</td><td>\(s^k\) → \((p^k, v^k)\)</td><td>每步的策略直觉与形势判断</td><td>\(p^k\) 对齐 MCTS 访问分布 \(\pi_k\)；\(v^k\) 对齐自举回报 \(z_k\)</td></tr>
+</table></div>
+<p>三者的耦合构成一个自举飞轮：<b>当前网络 → 在隐状态上跑 MCTS 得到改进策略 \(\pi\) 与价值估计 → 按 \(\pi\) 在真实环境里落子、收集轨迹 → 用轨迹反训 h/g/f → 更强的网络产生更强的搜索目标</b>。这套「搜索即老师」的机制直接继承自 AlphaZero，区别在于 AlphaZero 的搜索树长在真实棋局状态上，而 MuZero 的整棵搜索树都长在 \(g\) 凭空生成的隐状态上——环境只在「落子」那一刻被触碰一次。架构上三者都是 ResNet 塔：棋盘任务中 \(h/g/f\) 共 16 个残差块（少于 AlphaZero 的 20 块），Atari 中先对帧堆叠做下采样再进残差塔；价值与奖励在 Atari 上采用离散化表示（categorical support），与 C51/Rainbow 一脉相承。</p>
+<div class="callout"><span class="t">为什么这套拆分如此重要</span>注意 \(g\) 的输出里<b>没有观测</b>。与 Dreamer 的 RSSM 对比：RSSM 的隐状态被重建损失锚定在「能解码回画面」上，而 MuZero 的 \(s^k\) 是完全自由的变量——它只需要让 \(r, v, p\) 三个头好预测。模型因此可以把一切与决策无关的变化（光照、纹理、背景）从隐状态中「扔掉」，把全部容量留给决策相关的抽象。这是 MuZero 与整个重建派世界模型的分水岭。</div>
+</section>
+<section id="s3"><h2><span>03</span>价值等效原则：只预测奖励、价值与策略，不重建观测</h2>
+<p>把观测 \(o_{t+1}\) 从模型的预测目标里删掉之后，模型还剩什么可学？MuZero 的回答是：<b>规划一个动作序列所需的全部量，恰好是奖励、价值与策略这三样</b>。从根隐状态出发沿动作序列 \(a^0, a^1, \dots\) 展开 \(K\) 步，模型在每个深度 \(k\) 给出三组预测，训练时逐一与真实目标对齐：</p>
+<div class="formula"><div class="cap">式 · K 步展开中的三组预测与三组目标</div>
+$$\underbrace{(r^k, s^k) = g_\theta(s^{k-1}, a^{k-1})}_{\text{动力学：隐空间推一步}}, \qquad r^k \approx u_k \;(\text{真实奖励})$$
+$$\underbrace{(p^k, v^k) = f_\theta(s^k)}_{\text{预测：策略与价值}}, \qquad p^k \approx \pi_k \;(\text{MCTS 分布}), \quad v^k \approx z_k \;(\text{自举回报})$$
+<div class="formula-note"><p>三组预测，三组目标，没有一个指向像素。隐状态 \(s^k\) 从头到尾没有显式监督——它的「语义」完全由「让这三项损失最小」这一要求反向塑造。</p></div></div>
+<p>一个好的类比是地铁线路图：它不是城市的照片，距离、走向都被扭曲了，但<b>对「怎么换乘」这个决策任务而言它与真实地图等效</b>——甚至更好用，因为它扔掉了无关信息。价值等效模型就是强化学习里的地铁图：在 Ms. Pac-Man 里，隐状态无需编码每个豆子的像素位置，只需编码「还剩多少分可吃、鬼在哪个方向、往哪跑能活」这类决定奖励与价值的因素。</p>
+<div class="callout purple"><span class="t">洞察：模型可以「不真」，只要「错得无害」</span>价值等效原则解放了模型的表达空间，代价是隐状态失去可解释性——你无法把 \(s^k\) 解码成画面来「检查模型想得对不对」。但论文第 7 节的关键消融（图 3A）给出了耐人寻味的证据：在围棋中，<b>学出来的模型在规划上追平了真规则模拟器</b>，哪怕把搜索时长外推到训练时长的 100 倍依然稳定。也就是说，一个「谁也看不懂」的隐空间动力学，对规划而言可以与真实规则等效。这把「模型质量」的定义从「像不像」彻底翻转为「好不好用」。</div>
+<p>与重建派的分工也因此清晰：当任务需要<b>在想象中生成长程视觉轨迹</b>（如 Dreamer 的潜空间想象 rollout 直接训练 actor-critic）时，重建提供了稠密监督、样本效率高；而当任务的核心是<b>离散、深层的搜索与决策</b>（棋类、组合式推理），价值等效模型免去了重建负担，把全部容量喂给搜索。两条路线的正面对比见第 8 节。</p>
+</section>
+<section id="s4"><h2><span>04</span>MuZero 的 MCTS：PUCT 在隐状态树上展开</h2>
+<p>MuZero 的搜索沿用 AlphaZero 的 MCTS 骨架，但每个节点存的是<b>隐状态</b>而非棋局。每次模拟（simulation）从根 \(s^0\) 出发走四个阶段：<b>选择（select）</b>——在已扩展节点处按 PUCT 分数选动作，一路下行到未扩展的叶；<b>扩展（expand）</b>——用 \(g\) 推出新隐状态 \(s^l\)，用 \(f\) 算出先验 \(p^l\)，为每个合法动作挂上子节点；<b>评估（evaluate）</b>——\(f\) 同时给出价值 \(v^l\)，无需 rollout 到底；<b>备份（backup）</b>——把叶价值沿路径回传，更新途经各边的访问数 \(N\) 与均值价值 \(Q\)。选择阶段的打分规则是 PUCT：</p>
+<div class="formula"><div class="cap">式 (3) · PUCT 选择规则</div>
+$$a^k = \arg\max_a \left[ Q(s, a) + P(s, a)\cdot \frac{\sqrt{\sum_b N(s, b)}}{1 + N(s, a)}\cdot \Big(c_1 + \log\frac{\sum_b N(s, b) + c_2 + 1}{c_2}\Big) \right] \tag{3}$$
+<div class="formula-note">
+<p>\(Q\) 项是利用（exploitation）：历史模拟认定的动作好坏；分数项是探索（exploration）：先验 \(P\) 高、访问少者得分高。MuZero 取 \(c_1 = 1.25\)、\(c_2 = 19652\)，使探索强度随搜索规模对数增长——小规模搜索时更信先验，大规模搜索时更敢探索。</p>
+<p>备份因域而异：<b>棋类</b>为零和博弈，\(r = 0\)、\(\gamma = 1\)，价值沿路径逐层取负（你的好处就是对手的坏处）；<b>Atari</b> 为单人 MDP，备份用 \(G = r + \gamma v\) 逐层累加奖励，且 \(Q\) 用整棵树观测到的最小最大值归一化到 \([0,1]\) 后再参与 PUCT——这是 MuZero 相对 AlphaZero 的一处关键工程改动。</p>
+</div></div>
+<p>跑完 \(n\) 次模拟（棋盘 800 次、Atari 50 次），根处各子节点的<b>访问数分布</b>就是搜索给出的改进策略：\(\pi(a) \propto N(s^0, a)^{1/\tau}\)（温度 \(\tau\) 控制探索）。它比原始网络输出 \(p^0\) 强得多——这正是「搜索即策略改进算子」的含义：训练时 \(\pi\) 反过来当 \(f\) 的老师，下一轮网络的直觉就更接近深算的结果。</p>
+<div class="demo"><div class="demo-t">演示 1 · MCTS 四步循环：从 PUCT 选择到访问数策略</div><div class="demo-s">一棵手工构造的解析小树（根 = 当前隐状态，3 个候选动作，先验 P 已标注）。点击「搜索一步」逐阶段演示：<b>选择</b>（蓝：PUCT 最大路径）→ <b>扩展</b>（绿：新叶挂上子节点）→ <b>评估</b>（橙：f 给出 v/p）→ <b>备份</b>（紫：价值沿路径回传、零和变号）。底部对比根处先验 P（描边）与访问分布 π（实心）。</div>
+<canvas id="cv-mcts" width="960" height="430"></canvas>
+<div class="demo-btns">
+<button class="btn" id="btn-step">搜索一步</button>
+<button class="btn ghost" id="btn-run">连跑到 50 次模拟</button>
+<button class="btn ghost" id="btn-reset">重置</button>
+<span class="dslider">探索系数 c <input type="range" id="sl-c" min="25" max="300" value="125"><span class="dv" id="dv-c">1.25</span></span>
+</div>
+<div class="demo-read" id="read-mcts"></div>
+<div class="demo-note">示意性解析树：所有先验 P 与叶评估 v 均为预先固定（零和、r=0、γ=1），每次模拟的数值严格按式 (3) 与备份规则计算，无任何随机成分。默认 c=1.25 时，50 次模拟后访问分布收敛到约 (84%, 10%, 6%)——先验 (45%, 35%, 20%) 被搜索「锐化」到 a1；注意 a2 的 Q 从浅估 +0.22 一路跌到 −0.21：深挖暴露了对手的强应对，这正是搜索超越一步直觉的地方。真实 MuZero 每步在 19×19 动作空间上跑 800 次这样的模拟。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>训练：K 步展开一致性损失与 Reanalyze</h2>
+<p>训练数据来自自我对弈轨迹。取一个状态，用当前网络跑 MCTS 得到 \(\pi\)，落子前进；轨迹入回放缓冲区。采样一个位置后，网络从 \(s^0 = h(o_{1..t})\) 出发<b>在隐空间展开 \(K = 5\) 步</b>，每一步的预测都与对应目标对齐，总损失为三项之和：</p>
+<div class="formula"><div class="cap">式 (4) · MuZero 损失函数（论文式 1）</div>
+$$\mathcal{L}(\theta) = \sum_{k=1}^{K} \ell^{r}(u_k,\, r^k) \;+\; \sum_{k=0}^{K} \ell^{v}(z_k,\, v^k) \;+\; \sum_{k=0}^{K} \ell^{p}(\pi_k,\, p^k) \;+\; c\,\lVert \theta \rVert^2 \tag{4}$$
+<div class="formula-note">
+<p><b>奖励目标</b> \(u_k\)：轨迹上第 \(t+k\) 步的真实环境奖励——这是模型与真实世界唯一的直接锚点；</p>
+<p><b>价值目标</b> \(z_k\)：棋类直接取对局终局结果（±1）；Atari 用 \(n\) 步自举 \(z_t = u_{t+1} + \gamma u_{t+2} + \cdots + \gamma^{n-1} u_{t+n} + \gamma^n v_{t+n}\)，折扣 \(\gamma = 0.997\)；</p>
+<p><b>策略目标</b> \(\pi_k\)：在展开位置重新跑 MCTS 得到的访问数分布（交叉熵）。注意 \(k \ge 1\) 的 \(\pi_k, z_k\) 对应的局面<b>从未在真实环境中出现过</b>——它们是模型想象出来的位置，监督信号由搜索与自举提供。</p>
+</div></div>
+<p>展开一致性（unrolled consistency）是这里的精髓：梯度不只修正一步预测，而是沿 \(g\) 的 \(K\) 次复合反向传播，强迫「连走 5 步之后」奖励、价值、策略仍然对得上。这直接约束了隐状态的长期动力学——\(s^5\) 虽然不是任何真实观测的编码，却必须支持 5 步之后的价值判断。也正因如此，模型误差被训练信号「摊平」到对规划无害的方向上。</p>
+<div class="demo"><div class="demo-t">演示 2 · K 步展开：三项损失如何挂在同一条隐状态链上</div><div class="demo-s">拖动滑杆改变展开步数 K，观察计算图：观测经 h 得根隐状态 s⁰；g 沿动作链逐步推出 sᵏ 与奖励 rᵏ；f 在每个 sᵏ 输出 (pᵏ, vᵏ)。下方标注各深度的损失项与监督目标（u=真实奖励，z=自举价值，π=MCTS 分布）。</div>
+<canvas id="cv-unroll" width="960" height="350"></canvas>
+<div class="demo-btns">
+<span class="dslider">展开步数 K <input type="range" id="sl-k" min="1" max="5" value="5"><span class="dv" id="dv-k">5</span></span>
+</div>
+<div class="demo-read" id="read-unroll"></div>
+<div class="demo-note">示意计算图。论文取 K=5：损失共 3K+2=17 项（奖励 K 项 + 价值 K+1 项 + 策略 K+1 项），h/g/f 共享参数，梯度沿整条链反向传播。Atari 上价值与奖励均离散化为分类分布，损失用交叉熵。</div></div>
+<h3><span class="no">5.1</span>Reanalyze：让旧轨迹享受新网络的搜索</h3>
+<p>MuZero 的样本效率短板（Atari 主结果用了 200 亿帧）催生了一个重要变体：<b>MuZero Reanalyze</b>——对回放缓冲区里的旧轨迹，用<b>最新</b>网络重跑 MCTS，刷新训练目标：80% 的训练更新使用新鲜的搜索策略作为 \(\pi_k\) 目标，价值目标中的自举项也始终取最新 \(v\)。效果惊人：在每局仅 <b>2 亿帧</b>（数据量缩到 1/100）的预算下，Reanalyze 拿到 median 731.1% 的人类归一化得分，把同预算下的无模型 SOTA 甩开近一倍（LASER 431%、Rainbow 231%、IMPALA 192%）。Reanalyze 本质上是在回答「数据不够，搜索来凑」：同一条轨迹，网络每强一点，就能从中榨出更强的监督信号。这一思路后来成为 EfficientZero 等样本效率工作的直接起点（见第 8 节）。</p>
+</section>
+<section id="s6"><h2><span>06</span>代码实现：MCTS 选择、扩展与备份核心片段</h2>
+<p>下面的代码对应论文伪代码中最核心的一段：一次 MCTS 模拟的完整流程。注意三个 MuZero 特有的细节——节点存的是<b>隐状态</b>；扩展由 \(g\) 与 \(f\) 两个网络共同完成；备份在棋类设定下逐层取负。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">mcts.py · MuZero 蒙特卡洛树搜索核心（棋类零和设定）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import math
+
+class Node:
+    """搜索树节点：对应一个隐状态 s^k，而非真实环境状态"""
+    def __init__(self, prior, action=None):
+        self.prior = prior        # P(s, a)：预测网络 f 给出的先验
+        self.action = action      # 从父节点到达本节点的动作 a^(k-1)
+        self.children = {}        # action -&gt; Node（已扩展的子节点）
+        self.N = 0                # 访问次数 N(s, a)
+        self.W = 0.0              # 累计价值（父节点行棋方视角）
+        self.hidden = None        # 本节点的隐状态 s^k
+
+    def Q(self):
+        """平均价值；N=0 时按 0 处理（实现中还配合 min-max 归一化）"""
+        return self.W / self.N if self.N &gt; 0 else 0.0
+
+def select_child(node, c_puct=1.25):
+    """PUCT：Q 利用 + U 探索，先验 P 引导搜索方向（式 3）"""
+    sqrt_n = math.sqrt(node.N)
+    return max(node.children, key=lambda a:
+               node.children[a].Q()
+               + c_puct * node.children[a].prior * sqrt_n
+                 / (1 + node.children[a].N))
+
+def run_simulation(root, dynamics, predict, c_puct=1.25):
+    """一次模拟 = 选择 → 扩展 → 评估 → 备份，全程在隐空间进行"""
+    node, path = root, [root]
+    # ① 选择：沿 PUCT 最大者一路下行，直到未扩展的叶节点
+    while node.children:
+        node = node.children[select_child(node, c_puct)]
+        path.append(node)
+    # ② 扩展：动力学网络 g 把父隐状态向前推一步
+    parent = path[-2]
+    r, s = dynamics(parent.hidden, node.action)   # (r^k, s^k) = g(s^(k-1), a^(k-1))
+    # ③ 评估：预测网络 f 一次性给出策略先验与价值
+    p, v = predict(s)                             # (p^k, v^k) = f(s^k)
+    node.hidden = s
+    node.children = {a: Node(prior, a) for a, prior in p.items()}
+    # ④ 备份：价值沿路径回传；棋类 r=0、γ=1，逐层取负（零和）
+    value = -v                                    # 换成父节点行棋方视角
+    for nd in reversed(path[1:]):
+        nd.W += value                             # Atari 情形改为 G = r + γ·v
+        nd.N += 1
+        value = -value
+    root.N += 1
+
+def improved_policy(root, temperature=1.0):
+    """搜索的产出：根处访问数分布即改进策略 π ∝ N^(1/τ)"""
+    visits = {a: ch.N ** (1.0 / temperature) for a, ch in root.children.items()}
+    total = sum(visits.values())
+    return {a: n / total for a, n in visits.items()}</code></pre></div>
+<p>与 AlphaZero 版本对照，差异只在两处：<code>dynamics()</code> 取代了人工写的规则函数（AlphaZero 里这是一次棋盘状态拷贝加落子规则），<code>predict()</code> 的作用不变。也就是说，<b>把「规则」换成一个可微网络，整个 AlphaZero 训练框架原封不动地变成了 MuZero</b>——算法的优雅之处恰在于这种模块化。工程上真正的复杂度在别处：分布式 actor 与 learner、搜索树的并行批评估、Atari 上的 min-max \(Q\) 归一化与离散价值表示，这些在论文附录与官方伪代码中才有完整交代。</p>
+</section>
+<section id="s7"><h2><span>07</span>实验：棋盘三杰、Atari 57 与「完美模型」消融</h2>
+<h3><span class="no">7.1</span>棋盘三杰：不懂规则，追平懂规则的</h3>
+<p>在围棋、国际象棋、将棋上，MuZero 与 AlphaZero 用完全相同的搜索预算（每手 800 次模拟）对局定 Elo：<b>围棋上 MuZero 略超 AlphaZero</b>——尽管它每次树节点评估只用 16 个残差块（AlphaZero 用 20 块），作者据此推测 MuZero 把部分计算「缓存」进了搜索树，动力学模型的每次调用都在加深对局面的理解；国际象棋与将棋则追平 AlphaZero。考虑到 AlphaZero 的模型是零误差的真规则，这个结果等价于宣布：<b>学到的隐空间动力学在规划精度上没有输给完美模型</b>。</p>
+<h3><span class="no">7.2</span>Atari 57：大幅刷新 SOTA</h3>
+<div class="tblwrap"><table>
+<caption>表 · Atari 57 人类归一化得分（论文 Table 1）</caption>
+<tr><th style="width:22%">Agent</th><th class="num">Median</th><th class="num">Mean</th><th class="num">环境帧数</th><th>训练时长</th></tr>
+<tr class="hl"><td><b>MuZero</b></td><td class="num"><b>2041.1%</b></td><td class="num"><b>4999.2%</b></td><td class="num">20B</td><td>12 小时</td></tr>
+<tr><td>R2D2（此前无模型 SOTA）</td><td class="num">1920.6%</td><td class="num">4024.9%</td><td class="num">37.5B</td><td>5 天</td></tr>
+<tr><td>Ape-X</td><td class="num">434.1%</td><td class="num">1695.6%</td><td class="num">22.8B</td><td>5 天</td></tr>
+<tr class="hl"><td><b>MuZero Reanalyze</b></td><td class="num"><b>731.1%</b></td><td class="num"><b>2168.9%</b></td><td class="num">200M</td><td>12 小时</td></tr>
+<tr><td>LASER</td><td class="num">431.0%</td><td class="num">—</td><td class="num">200M</td><td>—</td></tr>
+<tr><td>Rainbow</td><td class="num">231.1%</td><td class="num">—</td><td class="num">200M</td><td>10 天</td></tr>
+<tr><td>IMPALA</td><td class="num">191.8%</td><td class="num">957.6%</td><td class="num">200M</td><td>—</td></tr>
+</table></div>
+<p>两组数字都创历史新高：大预算（200 亿帧）下 MuZero 在 mean 与 median 双指标上登顶，逐局对比在 <b>57 局中的 42 局</b>击败 R2D2，并在全部 57 局击败此前最好的模型方法 SimPLe；小预算（2 亿帧）下 Reanalyze 以约 1.7 倍于 LASER 的 median 刷新样本效率纪录。值得注意的是 MuZero 只用 1M 步梯度更新、12 小时训练——搜索把「环境交互量」换成了「树内计算量」。</p>
+<h3><span class="no">7.3</span>模型质量消融：学出来的模型，到底够不够好？</h3>
+<div class="abla">
+<div class="card"><div class="delta up">≈ 完美模型</div><div class="lbl"><b>围棋搜索时长外推（图 3A）</b>：训练时每次搜索 0.1 秒，测试时放大到 10 秒（100×），学来的模型与真规则模拟器的 Elo 曲线几乎重合——模型误差在 100 倍深的搜索里仍不致命。</div></div>
+<div class="card"><div class="delta up">~100 次</div><div class="lbl"><b>Atari 模拟数缩放（图 3B）</b>：训练用 50 次模拟，测试时性能提升到约 100 次后饱和，继续加深仅微降；仅 1 次模拟（退化为纯策略网络）表现已相当不错——搜索的好处被「内化」进了直觉。</div></div>
+<div class="card"><div class="delta up">6 次</div><div class="lbl"><b>Ms. Pac-Man 训练期搜索预算（图 3D）</b>：每步仅 6 次模拟——少于该游戏 9 个动作——MuZero 仍能快速学会有效策略；模拟数增大则显著更快更高。说明它能跨动作泛化，不必穷举。</div></div>
+<div class="card"><div class="delta down">MCTS &gt; Q-learning</div><div class="lbl"><b>同框架换无模型目标（图 3C）</b>：把训练目标换成 R2D2 式 Q-learning、取消搜索，终点与 R2D2 相当，但学习显著更慢、天花板更低——证明「搜索产生的目标」本身就是更强的学习信号。</div></div>
+</div>
+<p>这组消融共同回答了第 3 节埋下的问题：价值等效模型不需要「像」真实世界，它只需要在搜索用到的那些量上足够准——围棋里它做到了与规则等效，Atari 里它在 100 次模拟内足够准、再深才露出误差。模型质量的上限由「规划是否受益」定义，而非「重建是否逼真」。</p>
+</section>
+<section id="s8"><h2><span>08</span>局限与后续进展：样本效率、随机性与两条世界模型路线</h2>
+<h3><span class="no">8.1</span>局限</h3>
+<ul>
+<li><b>样本效率仍是硬伤</b>：主结果的 200 亿帧交互对真实世界（机器人、自动驾驶）不可接受；Reanalyze 缓解了目标陈旧问题，但本质仍是「用计算换数据」；</li>
+<li><b>深搜与模型误差的矛盾</b>：Atari 上模拟数超过约 100 次后性能不升反微降——隐空间动力学的复合误差会随展开深度累积，模型「够用」的深度是有限的；</li>
+<li><b>确定性假设</b>：原版 \(g\) 是确定性映射，无法建模随机环境（掷骰、发牌、随机转移）与部分可观测中的不确定性；</li>
+<li><b>动作空间限制</b>：PUCT 依赖枚举全部动作的先验，天然适配离散小动作空间，连续/超大动作空间需要额外机制；</li>
+<li><b>隐状态黑箱</b>：不可解码、不可检查，安全关键场景难以审计模型「想象」的内容。</li>
+</ul>
+<h3><span class="no">8.2</span>两条世界模型路线的对照</h3>
+<div class="tblwrap"><table>
+<tr><th style="width:22%">维度</th><th style="width:39%">重建派（PlaNet / Dreamer 系）</th><th>价值等效派（MuZero 系）</th></tr>
+<tr><td>隐状态的锚</td><td>重建/预测观测，语义可解码、可视化</td><td>仅对齐 r/v/p，自由但黑箱</td></tr>
+<tr><td>利用模型的方式</td><td>潜空间想象 rollout，直接训 actor-critic</td><td>测试时 MCTS 深搜，搜索即策略改进</td></tr>
+<tr><td>主战场</td><td>连续控制、视觉稠密任务（Control Suite、机器人、Minecraft）</td><td>离散深搜决策（棋类、Atari、组合优化）</td></tr>
+<tr><td>样本效率</td><td>高（稠密监督 + 想象数据免费）</td><td>原版低，靠 Reanalyze/EfficientZero 系补救</td></tr>
+<tr><td>天花板来源</td><td>表示学习质量、想象长度</td><td>搜索预算、模型在 r/v/p 上的精度</td></tr>
+</table></div>
+<p>本系列的 <a href="dreamer.html">Dreamer 篇（第 94 篇）</a>是重建派的完整样本；本篇则是价值等效派的起点。耐人寻味的是，两派近年都在向对方借东西：DreamerV3 用一套超参横扫 150+ 任务逼近「通用」；MuZero 系则借自监督一致性损失（EfficientZero）把表示质量补了回来。</p>
+<h3><span class="no">8.3</span>时间线：从「给定规则」到「学会世界」</h3>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2018.12 · AlphaZero（Science 2018）</div>
+      <div class="tl-title">完美模型 + MCTS 的巅峰，也是起点</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/1712.01815" target="_blank">arXiv 1712.01815</a>：一套算法从零通吃围棋、国际象棋、将棋，证明「搜索 + 自我对弈 + 深度网络」的通用性——但整个框架建立在人工实现的完美模拟器之上。MuZero 要拆的正是这最后一块「人类假设」。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2019.11 · MuZero 本篇</div>
+      <div class="tl-title">模型只为规划而学</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/1911.08265" target="_blank">arXiv 1911.08265</a>，2020.12 正式发表于 Nature（vol. 588），DeepMind 同期公开完整伪代码。价值等效原则 + 隐空间 MCTS，首次让「规划」摆脱了对规则手册的依赖，并意外地在 Atari 上大幅刷新 SOTA。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021 · Sampled MuZero 与 EfficientZero</div>
+      <div class="tl-title">补动作空间与样本效率两块短板</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2104.06303" target="_blank">Sampled MuZero（arXiv 2104.06303，ICML 2021）</a>：对动作采样而非枚举，把框架推向大/连续动作空间；<a href="https://arxiv.org/abs/2111.00210" target="_blank">EfficientZero（arXiv 2111.00210，ICLR 2022）</a>：自监督一致性损失 + 价值前缀预测 + 目标修正，在 Atari 100k（约 2 小时游戏量）上达到人类平均水平——把 MuZero 的样本效率提高了数百倍，媲美 2 亿帧的 DQN。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.02 · Stochastic MuZero</div>
+      <div class="tl-title">给模型装上「骰子」</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2202.02663" target="_blank">arXiv 2202.02663</a>：引入 afterstate（行动后状态）与学到的 chance outcome 分布，把 MuZero 推广到随机环境，在 2048 与西洋双陆棋上达到或超过特定域 SOTA，同时保持棋类与 Atari 的表现。同年的 MuZero Unplugged（arXiv 2104.06294）则把框架带入离线 RL。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023+ · 两派各自走向「大一统」</div>
+      <div class="tl-title">DreamerV3 与 EfficientZero V2</div></div>
+      <div class="tl-body">重建派 <a href="https://arxiv.org/abs/2301.04104" target="_blank">DreamerV3（arXiv 2301.04104）</a>固定超参通吃 150+ 任务、零样本挖到 Minecraft 钻石（见本系列 <a href="dreamer.html">第 94 篇</a>）；价值等效派 <a href="https://arxiv.org/abs/2303.00568" target="_blank">EfficientZero V2（arXiv 2303.00568）</a>把离散/连续控制统一进 MuZero 框架。两条路线的竞争远未结束，但「模型该学什么」这个问题，已经永远地被 MuZero 改写了。</div>
+    </div>
+</div>
+<h3><span class="no">8.4</span>总结</h3>
+<p>MuZero 的贡献可以浓缩成一句话：<b>把「模型」从「世界的镜像」重新定义为「规划的脚手架」</b>。h/g/f 三网络不学世界长什么样，只学「这么走会怎样」；MCTS 在这套学出来的抽象动力学上深算；搜索结果再反身训练网络——整个 AlphaZero 飞轮在没有任何规则输入的情况下原样复活，并顺手拿下了 Atari。它也有清晰的边界：样本效率、随机性、深搜误差、黑箱隐状态，每一条都被后续工作逐一拆解，而 EfficientZero、Stochastic MuZero 与 Dreamer 系的并行演进表明，「重建 vs 价值等效」不是终局之争，而是世界模型研究的两条互补主轴。对所有想在「没有规则手册」的领域做规划的人，MuZero 都是必读的一课。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Schrittwieser J, Antonoglou I, Hubert T, et al. <a href="https://arxiv.org/abs/1911.08265" target="_blank">Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model（本篇，MuZero）</a>. Nature 588, 604–609, 2020.</li>
+      <li>Silver D, Hubert T, Schrittwieser J, et al. <a href="https://arxiv.org/abs/1712.01815" target="_blank">A general reinforcement learning algorithm that masters chess, shogi, and Go through self-play（AlphaZero）</a>. Science 362(6419), 2018.</li>
+      <li>Ye W, Liu S, Kurutach T, et al. <a href="https://arxiv.org/abs/2111.00210" target="_blank">Mastering Atari Games with Limited Data（EfficientZero）</a>. ICLR 2022.</li>
+      <li>Antonoglou I, Schrittwieser J, Ozair S, et al. <a href="https://arxiv.org/abs/2202.02663" target="_blank">Planning in Stochastic Environments with a Learned Model（Stochastic MuZero）</a>. ICLR 2022.</li>
+      <li>Hafner D, Lillicrap T, Ba J, Norouzi M. <a href="https://arxiv.org/abs/1912.01603" target="_blank">Dream to Control: Learning Behaviors by Latent Imagination（Dreamer）</a>. ICLR 2020 · 本系列 <a href="dreamer.html">第 94 篇精读</a>.</li>
+      <li>Hubert T, Schrittwieser J, Antonoglou I, et al. <a href="https://arxiv.org/abs/2104.06303" target="_blank">Learning and Planning in Complex Action Spaces（Sampled MuZero）</a>. ICML 2021.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · MCTS 四步循环 ================= */
+(function(){
+  const cv=document.getElementById('cv-mcts'); if(!cv) return;
+  const read=document.getElementById('read-mcts');
+  const slC=document.getElementById('sl-c'), dvC=document.getElementById('dv-c');
+  const btnStep=document.getElementById('btn-step'), btnRun=document.getElementById('btn-run'), btnReset=document.getElementById('btn-reset');
+  /* 解析树规范：P=先验，v=f 的评估（该节点行棋方视角），kids=子节点 */
+  const SPEC={
+    root:{P:1.00,v:0.12,kids:['a1','a2','a3']},
+    a1:{P:0.45,v:-0.40,kids:['a1b1','a1b2']},
+    a2:{P:0.35,v:-0.22,kids:['a2c1','a2c2']},
+    a3:{P:0.20,v:0.06,kids:['a3d1','a3d2']},
+    a1b1:{P:0.60,v:0.30,kids:['e1','e2']},
+    a1b2:{P:0.40,v:0.55,kids:['e3','e4']},
+    a2c1:{P:0.55,v:-0.35,kids:['f1','f2']},
+    a2c2:{P:0.45,v:-0.10,kids:['f3','f4']},
+    a3d1:{P:0.70,v:-0.15,kids:['g1','g2']},
+    a3d2:{P:0.30,v:0.25,kids:['g3','g4']},
+    e1:{P:0.50,v:-0.20,kids:[]}, e2:{P:0.50,v:-0.45,kids:[]},
+    e3:{P:0.60,v:-0.10,kids:[]}, e4:{P:0.40,v:-0.40,kids:[]},
+    f1:{P:0.55,v:0.30,kids:[]},  f2:{P:0.45,v:0.50,kids:[]},
+    f3:{P:0.50,v:0.15,kids:[]},  f4:{P:0.50,v:0.05,kids:[]},
+    g1:{P:0.65,v:0.20,kids:[]},  g2:{P:0.35,v:-0.05,kids:[]},
+    g3:{P:0.45,v:-0.35,kids:[]}, g4:{P:0.55,v:-0.60,kids:[]}
+  };
+  /* 布局：按深度分列，叶子均布 */
+  const POS={root:[95,180]};
+  const d3=['e1','e2','e3','e4','f1','f2','f3','f4','g1','g2','g3','g4'];
+  d3.forEach(function(id,i){ POS[id]=[770, 22+i*28]; });
+  const d2=['a1b1','a1b2','a2c1','a2c2','a3d1','a3d2'];
+  d2.forEach(function(id){
+    const ys=SPEC[id].kids.map(function(k){return POS[k][1];});
+    POS[id]=[530,(ys[0]+ys[ys.length-1])/2];
+  });
+  ['a1','a2','a3'].forEach(function(id){
+    const ys=SPEC[id].kids.map(function(k){return POS[k][1];});
+    POS[id]=[310,(ys[0]+ys[ys.length-1])/2];
+  });
+  let c=1.25, nodes={}, sims=0, anim=null, running=false;
+  function build(){
+    nodes={};
+    Object.keys(SPEC).forEach(function(id){
+      nodes[id]={id:id,N:0,W:0,expanded:false,children:[]};
+    });
+    nodes.root.expanded=true;
+    nodes.root.children=SPEC.root.kids.map(function(k){return nodes[k];});
+    sims=0; anim=null;
+  }
+  function simulate(){
+    /* 返回 {path, leaf, v, isNew}，并真实更新统计 */
+    const path=[nodes.root]; let node=nodes.root;
+    while(node.expanded && node.children.length){
+      let best=null, bs=-1e18;
+      const sq=Math.sqrt(node.N);
+      node.children.forEach(function(ch){
+        const q=ch.N>0?ch.W/ch.N:0;
+        const s=q+c*SPEC[ch.id].P*sq/(1+ch.N);
+        if(s>bs){bs=s;best=ch;}
+      });
+      node=best; path.push(node);
+    }
+    const leaf=path[path.length-1];
+    const isNew=SPEC[leaf.id].kids.length>0 && !leaf.expanded;
+    if(isNew){
+      leaf.expanded=true;
+      leaf.children=SPEC[leaf.id].kids.map(function(k){return nodes[k];});
+    }
+    const v=SPEC[leaf.id].v;
+    let value=-v;
+    for(let i=path.length-1;i>=1;i--){
+      path[i].W+=value; path[i].N+=1; value=-value;
+    }
+    nodes.root.N+=1; sims+=1;
+    return {path:path, leaf:leaf, v:v, isNew:isNew};
+  }
+  function fmt(x){ return (x>=0?'+':'−')+Math.abs(x).toFixed(2); }
+  function draw(){
+    const r=fitCanvas(cv), ctx=r[0], W=r[1], H=r[2];
+    ctx.clearRect(0,0,W,H);
+    const sx=W/960;
+    const X=function(x){return x*sx;}, Y=function(y){return y*sx;};
+    /* 标题行 */
+    ctx.textAlign='left'; ctx.fillStyle=FAINT; ctx.font='12px sans-serif';
+    ctx.fillText('根 = 当前隐状态 s⁰（h 的输出）　·　边标注 = 先验 P　·　节点下标注 = N 访问数 / Q 均值',X(60),Y(16));
+    /* 阶段提示 */
+    if(anim){
+      ctx.textAlign='left'; ctx.font='bold 13px sans-serif';
+      ctx.fillStyle=anim.color; ctx.fillText(anim.phaseText, X(60), Y(38));
+    }
+    /* 收集已加入搜索树的节点（未加入者用虚线淡显其位置） */
+    const inTree={root:true};
+    (function mark(nd){ nd.children.forEach(function(ch){ if(nd.expanded){inTree[ch.id]=true; mark(ch);} }); })(nodes.root);
+    /* 边 */
+    Object.keys(SPEC).forEach(function(pid){
+      const p=POS[pid];
+      SPEC[pid].kids.forEach(function(cid){
+        const q=POS[cid];
+        const onPath=anim && anim.pathIds.indexOf(pid)>=0 && anim.pathIds.indexOf(cid)>=0 &&
+                     Math.abs(anim.pathIds.indexOf(pid)-anim.pathIds.indexOf(cid))===1 && anim.stage>=1;
+        const shown=inTree[pid] && inTree[cid];
+        ctx.strokeStyle=onPath?anim.edgeColor:(shown?'#c9c3b2':'#e6e1d4');
+        ctx.lineWidth=onPath?3:1.2;
+        ctx.setLineDash(shown?[]:[4,4]);
+        ctx.beginPath(); ctx.moveTo(X(p[0]),Y(p[1])); ctx.lineTo(X(q[0]),Y(q[1])); ctx.stroke();
+        ctx.setLineDash([]);
+        /* 先验标注 */
+        const mx=(p[0]+q[0])/2, my=(p[1]+q[1])/2;
+        ctx.textAlign='center'; ctx.fillStyle=onPath?anim.edgeColor:FAINT;
+        ctx.font=(onPath?'bold ':'')+'11px sans-serif';
+        ctx.fillText(SPEC[cid].P.toFixed(2), X(mx), Y(my-5));
+      });
+    });
+    /* 节点 */
+    Object.keys(POS).forEach(function(id){
+      const p=POS[id], nd=nodes[id], shown=!!inTree[id];
+      const isLeaf=anim && anim.leafId===id && anim.stage>=2;
+      const R=(id==='root'?17:(SPEC[id].kids.length?13:10))*sx;
+      ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),R,0,Math.PI*2);
+      if(isLeaf && anim.stage===3){ ctx.fillStyle='#fdf1e7'; }
+      else if(shown && nd.N>0){ ctx.fillStyle='#eef1fd'; }
+      else { ctx.fillStyle='#fff'; }
+      ctx.fill();
+      ctx.strokeStyle=isLeaf?WARM:(shown?ACC:'#d8d2c0');
+      ctx.lineWidth=isLeaf?2.5:1.5;
+      ctx.setLineDash(shown?[]:[3,3]);
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign='center'; ctx.fillStyle=shown?INK:FAINT;
+      ctx.font=(id==='root'?'bold 12px ':'11px ')+'sans-serif';
+      ctx.fillText(id==='root'?'s⁰':id, X(p[0]), Y(p[1]+3.5*sx));
+      /* N/Q 标注 */
+      if(shown && id!=='root'){
+        ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+        const q=nd.N>0?nd.W/nd.N:0;
+        ctx.fillText('N='+nd.N+'  Q='+fmt(q), X(p[0]), Y(p[1]+R+13*sx));
+      }
+      if(isLeaf && anim.stage===3){
+        ctx.fillStyle=WARM; ctx.font='bold 11px sans-serif';
+        ctx.fillText('v='+fmt(anim.v)+'，p→子节点先验', X(p[0]), Y(p[1]-R-7*sx));
+      }
+      if(isLeaf && anim.stage===2){
+        ctx.fillStyle=GRN; ctx.font='bold 11px sans-serif';
+        ctx.fillText('扩展：g 推出新隐状态', X(p[0]), Y(p[1]-R-7*sx));
+      }
+    });
+    /* 底部：先验 vs 访问分布 */
+    const by=Y(366);
+    ctx.textAlign='left'; ctx.fillStyle=INKSOFT; ctx.font='bold 12px sans-serif';
+    ctx.fillText('根处策略对比：', X(60), by+4);
+    ctx.font='11px sans-serif'; ctx.fillStyle=FAINT;
+    ctx.fillText('实心 = 访问分布 π ∝ N（搜索改进策略）　描边 = 网络先验 P', X(150), by+4);
+    const names=['a1','a2','a3'];
+    names.forEach(function(id,i){
+      const nd=nodes[id], y=by+14+i*18*sx, bx=X(150), bw=560*sx;
+      ctx.textAlign='right'; ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(id, bx-10, y+8*sx);
+      const frac=sims>0?nd.N/sims:0;
+      ctx.strokeStyle=FAINT; ctx.lineWidth=1.2;
+      ctx.strokeRect(bx, y, bw*SPEC[id].P, 10*sx);
+      ctx.fillStyle=ACC;
+      ctx.fillRect(bx, y, bw*frac, 10*sx);
+      ctx.textAlign='left'; ctx.fillStyle=INKSOFT; ctx.font='11px monospace';
+      ctx.fillText('π='+(frac*100).toFixed(0)+'%  P='+(SPEC[id].P*100).toFixed(0)+'%', bx+bw*Math.max(frac,SPEC[id].P)+8*sx, y+9*sx);
+    });
+  }
+  function updateRead(){
+    const kids=nodes.root.children;
+    const qs=kids.map(function(ch){ return ch.id+' '+fmt(ch.N>0?ch.W/ch.N:0); }).join(' / ');
+    const ns=kids.map(function(ch){ return (sims>0?ch.N/sims*100:0).toFixed(0)+'%'; }).join(', ');
+    const ps=kids.map(function(ch){ return (SPEC[ch.id].P*100).toFixed(0)+'%'; }).join(', ');
+    const best=kids.reduce(function(a,b){ return a.N>=b.N?a:b; });
+    read.innerHTML='模拟 <b>'+sims+'</b> 次 · 根 Q：'+qs+' · 访问分布 π = ('+ns+') vs 先验 ('+ps+')'+
+      (sims>0?' · 按 π 应走：<b>'+best.id+'</b>':'');
+  }
+  function setBusy(b){
+    running=b;
+    btnStep.disabled=b; btnRun.disabled=b; btnReset.disabled=b;
+    btnStep.style.opacity=b?0.5:1; btnRun.style.opacity=b?0.5:1;
+  }
+  function oneStep(done){
+    const res=simulate();
+    const ids=res.path.map(function(nd){return nd.id;});
+    const stages=[
+      {stage:1, dur:520, color:ACC,  edgeColor:ACC,  phaseText:'① 选择：沿 PUCT 最大路径 '+ids.join(' → ')+' 下行'},
+      {stage:2, dur:520, color:GRN,  edgeColor:ACC,  phaseText:'② 扩展：'+(res.isNew?'g(s, a) 推出新隐状态，挂上子节点':'叶已展开（深度叶），直接进入评估')},
+      {stage:3, dur:620, color:WARM, edgeColor:ACC,  phaseText:'③ 评估：f(s) = (p, v)，叶价值 v='+fmt(res.v)+'（该行棋方视角）'},
+      {stage:4, dur:620, color:PUR,  edgeColor:PUR,  phaseText:'④ 备份：v 沿路径回传并逐层取负，更新各边 N 与 Q'}
+    ];
+    let i=0;
+    function stepFn(){
+      const st=stages[i];
+      anim={stage:st.stage, color:st.color, edgeColor:st.edgeColor, phaseText:st.phaseText,
+            pathIds:ids, leafId:res.leaf.id, v:res.v};
+      draw(); updateRead();
+      i+=1;
+      if(i<stages.length){ setTimeout(stepFn, st.dur); }
+      else { setTimeout(function(){ anim=null; draw(); updateRead(); if(done)done(); }, st.dur); }
+    }
+    stepFn();
+  }
+  btnStep.addEventListener('click', function(){
+    if(running) return; setBusy(true);
+    oneStep(function(){ setBusy(false); });
+  });
+  btnRun.addEventListener('click', function(){
+    if(running) return; setBusy(true);
+    (function loop(){
+      if(sims>=50){ anim=null; draw(); updateRead(); setBusy(false); return; }
+      simulate(); anim=null; draw(); updateRead();
+      setTimeout(loop, 90);
+    })();
+  });
+  btnReset.addEventListener('click', function(){
+    if(running) return;
+    build(); draw(); updateRead();
+  });
+  slC.addEventListener('input', function(){
+    c=+slC.value/100; dvC.textContent=c.toFixed(2);
+    if(!running){ build(); draw(); updateRead(); }
+  });
+  build(); draw(); updateRead();
+})();
+</script>
+<script>
+/* ================= 演示 2 · K 步展开计算图 ================= */
+(function(){
+  const cv=document.getElementById('cv-unroll'); if(!cv) return;
+  const read=document.getElementById('read-unroll');
+  const sl=document.getElementById('sl-k'), dv=document.getElementById('dv-k');
+  let K=5;
+  function sup(k){ return ['⁰','¹','²','³','⁴','⁵'][k]; }
+  function draw(){
+    const r=fitCanvas(cv), ctx=r[0], W=r[1], H=r[2];
+    ctx.clearRect(0,0,W,H);
+    const sx=W/960;
+    const X=function(x){return x*sx;}, Y=function(y){return y*sx;};
+    const yS=130, yF=48, yL=210;
+    const x0=185, dx=Math.min(142,(905-x0)/Math.max(K,1));
+    /* 观测框 */
+    const bx=X(45);
+    ctx.fillStyle='#f4edfb';
+    ctx.fillRect(bx, Y(yS-24), 105*sx, 48*sx);
+    ctx.strokeStyle=PUR; ctx.lineWidth=1.6;
+    ctx.strokeRect(bx, Y(yS-24), 105*sx, 48*sx);
+    ctx.textAlign='center'; ctx.fillStyle=INK; ctx.font='13px sans-serif';
+    ctx.fillText('观测历史', X(97), Y(yS-3));
+    ctx.fillText('o₁ … oₜ', X(97), Y(yS+15));
+    /* h 箭头 */
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(X(152),Y(yS)); ctx.lineTo(X(x0-20),Y(yS)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(x0-20),Y(yS)); ctx.lineTo(X(x0-28),Y(yS-5*sx)); ctx.lineTo(X(x0-28),Y(yS+5*sx)); ctx.closePath();
+    ctx.fillStyle=INKSOFT; ctx.fill();
+    ctx.textAlign='center'; ctx.fillStyle=PUR; ctx.font='bold 13px sans-serif';
+    ctx.fillText('h', X((152+x0-24)/2), Y(yS-9));
+    /* 链 */
+    for(let k=0;k<=K;k++){
+      const x=x0+k*dx;
+      /* g 边 */
+      if(k>=1){
+        const xp=x0+(k-1)*dx;
+        ctx.strokeStyle=GRN; ctx.lineWidth=2.2;
+        ctx.beginPath(); ctx.moveTo(X(xp+16),Y(yS)); ctx.lineTo(X(x-16),Y(yS)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X(x-16),Y(yS)); ctx.lineTo(X(x-24),Y(yS-5*sx)); ctx.lineTo(X(x-24),Y(yS+5*sx)); ctx.closePath();
+        ctx.fillStyle=GRN; ctx.fill();
+        ctx.textAlign='center'; ctx.fillStyle=GRN; ctx.font='bold 12px sans-serif';
+        ctx.fillText('g', X((xp+x)/2), Y(yS-24));
+        ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+        ctx.fillText('a'+String(k-1), X((xp+x)/2), Y(yS+26));
+        ctx.fillStyle=RED;
+        ctx.fillText('r'+sup(k)+' ↔ u_'+k, X((xp+x)/2), Y(yS-38));
+      }
+      /* s 节点 */
+      ctx.beginPath(); ctx.arc(X(x),Y(yS),15*sx,0,Math.PI*2);
+      ctx.fillStyle='#eef1fd'; ctx.fill();
+      ctx.strokeStyle=ACC; ctx.lineWidth=2; ctx.stroke();
+      ctx.textAlign='center'; ctx.fillStyle=INK; ctx.font='bold 13px sans-serif';
+      ctx.fillText('s'+sup(k), X(x), Y(yS+4));
+      /* f 输出 */
+      ctx.strokeStyle=PUR; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(X(x),Y(yS-15*sx)); ctx.lineTo(X(x),Y(yF+16*sx)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(x),Y(yF+16*sx)); ctx.lineTo(X(x-4*sx),Y(yF+24*sx)); ctx.lineTo(X(x+4*sx),Y(yF+24*sx)); ctx.closePath();
+      ctx.fillStyle=PUR; ctx.fill();
+      ctx.fillStyle='#f4edfb'; ctx.strokeStyle=PUR;
+      ctx.fillRect(X(x-46),Y(yF-14),92*sx,28*sx);
+      ctx.strokeRect(X(x-46),Y(yF-14),92*sx,28*sx);
+      ctx.textAlign='center'; ctx.fillStyle=INK; ctx.font='12px sans-serif';
+      ctx.fillText('f → p'+sup(k)+', v'+sup(k), X(x), Y(yF+4));
+      /* 损失项 */
+      ctx.font='11.5px sans-serif';
+      ctx.fillStyle=ACC;  ctx.fillText('ℓᵛ(z_'+k+', v'+sup(k)+')', X(x), Y(yL));
+      ctx.fillStyle=PUR;  ctx.fillText('ℓᵖ(π_'+k+', p'+sup(k)+')', X(x), Y(yL+18));
+      ctx.setLineDash([3,3]); ctx.strokeStyle='#c9c3b2'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(X(x),Y(yS+15*sx)); ctx.lineTo(X(x),Y(yL-12*sx)); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    /* 底部说明 */
+    ctx.textAlign='left'; ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+    ctx.fillText('监督目标：u = 真实环境奖励　z = 自举价值目标（棋类=终局 ±1，Atari=n 步自举）　π = MCTS 访问分布', X(45), Y(300));
+    ctx.fillText('h / g / f 共享参数 θ，梯度沿 K 步展开反向传播（BPTT）', X(45), Y(322));
+  }
+  function upd(){
+    dv.textContent=String(K);
+    read.innerHTML='K = <b>'+K+'</b> → 损失共 <b>'+(3*K+2)+'</b> 项 = 奖励 '+K+' 项 + 价值 '+(K+1)+' 项 + 策略 '+(K+1)+' 项（论文取 K=5，共 17 项）';
+    draw();
+  }
+  sl.addEventListener('input', function(){ K=+sl.value; upd(); });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

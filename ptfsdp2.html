@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · FSDP2 与 DTensor</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* ===== 演示窄屏适配（本组五篇统一附加） ===== */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="ptfsdp2">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 10 篇 · 进阶篇</div>
+<h1>FSDP2 与 DTensor——把参数、梯度、优化器状态全部切片的分布式训练</h1>
+<div class="en">FSDP2 and DTensor: Per-Parameter Sharded Data Parallelism with fully_shard in PyTorch</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.distributed.fsdp / torch.distributed.tensor</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/distributed.fsdp.fully_shard.html" target="_blank">fully_shard</a></span><span class="chip">上承 <a href="ptcompile.html">第 9 篇 · torch.compile 编译栈</a></span><span class="chip">PyTorch 10 / 13 篇</span></div>
+<p class="abstract">第 8 篇的 DDP 有一个绕不过去的天花板：<b>每卡都要装下一整份模型</b>——参数、梯度、Adam 的两份动量状态，一张卡被「三份完整副本」占满，模型一大就直接 OOM。本篇讲 PyTorch 的解法演进：<b>FSDP2（fully_shard）</b> 把「数据并行」升级为「全分片数据并行」——每个参数张量沿第 0 维切到所有 rank 上（<b>DTensor + Shard(0)</b>），前向用到某层时临时 all-gather 拼出完整参数、用完立刻释放，反向时梯度以 reduce-scatter 归约并只保留自己的 1/N 切片。结果：每卡显存从「3 份全量」降到「3/N 份全量 + 一层的工作副本」，通信原语恰好是第 8 篇 all-reduce 的一对对偶分解（all-reduce = reduce-scatter + all-gather）。本篇还会讲清 mixed precision 的分片语义、检查点怎么存，以及 FSDP2 相对旧 FSDP「FlatParameter 打包」思路为什么更好组合。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">1/N</div><div class="k">FSDP2 每卡常驻的参数/梯度/优化器状态比例（N = world size）</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">Shard(0)</div><div class="k">DTensor 放置语义：每个参数沿第 0 维切到 mesh 全部 rank</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 个原语</div><div class="k">前向 all-gather 拼参数；反向 reduce-scatter 归约梯度切片</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">per-param</div><div class="k">FSDP2 核心改进：逐参数独立分片，取代旧版 FlatParameter 打包</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：DDP 的显存墙与 ZeRO/FSDP 思想</a></li>
+<li><a href="#s2">核心机制：DTensor、Shard(0) 与两个集合通信</a></li>
+<li><a href="#s3">生命周期与架构：一个参数的「聚拢-使用-释放」之旅</a></li>
+<li><a href="#s4">代码实战：fully_shard、混合精度与检查点</a></li>
+<li><a href="#s5">交互演示：分片通信时序与每卡显存对照</a></li>
+<li><a href="#s6">常见坑：FSDP 使用的六个高频事故</a></li>
+<li><a href="#s7">与 DDP、旧 FSDP 的对照与适用边界</a></li>
+<li><a href="#s8">小结与时间线：从 ZeRO 到 per-parameter 分片</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：DDP 的显存墙与 ZeRO/FSDP 思想</h2>
+<p>先算第 8 篇欠下的显存账。设模型参数量为 \(P\)（单位：个），混合精度训练下参数与梯度常以半精度（2 字节）参与计算，Adam 优化器则持有 fp32 的 master 权重与两份动量状态。一张卡要常驻的字节数大致为：</p>
+<div class="formula"><div class="cap">DDP 每卡常驻显存（模型状态部分，未计激活）：三份「全量」</div>
+$$M_{\text{DDP}} \;\approx\; \underbrace{2P}_{\text{bf16 参数}} + \underbrace{2P}_{\text{bf16 梯度}} + \underbrace{4P + 8P}_{\text{fp32 master + Adam m,v}} \;=\; 16P \ \text{字节}$$</div>
+<p>7B 参数模型仅模型状态就要约 112 GB——远超单卡容量。DDP 的语义是「每卡一份完整副本」，通信只同步梯度，<b>显存完全不分片</b>；模型一旦超过单卡，DDP 无解。微软 DeepSpeed 的 ZeRO 论文给出思想框架：模型状态（优化器状态、梯度、参数）其实都<b>没必要每卡全量持有</b>——数据并行下每个 rank 只更新全部参数也纯属浪费，因为更新规则是逐参数独立的。ZeRO 按分片程度分三级：Stage 1 切优化器状态，Stage 2 加切梯度，Stage 3 连参数也切。PyTorch 的 FSDP（Fully Sharded Data Parallel）即是 ZeRO-3 路线的官方实现：<b>参数、梯度、优化器状态全部沿 rank 维分片，用到时集合通信临时聚拢</b>。</p>
+<div class="formula"><div class="cap">FSDP 每卡常驻显存（模型状态）：全量 ÷ N，外加当前层的工作副本</div>
+$$M_{\text{FSDP}} \;\approx\; \frac{16P}{N} \;+\; \underbrace{c \cdot P_{\text{layer}}}_{\text{all-gather 出的完整层参数}}$$</div>
+<p>其中 \(N\) 是 world size，\(P_{\text{layer}}\) 是当前正在计算的（一组）层的参数量，常数 \(c\) 取 2–3（计算副本 + 通信缓冲 + 预取）。第一项随卡数线性下降，第二项只与「最大单层多大」有关——这就是为什么 FSDP 能训「单卡永远装不下」的模型，也是为什么「单一层特别大」仍是它的软肋（§6、§7 展开）。</p>
+<p><b>FSDP2（API 名 <code>fully_shard</code>）是 FSDP 的第二代实现</b>。旧 FSDP（<code>FullyShardedDataParallel</code> 包装类）把被打包模块的所有参数拼成一个 <b>FlatParameter</b> 再切分——简单直接，但「打包」带来一堆组合性问题：参数被改写（flatten 后原名消失，state_dict 需要特殊处理）、逐参数控制（不同参数不同 dtype/冻结）困难、与 <code>torch.compile</code>、参数初始化方案（meta device）协作别扭。FSDP2 换了一条路：<b>不打包、不改写——每个参数张量原地替换为一个分片表示（DTensor），通信与释放通过模块级 hook 编排</b>。参数还是原来的参数（名字、shape 语义、dtype 都在），只是底层存储变成了 1/N 切片。这一改，组合性豁然开朗：混合精度按参数声明、<code>torch.compile</code> 能看到规整的 per-parameter 图、checkpoint 直接走标准 DTensor state_dict。本篇的「FSDP2」均指 <code>torch.distributed.fsdp.fully_shard</code> 这套 API。</p>
+<div class="callout warm"><div class="t">本篇地图</div>
+§2 把两个地基讲透：DTensor 是什么、all-gather/reduce-scatter 与第 8 篇 all-reduce 的对偶关系。§3 画出一个参数的完整生命周期与 FSDP2 的 hook 编排架构。§4 可运行骨架。§5 演示通信时序与显存对照。§6 常见坑，§7 与 DDP/旧 FSDP 的三方对照，§8 时间线收束。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心机制：DTensor、Shard(0) 与两个集合通信</h2>
+<p><b>DTensor（Distributed Tensor）是 FSDP2 的数据结构底座</b>（<code>torch.distributed.tensor</code>）。它把「一个逻辑张量」与「它的分片布局」绑定在一起：逻辑上你看到的是完整 shape 的张量，物理上每个 rank 只持有局部切片；布局由两件事描述——<b>DeviceMesh</b>（设备网格：哪些 rank、几维拓扑）与 <b>Placement</b>（放置方式：<code>Shard(dim)</code> 沿某维切分 / <code>Replicate()</code> 每卡一份 / <code>Partial()</code> 持有待归约的部分和）。DTensor 的算子由 sharding propagation 自动处理：对分片张量做 matmul、逐元素运算时，框架推导输出布局，必要时插入集合通信（redistribute）。</p>
+<p>FSDP2 的用法极简：对每个希望分片的模块调用 <code>fully_shard(module)</code>，模块里每个 nn.Parameter 被<b>原地替换</b>为 <code>Shard(0)</code> 放置的 DTensor——沿第 0 维（对 Linear 权重而言是输出维）均切到 mesh 的全部 rank。切不整时尾部 rank 少拿一块。逻辑 shape 不变，所以 <code>module.weight.shape</code> 仍显示完整形状，<code>module.weight.full_tensor()</code> 可取回完整张量，<code>module.weight.to_local()</code> 拿到本 rank 切片。</p>
+<p><b>两个通信原语是 all-reduce 的对偶分解</b>。第 8 篇的 all-reduce（所有人拿到总和）在数学上可以拆成两步串联：</p>
+<div class="formula"><div class="cap">all-reduce 的对偶分解（N 个 rank，总数据量 M）</div>
+$$\text{all-reduce}(M) \;=\; \underbrace{\text{reduce-scatter}}_{\text{归约 + 各留 } M/N} \;+\; \underbrace{\text{all-gather}}_{\text{各贡献 } M/N \to \text{拼回 } M}$$</div>
+<p>FSDP 把这对原语<b>拆开用在不同时刻</b>，而不是合起来当梯度同步用：</p>
+<ul>
+<li><b>前向（以及反向重算该层时）：all-gather 参数</b>。层 \(l\) 的输入就绪前，各 rank 把自己持有的 \(W_l/N\) 切片广播出来，拼出完整 \(W_l\)；计算完成后立刻释放非本 rank 的切片（reshard），只留自己的 1/N。通信量：每 rank 发出 \((N-1)|W_l|/N\)，接收同样多——与 DDP 的 bucket all-reduce 一样，可以和计算<b>预取重叠</b>（算第 \(l\) 层时预取第 \(l+1\) 层）；</li>
+<li><b>反向：reduce-scatter 梯度</b>。层 \(l\) 的梯度 \(\partial \mathcal{L}/\partial W_l\) 在本地算出来是<b>完整</b>的（因为用了完整 \(W_l\)），但每个 rank 只需要永久持有自己那 1/N 切片的全局和——reduce-scatter 一步到位：归约（求和）+ 散射（各留 1/N）。这正是 ZeRO-2 语义：梯度从不以全量形式常驻。</li>
+</ul>
+<p>于是「数据并行的数学等价性」依然成立：所有 rank 对同一切片的梯度全局和取均值（除以 N 或在损失端归一），各 rank 用<b>自己的切片 + 自己的优化器状态分片</b>独立 step——优化器状态天然也是 1/N。下一次前向再 all-gather 时，拼出的就是更新后的完整权重。<b>逻辑上仍是「一个模型、全局 batch」，物理上没有任何状态是全量常驻的</b>。</p>
+<div class="callout green"><div class="t">一句话直觉</div>
+DDP 是「每人一本完整的书，对答案时全本对」；FSDP2 是「书被撕成 N 份每人一页，读到哪页先和大家拼出那一页，读完只留自己那页，批注（梯度）也只在拼页时汇总一次、各自记自己那页的账」。</div>
+<div class="tblwrap"><table>
+<caption>FSDP2 / DTensor 关键 API 对照（PyTorch 2.x）</caption>
+<thead><tr><th>API</th><th>位置</th><th>作用</th><th>要点 / 易错</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>fully_shard(module, mesh=..., reshard_after_forward=...)</code></td><td>逐模块调用</td><td>把模块参数原地替换为 Shard(0) DTensor，注册 gather/reshard hooks</td><td>自底向上逐层调用，最后对根模块再调一次（根模块管理残差状态）</td></tr>
+<tr><td><code>init_device_mesh("cuda", (N,))</code></td><td>初始化</td><td>声明设备网格（可多维：FSDP × TP 混合）</td><td>mesh 维数决定分片组；2D mesh 可组 HSDP（复制×分片）</td></tr>
+<tr class="hl"><td><code>DTensor / distribute_tensor(t, mesh, [Shard(0)])</code></td><td>数据构造</td><td>逻辑张量 + 布局；本地张量 ↔ 分片张量互转</td><td><code>.to_local()</code> 取切片，<code>.full_tensor()</code> 取全量（注意通信与显存）</td></tr>
+<tr><td><code>MixedPrecisionPolicy(param_dtype, reduce_dtype, ...)</code></td><td>fully_shard 参数</td><td>声明计算 dtype 与梯度归约 dtype</td><td>与第 7 篇 autocast 正交：这是<b>分片参数本身</b>的 dtype 策略</td></tr>
+<tr class="hl"><td><code>reshard_after_forward=True/False/int</code></td><td>fully_shard 参数</td><td>前向后是否立刻释放 all-gather 出的完整参数</td><td>True 最省显存；反向时需重新 gather；int 则每 N 层保留（显存换通信）</td></tr>
+<tr><td><code>offload_policy / CPUOffloadPolicy</code></td><td>fully_shard 参数</td><td>把分片参数卸载到 CPU 内存</td><td>进一步省显存，换 PCIe 搬运开销</td></tr>
+<tr class="hl"><td><code>get_full_state_dict / state_dict（DTensor 原生）</code></td><td>checkpoint</td><td>保存/加载分片模型的状态</td><td>推荐 <code>torch.distributed.checkpoint</code>（DCP）直接存分片格式，支持 resharding</td></tr>
+<tr><td><code>torch.distributed.checkpoint.state_dict.get_model_state_dict / set_model_state_dict</code></td><td>checkpoint</td><td>取/存「逻辑全量视图」的 state_dict</td><td>兼容旧格式；全量物化需权衡 rank0 显存/CPU 内存</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="s3">
+<h2><span>03</span>生命周期与架构：一个参数的「聚拢-使用-释放」之旅</h2>
+<p>FSDP2 没有「包装对象」——<code>fully_shard</code> 是在原模块上原地动手脚：替换参数为 DTensor、给模块注册 forward pre-hook / post-hook。一次前向中，每个被管模块经历四拍：</p>
+<div class="arch-fig"><div class="af-t">FSDP2 单层生命周期与跨层通信重叠</div>
+<svg viewBox="0 0 980 330" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<defs><marker id="ar10" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#a16207"/></marker></defs>
+<rect x="20" y="50" width="170" height="120" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="105" y="76" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">① 常驻：1/N 切片</text>
+<text x="105" y="98" text-anchor="middle" font-size="11.5" fill="#4a5168">W_l 是 Shard(0) DTensor</text>
+<text x="105" y="116" text-anchor="middle" font-size="11.5" fill="#4a5168">本 rank 只存 |W_l|/N</text>
+<text x="105" y="140" text-anchor="middle" font-size="11" fill="#8a90a3">空闲时显存占用最低</text>
+<rect x="240" y="50" width="180" height="120" rx="12" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="330" y="76" text-anchor="middle" font-size="13.5" font-weight="700" fill="#a16207">② all-gather</text>
+<text x="330" y="98" text-anchor="middle" font-size="11.5" fill="#4a5168">pre-hook 触发集合通信</text>
+<text x="330" y="116" text-anchor="middle" font-size="11.5" fill="#4a5168">拼出完整 W_l（unsharded）</text>
+<text x="330" y="140" text-anchor="middle" font-size="11" fill="#8a90a3">可与上一层计算重叠（预取）</text>
+<rect x="470" y="50" width="160" height="120" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="550" y="76" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">③ 计算</text>
+<text x="550" y="98" text-anchor="middle" font-size="11.5" fill="#4a5168">本地前向/反向</text>
+<text x="550" y="116" text-anchor="middle" font-size="11.5" fill="#4a5168">用的是完整 W_l</text>
+<text x="550" y="140" text-anchor="middle" font-size="11" fill="#8a90a3">激活按层正常产生</text>
+<rect x="680" y="50" width="180" height="120" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="770" y="76" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">④ reshard / 归约</text>
+<text x="770" y="98" text-anchor="middle" font-size="11.5" fill="#4a5168">前向后：释放非本 rank 切片</text>
+<text x="770" y="116" text-anchor="middle" font-size="11.5" fill="#4a5168">反向后：reduce-scatter 梯度</text>
+<text x="770" y="140" text-anchor="middle" font-size="11" fill="#8a90a3">回到 ①，只剩 1/N</text>
+<line x1="190" y1="110" x2="234" y2="110" stroke="#a16207" stroke-width="2" marker-end="url(#ar10)"/>
+<line x1="420" y1="110" x2="464" y2="110" stroke="#a16207" stroke-width="2" marker-end="url(#ar10)"/>
+<line x1="630" y1="110" x2="674" y2="110" stroke="#a16207" stroke-width="2" marker-end="url(#ar10)"/>
+<path d="M 770 170 C 770 240, 105 240, 105 176" fill="none" stroke="#8a90a3" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar10)"/>
+<text x="440" y="262" text-anchor="middle" font-size="12" fill="#8a90a3">循环：每层独立走完 ①→④，时间轴上形成「gather-计算-释放」的波浪</text>
+<text x="490" y="300" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">显存峰值 ≈ 常驻 1/N 状态 + 当前层完整参数 + 预取层 + 通信缓冲</text>
+<text x="490" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">fully_shard 的 hook 编排：per-parameter DTensor + 模块级前/后钩子</text>
+</svg>
+<figcaption>图 1：FSDP2 中单层参数的生命周期。常驻态只有 1/N 切片（①）；前向 pre-hook 发起 all-gather 拼出完整参数（②）供本地计算（③）；post-hook 释放完整副本（④，reshard_after_forward=True 时）；反向同理，梯度以 reduce-scatter 归约并只留切片。相邻层的通信与计算可重叠，§5 演示这条时间线。</figcaption>
+</div>
+<p>三处设计细节决定实际效率：</p>
+<ul>
+<li><b>重叠（overlap）</b>：all-gather 是层间可预知的——FSDP2 用单独的 CUDA stream 在做第 \(l\) 层计算时预取第 \(l+1\) 层参数；反向的 reduce-scatter 同理与反向计算重叠。通信带宽足够时，分片几乎免费；</li>
+<li><b>分组粒度</b>：<code>fully_shard</code> 逐模块调用，同一个「被管组」的参数一起 gather/free。按 Transformer block 分组是标准做法：粒度太细（逐 Linear）通信次数爆炸，太粗（整个模型一组）峰值显存又回到全量；</li>
+<li><b>根模块的特例</b>：最后一层（如 LM head）的输出 logits 与损失计算需要完整权重，且反向链从它开始——根模块通常在两次前向之间保持 unsharded 的参数副本策略由 <code>reshard_after_forward</code> 精确控制（布尔或整数，整数表示「每多少层保留一次完整参数」的折中）。</li>
+</ul>
+<p>把三层账合起来（常驻 1/N + 当前层完整 + 预取层 + 通信缓冲），FSDP2 的显存峰值对「层大小均匀」的模型非常友好；而单层极大的模型（如巨大的 embedding 或 MoE 专家层）需要专门处理——把该层再切（tensor parallel 的思路，DeviceMesh 的第二维正是为此预留），或单独给它 offload/不 reshard 的策略。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：fully_shard、混合精度与检查点</h2>
+<p>一个标准的 FSDP2 训练骨架（torchrun 启动，环境变量与第 8 篇一致）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">train_fsdp2.py —— torchrun --nproc_per_node=8 train_fsdp2.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch, torch.distributed <span class="kw">as</span> dist
+<span class="kw">from</span> torch.distributed.device_mesh <span class="kw">import</span> init_device_mesh
+<span class="kw">from</span> torch.distributed.fsdp <span class="kw">import</span> fully_shard, MixedPrecisionPolicy
+<span class="kw">from</span> torch.distributed.tensor <span class="kw">import</span> DTensor
+
+dist.init_process_group(<span class="str">'nccl'</span>)
+torch.cuda.set_device(dist.get_rank() % torch.cuda.device_count())
+mesh = init_device_mesh(<span class="str">'cuda'</span>, (dist.get_world_size(),))   <span class="cm"># ① 1D 分片网格</span>
+
+model = MyTransformer(...)                          <span class="cm"># 可在 meta device 上建（省 CPU 内存）</span>
+mp = MixedPrecisionPolicy(param_dtype=torch.bfloat16,
+                          reduce_dtype=torch.float32)  <span class="cm"># ② 计算 bf16、归约 fp32</span>
+<span class="kw">for</span> block <span class="kw">in</span> model.layers:                       <span class="cm"># ③ 自底向上逐 block 分片</span>
+    fully_shard(block, mesh=mesh, mp_policy=mp, reshard_after_forward=<span class="kw">True</span>)
+fully_shard(model, mesh=mesh, mp_policy=mp)          <span class="cm"># ④ 根模块最后（管残差状态）</span>
+<span class="cm"># meta 初始化时用 model.to_empty(device='cuda') + 各 rank 广播/加载真实权重</span>
+
+<span class="kw">for</span> p <span class="kw">in</span> model.parameters():
+    <span class="kw">assert</span> <span class="fn">isinstance</span>(p, DTensor)                 <span class="cm"># ⑤ 参数已原地变成 DTensor</span>
+opt = torch.optim.AdamW(model.parameters(), lr=<span class="num">3e-4</span>)  <span class="cm"># 优化器状态自动只建 1/N 分片</span>
+
+<span class="kw">for</span> x, y <span class="kw">in</span> train_loader:                         <span class="cm"># DistributedSampler 同第 8 篇</span>
+    x, y = x.cuda(), y.cuda()
+    loss = loss_fn(model(x), y)                     <span class="cm"># 前向：逐层 all-gather → 计算 → reshard</span>
+    loss.backward()                                 <span class="cm"># 反向：重 gather + reduce-scatter 梯度</span>
+    torch.nn.utils.clip_grad_norm_(model.parameters(), <span class="num">1.0</span>)  <span class="cm"># 对 DTensor 感知</span>
+    opt.step(); opt.zero_grad(set_to_none=<span class="kw">True</span>)</code></pre></div>
+<p>与 DDP 版对照着看（第 8 篇）：进程组、sampler、循环体<b>完全不变</b>；变化集中在「建模型」一段——逐层 <code>fully_shard</code> 取代 <code>DDP(model)</code>，混合精度从 autocast+GradScaler 换成声明式的 <code>MixedPrecisionPolicy</code>（两者可并存：policy 管参数/归约 dtype，autocast 管激活 dtype），优化器照常在分片参数上构造——Adam 的 m/v 因参数本身是 DTensor 而自动分片。</p>
+<p>检查点是 FSDP 工程化里最容易踩坑的环节。推荐用 <code>torch.distributed.checkpoint</code>（DCP）直接保存分片格式——每个 rank 各写自己的切片，加载时支持不同的 world size（自动 resharding）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">checkpoint_fsdp2.py —— DCP 分片检查点</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch.distributed.checkpoint <span class="kw">as</span> dcp
+<span class="kw">from</span> torch.distributed.checkpoint.state_dict <span class="kw">import</span> (
+    get_model_state_dict, get_optimizer_state_dict,
+    set_model_state_dict, set_optimizer_state_dict, StateDictOptions)
+
+opts = StateDictOptions(full_state_dict=<span class="kw">False</span>)      <span class="cm"># ① 分片格式（每 rank 各存切片）</span>
+sd = {<span class="str">'model'</span>: get_model_state_dict(model, options=opts),
+      <span class="str">'optim'</span>: get_optimizer_state_dict(model, opt, options=opts)}
+dcp.save(sd, checkpoint_id=<span class="str">'./ckpt/step_1000'</span>)       <span class="cm"># ② 所有 rank 并行写，无单点瓶颈</span>
+
+<span class="cm"># 加载（world size 可以不同：DCP 按分片元数据重映射）</span>
+dcp.load(sd, checkpoint_id=<span class="str">'./ckpt/step_1000'</span>)
+set_model_state_dict(model, sd[<span class="str">'model'</span>], options=opts)
+set_optimizer_state_dict(model, opt, sd[<span class="str">'optim'</span>], options=opts)
+<span class="cm"># ③ 需要与普通单卡格式互转时：StateDictOptions(full_state_dict=True, cpu_offload=True)</span>
+<span class="cm">#    只在需要的 rank 上物化全量，注意该 rank 的 CPU 内存要装得下整个模型</span></code></pre></div>
+<p>两个纪律：其一，<b>保存/加载必须所有 rank 一起参与</b>（DCP 是集合式 IO），不能像 DDP 那样「rank 0 存就完事」；其二，<b>full_state_dict=True 只在需要与外部生态交换权重时用</b>（如导出给推理），日常续训用分片格式——快、省、可扩缩。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：分片通信时序与每卡显存对照</h2>
+<p>下面的演示把 §1 的账和 §3 的时序画在一起。滑杆改 world size N（2/4/8），左侧堆叠条对照 <b>DDP 与 FSDP2 的每卡模型状态显存</b>（参数+梯度+Adam 状态，按 §1 公式 16P 与 16P/N + 单层工作副本，机制示意值）；右侧时间线播放一个 6 层模型的前向：观察「gather 波峰」逐层推进、预取与计算重叠、用完即释放——每卡显存呈锯齿而非高台。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · all-gather 波浪与 1/N 显存：DDP vs FSDP2</div><div class="ds">播放观察逐层 gather/释放的显存波浪（右侧）；拖动滑杆改 N，对照左侧每卡常驻显存（机制示意，非实测）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="fs-play">▶ 播放前向波浪</button>
+<button id="fs-step">单步 →</button>
+<button id="fs-reset">↺ 重置</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">World size N</span><input type="range" id="sl-nfs" min="0" max="2" value="1" step="1"><span class="sl-val" id="sv-nfs">4 卡</span></div>
+<canvas id="cv-fs" width="1040" height="470" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>当前层完整参数（all-gather 出）</span><span><i style="background:#7b3fb8"></i>预取中的下一层</span><span><i style="background:#4a5168"></i>常驻 1/N 分片（参数+梯度+优化器）</span><span><i style="background:#c0392b"></i>DDP 每卡全量（对照）</span></div>
+<div class="demo-read" id="fs-read"></div>
+<div class="demo-note">机制示意／确定性仿真：数值按 §1 公式以「模型状态总量 16P = 96 单位」归一化演示（P 取 6 层等大的教学模型，单层工作副本 16P/6÷2.3 系数示意）；真实数值取决于层大小分布、reshard 策略与框架缓冲。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：FSDP 使用的六个高频事故</h2>
+<div class="callout red"><div class="t">坑 1 · 逐 Linear 调 fully_shard，通信爆炸反而更慢</div>
+<b>现象</b>：上了 FSDP2 吞吐不升反降，profiler 里全是一次次小 all-gather。<b>根因</b>：分组粒度太细——每个小 Linear 独立 gather，集合通信次数随模块数爆炸，且每次通信量小到无法打满带宽。<b>最佳实践</b>：按「计算上自然的块」分组（Transformer 逐 block），让一次 gather 的数据量足够大（MB 级以上）才能摊薄延迟。</div>
+<div class="callout red"><div class="t">坑 2 · meta device 初始化后忘了物化权重</div>
+<b>现象</b>：大模型用 <code>device='meta'</code> 构图避免 CPU OOM，训练 loss 为 NaN 或全零。<b>根因</b>：meta 张量无存储，<code>fully_shard</code> 切的是「空气」；必须 <code>to_empty()</code> 分配真实存储并初始化（或从 checkpoint 加载）后才可用。<b>最佳实践</b>：物化后用「rank 0 初始化/加载 → 广播」或 DCP 加载；验证第一步打印某层 <code>.full_tensor()</code> 的范数确认非零。</div>
+<div class="callout red"><div class="t">坑 3 · 把 DDP 的 checkpoint 习惯带进 FSDP</div>
+<b>现象</b>：rank 0 单独 <code>torch.save(model.state_dict())</code>，存出来的权重 shape 是 1/N 的、或直接挂死。<b>根因</b>：分片模型没有「某 rank 天然持有全量」这回事——DTensor 的 state_dict 集合语义要求所有 rank 参与。<b>最佳实践</b>：用 §4 的 DCP 分片保存（全体 rank 并行写）；要全量格式就显式 <code>full_state_dict=True</code> 并注意物化 rank 的内存。</div>
+<div class="callout warm"><div class="t">坑 4 · 混合精度下 reduce_dtype 乱配</div>
+<b>现象</b>：bf16 训练梯度下溢、收敛明显差于 DDP 基线。<b>根因</b>：梯度归约（reduce-scatter）在低精度下求和，N 大、梯度小时精度损失被放大。<b>最佳实践</b>：<code>MixedPrecisionPolicy(reduce_dtype=torch.float32)</code>——归约走 fp32，通信量翻倍但收敛稳健；带宽富余时这是稳妥默认值，极限带宽受限再评估 fp16/bf16 归约。</div>
+<div class="callout warm"><div class="t">坑 5 · 单层巨大导致 reshard 策略失效</div>
+<b>现象</b>：N 翻倍显存峰值几乎不降。<b>根因</b>：峰值 = 常驻 1/N + <b>当前层完整副本</b>——若某一层（大 embedding / 大 LM head / MoE 专家）占模型一半，第二项主导且不随 N 下降。<b>最佳实践</b>：把巨层放到 DeviceMesh 第二维做张量并行（FSDP×TP），或对该层单独 CPU offload；Embedding 还可按词表维 <code>Shard(0)</code>（或按嵌入维 <code>Shard(1)</code>）自定义切分。</div>
+<div class="callout purple"><div class="t">坑 6 · 梯度累积时忘记通信语义变化</div>
+<b>现象</b>：梯度累积窗口内每个 micro-batch 仍发起梯度通信；或关闭同步后显存上涨、最后一步梯度没有正确归约。<b>根因</b>：FSDP2 提供 <code>FSDPModule.set_requires_gradient_sync(False/True)</code>，官方明确将其视为 FSDP1 <code>no_sync</code> 的等价机制。默认每次 backward 都 reduce-scatter，并在分片梯度上累加，显存友好但不会减少梯度集合通信；关闭同步可减少通信，却让未同步梯度在<b>未分片参数</b>上累加，以更高显存为代价。<b>最佳实践</b>：在累积窗口内关闭梯度同步，最后一个 micro-batch 的 backward 前恢复同步并调用 <code>set_is_last_backward(True)</code>；梯度裁剪或优化器更新前，确保所需归约已完成并按协议 reshard。显存吃紧时保留默认的逐 micro-batch reduce-scatter 往往更合适。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 DDP、旧 FSDP 的对照与适用边界</h2>
+<div class="tblwrap"><table>
+<caption>DDP / 旧 FSDP（FlatParameter）/ FSDP2（per-parameter DTensor）三方对照</caption>
+<thead><tr><th>维度</th><th>DDP（第 8 篇）</th><th>旧 FSDP</th><th>FSDP2（fully_shard）</th></tr></thead>
+<tbody>
+<tr><td>参数常驻</td><td>每卡全量</td><td>1/N（打包切片）</td><td>1/N（逐参数切片）</td></tr>
+<tr><td>梯度常驻</td><td>每卡全量</td><td>1/N</td><td>1/N</td></tr>
+<tr class="hl"><td>分片表示</td><td>无（完整副本）</td><td>FlatParameter 打包后切</td><td>per-parameter DTensor + Shard(0)</td></tr>
+<tr><td>通信原语</td><td>bucket all-reduce</td><td>all-gather + reduce-scatter</td><td>all-gather + reduce-scatter</td></tr>
+<tr class="hl"><td>state_dict</td><td>标准格式，rank0 直存</td><td>需特殊处理（flatten 改名）</td><td>DTensor 原生，DCP 分片格式可 resharding</td></tr>
+<tr><td>逐参数控制</td><td>自然</td><td>困难（已被打包）</td><td>自然（dtype/冻结/跳过逐参数声明）</td></tr>
+<tr><td>torch.compile 组合</td><td>好</td><td>受限</td><td>好（规整的 per-param 图）</td></tr>
+<tr><td>适用规模</td><td>单卡装得下</td><td>超大模型</td><td>超大模型 + 更好的组合性</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><b>什么时候仍用 DDP</b>：模型（含优化器状态）单卡装得下，且 batch 还能喂饱 GPU——DDP 通信总量更小（只有梯度一次 all-reduce，无参数 gather），实现也更成熟简单。<b>复杂度按需引入</b>；</li>
+<li><b>什么时候上 FSDP2</b>：模型状态超单卡，或为了把显存让给更大 batch/更长序列（激活那半本账见<a href="ptmemory.html">第 11 篇</a>）；N 越大，1/N 收益越大，但通信开销比例也上升，存在收益拐点；</li>
+<li><b>边界与代价</b>：① <code>reshard_after_forward=True</code> 时每层每步至多三次集合通信（前向 all-gather、反向重新 all-gather、反向 reduce-scatter；关闭 forward 后 reshard 可省反向重 gather），对<b>小模型大集群</b>反而比 DDP 慢——通信/计算比恶化；② 单层极大的模型需 TP 配合；③ 弹性容错（节点中途掉线）比 DDP 难，resharding 检查点（DCP）是标准解法；④ 与 torch.compile 叠加时编译时间按「每张分片图」计，大模型需预算。</li>
+</ul>
+<div class="callout"><div class="t">选型速查</div>
+单卡装得下 → DDP（第 8 篇）；装不下/要给激活腾显存 → FSDP2（本篇）；单层也装不下 → FSDP2 × Tensor Parallel（2D DeviceMesh）；推理权重要导出 → DCP full_state_dict 转单卡格式后接 <a href="ptexport.html">第 12 篇</a> 导出链路。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：从 ZeRO 到 per-parameter 分片</h2>
+<p>本篇把「模型装不下」这一堵墙拆成两半：思想上是 ZeRO 的「模型状态按 rank 分片」，实现上是 FSDP2 的「per-parameter DTensor + hook 编排」。记住一组对偶（all-reduce = reduce-scatter + all-gather）、一条波浪（gather-计算-释放逐层推进）、两个纪律（DCP 集合式 checkpoint、分组粒度按 block）。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019</div><div class="tl-title">ZeRO：数据并行的显存革命</div></div><div class="tl-body"><p>微软 DeepSpeed 的 ZeRO 论文（Rajbhandari et al.）提出按「优化器状态→梯度→参数」三级分片，ZeRO-3 即「参数也分片」的完全体——FSDP 的思想源头。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021</div><div class="tl-title">FairScale FSDP → 进入 PyTorch 主干</div></div><div class="tl-body"><p>FairScale 首实现 ZeRO-3 思路的 PyTorch 版；FSDP 于 PyTorch 1.11 进入 torch.distributed，FlatParameter 打包 + all-gather/reduce-scatter 成为官方大模型训练底座。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022–2023</div><div class="tl-title">DTensor 与 torch.distributed.checkpoint</div></div><div class="tl-body"><p>DTensor 提出「逻辑张量 × 分片布局」的统一抽象（Shard/Replicate/Partial × DeviceMesh）；DCP 提供分片格式检查点与 resharding 加载，为第二代 FSDP 铺好数据结构与 IO 地基。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">FSDP2（fully_shard）：per-parameter 重写</div></div><div class="tl-body"><p>放弃 FlatParameter 打包，改为逐参数原地替换为 DTensor + 模块级 hook 编排通信；与 torch.compile、混合精度、TP（2D mesh）的组合性大幅改善，官方推荐新工程直接使用。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L10</div><div class="tl-title">FSDP2 与 DTensor：放得下的大模型</div></div><div class="tl-body"><p>Shard(0) 分片语义、all-gather/reduce-scatter 对偶、MixedPrecisionPolicy、DCP 检查点、与 DDP/旧 FSDP 三方对照。</p><div class="kv"><span>16P → 16P/N</span><span>Shard(0)</span><span>对偶通信原语</span><span>per-param DTensor</span></div></div></div>
+</div>
+<p>上一篇 <a href="ptcompile.html">torch.compile</a> 解决「跑得快」，本篇解决「放得下」；下一篇 <a href="ptmemory.html">显存与性能优化</a> 转向另一半账本——模型状态切完之后，激活显存成为新的峰值来源：activation checkpointing、memory snapshot 与 profiler 的精确测量。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/distributed.fsdp.fully_shard.html" target="_blank">FSDP2（fully_shard）</a>（API、MixedPrecisionPolicy、reshard_after_forward）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/distributed.tensor.html" target="_blank">DTensor（torch.distributed.tensor）</a>（Shard/Replicate/Partial 与 DeviceMesh）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/tutorials/intermediate/FSDP_tutorial.html" target="_blank">Getting Started with FSDP</a> 与 <a href="https://pytorch.org/tutorials/recipes/distributed_checkpoint_recipe.html" target="_blank">Distributed Checkpoint</a>。</li>
+<li>Rajbhandari, S., et al. <i>ZeRO: Memory Optimizations Toward Training Trillion Parameter Models</i>. SC 2020（分片思想的论文出处，arXiv:1910.02054）。</li>
+<li>Zhao, Y., et al. <i>PyTorch FSDP: Experiences on Scaling Fully Sharded Data Parallel</i>. VLDB 2023（arXiv:2304.11277，旧 FSDP 设计与实测）。</li>
+<li>PyTorch 源码：<a href="https://github.com/pytorch/pytorch/tree/main/torch/distributed/fsdp" target="_blank">torch/distributed/fsdp</a>（_fully_shard 实现）与 <a href="https://github.com/pytorch/pytorch/tree/main/torch/distributed/tensor" target="_blank">torch/distributed/tensor</a>。</li>
+<li>本系列前置：<a href="ddp.html">第 8 篇 · 分布式训练与部署</a>（all-reduce 与集合通信）、<a href="trainloop.html">第 7 篇 · 训练循环与 AMP</a>（混合精度的 eager 语义）。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：FSDP2 gather 波浪 + DDP/FSDP2 每卡显存对照 ================= */
+(function(){
+  const cv=document.getElementById('cv-fs'); if(!cv) return;
+  const read=document.getElementById('fs-read');
+  const btnPlay=document.getElementById('fs-play'), btnStep=document.getElementById('fs-step'),
+        btnReset=document.getElementById('fs-reset');
+  const sl=document.getElementById('sl-nfs'), sv=document.getElementById('sv-nfs');
+  const NS=[2,4,8], NL=6;             /* 卡数档位、层数 */
+  const TOT=96;                        /* 模型状态总量 16P 归一化（教学单位） */
+  const WORK=16;                       /* 单层完整参数工作副本（示意） */
+  const SPLIT=[['参数 2P',12],['梯度 2P',12],['优化器 12P',72]];
+  let ni=1, N=4, step=0, playing=false, timer=null;
+  const total=()=>NL*3;
+  /* 当前步的显存：常驻 + (gather/compute 阶段的完整副本与预取) */
+  function memAt(t){
+    const res=TOT/N;
+    if(t<0) return res;
+    const phase=t%3;
+    let m=res;
+    if(phase===0){ m+=WORK+WORK; }       /* all-gather 当前层 + 预取下一层 */
+    else if(phase===1){ m+=WORK+WORK; }  /* 计算中：当前层 + 预取层仍在 */
+    else { m+=WORK*0; }                  /* release：只剩常驻 */
+    return m;
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    /* ---------- 左：每卡显存堆叠条 ---------- */
+    const lx=W*0.045, lw=W*0.30, base=H*0.80, maxH=H*0.60, scale=maxH/ (TOT+WORK*2);
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('每卡模型状态显存（归一化单位）', lx, H*0.10);
+    const cols=[['DDP · 每卡',TOT,false],['FSDP2 · N='+N,TOT/N,true]];
+    cols.forEach(function(c,k){
+      const x=lx+k*lw*0.5, bw=lw*0.36; let y=base;
+      SPLIT.forEach(function(seg,j){
+        const v=c[2]?seg[1]/N:seg[1], h=v*scale;
+        ctx.fillStyle=['#4a5168','#8a90a3','#c9c3b4'][j];
+        ctx.fillRect(x,y-h,bw,h); y-=h;
+        ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+        if(h>13) ctx.fillText(seg[0],x+bw/2,y+h/2+3);
+      });
+      if(c[2]){ /* 峰值工作副本 */
+        const h=WORK*2*scale;
+        ctx.fillStyle='rgba(161,98,7,.55)'; ctx.fillRect(x,y-h,bw,h);
+        ctx.strokeStyle=ACC; ctx.setLineDash([4,3]); ctx.lineWidth=1.4;
+        ctx.strokeRect(x,y-h,bw,h); ctx.setLineDash([]);
+        ctx.fillStyle=ACC; ctx.font='10.5px sans-serif';
+        ctx.fillText('峰值工作副本',x+bw/2,y-h/2+3);
+        y-=h;
+      }
+      ctx.fillStyle=INK; ctx.font='700 12px monospace'; ctx.textAlign='center';
+      ctx.fillText(c[1].toFixed(0)+' u', x+bw/2, y-8);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(c[0], x+bw/2, base+18);
+    });
+    ctx.strokeStyle='rgba(28,32,51,.3)'; ctx.beginPath(); ctx.moveTo(lx-8,base); ctx.lineTo(lx+lw+30,base); ctx.stroke();
+    ctx.fillStyle=RED; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('FSDP2 常驻 = DDP 的 '+(100/N).toFixed(0)+'%（1/N）', lx, base+42);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('锯齿峰值来自当前层 gather，与 N 无关', lx, base+60);
+    /* ---------- 右：前向显存波浪时间线 ---------- */
+    const rx=W*0.42, rw=W*0.54, rbase=H*0.80, rmax=H*0.60, rscale=rmax/(TOT/N+WORK*2+4);
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    ctx.fillText('前向 6 层：显存波浪（N='+N+'）', rx, H*0.10);
+    const stepW=rw/total();
+    for(let t=0;t<=total();t++){
+      const m=memAt(t<total()?t:-1), x=rx+t*stepW, h=m*rscale;
+      const phase=t<total()?t%3:-1, layer=t<total()?Math.floor(t/3):-1;
+      let col='rgba(74,81,104,.75)';
+      if(t<total()){
+        if(phase===0) col='rgba(123,63,184,.8)';          /* 预取主导 */
+        else if(phase===1) col='rgba(161,98,7,.85)';      /* 计算 */
+        else col='rgba(74,81,104,.55)';                   /* 释放后 */
+      }
+      if(t===step) col=t<total()?(phase===1?ACC:(phase===0?PUR:'#4a5168')):'#4a5168';
+      if(t<total()){ ctx.fillStyle=col; ctx.fillRect(x+1,rbase-h,stepW-2,h); }
+      if(t<total()&&t===step){
+        ctx.strokeStyle=INK; ctx.lineWidth=1.6; ctx.strokeRect(x+1,rbase-h,stepW-2,h);
+        ctx.fillStyle=INK; ctx.font='700 11px monospace'; ctx.textAlign='center';
+        ctx.fillText(m.toFixed(0)+'u', x+stepW/2, rbase-h-6);
+      }
+      if(t<total()&&phase===1){
+        ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('L'+layer, x+stepW/2, rbase+14);
+      }
+    }
+    /* 常驻基线 */
+    const resH=(TOT/N)*rscale;
+    ctx.strokeStyle=RED; ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(rx,rbase-resH); ctx.lineTo(rx+rw,rbase-resH); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('常驻基线 16P/N = '+(TOT/N).toFixed(0)+'u', rx+4, rbase-resH-5);
+    ctx.strokeStyle='rgba(28,32,51,.3)'; ctx.beginPath(); ctx.moveTo(rx,rbase); ctx.lineTo(rx+rw,rbase); ctx.stroke();
+    /* 阶段标签 */
+    if(step<total()){
+      const layer=Math.floor(step/3), ph=['all-gather L'+layer+'（+预取 L'+(layer+1<NL?layer+1:'—')+'）','本地计算 L'+layer,'释放完整副本 L'+layer][step%3];
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('step '+step+' / '+(total()-1)+'：'+ph, rx, rbase+38);
+    }else{
+      ctx.fillStyle=GRN; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('前向完成：每卡只保留 1/N 常驻，激活进入反向（下一篇的账）', rx, rbase+38);
+    }
+    read.innerHTML='N=<b>'+N+'</b> · DDP 每卡 <b>'+TOT+'u</b> · FSDP2 常驻 <b>'+(TOT/N).toFixed(0)+'u</b>（1/N）· 峰值 <b>'+(TOT/N+WORK*2).toFixed(0)+'u</b>（常驻 + 当前层与预取层工作副本）<br>观察点：显存是<b>锯齿</b>而非高台——分片把「三份全量」变成「1/N + 一层」。';
+  }
+  function pause(){ playing=false; btnPlay.textContent='▶ 播放前向波浪'; clearInterval(timer); }
+  function tick(){ if(step<total()){ step++; draw(); } else pause(); }
+  btnPlay.addEventListener('click',function(){
+    if(playing){ pause(); return; }
+    if(step>=total()) step=0;
+    playing=true; btnPlay.textContent='⏸ 暂停'; timer=setInterval(tick,650);
+  });
+  btnStep.addEventListener('click',function(){ pause(); tick(); });
+  btnReset.addEventListener('click',function(){ pause(); step=0; draw(); });
+  sl.addEventListener('input',function(){ ni=+sl.value; N=NS[ni]; sv.textContent=N+' 卡'; pause(); step=0; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

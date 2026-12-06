@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · 显存与性能优化</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* ===== 演示窄屏适配（本组五篇统一附加） ===== */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="ptmemory">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 11 篇 · 进阶篇</div>
+<h1>显存与性能优化——把每一 GB 的账算清楚，再用重算换空间</h1>
+<div class="en">GPU Memory and Performance Optimization: Activation Checkpointing, Memory Snapshots and Profiling in PyTorch</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.cuda.memory / torch.utils.checkpoint / torch.profiler</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/torch_cuda_memory.html" target="_blank">CUDA 显存管理</a></span><span class="chip">上承 <a href="ptfsdp2.html">第 10 篇 · FSDP2 与 DTensor</a></span><span class="chip">PyTorch 11 / 13 篇</span></div>
+<p class="abstract">上一篇把参数、梯度、优化器状态切成了 1/N，很多人却发现自己依然 OOM——因为显存账还有另一半：<b>激活（activations）</b>。反向传播需要前向的中间结果，它们随 batch 大小、序列长度、层数<b>线性膨胀</b>，在大 batch 长序列场景里往往超过模型状态本身，而且峰值出现在一个很多人意想不到的时刻。本篇做三件事：<b>把账算清</b>——四笔显存（参数/梯度/优化器/激活）各自怎么估，<code>allocated</code> 与 <code>reserved</code> 为什么不是一个数，碎片化从哪里来；<b>把峰值削平</b>——activation checkpointing（全部重算 vs 选择性重算）用约一次前向的计算换整批激活显存，梯度累积累小步快跑；<b>把测量做实</b>——<code>torch.cuda.memory._record_memory_history</code> + snapshot 可视化、profiler 的显存时间线，让「哪里爆的」从猜变成看。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">4 笔</div><div class="k">显存账：参数、梯度、优化器状态、激活；前三笔固定，第四笔随 batch 线性涨</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">~33%</div><div class="k">全量激活重算的典型额外计算量（多算一次前向），换激活显存降到 O(√L) 或 O(L) 边界点</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 个数</div><div class="k">memory_allocated（真实占用）vs memory_reserved（缓存池）——OOM 报错看前者，碎片看差值</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">1 个文件</div><div class="k">memory snapshot 导出 .pickle，pytorch.org/memory_viz 拖入即得时间线火焰图</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">显存账：四笔开销与峰值的藏身之处</a></li>
+<li><a href="#s2">分配器机制：caching、reserved 与碎片化</a></li>
+<li><a href="#s3">削峰手段：激活重算、选择性重算与梯度累积</a></li>
+<li><a href="#s4">代码实战：checkpoint API 与显存测量三件套</a></li>
+<li><a href="#s5">交互演示：batch × 层数 × 重算策略的显存-时间权衡</a></li>
+<li><a href="#s6">常见坑：显存与重算的六个高频事故</a></li>
+<li><a href="#s7">边界：什么时候重算不划算、测量何时失真</a></li>
+<li><a href="#s8">小结与时间线：从 OOM 恐慌到显存工程学</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>显存账：四笔开销与峰值的藏身之处</h2>
+<p>训练一步的显存由四笔构成。前三笔在<a href="ptfsdp2.html">第 10 篇</a>算过（模型状态，混合精度 + Adam 约 \(16P\) 字节，FSDP 下除以 \(N\)）；本篇的主角是第四笔——<b>激活</b>：反向传播要用前向每一层的输入/中间量，它们在 backward 到达对应层之前必须一直活着。对 Transformer，NVIDIA 的激活重算论文（Korthikanti et al., 2022）给出每层激活量的经典估算：</p>
+<div class="formula"><div class="cap">Transformer 每层激活显存（字节，不重的部分；Korthikanti et al. 2022）</div>
+$$M_{\text{act/layer}} \;\approx\; s\,b\,h\left(34 \;+\; 5\,\frac{a\,s}{h}\right)\times 1\ \text{字节}$$</div>
+<p>符号解释：\(s\) = 序列长度，\(b\) = micro-batch 大小，\(h\) = 隐藏维度，\(a\) = 注意力头数；系数 34 来自 LayerNorm 输入、QKV 投影输入、attention 输出、MLP 两次 GEMM 的输入（含 \(4h\) 中间维）与各 dropout mask 等按半精度（2 字节）逐项加总后约 34·sbh/2×2；注意力 softmax 的 \(s\times s\) 矩阵贡献了与 \(s^2\) 成正比的第二项。关键性质：<b>与 \(b\) 和 \(s\) 都线性（注意力项甚至 \(s^2\)），与 batch 无关的模型状态形成鲜明对照</b>——batch 翻倍、序列翻倍，激活直接翻倍；层数 \(L\) 再乘上去，就是总激活账。</p>
+<p>于是「峰值在哪」有了明确答案：对<b>不重算</b>的训练，峰值出现在<b>前向结束、反向刚开始</b>的那一刻——此刻全部 \(L\) 层激活 + 模型状态 + 反向第一份梯度同时在世。这也是为什么 OOM 报错经常出现在 <code>loss.backward()</code> 附近而不是 model(x) 里：前向每层「用完不扔」，真正的洪峰在反向门口。削峰的三条路——减小单步激活（梯度累积把大 batch 切成 micro-batch）、缩短激活寿命（重算：不存，用时重算）、把洪峰摊平到时间轴（checkpoint 分段反向），构成本篇 §3 的全部内容。</p>
+<div class="callout warm"><div class="t">本篇地图</div>
+§1 算账，§2 讲 PyTorch caching allocator 为什么让「账上的数」和「nvidia-smi 的数」对不上，§3 讲削峰三板斧的机制与代价，§4 给出可运行的 checkpoint/测量代码，§5 用滑杆演示显存-时间权衡曲面，§6–§7 排坑与边界。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>分配器机制：caching、reserved 与碎片化</h2>
+<p>PyTorch 不直接向 CUDA 申请/归还每块显存（<code>cudaMalloc</code>/<code>cudaFree</code> 是昂贵的同步操作），而是维护一个<b>缓存分配器（caching allocator）</b>：释放的张量不还给驱动，只把块标记为空闲、留在池里复用。于是出现两个必须分清的数：</p>
+<ul>
+<li><code>torch.cuda.memory_allocated()</code>——<b>当前活着的张量实际占用的字节数</b>。这才是「账」；</li>
+<li><code>torch.cuda.memory_reserved()</code>——<b>分配器从驱动手里拿到的总池子</b>。reserved ≥ allocated 恒成立，差值 = 池内空闲但尚未被复用的块；nvidia-smi 显示的是整个进程的驱动视角占用，除该池子外还可能包含 CUDA context、库和其他非分配器开销，不能与 reserved 机械画等号。</li>
+</ul>
+<p>由此引出<b>碎片化（fragmentation）</b>：训练中期出现大量「大小各异、寿命交错」的分配/释放后，池子里会散落许多「单独看够用、合起来才够用」的空闲块——此时 allocated 明明离上限很远，一次稍大的连续分配却失败，报出著名的 <code>CUDA out of memory. Tried to allocate X GiB (reserved but unallocated memory ...)</code>。注意报错文案里就有线索：<b>reserved but unallocated</b> 较大时，应重点检查缓存块能否复用与碎片，而不是只看 allocated 的瞬时值；但它不是碎片化的单独证明，还要结合峰值、分配大小和其他进程占用判断。三个应对：① <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code>（让段可扩展，常用于缓解碎片）；② 整理分配节奏——大的、长寿命的张量（参数、优化器状态）先分配，避免被短寿命小张量「打孔」；③ 实在不行 <code>torch.cuda.empty_cache()</code>（训练循环里慎用，释放未占用缓存块会带来额外开销，后续分配也可能更慢）。</p>
+<div class="formula"><div class="cap">碎片率的自查定义（越接近 1 越健康）</div>
+$$\text{利用率} \;=\; \frac{\text{memory\_allocated}}{\text{memory\_reserved}} \;;\qquad \text{碎片浪费} \;=\; 1-\text{利用率}$$</div>
+<p>两个配套工具：<code>torch.cuda.memory_summary()</code> 打印完整账簿（allocated/reserved/峰值/段数），<code>torch.cuda.max_memory_allocated()</code> 给出自 reset 以来的<b>分配器峰值</b>——评估一次改动为张量分配省了多少显存，以它为准而非 nvidia-smi。默认 caching allocator 中，释放张量不会自动降低 reserved；调用 <code>empty_cache()</code>、进程退出或换用其他分配器后端时，进程级占用则可能下降。</p>
+<div class="callout green"><div class="t">一句话直觉</div>
+分配器像自助餐厅的餐盘回收处：用完的盘子（释放的张量）不送回厨房（驱动），堆在回收处等下一个人用。allocated 是「正在吃饭的人手里的盘子」，reserved 是「餐厅拥有的全部盘子」；碎片是回收处全是小碟子、有人要大盘时拿不出来——expandable_segments 相当于允许把小碟子拼成大盘。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>削峰手段：激活重算、选择性重算与梯度累积</h2>
+<p><b>Activation Checkpointing（激活重算）的原理一句话：前向不存中间激活，反向用到时按段重算</b>。把模型按 checkpoint 边界切成若干段，前向只保存<b>段边界</b>的输入（checkpoint），段内激活全部丢弃；反向到达某段时，先以保存的段输入重新跑一遍该段前向（recompute），重建出反向所需的中间激活，再正常求导。代价与收益：</p>
+<div class="formula"><div class="cap">重算的显存-时间交换（L 层，全量重算 vs 不重算）</div>
+$$\text{显存：}\ L\cdot M_{\text{act/layer}} \;\longrightarrow\; \sqrt{L}\cdot M_{\text{act/layer}}\ (\text{分段均匀时})\ \text{或}\ L\ \text{个边界点};\qquad \text{时间：}\ T \;\longrightarrow\; T\,(1+\tfrac{T_{\text{fwd}}}{T_{\text{fwd}}+T_{\text{bwd}}})\approx 1.33\,T$$</div>
+<p>传统的「每 \(\sqrt{L}\) 层设一个 checkpoint」把激活总量压到 \(O(\sqrt{L})\)（Chen et al. 2016 的经典结果）；实践中 Transformer 更常用<b>逐 block 一个 checkpoint</b>：存 L 个 block 输入（每份仅 \(2sbh\) 字节，极小），反向逐 block 重算——激活显存近似降到「一层 + 边界」，额外计算恰好多一次前向。前向:反向的 FLOPs 比约为 1:2，所以总时间约 ×1.33。</p>
+<p><b>选择性重算（selective activation checkpointing）</b>是「不划算的重算坚决不做」的精细化：§1 公式里，注意力的 softmax 矩阵（\(s^2\) 项）占激活大头但重算它的 FLOPs 很小（softmax 逐元素），而 MLP 的 GEMM 输入重算代价高（GEMM 是 FLOPs 大户）。选择性策略<b>只重算便宜的、省得多的部分</b>（如只丢弃 softmax 输出/attention 中间量，保留 GEMM 输入），Korthikanti et al. 报告用远小于全量重算的额外时间换回了大部分显存收益。PyTorch 侧对应 <code>torch.utils.checkpoint</code> 的逐段包法，以及编译栈场景下 Inductor 的自动重算策略。</p>
+<p><b>梯度累积是「空间上退一步、语义上不变」的另一板斧</b>：把目标 batch \(B\) 切成 \(k\) 个 micro-batch，逐个前向反向、梯度累加，\(k\) 步后一次 <code>optimizer.step()</code>。激活峰值直接 ÷\(k\)（激活只与 micro-batch 有关），数学上等价于大 batch（loss 取 mean 时注意按 micro-batch 大小加权，见第 6 篇 <a href="optimizer.html">优化器</a> 与第 8 篇的 <code>no_sync</code> 讨论）。代价是 step 间无法重叠的固定开销 ×k，以及 BN 等批统计语义变化。</p>
+<p>三板斧的选型顺序经验：<b>先梯度累积</b>（无计算浪费，只增调度开销）→ <b>再逐 block 重算</b>（1.33× 时间换激活近似归零）→ <b>仍不够再上选择性重算/CPU offload/换 FSDP 给激活腾地</b>。注意重算与<a href="ptcompile.html">第 9 篇</a>的编译并不冲突：Dynamo 能捕获 checkpoint 段，Inductor 还可以在编译期做更聪明的重算决策。</p>
+<div class="arch-fig"><div class="af-t">反向时间轴上的激活寿命：不重算 vs 逐 block 重算</div>
+<svg viewBox="0 0 980 300" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<text x="20" y="30" font-size="13" font-weight="700" fill="#1c2033">不重算：全部激活存活到反向抵达 —— 峰值 = L 层激活</text>
+<rect x="40" y="46" width="660" height="56" rx="8" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.2"/>
+<rect x="52" y="58" width="636" height="32" rx="5" fill="#c0392b" opacity="0.75"/>
+<text x="370" y="79" text-anchor="middle" font-size="12" fill="#fff">L1…Ln 激活全部常驻（随反向从右向左逐层释放）</text>
+<rect x="716" y="46" width="240" height="56" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="836" y="68" text-anchor="middle" font-size="11.5" fill="#c0392b">峰值点：前向刚结束</text>
+<text x="836" y="86" text-anchor="middle" font-size="11.5" fill="#c0392b">全量激活 + 首份梯度</text>
+<text x="20" y="146" font-size="13" font-weight="700" fill="#1c2033">逐 block 重算：只存边界点（小）+ 重算中的一层（短寿命）—— 峰值塌缩</text>
+<rect x="40" y="162" width="660" height="56" rx="8" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.2"/>
+<g>
+<rect x="52" y="174" width="10" height="32" fill="#1e7f4f"/><rect x="162" y="174" width="10" height="32" fill="#1e7f4f"/><rect x="272" y="174" width="10" height="32" fill="#1e7f4f"/><rect x="382" y="174" width="10" height="32" fill="#1e7f4f"/><rect x="492" y="174" width="10" height="32" fill="#1e7f4f"/><rect x="602" y="174" width="10" height="32" fill="#1e7f4f"/>
+<rect x="500" y="170" width="96" height="40" rx="5" fill="#a16207" opacity="0.8"/>
+</g>
+<text x="120" y="236" font-size="11.5" fill="#1e7f4f">绿：block 边界输入（仅 2sbh 字节/个）</text>
+<text x="480" y="236" font-size="11.5" fill="#a16207">琥珀：反向到 L4 时临时重算出的 L4 激活（用完即弃）</text>
+<rect x="716" y="162" width="240" height="56" rx="8" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.4"/>
+<text x="836" y="184" text-anchor="middle" font-size="11.5" fill="#1e7f4f">峰值 ≈ 边界点 + 1 层激活</text>
+<text x="836" y="202" text-anchor="middle" font-size="11.5" fill="#1e7f4f">代价：多算 ~1 次前向</text>
+</svg>
+<figcaption>图 1：激活寿命对照。上：不重算时 L 层激活从前向结束起全部在世，峰值出现在反向门口；下：逐 block checkpoint 后仅边界输入常驻（绿色小条），反向到某 block 时先重算其前向重建激活（琥珀色短寿命块），显存峰值塌缩为「边界 + 一层」，代价是约 1/3 的额外计算时间。</figcaption>
+</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：checkpoint API 与显存测量三件套</h2>
+<p>第一段：给 Transformer 逐 block 包 checkpoint（<code>use_reentrant=False</code> 是当前推荐写法，与编译/detach 语义更兼容）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">recompute.py —— 逐 block 激活重算</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch
+<span class="kw">from</span> torch.utils.checkpoint <span class="kw">import</span> checkpoint
+
+<span class="kw">class</span> <span class="fn">Block</span>(torch.nn.Module):
+    <span class="kw">def</span> <span class="fn">forward</span>(self, x):
+        <span class="kw">return</span> x + self.mlp(self.norm2(x + self.attn(self.norm1(x))))
+
+model = MyTransformer(...)                      <span class="cm"># .layers 是 Block 列表</span>
+recompute = <span class="kw">True</span>                                <span class="cm"># 开关：对照实验用</span>
+
+<span class="kw">def</span> <span class="fn">forward</span>(x):
+    <span class="kw">for</span> blk <span class="kw">in</span> model.layers:
+        <span class="kw">if</span> recompute <span class="kw">and</span> model.training <span class="kw">and</span> x.requires_grad:
+            x = checkpoint(blk, x, use_reentrant=<span class="kw">False</span>)  <span class="cm"># ① 只存 blk 输入，内部激活弃存</span>
+        <span class="kw">else</span>:
+            x = blk(x)                              <span class="cm"># eval/推理阶段不要重算（纯浪费）</span>
+    <span class="kw">return</span> model.head(x)
+
+<span class="cm"># ② 验收：max_memory_allocated 应显著下降，step 时间约 ×1.3</span>
+torch.cuda.reset_peak_memory_stats()
+loss = forward(x).mean(); loss.backward()
+<span class="fn">print</span>(<span class="str">'峰值 allocated:'</span>, torch.cuda.max_memory_allocated() / <span class="num">2</span>**<span class="num">30</span>, <span class="str">'GiB'</span>)</code></pre></div>
+<p>第二段：碎片与账簿自查——四个数读懂显存现状：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">memory_audit.py —— 账簿四数 + 碎片率</span><button class="copybtn">复制</button></div><pre><code class="language-python">a  = torch.cuda.memory_allocated()      <span class="cm"># 活张量真实占用（账）</span>
+r  = torch.cuda.memory_reserved()       <span class="cm"># 分配器持有的池子（nvidia-smi 看到的）</span>
+pa = torch.cuda.max_memory_allocated()  <span class="cm"># 真实峰值（评估改动的金标准）</span>
+pr = torch.cuda.max_memory_reserved()   <span class="cm"># 池子峰值</span>
+<span class="fn">print</span>(<span class="str">f'allocated {a/2**30:.2f} GiB / reserved {r/2**30:.2f} GiB '</span>
+      <span class="str">f'/ 峰值 {pa/2**30:.2f} GiB / 利用率 {a/max(r,1):.1%}'</span>)
+<span class="cm"># 利用率远低于 1（如 &lt;70%）+ OOM → 碎片化：试 expandable_segments</span>
+<span class="cm"># os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'  （启动前设）</span></code></pre></div>
+<p>第三段：<b>memory history + snapshot</b>——把「谁、在什么时候、分配了哪块」全程录像，拖进官方可视化器看火焰时间线：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">snapshot.py —— 显存录像与导出</span><button class="copybtn">复制</button></div><pre><code class="language-python">torch.cuda.memory._record_memory_history(max_entries=<span class="num">100000</span>)  <span class="cm"># ① 开始录像（训练前）</span>
+<span class="kw">for</span> step, (x, y) <span class="kw">in</span> <span class="fn">enumerate</span>(train_loader):
+    <span class="kw">if</span> step == <span class="num">3</span>: <span class="kw">break</span>                        <span class="cm"># 录 3 步足够看清一个周期</span>
+    train_step(x, y)
+torch.cuda.memory._dump_snapshot(<span class="str">'mem_snapshot.pickle'</span>)       <span class="cm"># ② 导出快照</span>
+torch.cuda.memory._record_memory_history(enabled=<span class="kw">None</span>)         <span class="cm"># ③ 停止</span>
+<span class="cm"># ④ 打开 https://pytorch.org/memory_viz 拖入 pickle：</span>
+<span class="cm">#    时间轴上每个块的分配/释放栈一目了然——峰值时刻的大块是谁申请的，直接点名</span></code></pre></div>
+<p>第四段：profiler 的显存时间线（与第 8 篇的 schedule 采样同一套 API，多开一个开关）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">profile_mem.py —— kernel 与显存双视图</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">from</span> torch.profiler <span class="kw">import</span> profile, ProfilerActivity, schedule, tensorboard_trace_handler
+<span class="kw">with</span> profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA],
+             schedule=schedule(wait=<span class="num">1</span>, warmup=<span class="num">1</span>, active=<span class="num">2</span>, repeat=<span class="num">1</span>),
+             profile_memory=<span class="kw">True</span>,                 <span class="cm"># 关键：记录每次算子的显存增减</span>
+             record_shapes=<span class="kw">True</span>,
+             on_trace_ready=tensorboard_trace_handler(<span class="str">'./log'</span>)) <span class="kw">as</span> prof:
+    <span class="kw">for</span> step, (x, y) <span class="kw">in</span> <span class="fn">enumerate</span>(train_loader):
+        <span class="kw">if</span> step &gt;= <span class="num">4</span>: <span class="kw">break</span>
+        train_step(x, y); prof.step()
+<span class="fn">print</span>(prof.key_averages().table(sort_by=<span class="str">'self_cuda_memory_usage'</span>, row_limit=<span class="num">12</span>))</code></pre></div>
+<p>工具分工：<b>四数账簿</b>判断「是不是碎片」，<b>snapshot</b> 回答「峰值那块是谁分配的」，<b>profiler</b> 回答「哪个算子吃了多少显存/时间」——三者从宏观到微观，构成显存排障的完整证据链。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：batch × 层数 × 重算策略的显存-时间权衡</h2>
+<p>下面的演示把 §1–§3 的账做成可调的权衡曲面。三个滑杆：micro-batch \(b\)、层数 \(L\)、重算策略（不重算 / 逐 block 重算 / 选择性重算）。左侧是<b>每步显存堆叠</b>（模型状态固定 24 单位 + 激活随参数变化）；右侧是对应的<b>相对 step 时间</b>（重算引入约 1/3 前向的额外开销，选择性重算只付其中一小部分）。虚线是 80 单位显存上限——把堆叠压进虚线以下、且时间柱尽可能矮，就是工程上要找的甜点位。所有数值按 §1 公式机制化推算，非实测。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 显存账与重算的权衡：把峰值压到上限以下</div><div class="ds">拖动 batch / 层数滑杆，切换三种重算策略；观察左侧显存堆叠与右侧相对时间的此消彼长（机制示意，非实测）</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">micro-batch b</span><input type="range" id="sl-mb" min="1" max="16" value="8" step="1"><span class="sl-val" id="sv-mb">8</span></div>
+<div class="slide-wrap"><span class="sl-lab">层数 L</span><input type="range" id="sl-nl" min="4" max="48" value="24" step="4"><span class="sl-val" id="sv-nl">24</span></div>
+<div class="slide-wrap"><span class="sl-lab">重算策略</span><input type="range" id="sl-rc" min="0" max="2" value="0" step="1"><span class="sl-val" id="sv-rc">不重算</span></div>
+<canvas id="cv-mem" width="1040" height="450" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#4a5168"></i>模型状态（固定）</span><span><i style="background:#a16207"></i>激活（随 b·L 变化）</span><span><i style="background:#c0392b"></i>超上限部分</span><span><i style="background:#1e7f4f"></i>重算省下的激活</span></div>
+<div class="demo-read" id="mem-read"></div>
+<div class="demo-note">机制示意／确定性仿真：激活按 §1 公式 \(s b h(34+5as/h)\) 的机制比例推算（固定 s=2048、h=2048、a=16 的教学模型，归一化为单位）；逐 block 重算 ≈ 边界 + 1 层，选择性重算按「只重算 attention 便宜项」机制近似（约省 60% 激活、付 ~10% 时间）；真实数值请以 §4 的 max_memory_allocated 实测为准。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：显存与重算的六个高频事故</h2>
+<div class="callout red"><div class="t">坑 1 · 用 nvidia-smi 判断「省了多少显存」</div>
+<b>现象</b>：上了重算，nvidia-smi 数字几乎没动，以为没生效。<b>根因</b>：默认 caching allocator 会保留空闲块供后续复用，张量 allocated 下降不保证 reserved 或进程级占用同步下降；nvidia-smi 还包含分配器之外的进程开销。<b>最佳实践</b>：评估张量分配的省显存效果，看 <code>torch.cuda.max_memory_allocated()</code>（改前 reset_peak_memory_stats），同时用 nvidia-smi 观察整进程的实际驱动占用。</div>
+<div class="callout red"><div class="t">坑 2 · 在 eval / 推理路径也包 checkpoint</div>
+<b>现象</b>：推理路径保留 checkpoint 包装，却看不到训练时那种削峰收益，旧式 reentrant 用法还可能因输入不满足 <code>requires_grad</code> 条件而出错。<b>根因</b>：checkpoint 的核心收益是「反向时重算前向」，纯推理没有 backward，不会凭空再跑一次前向，也没有训练激活图需要按段释放；额外包装只会增加复杂度。<b>最佳实践</b>：在确定不需要梯度的推理／<code>no_grad</code> 路径直接绕过 checkpoint；不要只用 <code>model.training</code> 猜测调用方是否会反向，训练、评估与带梯度的导出场景应分别验收。</div>
+<div class="callout red"><div class="t">坑 3 · 重算段里藏了 RNG，正反两次随机数不一致</div>
+<b>现象</b>：开重算后 loss 曲线与基线有系统性偏差。<b>根因</b>：段内有 dropout 等随机算子，重算时若 RNG 状态恢复不对，前向与重算路径就会不一致。<b>最佳实践</b>：优先显式使用推荐的 <code>use_reentrant=False</code>，并保持 <code>preserve_rng_state=True</code>（默认）；这不是 non-reentrant 独有功能，reentrant 变体默认也会保存／恢复 RNG。多设备或函数内部切换新设备等特殊情况仍需按官方限制核查；手写自定义重算时可用 <code>torch.random.fork_rng</code> 管理随机状态。</div>
+<div class="callout warm"><div class="t">坑 4 · 把 reserved 当容量规划依据，误判「还放得下」</div>
+<b>现象</b>：allocated 显示只用了 60%，加大 batch 却 OOM。<b>根因</b>：OOM 发生在<b>分配瞬间的池内连续块</b>上——碎片化时 60% 利用率照样分配失败（坑 1 的另一面）。<b>最佳实践</b>：容量实验直接二分 micro-batch 看 max_memory_allocated 的<b>峰值</b>；长期任务开 <code>expandable_segments</code> 抑制碎片随时间累积。</div>
+<div class="callout warm"><div class="t">坑 5 · 梯度累积的 loss 归一化错了</div>
+<b>现象</b>：累积窗口 k>1 后等效学习率悄悄变了，收敛不一致。<b>根因</b>：每个 micro-batch 的 loss 直接 backward 时梯度按 1（而非 1/k）累加；或变长样本时按 micro-batch 数平均而非按 token/样本数加权。<b>最佳实践</b>：定长场景 loss ÷ k 再 backward（或累积后统一处理）；变长场景累计<b>加权和</b>最后除以总权重——与第 8 篇跨 rank 指标加权同理。</div>
+<div class="callout purple"><div class="t">坑 6 · 重算 + compile + FSDP 三件套叠错顺序</div>
+<b>现象</b>：三个优化各自验证有效，叠一起反而 OOM 或报错。<b>根因</b>：FSDP 的 all-gather 缓冲、编译的缓冲区规划、重算段边界互相打架——典型如重算段跨过 FSDP 单元导致参数二次 gather。<b>最佳实践</b>：对齐边界——checkpoint 段就包在 fully_shard 的 block 上（一层一个）；编译放在最内层；逐个叠加、每步用 §4 四数验收。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>边界：什么时候重算不划算、测量何时失真</h2>
+<ul>
+<li><b>重算不划算的场景</b>：模型计算密度极高、GPU 已打满（重算的 33% 额外计算直接变成 33% 时间损失且无可回收）；或激活本来就小（小 batch、短序列、浅层网络）——先算账再动手，激活占比 &lt;20% 时优先考虑别的手段；</li>
+<li><b>选择性重算的收益边界</b>：对 \(s^2\) 项主导的模型（超长序列）收益最大；对 MLP 主导的宽模型收益有限——收益结构由 §1 公式里两项的比例决定；</li>
+<li><b>测量的失真</b>：① 多卡/多进程下 memory_allocated 只反映本 rank；② CUDA graphs（reduce-overhead）模式下显存是静态池，allocated 语义变化；③ expandable_segments 改变 reserved 形态，跨配置对比 reserved 无意义；④ 流水线并行里峰值出现在「micro-batch 最深处的 stage」，单卡视角看不出全局；</li>
+<li><b>CPU offload 的取舍</b>：激活/参数 offload 到 CPU 能再省一截，但 PCIe 带宽决定它只适合「空闲时间够长」的场景（与 FSDP 的 prefetch 窗口重叠好时近乎免费，反之卡顿）。</li>
+</ul>
+<div class="callout"><div class="t">排查决策树</div>
+OOM → 先看报错里的 "reserved but unallocated"：大 → 碎片（expandable_segments）→ 仍 OOM → snapshot 找峰值大块 → 是激活？上梯度累积/重算；是模型状态？回<a href="ptfsdp2.html">第 10 篇</a>上 FSDP2/TP；是通信缓冲？调 bucket/分组粒度。每一步用 max_memory_allocated 验收。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：从 OOM 恐慌到显存工程学</h2>
+<p>本篇把显存从「玄学」变成「账本」：四笔开销各归其位，激活随 batch/序列线性膨胀、峰值藏在反向门口；allocated/reserved 之辨解释 nvidia-smi 的假象；重算用 ~1.33× 时间换激活塌缩，梯度累积累小步快跑；snapshot + profiler 让每一次优化有据可查。显存优化不再是祈祷，而是<b>测量 → 归因 → 削峰 → 验收</b>的闭环。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">Gradient Checkpointing：重算思想确立</div></div><div class="tl-body"><p>Chen et al.（arXiv:1604.06174）提出分段重算，O(L) 激活压到 O(√L)，「用计算换显存」成为深度网络的标准武器。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019–2020</div><div class="tl-title">Megatron-LM 与 ZeRO-Offload：系统级显存工程</div></div><div class="tl-body"><p>Megatron 把重算与张量并行组合进大模型训练标配；ZeRO-Offload/Infinity 把优化器状态与参数 offload 到 CPU/NVMe，显存墙向外推一个量级。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">选择性重算：精细化的性价比革命</div></div><div class="tl-body"><p>Korthikanti et al.（arXiv:2205.05198）逐算子拆解 Transformer 激活构成，「只重算便宜的」用极小时间代价换回大部分显存，并给出每层激活的解析公式（本篇 §1 引用）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">可观测性补齐：snapshot、memory_viz 与 expandable segments</div></div><div class="tl-body"><p>PyTorch 引入 memory history 记录与官方 memory_viz 可视化，显存排障从猜栈变成看时间线；分配器加入 expandable_segments 显著缓解长期训练碎片化。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L11</div><div class="tl-title">显存与性能优化：账本、削峰与测量</div></div><div class="tl-body"><p>四笔账与激活公式、allocated/reserved/碎片、逐 block 与选择性重算、梯度累积、snapshot + profiler 证据链。</p><div class="kv"><span>激活 ∝ b·s·L</span><span>峰值在反向门口</span><span>~1.33× 换塌缩</span><span>memory_viz 可视化</span></div></div></div>
+</div>
+<p>至此「训练侧」的三块拼图齐了：<a href="ptcompile.html">第 9 篇</a>跑得快、<a href="ptfsdp2.html">第 10 篇</a>放得下、本篇跑得稳。下一篇 <a href="ptexport.html">Export 与 AOTI</a> 转向交付：把训练好的模型连同形状约束一起固化成可移植的图工件，离开 Python 也能跑。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/torch_cuda_memory.html" target="_blank">CUDA Memory Management</a>（allocated/reserved、PYTORCH_CUDA_ALLOC_CONF、memory history 与 snapshot）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/checkpoint.html" target="_blank">torch.utils.checkpoint</a>（use_reentrant=False、preserve_rng_state 语义）。</li>
+<li>Korthikanti, V., et al. <i>Reducing Activation Recomputation in Large Transformer Models</i>. MLSys 2023（arXiv:2205.05198，本篇激活公式与选择性重算出处）。</li>
+<li>Chen, T., et al. <i>Training Deep Nets with Sublinear Memory Cost</i>. arXiv:1604.06174（gradient checkpointing 原始论文）。</li>
+<li>PyTorch 官方：<a href="https://pytorch.org/memory_viz" target="_blank">Memory Visualizer</a>（snapshot 拖入可视化）与 <a href="https://pytorch.org/docs/stable/profiler.html" target="_blank">torch.profiler</a>（profile_memory）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/tutorials/recipes/recipes/optimizer_step_in_backward_tutorial.html" target="_blank">How to save memory by fusing the optimizer step into the backward pass</a>（进阶省显存技巧）。</li>
+<li>本系列前置：<a href="autograd.html">第 2 篇 · Autograd</a>（反向为何需要激活）、<a href="trainloop.html">第 7 篇 · 训练循环与 AMP</a>（混合精度与 GradScaler）。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：batch × 层数 × 重算策略 —— 显存/时间权衡 ================= */
+(function(){
+  const cv=document.getElementById('cv-mem'); if(!cv) return;
+  const read=document.getElementById('mem-read');
+  const slB=document.getElementById('sl-mb'), svB=document.getElementById('sv-mb');
+  const slL=document.getElementById('sl-nl'), svL=document.getElementById('sv-nl');
+  const slR=document.getElementById('sl-rc'), svR=document.getElementById('sv-rc');
+  const NAMES=['不重算','逐 block 重算','选择性重算'];
+  const MODEL=24, LIMIT=80;            /* 模型状态（固定）与显存上限（归一化单位） */
+  /* 机制化公式：act = 0.18·b·L（教学归一化，源自 sbh(34+5as/h) 的比例结构） */
+  function account(){
+    const b=+slB.value, L=+slL.value, m=+slR.value;
+    const full=0.18*b*L;
+    let act, time, saved;
+    if(m===0){ act=full; time=1.00; saved=0; }
+    else if(m===1){ act=0.4*L+0.18*b; time=1.33; saved=full-act; }   /* 边界 + 1 层 */
+    else { act=full*0.40; time=1.10; saved=full-act; }               /* 只重算便宜项 */
+    return {b:b,L:L,m:m,full:full,act:act,time:time,saved:Math.max(0,saved)};
+  }
+  function draw(){
+    const a=account();
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    const base=H*0.82, maxV=120, sc=(H*0.66)/maxV;
+    /* ---------- 左：显存堆叠 ---------- */
+    const lx=W*0.06, bw=W*0.16;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('每步显存（归一化单位）', lx, H*0.10);
+    /* 上限虚线 */
+    const ly=base-LIMIT*sc;
+    ctx.strokeStyle=RED; ctx.setLineDash([6,4]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(lx-16,ly); ctx.lineTo(lx+bw+W*0.10,ly); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.font='700 11.5px sans-serif';
+    ctx.fillText('显存上限 '+LIMIT+'u', lx+bw+W*0.035, ly+4);
+    /* 模型状态 */
+    ctx.fillStyle=LINE; ctx.fillRect(lx, base-MODEL*sc, bw, MODEL*sc);
+    ctx.fillStyle='#fff'; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('模型状态 '+MODEL+'u', lx+bw/2, base-MODEL*sc/2+4);
+    /* 激活（重算后） */
+    const actH=a.act*sc, overH=Math.max(0,(MODEL+a.act-LIMIT))*sc;
+    ctx.fillStyle=ACC; ctx.fillRect(lx, base-MODEL*sc-actH, bw, actH);
+    if(overH>0.5){
+      ctx.fillStyle=RED; ctx.fillRect(lx, base-MODEL*sc-actH, bw, overH);
+      ctx.fillStyle='#fff'; ctx.font='700 11px sans-serif';
+      ctx.fillText('OOM 超出 '+((MODEL+a.act-LIMIT).toFixed(0))+'u', lx+bw/2, base-MODEL*sc-actH+overH/2+4);
+    }else if(actH>16){
+      ctx.fillStyle='#fff'; ctx.font='11px sans-serif';
+      ctx.fillText('激活 '+a.act.toFixed(0)+'u', lx+bw/2, base-MODEL*sc-actH/2+4);
+    }
+    /* 省下的部分（幽灵框） */
+    if(a.saved>0.5){
+      const sH=a.saved*sc;
+      ctx.strokeStyle=GRN; ctx.setLineDash([4,3]); ctx.lineWidth=1.5;
+      ctx.strokeRect(lx, base-MODEL*sc-actH-sH, bw, sH); ctx.setLineDash([]);
+      ctx.fillStyle=GRN; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('省下 '+a.saved.toFixed(0)+'u', lx+bw+8, base-MODEL*sc-actH-sH/2+4);
+    }
+    ctx.fillStyle=INK; ctx.font='700 12.5px monospace'; ctx.textAlign='center';
+    const tot=MODEL+a.act;
+    ctx.fillText('合计 '+tot.toFixed(0)+'u'+(tot>LIMIT?' ✗':' ✓'), lx+bw/2, base-MODEL*sc-actH-(a.saved>0.5?a.saved*sc:0)-10);
+    /* 对照灰柱：不重算 */
+    if(a.m!==0){
+      const gx=lx+bw+W*0.055, gw=W*0.05;
+      ctx.fillStyle='rgba(74,81,104,.30)'; ctx.fillRect(gx, base-(MODEL+a.full)*sc, gw, (MODEL+a.full)*sc);
+      ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+      ctx.fillText('不重算 '+(MODEL+a.full).toFixed(0)+'u', gx+gw/2, base+14);
+    }
+    /* ---------- 右：相对 step 时间 ---------- */
+    const rx=W*0.50, rw=W*0.42;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('相对 step 时间（不重算 = 1.00×）', rx, H*0.10);
+    const bars=[['不重算',1.00,LINE],['当前策略',a.time,a.m===0?LINE:ACC]];
+    bars.forEach(function(r,k){
+      const y=H*0.20+k*H*0.16, bh=H*0.075, w=rw*(r[1]/1.5);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.fillText(r[0], rx, y-6);
+      ctx.fillStyle=r[2]; ctx.fillRect(rx, y, w, bh);
+      ctx.strokeStyle='rgba(28,32,51,.3)'; ctx.strokeRect(rx, y, rw*(1/1.5), bh);
+      ctx.fillStyle=INK; ctx.font='700 12.5px monospace';
+      ctx.fillText(r[1].toFixed(2)+'×', rx+w+8, y+bh/2+4);
+    });
+    /* 结论区 */
+    const cx=rx, cy=H*0.58;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('权衡结论（当前配置）', cx, cy);
+    ctx.font='12.5px sans-serif'; ctx.fillStyle=INKSOFT;
+    const lines=[
+      '激活：'+a.full.toFixed(0)+'u → '+a.act.toFixed(0)+'u（'+NAMES[a.m]+'）',
+      a.m===0?'时间最优，但显存最高——'+(MODEL+a.full>LIMIT?'已超上限 '+LIMIT+'u，OOM':'占用 '+(MODEL+a.full).toFixed(0)+'u / '+LIMIT+'u')
+             :'付出 '+((a.time-1)*100).toFixed(0)+'% 额外时间，显存 '+(MODEL+a.act).toFixed(0)+'u'+(MODEL+a.act<=LIMIT?'，在上限内 ✓':'，仍超上限 ✗'),
+      'b 与 L 同乘激活：降 micro-batch 靠梯度累积补，降激活靠重算换'
+    ];
+    lines.forEach(function(t,i){ ctx.fillText(t, cx, cy+24+i*22); });
+    /* 基线 */
+    ctx.strokeStyle='rgba(28,32,51,.3)'; ctx.beginPath(); ctx.moveTo(lx-16,base); ctx.lineTo(lx+bw+W*0.16,base); ctx.stroke();
+    const oom=MODEL+a.act>LIMIT;
+    read.innerHTML='b=<b>'+a.b+'</b> · L=<b>'+a.L+'</b> · 策略 <b>'+NAMES[a.m]+'</b> · 峰值 <b>'+(MODEL+a.act).toFixed(0)+'u</b> / 上限 '+LIMIT+'u '+(oom?'<b style="color:#c0392b">→ OOM</b>':'<b style="color:#1e7f4f">→ 可训</b>')+' · 时间 <b>'+a.time.toFixed(2)+'×</b><br>规律：激活随 b·L 双线性膨胀；逐 block 重算把它压到「边界 + 一层」，代价 ~33% 时间；选择性重算只付 ~10% 时间换回大头。';
+  }
+  [slB,slL,slR].forEach(function(s){ s.addEventListener('input',function(){
+    svB.textContent=slB.value; svL.textContent=slL.value; svR.textContent=NAMES[+slR.value]; draw();
+  }); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stable Diffusion 3 深度解读：MM-DiT × 整流流的工业级合体 · 论文精读 54</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="sd3">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 63 篇 · 生成模型</div>
+<h1>Stable Diffusion 3：MM-DiT 与整流流——扩散 Transformer 的工业级终局形态</h1>
+<div class="en">Scaling Rectified Flow Transformers for High-Resolution Image Synthesis（Esser et al., ICML 2024）</div>
+<div class="meta"><span class="chip">Esser, Kulal, Blattmann, Entezari, …, Rombach · Stability AI</span><span class="chip">ICML 2024</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2403.03206" target="_blank">2403.03206</a></span><span class="chip">系列 63 / 111 篇</span></div>
+<p class="hero-meta"><span>方向：<b>生成模型</b>（扩散 / 流匹配）· 2024</span><span>约 60 分钟阅读</span><span>上承 <a href="gan.html">《GAN》</a> · 下启 <a href="mar.html">《MAR》</a></span></p>
+<p class="abstract">Stable Diffusion 3 的技术报告回答了一个悬而未决的问题：把扩散模型的三块最新拼图——<b>整流流</b>（rectified flow）训练目标、<b>Transformer 骨干</b>、<b>潜空间表示</b>——同时推到大模型规模，会发生什么？答案是 MM-DiT：一种多模态扩散 Transformer，文本与图像 token 各自持有独立权重、却在注意力内部双向交互，配合 logit-normal 加权的时间步采样，在 0.8B 到 8B 参数区间展现出平滑的 scaling 行为。人类偏好评测中，SD3 在提示遵循与<b>文字排版</b>（typography）上压过 DALL·E 3、Midjourney v6 等同期最强系统。这篇论文是本站生成脉络的汇合点：LDM（<a href="ldm.html">第 59 篇</a>）的潜空间、EDM（<a href="edm.html">第 60 篇</a>）的噪声采样改进、CM × FM × DiT（<a href="cmfmdit.html">第 61 篇</a>）预告的「流 × Transformer」路线，在此完成工业级合体。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">8 B</div><div class="k">最大 MM-DiT 规模；0.8B→8B 系统 scaling 研究，验证损失平滑下降</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">2 股流</div><div class="k">MM-DiT 双流设计：文本/图像独立权重，注意力内双向交互</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">logit-normal</div><div class="k">感知加权时间步采样：训练容量向「最难的中段噪声」倾斜</div></div>
+<div class="hs" style="--hc:#7b3fb8"><div class="v">3 编码器</div><div class="k">CLIP-L + CLIP-G + T5-XXL 三文本编码器并联注入条件</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：U-Net 的天花板与三条技术线的汇合</a></li>
+<li><a href="#s2">核心思想：整流流 + logit-normal 时间步采样</a></li>
+<li><a href="#s3">架构与训练：MM-DiT 双流 Transformer</a></li>
+<li><a href="#s4">代码走读：MM-DiT block 与 rectified flow 训练循环</a></li>
+<li><a href="#s5">实验一：0.8B–8B 系统 scaling 研究</a></li>
+<li><a href="#s6">实验二：人类偏好与文字排版</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+
+<section id="s1">
+<h2><span>01</span>背景：U-Net 的天花板与三条技术线的汇合</h2>
+<p>2022 年的 Stable Diffusion（LDM，<a href="ldm.html">第 59 篇</a>）确立了「潜空间 + U-Net + CLIP 文本条件」的开源图像生成范式；SDXL 把分辨率与细节推到新高。但到 2023 年底，这条架构路线显露出三块天花板：<b>U-Net 的归纳偏置难以 scale</b>（参数量翻倍不再带来稳定收益）、<b>单一 CLIP 文本编码器的语言理解有限</b>（长提示、计数、空间关系频繁出错）、<b>DDPM 式目标函数采样昂贵</b>（几十步去噪，<a href="ddpm.html">第 55 篇</a>）。与此同时，三条技术线在各自方向上证明了自己：</p>
+<ul>
+<li><b>Transformer 骨干</b>：DiT（Peebles &amp; Xie, 2023）证明 ViT 式纯 Transformer 可以替换 U-Net 并展现干净的 scaling——这正是 <a href="cmfmdit.html">第 61 篇</a>合读的三主角之一；</li>
+<li><b>流目标</b>：Flow Matching（Lipman et al., 2023）与 Rectified Flow（Liu et al., 2022）用回归速度场替代回归噪声，直线传输路径让少步采样成为可能；</li>
+<li><b>采样工程</b>：EDM（<a href="edm.html">第 60 篇</a>）系统拆解了噪声调度与加权，证明「什么时候训得多」和「怎么训」同等重要。</li>
+</ul>
+<p>SD3 论文（Stability AI，ICML 2024）的立场是：这三条线不必三选一，而应该<b>焊在一起</b>——用 rectified flow 做目标、Transformer 做骨干、潜空间做画布，再配上更强的文本编码与一套感知加权的时间步采样。剩下的问题就是工程与规模：它能不能像 LLM 一样平滑 scale？</p>
+<div class="callout warm"><div class="t">为什么是「终局形态」？</div>
+回看 <a href="cmfmdit.html">第 61 篇</a>的合读结论：一致性模型解决「快」、流匹配解决「直」、DiT 解决「大」。SD3 实际放弃了「一步生成」这条激进路线，选择「直线轨迹 + 几十步采样」的稳妥组合，把省下的风险预算全部投给规模与数据——这是工业界对学术路线图的一次现实裁决。</div>
+</section>
+
+<section id="s2">
+<h2><span>02</span>核心思想：整流流 + logit-normal 时间步采样</h2>
+<p>SD3 的训练目标是<b>条件流匹配</b>（CFM）的特例——整流流。定义数据 \(x_1\sim p_{data}\) 与噪声 \(x_0=\epsilon\sim\mathcal{N}(0,I)\) 之间的直线插值 \(z_t = (1-t)\,\epsilon + t\,x_1\)（论文记号 \(t\in[0,1]\)，\(t=1\) 为数据端）；沿此路径的解析速度场是常向量 \(u_t = x_1 - \epsilon\)。网络 \(v_\theta\) 只需回归它：</p>
+<div class="formula"><div class="cap">整流流的 CFM 损失（论文式 1-4 的等价形式）</div>
+$$\mathcal{L}_{\mathrm{CFM}} = \mathbb{E}_{\,t,\,x_1\sim p_{data},\,\epsilon\sim\mathcal{N}(0,I)}\Big[\, w_t \,\big\|\, v_\theta(z_t, t, c) - (x_1 - \epsilon) \,\big\|^2 \,\Big],\qquad z_t=(1-t)\epsilon + t x_1$$
+<div class="formula-note"><p>推理时从 \(\epsilon\) 出发解 ODE \(\dot z_t = v_\theta(z_t,t,c)\)（Euler 或高阶求解器）。直线轨迹意味着曲率小、步间误差低——同样的 NFE 下比 DDPM 弯曲轨迹精度更高。</p></div></div>
+<p>但「回归速度场」只是一个平均目标；<b>时间步 \(t\) 从哪采、权重 \(w_t\) 怎么给</b>，决定了训练容量的分配。SD3 的关键实证发现是：均匀采样 \(t\) 把大量容量浪费在两端（\(t\to0\) 纯噪声、\(t\to1\) 近干净图，都容易学），而感知上最难的是<b>中段</b>——语义结构在那里形成。于是论文系统比较了一组时间步分布（uniform、EDM 式 lognormal、mode-heavy、cosmap 等），最终选定 <b>logit-normal</b>：</p>
+<div class="formula"><div class="cap">logit-normal 时间步采样</div>
+$$t = \mathrm{sigmoid}(u),\qquad u\sim\mathcal{N}(\mu,\sigma^2),\qquad \pi_{\ln}(t;\mu,\sigma)=\frac{1}{\sigma\sqrt{2\pi}}\,\frac{1}{t\,(1-t)}\,\exp\!\Big(-\frac{(\mathrm{logit}\,t-\mu)^2}{2\sigma^2}\Big)$$
+<div class="formula-note"><p>取 \(\mu=0,\sigma=1\) 时密度在中段隆起、两端渐零——天然实现「重中段、轻两端」的感知加权，且形式干净、只需一次 sigmoid 变换即可实现。这与 EDM（<a href="edm.html">第 60 篇</a>）的 lognormal 噪声采样一脉相承：都把「噪声尺度在感知上按对数均匀分布」作为归纳偏置。</p></div></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · logit-normal vs uniform：时间步采样分布如何分配训练容量</div><div class="ds">拖动 μ / σ 改变 logit-normal 形态，观察密度曲线与随机采样点在 t 轴上的聚集</div></div>
+<div class="demo-body">
+<div class="dslider"><span>μ（位置）</span><input type="range" id="ln-mu" min="-20" max="20" value="0"><span class="dv" id="ln-muv">0.0</span>
+<span style="margin-left:18px">σ（宽度）</span><input type="range" id="ln-sg" min="5" max="25" value="10"><span class="dv" id="ln-sgv">1.0</span>
+<button id="ln-uniform" class="ghost" style="margin-left:18px">对比 uniform：关</button></div>
+<canvas id="cv-logitnorm" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#7b5cd6"></i>logit-normal 密度 π(t)</span><span><i style="background:#c96a2b"></i>uniform(0,1) 基线</span><span><i style="background:#1e7f4f"></i>200 个随机采样点（地毯图）</span></div>
+<div class="demo-read" id="ln-read"></div>
+<div class="demo-note">示意：绿点为按当前 π(t) 实际抽取的 t 样本——注意 μ=0, σ=1 时样本向 t=0.5 附近聚集，两端稀疏，正是论文追求的「重中段」效果。</div>
+</div>
+</div>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构与训练：MM-DiT 双流 Transformer</h2>
+<p>SD3 的骨干 <b>MM-DiT</b>（Multimodal Diffusion Transformer）建立在三条成熟组件之上：LDM 的潜空间（<a href="ldm.html">第 59 篇</a>，升级为 16 通道 VAE）、DiT 的 adaLN 调制与 patchify、以及三个并联的文本编码器。真正的创新是<b>双流注意力</b>：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">Stable Diffusion 3 / MM-DiT：双流多模态扩散 Transformer × 整流流</text>
+<rect x="24" y="50" width="250" height="56" rx="10" fill="#eef1fd" stroke="#7b5cd6" stroke-width="1.5"/>
+<text x="149" y="72" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">文本提示 prompt</text>
+<text x="149" y="89" font-size="11" fill="#4a5168" text-anchor="middle">"a red cube on a blue sphere"</text>
+<rect x="24" y="118" width="118" height="50" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.3"/>
+<text x="83" y="139" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">CLIP-L</text>
+<text x="83" y="155" font-size="10.5" fill="#4a5168" text-anchor="middle">序列 token</text>
+<rect x="156" y="118" width="118" height="50" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.3"/>
+<text x="215" y="139" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">CLIP-G</text>
+<text x="215" y="155" font-size="10.5" fill="#4a5168" text-anchor="middle">序列 + pooled</text>
+<rect x="24" y="180" width="250" height="50" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.3"/>
+<text x="149" y="201" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">T5-XXL 编码器</text>
+<text x="149" y="217" font-size="10.5" fill="#4a5168" text-anchor="middle">长序列语言理解（排版/计数/空间）</text>
+<rect x="24" y="284" width="250" height="56" rx="10" fill="#f5f2ea" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="149" y="306" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">噪声潜变量 z_t（16 通道 VAE 空间）</text>
+<text x="149" y="323" font-size="10.5" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">z_t=(1−t)ε + t·x₁ · patchify 2×2</text>
+<rect x="340" y="70" width="300" height="270" rx="12" fill="#f5f2ea" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="352" y="90" font-size="11" font-weight="bold" fill="#7b3fb8">MM-DiT block ×N（24–38 层，0.8B–8B）</text>
+<rect x="360" y="100" width="120" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="420" y="121" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">文本权重集</text>
+<text x="420" y="137" font-size="10.5" fill="#4a5168" text-anchor="middle">QKV/MLP/adaLN-t</text>
+<rect x="500" y="100" width="120" height="52" rx="10" fill="#eef1fd" stroke="#7b5cd6" stroke-width="1.4"/>
+<text x="560" y="121" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">图像权重集</text>
+<text x="560" y="137" font-size="10.5" fill="#4a5168" text-anchor="middle">QKV/MLP/adaLN-i</text>
+<rect x="372" y="168" width="236" height="54" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="490" y="189" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">联合注意力（concat 后 self-attn）</text>
+<text x="490" y="206" font-size="10.5" fill="#4a5168" text-anchor="middle">文本↔图像双向交互 · QK-Norm 稳定</text>
+<rect x="372" y="238" width="236" height="48" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.3"/>
+<text x="490" y="257" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">各自 MLP + adaLN 调制</text>
+<text x="490" y="273" font-size="10.5" fill="#4a5168" text-anchor="middle">条件：timestep t + pooled CLIP 向量</text>
+<line x1="480" y1="152" x2="480" y2="164" stroke="#4a5168" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="560" y1="152" x2="560" y2="164" stroke="#4a5168" stroke-width="1.4" marker-end="url(#a)"/>
+<line x1="490" y1="222" x2="490" y2="234" stroke="#4a5168" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="700" y="140" width="230" height="70" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="815" y="164" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">速度场预测 v_θ(z_t, t, c)</text>
+<text x="815" y="181" font-size="10.5" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">回归目标 u = x₁ − ε（直线）</text>
+<text x="815" y="197" font-size="10.5" fill="#4a5168" text-anchor="middle">推理：ODE 求解（Euler / DPM++）</text>
+<rect x="700" y="248" width="230" height="56" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="815" y="270" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">VAE 解码器 → 像素图像</text>
+<text x="815" y="287" font-size="10.5" fill="#4a5168" text-anchor="middle">高分辨率 · 多宽高比微调</text>
+<path d="M274,143 C310,143 300,126 354,126" fill="none" stroke="#c96a2b" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M274,205 C320,205 300,190 366,192" fill="none" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<path d="M274,312 C330,312 300,300 366,262" fill="none" stroke="#1e7f4f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M640,195 C670,195 668,180 694,177" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="815" y1="210" x2="815" y2="242" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="480" y="368" font-size="11" fill="#4a5168" text-anchor="middle">关键设计：两种模态「分权重、合注意力」——既保留各自归纳偏置，又允许每层充分的信息交换</text>
+<text x="480" y="388" font-size="11" fill="#8a90a3" text-anchor="middle">橙线＝文本条件流（三编码器并联）；绿线＝噪声潜变量流；t ~ logit-normal(0,1) 采样时间步</text></svg>
+<figcaption>图 · SD3 / MM-DiT 架构——据论文图 2-3 与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。另存 arch/sd3.svg。</figcaption>
+</div>
+<ul>
+<li><b>分权重</b>：文本 token（CLIP-L/G 序列 + T5 序列）与图像 patch token 进入 block 后，使用<b>各自独立</b>的 QKV 投影、MLP 与 adaLN 调制参数——图像的 2D 局部性与语言的序列性不再被同一套权重强行折中；</li>
+<li><b>合注意力</b>：两种 token 在注意力前 concat 成一条序列做 self-attention，文本可以「看」图像、图像可以「看」文本，逐层双向交换信息；注意力后再 split 回两流各走各的 MLP；</li>
+<li><b>QK-Norm</b>：大规模混合精度训练下注意力 logits 会发散，论文在 Q/K 上施加 RMSNorm，显著稳定了 8B 级训练；</li>
+<li><b>条件注入</b>：timestep 与 CLIP pooled 向量相加后经 adaLN 调制两流；T5 序列直接进入注意力，负责长程语言理解。</li>
+</ul>
+<p>训练配方同样系统：16 通道 VAE 潜空间、多宽高比与分辨率分桶、逐步升分辨率微调（256² → 1024²）、QK-Norm 控制的 bf16 混合精度、以及第 02 节的 logit-normal 时间步采样。推理用标准 ODE 求解器（Euler / DPM-Solver++），几十步即可出图——rectified flow 的直线性在这里兑现为实用加速。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：MM-DiT block 与 rectified flow 训练循环</h2>
+<p>按论文描述重建的最小骨架（示意代码，非官方实现；官方权重与完整代码后经 Stability AI 发布，见第 08 节）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">mmdit.py —— 双流 block + CFM 训练循环</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">MMDiTBlock</span>(nn.Module):
+    <span class="cm"># 双流：文本/图像各自独立权重，注意力内双向交互</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, dim):
+        <span class="cm"># 两套 QKV / MLP / adaLN 参数</span>
+        self.txt_qkv = nn.Linear(dim, dim*<span class="num">3</span>); self.img_qkv = nn.Linear(dim, dim*<span class="num">3</span>)
+        self.txt_mlp = MLP(dim);               self.img_mlp = MLP(dim)
+        self.txt_ada = adaLN(dim);             self.img_ada = adaLN(dim)
+        self.qk_norm = RMSNorm()                          <span class="cm"># QK-Norm：稳 8B 训练</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, txt, img, cond):
+        t_res, t_gate = self.txt_ada(cond)                <span class="cm"># adaLN 调制（t + pooled CLIP）</span>
+        i_res, i_gate = self.img_ada(cond)
+        q1,k1,v1 = split(self.txt_qkv(t_res)); q2,k2,v2 = split(self.img_qkv(i_res))
+        q,k,v = cat([self.qk_norm(q1),self.qk_norm(q2)]), cat([k1,k2]), cat([v1,v2])
+        o = attention(q,k,v)                              <span class="cm"># ★ concat 后联合注意力</span>
+        o_txt, o_img = o.split([txt.len, img.len])        <span class="cm"># 注意力后 split 回两流</span>
+        txt = txt + t_gate*(o_txt + self.txt_mlp(t_res))  <span class="cm"># 各自残差 + 各自 MLP</span>
+        img = img + i_gate*(o_img + self.img_mlp(i_res))
+        <span class="kw">return</span> txt, img
+
+<span class="cm"># ---------- 训练：rectified flow + logit-normal 时间步 ----------</span>
+<span class="kw">def</span> <span class="fn">train_step</span>(x1, prompt):
+    eps = randn_like(x1)                                  <span class="cm"># x0 := ε ~ N(0,I)</span>
+    t   = sigmoid(randn(x1.size(<span class="num">0</span>)))                     <span class="cm"># ★ logit-normal(0,1) 采样 t</span>
+    z_t = (<span class="num">1</span>-t)*eps + t*x1                               <span class="cm"># 直线插值点</span>
+    ctx = encode_text(prompt)                             <span class="cm"># CLIP-L/G + T5-XXL（并联）</span>
+    v   = mmdit(z_t, t, ctx)                              <span class="cm"># 双流骨干预测速度场</span>
+    <span class="kw">return</span> mse(v, x1 - eps)                               <span class="cm"># CFM：回归解析速度 u = x₁ − ε</span>
+
+<span class="cm"># ---------- 推理：解 ODE（Euler 示意） ----------</span>
+z = randn(latent_shape)
+<span class="kw">for</span> t <span class="kw">in</span> linspace(<span class="num">0</span>, <span class="num">1</span>, steps):                          <span class="cm"># 几十步即可</span>
+    z = z + (<span class="num">1</span>/steps) * mmdit(z, t, ctx)                 <span class="cm"># 沿直线速度场积分</span>
+img = vae.decode(z)</code></pre></div>
+<p>与普通 DiT 的差异集中在 <code>forward</code> 的五行：两套 QKV/MLP 参数 + 一次 concat 注意力 + split 还原。这个「最小改动」的收益是双重的——模态特异性保留（分权重）与跨模态语义对齐（合注意力）在同一层内兼得；而 <code>train_step</code> 里唯一一行与 DDPM 不同的采样语句（<code>sigmoid(randn)</code>），就是论文整组消融的主角。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>实验一：0.8B–8B 系统 scaling 研究</h2>
+<p>论文最具分量的实验不是某张效果图，而是一组 <b>scaling 曲线</b>：训练从 24 层 / 0.8B 到 38 层 / 8B 的 MM-DiT 家族，固定 rectified flow 目标与 logit-normal 采样，观察验证损失与下游评测随规模/训练量的变化。结论干净利落——<b>验证损失随参数量与训练步数平滑下降，且下游指标（人类偏好、GenEval 组合性评测）跟随改善</b>，没有出现 U-Net 时代的规模收益递减。这为「扩散模型存在 LLM 式 scaling law」提供了当时最直接的证据。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · MM-DiT 规模扩展：模型越大，评测越好（示意读数）</div><div class="ds">切换指标，观察 0.8B→8B 的单调改善趋势</div></div>
+<div class="demo-body">
+<div class="btn-row" id="sc-btns">
+<button data-sc="val" class="on">验证损失（相对值，越低越好）</button><button data-sc="gen">GenEval 组合性得分（越高越好）</button><button data-sc="win">人类偏好胜率（越高越好）</button>
+</div>
+<canvas id="cv-scaling" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="sc-read"></div>
+<div class="demo-note">按论文 scaling 图与评测表的公开读数重绘的<b>示意曲线</b>（非精确数值）；模型规模取 0.8B / 1.6B / 2.3B / 4B / 8B 五档。</div>
+</div>
+</div>
+<p>一个值得细读的推论：scaling 收益的前提是<b>目标函数与时间步采样的搭配</b>。论文消融显示，rectified flow + logit-normal 的组合在各规模上都优于 DDPM 式加权与 uniform 采样——也就是说第 02 节的两个「小」选择，是 8B 参数能转化为画质的前提条件。这与 EDM（<a href="edm.html">第 60 篇</a>）「先把训练配方调好，再谈规模」的方法论完全一致。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：人类偏好与文字排版</h2>
+<p>图像生成的终局评测是人类偏好。论文组织了成对盲评：同一提示下，标注员在 SD3 与对照系统（SDXL、SDXL-Turbo、DALL·E 3、Midjourney v6 等）的输出间按<b>提示遵循</b>（prompt following）、<b>文字排版</b>（typography）、<b>视觉美学</b>三维度选优。结果：SD3 在提示遵循与排版上稳定胜出，其中排版优势最为招牌——海报标语、路牌、包装文字的正确拼写与布局，长期是所有扩散模型的软肋（文本渲染要求模型精确理解「要写哪几个字母、写在哪」），MM-DiT 的 T5 长文本理解与双流交互被认为对此贡献最大。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 直线轨迹为什么省步数：rectified flow vs 弯曲扩散路径</div><div class="ds">拖动 t 观察样本点沿直线路径传输；切换「弯曲路径」感受 DDPM 式轨迹的曲率代价</div></div>
+<div class="demo-body">
+<div class="btn-row" id="pf-btns">
+<button data-pf="0" class="on">rectified flow：直线传输</button><button data-pf="1">DDPM 式：弯曲轨迹</button>
+</div>
+<div class="dslider" style="margin-top:8px"><span>时间 t</span><input type="range" id="pf-t" min="0" max="100" value="35"><span class="dv" id="pf-tv">0.35</span></div>
+<canvas id="cv-pathflow" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="pf-read"></div>
+<div class="demo-note">示意：左云为噪声 ε（t=0），右簇为数据 x₁（t=1）。直线轨迹上 Euler 大步长误差小；弯曲轨迹需要更多、更密的步数才能不偏离数据流形。</div>
+</div>
+</div>
+<p>排版能力的意义超出「能写对字」：它是组合性（compositionality）的试金石——文字内容、字体风格、空间布局三重条件必须同时满足。GenEval 等组合性基准上 SD3 的整体得分同样领先，呼应了 scaling 研究的结论：参数、文本理解与目标函数三者同时升级，组合泛化才浮出水面。</p>
+</section>
+
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>评测数字依赖自报</b>。人类偏好实验由作者团队组织（标注协议、提示集分布、对照系统的生成配置均可影响胜率）；GenEval 等自动指标也只覆盖组合性的一个切面。论文发表时权重未随文释放，独立复现滞后数月。</li>
+<li><b>许可与发布风波</b>。SD3 Medium（2B）2024 年 6 月开放下载，但附带非纯开源的社区许可，引发社区对「Stable Diffusion 是否还 open」的争论；8B 满血版长期仅限 API 与会员渠道——技术报告的开放性与其产品的开放性并不等价。</li>
+<li><b>rectified flow 不等于一步生成</b>。直线轨迹降低了步数需求，但 SD3 推理仍需几十步 ODE 求解；「一步出图」属于一致性模型（<a href="cmfmdit.html">第 61 篇</a>）与蒸馏路线，本文未作承诺。</li>
+<li><b>T5-XXL 的成本</b>。三文本编码器（尤其 4.7B 的 T5-XXL）显著抬高训练与推理内存；论文未给出「去掉 T5」的完整成本-收益对照，社区后续发现精简文本编码器会明显伤害排版——这一条件链相当脆弱。</li>
+<li><b>scaling 曲线止于 8B</b>。0.8B–8B 的平滑外推令人鼓舞，但更大规模（>20B）是否延续、数据瓶颈何时出现，论文没有也无法回答。</li>
+<li><b>安全与数据透明度</b>。训练数据组成、版权处理与水印策略披露有限；论文侧重方法，治理细节主要由发布政策承载。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv:2403.03206（v1，2024 年 3 月）正文、图表与附录为准；人类偏好与 GenEval 读数为论文报告值。SD3 的权重/许可状态以 2024 年中发布情况为准，后续变动不在本文范围。</div>
+</section>
+
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>SD3 发布后，「流目标 + Transformer 骨干 + 多模态联合注意力」迅速成为开源与闭源图像/视频生成的默认配方：FLUX.1（Black Forest Labs，SD3 作者班底创立）沿用并放大 MM-DiT 思路，SD 3.5 补齐全尺寸开放权重，视频侧的 Stable Video Diffusion 与诸多 2024-2025 视频生成器纷纷转向同一骨架。站内脉络上，本篇是扩散系从「理论拼图」到「工业合体」的收束点：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.06</div><div class="tl-title">DDPM：回归式去噪目标确立</div></div><div class="tl-body"><p>扩散纪元的起点，噪声预测 + 固定调度（<a href="ddpm.html">第 55 篇</a>）；DDIM 给出确定性采样（<a href="ddim.html">第 56 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021</div><div class="tl-title">Score SDE / iDDPM：理论与似然补全</div></div><div class="tl-body"><p>SDE 统一视角（<a href="scoresde.html">第 57 篇</a>）；可学习方差改善似然（<a href="iddpm.html">第 58 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.04</div><div class="tl-title">LDM / Stable Diffusion：潜空间范式</div></div><div class="tl-body"><p>把扩散搬进 VAE 潜空间，文生图进入消费级 GPU 时代（<a href="ldm.html">第 59 篇</a>）——SD3 直接继承其 16 通道潜空间。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.06</div><div class="tl-title">EDM：采样与加权的系统工程</div></div><div class="tl-body"><p>lognormal 噪声采样与调度拆解（<a href="edm.html">第 60 篇</a>）——SD3 的 logit-normal 是其直系后裔。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">CM × FM × DiT：三块拼图预告</div></div><div class="tl-body"><p>一步生成、直线速度场、Transformer 骨干三线合读（<a href="cmfmdit.html">第 61 篇</a>）——「FM + DiT」正是 SD3 选择的两块。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.03</div><div class="tl-title">Stable Diffusion 3 / MM-DiT（本篇）</div></div><div class="tl-body"><p>双流多模态 Transformer + rectified flow + logit-normal，0.8B–8B 平滑 scaling，排版与提示遵循登顶。</p><div class="kv"><span>MM-DiT 双流注意力</span><span>rectified flow / CFM</span><span>logit-normal 时间步</span><span>三文本编码器</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.06</div><div class="tl-title">MAR：扩散降维为 per-token 分布建模器</div></div><div class="tl-body"><p>自回归连续 token + 小扩散头，抛弃 VQ（<a href="mar.html">第 64 篇</a>）——「扩散用在哪一层」的另一极答案。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.08 →</div><div class="tl-title">FLUX.1 / SD 3.5 / 视频生成同构化</div></div><div class="tl-body"><p>MM-DiT 配方扩散到开源旗舰与视频模型；GAN 时代的对抗思想（<a href="gan.html">第 62 篇</a>）以蒸馏与感知微调形式回流。</p></div></div>
+</div>
+<p>把第 46-55 篇连起来看，生成建模十年完成了一个循环：<b>目标函数</b>（似然 → 分数 → 速度场）、<b>骨干</b>（CNN → U-Net → Transformer）、<b>表示</b>（像素 → 潜空间 → 连续 token）三条轴各自收敛。SD3 是这个收敛在图像生成上的第一次完整兑现；下一篇 MAR 则把同一套思想折叠进自回归框架，回答「扩散能不能只当一个 token 的分布头」。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Esser, P., Kulal, S., Blattmann, A., Entezari, R., Müller, J., Saini, H., Levi, Y., Lorenz, D., Sauer, A., Boesel, F., et al. <i>Scaling Rectified Flow Transformers for High-Resolution Image Synthesis</i>. ICML 2024. <a href="https://arxiv.org/abs/2403.03206" target="_blank">arXiv:2403.03206</a>（本页主角）</li>
+<li>Liu, X., Gong, C., Liu, Q. <i>Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</i>. ICLR 2023. <a href="https://arxiv.org/abs/2209.03003" target="_blank">arXiv:2209.03003</a>（整流流源头）</li>
+<li>Lipman, Y., Chen, R.T.Q., Ben-Hamu, H., Nickel, M., Le, M. <i>Flow Matching for Generative Modeling</i>. ICLR 2023. <a href="https://arxiv.org/abs/2210.02747" target="_blank">arXiv:2210.02747</a>（CFM 目标，<a href="cmfmdit.html">第 61 篇</a>合读）</li>
+<li>Peebles, W., Xie, S. <i>Scalable Diffusion Models with Transformers (DiT)</i>. ICCV 2023. <a href="https://arxiv.org/abs/2212.09748" target="_blank">arXiv:2212.09748</a>（骨干来源）</li>
+<li>Rombach, R., Blattmann, A., Lorenz, D., Esser, P., Ommer, B. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022.（潜空间前身，<a href="ldm.html">第 59 篇</a>）· Podell, D. et al. <i>SDXL</i>. ICLR 2024.</li>
+<li>Karras, T., Aittala, M., Aila, T., Laine, S. <i>Elucidating the Design Space of Diffusion-Based Generative Models (EDM)</i>. NeurIPS 2022.（lognormal 采样前身，<a href="edm.html">第 60 篇</a>）</li>
+<li>Ho, J., Jain, A., Abbeel, P. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.（<a href="ddpm.html">第 55 篇</a>）· Song, Y. et al. <i>Score-Based Generative Modeling through SDEs</i>. ICLR 2021.（<a href="scoresde.html">第 57 篇</a>）</li>
+<li>Radford, A. et al. <i>Learning Transferable Visual Models From Natural Language Supervision (CLIP)</i>. ICML 2021. · Raffel, C. et al. <i>Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)</i>. JMLR 2020.（双文本编码器来源）</li>
+<li>Ghosh, D., Hajishirzi, H., Schmidt, L. <i>Geneval: An Object-Focused Framework for Evaluating Text-to-Image Alignment</i>. NeurIPS 2023 D&amp;B.（组合性基准）</li>
+<li>Ramesh, A. et al. <i>Hierarchical Text-Conditional Image Generation with CLIP Latents (DALL·E 2/3 谱系)</i>. · Saharia, C. et al. <i>Photorealistic Text-to-Image Diffusion Models with Deep Language Understanding (Imagen)</i>. NeurIPS 2022.（同期对照系统）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：logit-normal 时间步采样 ---------- */
+(function(){
+  const cv=document.getElementById('cv-logitnorm'); if(!cv) return;
+  const muS=document.getElementById('ln-mu'), sgS=document.getElementById('ln-sg');
+  const muV=document.getElementById('ln-muv'), sgV=document.getElementById('ln-sgv');
+  const uBtn=document.getElementById('ln-uniform'), read=document.getElementById('ln-read');
+  let showU=false;
+  function sig(x){ return 1/(1+Math.exp(-x)); }
+  function pdf(t,mu,sg){ if(t<=0||t>=1) return 0;
+    const l=Math.log(t/(1-t));
+    return Math.exp(-((l-mu)*(l-mu))/(2*sg*sg))/(sg*2.5066282746310002*t*(1-t)); }
+  function draw(){
+    const mu=+muS.value/10, sg=+sgS.value/10;
+    muV.textContent=mu.toFixed(1); sgV.textContent=sg.toFixed(1);
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.08, gy=H*0.10, gw=W*0.84, gh=H*0.56;
+    /* 找峰值做归一 */
+    let pk=0; for(let i=1;i<200;i++){ pk=Math.max(pk,pdf(i/200,mu,sg)); }
+    /* uniform 基线 */
+    if(showU){ ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.beginPath(); ctx.moveTo(gx,gy+gh*(1-1/(pk*1.05))); ctx.lineTo(gx+gw,gy+gh*(1-1/(pk*1.05)));
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=WARM; ctx.font='11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('uniform(0,1)', gx+6, gy+gh*(1-1/(pk*1.05))-5); }
+    /* 密度曲线 */
+    ctx.beginPath();
+    for(let i=1;i<300;i++){ const t=i/300, y=pdf(t,mu,sg)/(pk*1.05);
+      const px=gx+gw*t, py=gy+gh*(1-Math.min(y,1));
+      i===1?ctx.moveTo(px,py):ctx.lineTo(px,py); }
+    ctx.lineTo(gx+gw,gy+gh); ctx.lineTo(gx,gy+gh); ctx.closePath();
+    ctx.fillStyle='rgba(123,92,214,.14)'; ctx.fill();
+    ctx.beginPath();
+    for(let i=1;i<300;i++){ const t=i/300, y=pdf(t,mu,sg)/(pk*1.05);
+      const px=gx+gw*t, py=gy+gh*(1-Math.min(y,1));
+      i===1?ctx.moveTo(px,py):ctx.lineTo(px,py); }
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.stroke();
+    /* 采样点地毯 */
+    const rng=mulberry32(20240303+Math.round(mu*13)+Math.round(sg*97));
+    ctx.fillStyle=GRN;
+    let inMid=0, N=200;
+    for(let i=0;i<N;i++){
+      let u,v,s; do{ u=gauss(rng); }while(false);
+      const t=sig(mu+sg*u); if(t>0.25&&t<0.75) inMid++;
+      const px=gx+gw*t, py=gy+gh+18+ (i%3)*7;
+      ctx.globalAlpha=0.55; ctx.beginPath(); ctx.arc(px,py,2.4,0,7); ctx.fill(); ctx.globalAlpha=1; }
+    /* 轴 */
+    ctx.strokeStyle='#c9c3b4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    [0,0.25,0.5,0.75,1].forEach(function(t){ ctx.fillText(t.toFixed(2), gx+gw*t, gy+gh+64); });
+    ctx.fillText('时间步 t（0=纯噪声端，1=数据端）', gx+gw/2, gy+gh+84);
+    /* 中段高亮 */
+    ctx.fillStyle='rgba(30,127,79,.06)';
+    ctx.fillRect(gx+gw*0.25,gy,gw*0.5,gh);
+    ctx.fillStyle=GRN; ctx.font='11px sans-serif';
+    ctx.fillText('感知最难的中段', gx+gw*0.5, gy+12);
+    read.innerHTML='μ=<b>'+mu.toFixed(1)+'</b>，σ=<b>'+sg.toFixed(1)+'</b>：200 个采样点中 <b>'+inMid+'</b> 个（'+(inMid/2).toFixed(0)+'%）落在 t∈[0.25,0.75] 中段。'
+      +(sg<=1.2&&Math.abs(mu)<0.4?' 论文默认 μ=0,σ=1：训练容量天然向语义结构形成的中段倾斜，两端（纯噪声/近干净图）稀疏。'
+        :mu<-0.4?' μ<0 把质量压向噪声端——模型会花更多容量学「从混沌中成形」，数据端细节被稀释。'
+        :mu>0.4?' μ>0 把质量压向数据端——细节学好，但早期去噪欠训，推理初期易崩。'
+        :' σ 拉宽后逼近 uniform——失去感知加权，回到「平均用力」。');
+  }
+  muS.addEventListener('input',draw); sgS.addEventListener('input',draw);
+  uBtn.addEventListener('click',function(){ showU=!showU;
+    uBtn.textContent='对比 uniform：'+(showU?'开':'关');
+    uBtn.classList.toggle('on',showU); draw(); });
+  draw();
+})();
+/* ---------- 演示 2：scaling 三指标 ---------- */
+(function(){
+  const cv=document.getElementById('cv-scaling'); if(!cv) return;
+  const read=document.getElementById('sc-read');
+  let mode='val';
+  const SIZES=['0.8B','1.6B','2.3B','4B','8B'];
+  const DATA={val:[1.00,0.86,0.78,0.70,0.62], gen:[0.51,0.58,0.63,0.69,0.74], win:[52,57,61,65,68]};
+  const MSG={val:'<b>验证损失</b>（相对 0.8B 归一）：随参数翻倍单调下降、未见平台期——扩散 Transformer 展现 LLM 式 scaling 行为的直接证据。',
+             gen:'<b>GenEval 组合性得分</b>：计数、空间关系、属性绑定随规模系统性改善——组合泛化是规模的副产品（示意读数，SD3 官方约 0.74）。',
+             win:'<b>人类偏好胜率</b>（对同期最强系统的综合盲评胜率，示意）：规模红利直接转化为人眼可辨的画质与提示遵循。'};
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.10, gy=H*0.14, gw=W*0.82, gh=H*0.60;
+    const vals=DATA[mode], vmin=Math.min.apply(null,vals)*0.92, vmax=Math.max.apply(null,vals)*1.04;
+    /* 折线 + 点 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let i=0;i<=4;i++){ const v=vmin+(vmax-vmin)*i/4, y=gy+gh*(1-i/4);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillText(v.toFixed(2), gx-8, y+4); }
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.beginPath();
+    vals.forEach(function(v,i){ const x=gx+gw*(i+0.5)/5, y=gy+gh*(1-(v-vmin)/(vmax-vmin));
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.stroke();
+    vals.forEach(function(v,i){ const x=gx+gw*(i+0.5)/5, y=gy+gh*(1-(v-vmin)/(vmax-vmin));
+      ctx.fillStyle='#fff'; ctx.strokeStyle=ACC; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=ACC; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(v.toFixed(2), x, y-12);
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+      ctx.fillText(SIZES[i], x, gy+gh+20); });
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText({val:'相对验证损失（越低越好）',gen:'GenEval overall（越高越好）',win:'综合偏好胜率 %（越高越好）'}[mode], gx, gy-12);
+  }
+  function upd(){ read.innerHTML=MSG[mode]; draw(); }
+  document.querySelectorAll('[data-sc]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-sc]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.sc; upd(); });
+  });
+  upd();
+})();
+/* ---------- 演示 3：直线 vs 弯曲传输路径 ---------- */
+(function(){
+  const cv=document.getElementById('cv-pathflow'); if(!cv) return;
+  const read=document.getElementById('pf-read');
+  const tS=document.getElementById('pf-t'), tV=document.getElementById('pf-tv');
+  let mode=0;
+  const rng=mulberry32(42);
+  const PTS=[];
+  for(let i=0;i<36;i++){
+    const nx=0.16+gauss(rng)*0.05, ny=0.5+gauss(rng)*0.16;
+    const cl=i%2, dx=cl? 0.80:0.66, dy=cl? 0.34:0.68;
+    const px=dx+gauss(rng)*0.045, py=dy+gauss(rng)*0.045;
+    PTS.push({n:[nx,ny], d:[px,py], ph:rng()*6.28, amp:0.10+rng()*0.14});
+  }
+  function draw(){
+    const t=+tS.value/100; tV.textContent=t.toFixed(2);
+    const [ctx,W,H]=fitCanvas(cv);
+    /* 背景域 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.strokeRect(W*0.05,H*0.08,W*0.9,H*0.74);
+    ctx.fillStyle=FAINT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('噪声 ε（t=0）', W*0.16, H*0.90);
+    ctx.fillText('数据 x₁（t=1，双峰）', W*0.73, H*0.90);
+    PTS.forEach(function(p){
+      /* 轨迹线 */
+      ctx.strokeStyle='rgba(138,144,163,.28)'; ctx.lineWidth=1; ctx.beginPath();
+      for(let k=0;k<=30;k++){ const u=k/30;
+        let x=(1-u)*p.n[0]+u*p.d[0], y=(1-u)*p.n[1]+u*p.d[1];
+        if(mode===1){ const s=Math.sin(Math.PI*u); x+=s*p.amp*Math.cos(p.ph); y+=s*p.amp*Math.sin(p.ph); }
+        k?ctx.lineTo(x*W,y*H):ctx.moveTo(x*W,y*H); }
+      ctx.stroke();
+      /* 当前点 */
+      let x=(1-t)*p.n[0]+t*p.d[0], y=(1-t)*p.n[1]+t*p.d[1];
+      if(mode===1){ const s=Math.sin(Math.PI*t); x+=s*p.amp*Math.cos(p.ph); y+=s*p.amp*Math.sin(p.ph); }
+      ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(x*W,y*H,4,0,7); ctx.fill();
+      /* 端点 */
+      ctx.fillStyle='rgba(30,127,79,.5)'; ctx.beginPath(); ctx.arc(p.d[0]*W,p.d[1]*H,2.5,0,7); ctx.fill();
+      ctx.fillStyle='rgba(201,106,43,.5)'; ctx.beginPath(); ctx.arc(p.n[0]*W,p.n[1]*H,2.5,0,7); ctx.fill();
+    });
+    read.innerHTML='t=<b>'+t.toFixed(2)+'</b> · '
+      +(mode===0?'<b>rectified flow</b>：每对 (ε, x₁) 由直线连接，速度场处处近似恒定——Euler 大步长积分误差小，几十步即可走完。'
+                 :'<b>DDPM 式弯曲轨迹</b>：传输路径带曲率，大步长会偏离流形切出「毛边」——必须缩小步长、增加步数来补偿曲率。');
+  }
+  tS.addEventListener('input',draw);
+  document.querySelectorAll('[data-pf]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-pf]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=+b.dataset.pf; draw(); });
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

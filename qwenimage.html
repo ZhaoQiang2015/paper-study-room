@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qwen-Image 深度解读：把文字真正「写对」的 20B MMDiT · 论文精读 59</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+
+.arch-fig img{width:100%;height:auto;display:block;border-radius:10px}
+.arch-fig .ac{font:400 12px/1.7 var(--sans,'Inter','PingFang SC',sans-serif);color:#8a90a3;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,32,51,.12)}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="qwenimage">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 68 篇 · 生成模型与扩散</div>
+<h1>Qwen-Image：双编码条件 + 渐进课程——20B MMDiT 把图像里的文字真正「写对」</h1>
+<div class="en">Qwen-Image Technical Report（阿里巴巴 Qwen 团队 · arXiv:2508.02324 · 2025-08-04）</div>
+<div class="meta"><span class="chip">Qwen Team, Alibaba Group</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2508.02324" target="_blank">2508.02324</a>（v1: 2025-08-04）</span><span class="chip">GitHub <a href="https://github.com/QwenLM/Qwen-Image" target="_blank">QwenLM/Qwen-Image</a> ★8,407 · Apache-2.0</span><span class="chip">权重 HF / ModelScope</span><span class="chip">系列 68 / 111 篇</span></div>
+<p class="hero-meta"><span>方向：<b>生成模型与扩散</b>（文生图 × 文本渲染 × 图像编辑）· 2025</span><span>约 50 分钟阅读</span><span>上承 <a href="wan22.html">《Wan2.2》</a>（第 67 篇）</span></p>
+<p class="abstract">文生图模型有个心照不宣的短板：画面可以惊艳，图里的字却常常是「鬼画符」——尤其中文这种语素文字，多行、段落级渲染长期是开源与闭源模型共同的滑铁卢。Qwen-Image（Qwen 团队，2025-08-04 技术报告）把这块短板打成了长板：以 <b>Qwen2.5-VL 语义特征 + VAE 重建特征的双编码条件</b>喂给 <b>20B MMDiT</b>，配合「无文字 → 简单文字 → 复杂多行 → 段落级」的<b>渐进式课程训练</b>与专门的文本渲染数据管线，再在 SFT 之上做 RL 后训练。结果：中文渲染 ChineseWord(ZH) <b>0.583</b>（Seedream 3.0 仅 0.361、GPT Image 1 为 0.331），GenEval RL 后 <b>0.91</b>——榜单上唯一过 0.9 的基础模型，DPG-Bench <b>88.32</b> 表中最高，编辑基准 GEdit-EN/CN、ImgEdit、GSO 全线第一梯队。本篇拆解它如何继承 <a href="sd3.html">SD3（第 63 篇）</a> 的 MM-DiT 范式并回答其遗留的「文字渲染差」问题。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">0.91</div><div class="k">GenEval（RL 后）——榜单上唯一过 0.9 的基础模型；SFT 基座约 0.87 已超 Seedream 3.0 与 GPT Image 1[High]</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">0.583</div><div class="k">中文渲染 ChineseWord(ZH)，vs Seedream 3.0 0.361 / GPT Image 1 0.331；OneIG-Text(ZH) 0.963、LongText(ZH) 0.946</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">20B</div><div class="k">MMDiT 双流骨干；Qwen2.5-VL 语义 + VAE 重建双编码条件注入</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">88.32</div><div class="k">DPG-Bench 总分（50×2 NFE 设定），表中最高；编辑 GEdit-EN 7.56 / ImgEdit 4.27 / GSO 15.11</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：文生图的「文字盲」顽疾</a></li>
+<li><a href="#s2">核心思想：双编码条件与渐进式课程</a></li>
+<li><a href="#s3">架构：20B MMDiT 双流 + Qwen2.5-VL + VAE</a></li>
+<li><a href="#s4">代码走读：双编码注入与课程采样</a></li>
+<li><a href="#s5">主结果：通用生成基准全面登顶</a></li>
+<li><a href="#s6">文本渲染专项、编辑与 RL 消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+
+<section id="s1">
+<h2><span>01</span>背景：文生图的「文字盲」顽疾</h2>
+<p>自 <a href="ldm.html">LDM（第 59 篇）</a> 把扩散搬进潜空间、<a href="sd3.html">SD3（第 63 篇）</a> 把骨干换成 MM-DiT + rectified flow 之后，文生图的「画质问题」在 2024 年基本宣告解决——FLUX.1（2024-08）、SD3.5（2024-10）把照片级真实感变成开源标配。但只要提示词里出现「招牌上写着『开业大吉』」「海报标题是……」，模型立刻露馅：缺笔画的汉字、拼错的英文、排版崩坏的段落。文字渲染成了区分「玩具」与「生产工具」的最后一道坎——海报、PPT、UI 稿、电商图，真实世界的图像需求里<b>带字的是多数</b>。</p>
+<p>为什么文字这么难？三个结构性原因：</p>
+<ul>
+<li><b>监督信号稀薄</b>：自然图像-文本对（LAION 系）里，文字区域只占极少数像素，且 alt-text 几乎不描述图中文字内容——模型从数据里学不到「字形级」监督；</li>
+<li><b>像素级精度要求</b>：语义可以模糊（「一只猫」容错很大），字形不行——少一笔就是错字；扩散先粗后细的生成顺序天然不擅长这种「全局语义 + 像素精度」双重约束；</li>
+<li><b>中文尤其难</b>：字母语言只有几十个字符，常用汉字数以千计，且为二维方块结构——语素文字（logographic）对容量与监督的要求远高于拼音文字。</li>
+</ul>
+<div class="callout warm"><div class="t">换一个问法</div>
+SD3（<a href="sd3.html">第 63 篇</a>）证明了「文本与图像 token 联合注意力」是对齐语义的正确骨架，但它的文本编码器（CLIP+T5）是「读语言的」，不是「看图像的」。Qwen-Image 的关键替换是：把条件编码器换成 <b>Qwen2.5-VL</b>——一个同时精通 OCR、文档理解与多语言语义的多模态模型。文字渲染的本质是「把提示里的字符忠实搬到像素上」，还有比 VLM 更懂这件事的编码器吗？</div>
+<p>站点脉络上，本篇与 <a href="wan22.html">Wan2.2（第 67 篇）</a> 同为阿里 2025 下半年的开源生成双旗舰：一个攻视频时空，一个攻图像文字；一个把 MoE 引入去噪时间轴，一个把 VLM 引入条件编码。两者共享的工程判断是：<b>2025 年生成模型的竞争已经从「更大」转向「条件与监督的精细化」</b>。</p>
+</section>
+
+<section id="s2">
+<h2><span>02</span>核心思想：双编码条件与渐进式课程</h2>
+<p>生成骨架是 SD3 式的整流流（rectified flow）：在数据 \(x_0\) 与噪声 \(\epsilon\) 间线性插值，MMDiT 回归速度场：</p>
+<div class="formula"><div class="cap">流匹配训练目标（沿用 SD3 式设定）</div>
+$$x_t=(1-t)\,x_0+t\,\epsilon,\qquad \mathcal{L}_{\mathrm{RF}}=\mathbb{E}_{\,t,\,x_0,\,\epsilon}\Big[\,\big\|\,v_\theta\big(x_t,\,t,\,c\big)-(\epsilon-x_0)\,\big\|^2\,\Big]$$
+<div class="formula-note"><p>与 <a href="sd3.html">SD3（第 63 篇）</a> 的差别不在骨架，而在条件 \(c\) 的构造方式——这是 Qwen-Image 全部创新的注入点。</p></div></div>
+<p>Qwen-Image 的条件 \(c\) 是<b>双编码（dual-encoding）</b>：同一张参考图（编辑场景）既过多模态语义通道、也过重建通道；纯文生图场景则以 Qwen2.5-VL 编码提示文本为主：</p>
+<div class="formula"><div class="cap">双编码条件构造（编辑场景）</div>
+$$c=\Big[\,\underbrace{\mathrm{Qwen2.5\text{-}VL}(I,\,T)}_{\text{语义特征：懂内容、懂文字}}\;\;;\;\;\underbrace{\mathrm{VAE}_{enc}(I)}_{\text{重建特征：保细节、保布局}}\,\Big]$$
+<div class="formula-note"><p>语义特征回答「这是什么、要改成什么」，重建特征回答「原图每个像素长什么样」。编辑时两路同时注入 MMDiT——这就是摘要中「在语义一致与视觉保真间平衡」的机理来源。为了让两个潜空间对齐，训练任务在 T2I/TI2I 之外新增 <b>I2I 重建任务</b>（原图进、原图出）。</p></div></div>
+<p>第二根支柱是<b>渐进式课程训练</b>。文字渲染不能一步到位：先让模型学会「图像里没有字也很正常」，再逐级加压——</p>
+<ul>
+<li><b>阶段一</b>：无文本渲染的自然图像，打牢通用生成底座；</li>
+<li><b>阶段二</b>：简单文字（短词、大字、居中），先字母语言、后中文语素文字；</li>
+<li><b>阶段三</b>：复杂多行文字——不同字号、颜色、字体混排；</li>
+<li><b>阶段四</b>：段落级描述（整段正文、UI 界面、PPT 页面级渲染）。</li>
+</ul>
+<p>第三根支柱是 <b>SFT 之后的 RL 后训练</b>：奖励信号同时包含<b>文本准确率</b>（图中文字是否写对）与<b>美学评分</b>。这是 GenEval 从约 0.87 跃升到 <b>0.91</b> 的关键一步——把「写对字」从训练分布里的统计倾向，变成被显式优化的目标。这与 <a href="edm.html">EDM（第 60 篇）</a> 的「设计空间逐项审计」方法论互补：EDM 改采样与调度的形，Qwen-Image 改条件与奖励的魂。</p>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构：20B MMDiT 双流 + Qwen2.5-VL + VAE</h2>
+<p>Qwen-Image 的生成骨干是 <b>20B 参数的 MMDiT</b>——文本 token 与图像 latent patch 走各自的投影与归一化，在每一层做联合注意力（joint attention），直接继承 <a href="sd3.html">SD3（第 63 篇）</a> 的双流设计并放大到工业规模。条件侧是它区别于同代模型的标识：<b>Qwen2.5-VL</b> 提供语义特征，<b>VAE 编码器</b> 提供重建特征，编辑场景双路注入。</p>
+<div class="arch-fig"><img src="arch/qwenimage.svg" alt="Qwen-Image 架构图：Qwen2.5-VL 与 VAE 双编码条件注入 20B MMDiT 双流骨干" style="width:100%"><div class="ac">图 1 · Qwen-Image 总览：提示文本经 Qwen2.5-VL 提取语义特征，编辑时同一原图再过 VAE 编码器取重建特征，双路注入 20B MMDiT；文本流与图像流在逐层 joint attention 中交换信息，最后由 VAE 解码出图；底部为「无文字→简单→多行→段落」的渐进课程与 SFT→RL 后训练流水线</div></div>
+<p>逐模块拆解：</p>
+<ul>
+<li><b>条件编码（双编码）</b>：Qwen2.5-VL 提取语义特征——它是 OCR 与文档理解出身的 VLM，对「图里该出现什么字」有原生理解；编辑时同一原图再过 VAE 编码器取重建特征，两路分别对齐语义一致与视觉保真；</li>
+<li><b>生成骨干</b>：20B MMDiT 双流结构，文本/图像两路 token 逐层 joint attention；采样常规 <b>50 步 + CFG</b>（第三方复核口径记为 50×2 NFE）；</li>
+<li><b>数据管线</b>：大规模收集 → 过滤 → 标注 → 合成 → 平衡，五环专门解决「文字像素级监督稀缺」——合成与平衡两环负责把带字样本的占比与难度分布调到课程所需；</li>
+<li><b>渐进课程</b>：non-text → 简单文本 → 复杂多行 → 段落级；先字母语言，后攻克中文语素文字；</li>
+<li><b>多任务统一</b>：T2I / TI2I / I2I 三任务联合训练；I2I 重建任务专职对齐 Qwen2.5-VL 与 MMDiT 的潜空间，是编辑能力的地基；</li>
+<li><b>RL 后训练</b>：奖励 = 文本准确率 + 美学；GenEval 0.87 → 0.91 的临门一脚。</li>
+</ul>
+<p>与站内篇目的对照：文本条件从 CLIP/T5 换成 VLM，正是 <a href="ldm.html">LDM（第 59 篇）</a> 以来「条件机制演进」的下一站——LDM 用交叉注意力接语义，SD3 用双流联合注意力接语义，Qwen-Image 则把「语义源」本身升级成一个会读图写字的 VLM。而对中文社区而言，这是第一个把<b>段落级中文渲染</b>做到生产可用的开源底座。</p>
+</section>
+
+<section id="s4">
+<h2><span>04</span>代码走读：双编码注入与课程采样</h2>
+<p>按官方仓库 <a href="https://github.com/QwenLM/Qwen-Image" target="_blank">QwenLM/Qwen-Image</a> 的管线组织方式改写的教学版伪码，突出三件模板之外的事：<b>双编码条件、课程配置、50 步 CFG 采样</b>：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">qwenimage_render.py —— 双编码 + 渐进课程 + 采样</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ===== 条件编码：语义 × 重建 双路 =====</span>
+<span class="kw">def</span> <span class="fn">dual_encode</span>(prompt, ref_img=<span class="kw">None</span>):
+    sem = qwen25_vl(text=prompt, image=ref_img)   <span class="cm"># 语义特征（OCR 级文字理解）</span>
+    rec = vae.encode(ref_img) <span class="kw">if</span> ref_img <span class="kw">is not None</span> <span class="kw">else</span> <span class="kw">None</span>
+    <span class="kw">return</span> sem, rec                               <span class="cm"># 编辑时两路都注入 MMDiT</span>
+
+<span class="cm"># ===== 渐进课程：逐级放大文本渲染难度 =====</span>
+CURRICULUM = [
+    {<span class="st">"stage"</span>: <span class="num">1</span>, <span class="st">"text_ratio"</span>: <span class="num">0.00</span>},   <span class="cm"># 无文字：通用生成底座</span>
+    {<span class="st">"stage"</span>: <span class="num">2</span>, <span class="st">"text_ratio"</span>: <span class="num">0.10</span>},   <span class="cm"># 简单短词（先字母语言）</span>
+    {<span class="st">"stage"</span>: <span class="num">3</span>, <span class="st">"text_ratio"</span>: <span class="num">0.30</span>},   <span class="cm"># 复杂多行 → 中文语素文字</span>
+    {<span class="st">"stage"</span>: <span class="num">4</span>, <span class="st">"text_ratio"</span>: <span class="num">0.50</span>},   <span class="cm"># 段落级：UI / PPT / 海报正文</span>
+]
+<span class="kw">def</span> <span class="fn">batch_for_stage</span>(stage, loader):
+    <span class="cm"># 数据管线五环：收集→过滤→标注→合成→平衡</span>
+    <span class="kw">return</span> loader.sample(text_ratio=CURRICULUM[stage][<span class="st">"text_ratio"</span>])
+
+<span class="cm"># ===== 多任务损失：T2I / TI2I / I2I 统一 rectified flow =====</span>
+<span class="kw">def</span> <span class="fn">flow_loss</span>(mmdit, x0, task, prompt, ref=<span class="kw">None</span>):
+    t   = torch.rand(x0.size(<span class="num">0</span>))               <span class="cm"># 流时间 t∈[0,1]</span>
+    eps = torch.randn_like(x0)
+    xt  = (<span class="num">1</span>-t)*x0 + t*eps                      <span class="cm"># 线性插值加噪</span>
+    sem, rec = dual_encode(prompt, ref)
+    <span class="kw">if</span> task == <span class="st">"i2i"</span>:  eps = torch.zeros_like(x0)  <span class="cm"># I2I 重建：对齐潜空间</span>
+    v   = mmdit(xt, t, sem=sem, rec=rec)         <span class="cm"># 双流 joint attention</span>
+    <span class="kw">return</span> ((v - (eps - x0))**<span class="num">2</span>).mean()         <span class="cm"># 速度场回归</span>
+
+<span class="cm"># ===== 推理：50 步 CFG 采样（50×2 NFE 口径） =====</span>
+@torch.no_grad()
+<span class="kw">def</span> <span class="fn">render</span>(prompt, steps=<span class="num">50</span>, cfg=<span class="num">4.0</span>):
+    sem, _ = dual_encode(prompt)                 <span class="cm"># T2I：仅语义路</span>
+    x = torch.randn(<span class="num">1</span>, <span class="num">16</span>, <span class="num">128</span>, <span class="num">128</span>)           <span class="cm"># 1024² latent</span>
+    <span class="kw">for</span> t <span class="kw">in</span> torch.linspace(<span class="num">1</span>, <span class="num">0</span>, steps + <span class="num">1</span>)[:-<span class="num">1</span>]:
+        vc = mmdit(x, t, sem=sem)
+        vu = mmdit(x, t, sem=NEG_PROMPT)         <span class="cm"># 负提示分支</span>
+        x  = x - (<span class="num">1</span>/steps) * (vu + cfg*(vc - vu))  <span class="cm"># Euler 步进</span>
+    <span class="kw">return</span> vae.decode(x)                         <span class="cm"># → 含正确文字的图像</span></code></pre></div>
+<p>三处值得对照原文停留：① <code>dual_encode</code> 里语义与重建两路特征来自<b>同一原图的两个视角</b>，MMDiT 在联合注意力里同时看到「要改成什么」与「原本是什么」——这是编辑一致性的结构保证；② 课程并非训练技巧层面的锦上添花，而是与数据管线的「合成/平衡」两环强耦合：每个阶段的 text_ratio 都需要管线产出对应难度分布的带字样本；③ 推理的 50 步 × CFG 双分支是 100 次 NFE 的来源——20B 稠密 × 50×2 正是官方后来推出 Lightning 蒸馏版（2–8 步）的直接动机（第 07 节）。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>主结果：通用生成基准全面登顶</h2>
+<p>通用生成先看两张成绩单。GenEval 上，<b>SFT 基座（约 0.87）已超过 Seedream 3.0 与 GPT Image 1[High]</b>，RL 后训练再推到 <b>0.91</b>——GenEval 榜单上唯一过 0.9 的基础模型；DPG-Bench 总分 <b>88.32</b>（50×2 NFE 设定），为表中最高；OneIG-Bench 中英双料第一：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 通用文生图基准（arXiv:2508.02324 §5.2.2 / GitHub README 图；OneIG 含对照值）</caption>
+<tr><th>模型</th><th class="num">GenEval ↑</th><th class="num">DPG-Bench ↑</th><th class="num">OneIG-EN ↑</th><th class="num">OneIG-ZH ↑</th></tr>
+<tr><td>Seedream 3.0</td><td class="num">&lt; 0.87（被 SFT 基座超越）</td><td class="num">—</td><td class="num">0.528</td><td class="num">0.528</td></tr>
+<tr><td>GPT Image 1 [High]</td><td class="num">&lt; 0.87（被 SFT 基座超越）</td><td class="num">—</td><td class="num">0.533</td><td class="num">0.530</td></tr>
+<tr><td>Qwen-Image（SFT 基座）</td><td class="num">≈0.87</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+<tr class="hl"><td>Qwen-Image（SFT + RL）</td><td class="num">0.91</td><td class="num">88.32</td><td class="num">0.539</td><td class="num">0.548</td></tr>
+</table></div>
+<p>注意 OneIG-Bench 的分布：EN 0.539 / ZH 0.548——<b>中文分反超英文分</b>，且对 GPT Image 1（0.533/0.530）与 Seedream 3.0（0.528/0.528）的领先在中文侧更大。这印证了课程设计里「后攻中文语素文字」的收益：最难的关卡反而是拉开差距的地方。</p>
+<p>但这些总分掩盖了 Qwen-Image 真正的尖刀：<b>文字渲染子项</b>。下面的演示把课程四个阶段与渲染精度指标的对应关系画出来：</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 渐进课程：文本渲染精度逐级攀升</div><div class="ds">拖动课程阶段滑杆：左侧看每阶段训练样本的文字复杂度示意，右侧看对应渲染基准的最终成绩——中文是拉开差距的主战场</div></div>
+<div class="demo-body">
+<div class="dslider"><span>课程阶段</span><input type="range" id="cur-s" min="1" max="4" value="4"><span class="dv" id="cur-sv">阶段 4 · 段落级</span></div>
+<canvas id="cv-cur" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#7b5cd6"></i>Qwen-Image（最终成绩）</span><span><i style="background:#2b4acb"></i>GPT Image 1</span><span><i style="background:#8a90a3"></i>Seedream 3.0</span></div>
+<div class="demo-read" id="cur-read"></div>
+<div class="demo-note">左栏为课程阶段示意（text_ratio 逐级放大）；右栏柱状图为 README 公布值：ChineseWord(ZH) 0.583/0.331/0.361，OneIG-Text(ZH) 0.963，OneIG-Text(EN) 0.891，LongText(ZH) 0.946，LongText(EN) ≈0.945，CVTG-2K 0.829。</div>
+</div>
+</div>
+</section>
+
+<section id="s6">
+<h2><span>06</span>文本渲染专项、编辑与 RL 消融</h2>
+<p>把文字渲染单列出来看，差距是断层级的——中文侧尤其如此：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 文本渲染专项（GitHub README 图；第三方复核见 arXiv:2606.22568 / 2607.09133）</caption>
+<tr><th>基准</th><th class="num">Qwen-Image</th><th class="num">Seedream 3.0</th><th class="num">GPT Image 1</th><th>说明</th></tr>
+<tr class="hl"><td>ChineseWord (ZH)</td><td class="num">0.583</td><td class="num">0.361</td><td class="num">0.331</td><td>中文字形准确率，断层领先</td></tr>
+<tr class="hl"><td>OneIG-Text (ZH)</td><td class="num">0.963</td><td class="num">—</td><td class="num">—</td><td>中文文本渲染综合</td></tr>
+<tr><td>OneIG-Text (EN)</td><td class="num">0.891</td><td class="num">—</td><td class="num">—</td><td>英文文本渲染综合</td></tr>
+<tr><td>LongText-Bench (ZH)</td><td class="num">0.946</td><td class="num">—</td><td class="num">—</td><td>长文本/段落级</td></tr>
+<tr><td>LongText-Bench (EN)</td><td class="num">≈0.945</td><td class="num">—</td><td class="num">—</td><td>第三方复核 0.945</td></tr>
+<tr><td>CVTG-2K</td><td class="num">0.829</td><td class="num">—</td><td class="num">—</td><td>多区域文字一致性</td></tr>
+</table></div>
+<p>编辑能力同样第一梯队：<b>GEdit-EN 7.56 / GEdit-CN 7.59 / ImgEdit 4.27 / GSO 15.11</b>，均列 README 雷达图头部——这直接受惠于双编码：语义路（Qwen2.5-VL）保证「改对地方」，重建路（VAE）保证「其他地方不动」。消融层面，论文摘要给出的因果链清晰：去掉渐进课程，复杂多行与段落级渲染显著退化；去掉 I2I 重建任务，编辑的视觉保真下降；去掉 RL，GenEval 从 0.91 回落到基座的 ≈0.87——三根支柱各自对应一个可测量的退化方向。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · MMDiT 双流注意力：文字 token 如何「钉住」图像区域</div><div class="ds">切换层深与文本 token，观察联合注意力热力：浅层文字 token 均匀铺开，深层「开业大吉」等文字 token 聚焦到招牌区域（示意性可视化）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="att-btns">
+<button data-tok="0" class="on">「海报」</button><button data-tok="1">「开业大吉」</button><button data-tok="2">"Sale 50%"</button><button data-tok="3">背景</button>
+<div class="dslider" style="margin-left:auto"><span>层深</span><input type="range" id="att-l" min="1" max="24" value="18"><span class="dv" id="att-lv">第 18 层</span></div>
+</div>
+<canvas id="cv-att" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#7b5cd6"></i>文字/语义 token → 图像 patch 注意力</span><span><i style="background:#c96a2b"></i>高响应图像区域</span><span><i style="background:#2b4acb"></i>双流：文本流 × 图像流 joint attention</span></div>
+<div class="demo-read" id="att-read"></div>
+<div class="demo-note">示意性可视化（非官方注意力导出）：模拟 20B MMDiT 中文字 token 对图像 patch 网格的注意力随层深从「弥散」到「聚焦」的过程——文字渲染的结构基础正是这种跨流对齐。</div>
+</div>
+</div>
+<p>这个演示想传达的机理是：MMDiT 的 joint attention 让<b>文本流中的每个文字 token 可以在图像流的任意 patch 上「安家」</b>——渲染质量的上限由这种跨流对齐的精度决定，而 Qwen2.5-VL 提供的语义特征（本身就带 OCR 监督）让对齐从「学出来的近似」变成「编码器自带的先验」。这是 Qwen-Image 与 SD3 在机制层面最实质的分野。</p>
+</section>
+
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>推理成本高</b>。20B 稠密 + 50 步采样（50×2 NFE），单步计算量远超蒸馏系模型；官方蒸馏版 Qwen-Image-Lightning 才把步数压到 2–8 步（arXiv:2607.09133 表）——基座画质与端侧速度不可兼得。第三方口径换算其 20B 单次前向约 10.7 GFLOPs 量级（arXiv:2512.16371 Appendix A，实测口径仅供参考）。</li>
+<li><b>分辨率与长宽比支持有限</b>。论文主实验以方形/固定分辨率为主，任意长宽比与 2K 级长文本渲染留待 Qwen-Image-2.0（2026-05）；生产中的海报竖版、横幅场景需要后处理或等待下一代。</li>
+<li><b>数据管线未完全开放</b>。五环管线（收集→过滤→标注→合成→平衡）只公布了方法论与配比叙述，数据集本身未释出——文本渲染的可复现性因此打了折扣，社区难以审计「合成数据占比」这一关键旋钮。</li>
+<li><b>小字、竖排、强透视文字仍有错字率</b>。论文 Figure 1 的定性对比中承认非零误差；「把字写对」是概率大幅提升而非彻底解决，极端排版仍需人工校对。</li>
+<li><b>RL 奖励的偏向性</b>。文本准确率 + 美学的奖励组合可能把风格推向「干净、规整、商业化」的一侧；艺术化、非常规字体排印场景下的多样性损失缺少公开评估。</li>
+<li><b>与视频侧的接口未打通</b>。同为阿里 2025 双旗舰，Qwen-Image 的渲染能力与 <a href="wan22.html">Wan2.2（第 67 篇）</a> 的视频生成尚未在一套权重内统一——文生视频中的文字渲染仍是开放问题。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv:2508.02324（v1）正文与 GitHub README 对比图为准；GenEval 基座 0.87、DPG 88.32、LongText/CVTG-2K 等值经第三方论文（arXiv:2607.09133、2606.22568）复核一致，已在正文标注口径。权重 Apache-2.0 开源（HF/ModelScope），结果可复现。</div>
+</section>
+
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>Qwen-Image 发布两周内即衍生出编辑专用版，一年内走完「基座 → 编辑 → 蒸馏 → 2.0」的完整产品化路径；站内脉络上，它是 <a href="sd3.html">SD3（第 63 篇）</a> MM-DiT 范式的工业放大版，并正面回答了 SD3 遗留的「文字渲染差」问题——答案不是更多参数，而是<b>更懂文字的编码器 + 更懂文字的数据 + 更懂文字的课程</b>。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.04</div><div class="tl-title">LDM：条件机制的起点</div></div><div class="tl-body"><p>交叉注意力把文本语义注入潜空间扩散（<a href="ldm.html">第 59 篇</a>）——此后三年，「条件怎么给」一直是文生图的主战场。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.03</div><div class="tl-title">SD3：MM-DiT + rectified flow</div></div><div class="tl-body"><p>双流联合注意力 + 流匹配（<a href="sd3.html">第 63 篇</a>），通用生成质量跃升，但文字渲染依旧孱弱——Qwen-Image 的直接前序与本篇要回答的问题。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.08–10</div><div class="tl-title">FLUX.1 / SD3.5：画质内卷见顶</div></div><div class="tl-body"><p>照片级真实感成为开源标配，竞争焦点转向文字渲染、编辑一致性与提示遵循——「写得对」取代「画得像」成为新赛点。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08.04</div><div class="tl-title">Qwen-Image 技术报告与开源（本篇）</div></div><div class="tl-body"><p>20B MMDiT + Qwen2.5-VL/VAE 双编码 + 渐进课程 + RL 后训练；GenEval 0.91（唯一过 0.9 的基础模型）、DPG 88.32、ChineseWord(ZH) 0.583 断层领先。</p><div class="kv"><span>双编码条件</span><span>渐进课程</span><span>中英双语渲染 SOTA</span><span>Apache-2.0 开源</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08.19</div><div class="tl-title">Qwen-Image-Edit</div></div><div class="tl-body"><p>编辑专用版发布，把双编码的「语义一致 × 视觉保真」平衡推向产品化；GEdit/ImgEdit/GSO 全线第一梯队。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025 下半年</div><div class="tl-title">Qwen-Image-Lightning 蒸馏</div></div><div class="tl-body"><p>2–8 步蒸馏版把 20B 基座的推理成本砍掉一个数量级（承接 <a href="meanflow.html">MeanFlow 第 66 篇</a> 以来的步数压缩主线），端侧可用性补完。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.05 →</div><div class="tl-title">Qwen-Image-2.0</div></div><div class="tl-body"><p>任意长宽比、2K 级长文本、更细粒度编辑——本代遗留的三道题成为下一代的发布清单；文字渲染从「差异化卖点」变成「基础能力标配」。</p></div></div>
+</div>
+<p>回看生成模型十年：<a href="gan.html">GAN（第 62 篇）</a> 教会模型「画得真」，<a href="ddpm.html">DDPM（第 55 篇）</a> 教会它「画得稳」，SD3 教会它「听得懂」，Qwen-Image 补上的这块叫「写得对」。当图像模型能忠实渲染一段中文正文，它才真正从画师变成了设计师。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Qwen Team (Alibaba). <i>Qwen-Image Technical Report</i>. 2025-08-04. <a href="https://arxiv.org/abs/2508.02324" target="_blank">arXiv:2508.02324</a> · <a href="https://github.com/QwenLM/Qwen-Image" target="_blank">官方代码与权重</a>（本页主角）</li>
+<li>Bai, S. et al. <i>Qwen2.5-VL Technical Report</i>. 2025.（语义条件编码器底座）</li>
+<li>Esser, P. et al. <i>Scaling Rectified Flow Transformers (Stable Diffusion 3)</i>. ICML 2024.（MM-DiT 双流 + 流匹配骨架来源，<a href="sd3.html">第 63 篇</a>）</li>
+<li>Rombach, R. et al. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022.（潜空间与条件机制演进起点，<a href="ldm.html">第 59 篇</a>）</li>
+<li>Black Forest Labs. <i>FLUX.1</i>. 2024-08 · Stability AI. <i>SD3.5</i>. 2024-10.（同代画质基线）</li>
+<li>ByteDance. <i>Seedream 3.0 Technical Report</i>. 2025.（中文渲染与通用基准主要对照，ChineseWord 0.361）</li>
+<li>OpenAI. <i>GPT Image 1</i>. 2025.（闭源对照，OneIG-EN/ZH 0.533/0.530）</li>
+<li>Ghosh, D. et al. <i>Geneval: An Object-Focused Framework for Evaluating Text-to-Image Alignment</i>. NeurIPS 2023.（主基准；RL 后 0.91 的出处）</li>
+<li>Hu, X. et al. <i>DPG-Bench: Dense Prompt-to-Image Generation Benchmark</i>. 2024.（88.32 的出处）</li>
+<li>Karras, T. et al. <i>Elucidating the Design Space of Diffusion-Based Generative Models (EDM)</i>. NeurIPS 2022.（设计空间方法论对照，<a href="edm.html">第 60 篇</a>）· Ho, J. et al. <i>DDPM</i>.（<a href="ddpm.html">第 55 篇</a>）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：文本渲染精度逐级课程 ---------- */
+(function(){
+  const cv=document.getElementById('cv-cur'); if(!cv) return;
+  const sS=document.getElementById('cur-s'), sV=document.getElementById('cur-sv'), read=document.getElementById('cur-read');
+  const NAMES=['阶段 1 · 无文字','阶段 2 · 简单文字','阶段 3 · 复杂多行','阶段 4 · 段落级'];
+  const RATIO=['text_ratio 0%','text_ratio 10%','text_ratio 30%','text_ratio 50%'];
+  /* 右栏：渲染基准成绩（README 公布值） */
+  const BARS=[
+    {n:'ChineseWord ZH', v:0.583, g:0.331, s:0.361},
+    {n:'OneIG-Text ZH', v:0.963, g:null, s:null},
+    {n:'OneIG-Text EN', v:0.891, g:null, s:null},
+    {n:'LongText ZH',  v:0.946, g:null, s:null},
+    {n:'LongText EN',  v:0.945, g:null, s:null},
+    {n:'CVTG-2K',      v:0.829, g:null, s:null}];
+  /* 每阶段重点指标索引 */
+  const FOCUS=[[],[1,2],[0,5],[3,4]];
+  function drawPoster(ctx, x,y,w,h, stage){
+    ctx.fillStyle='#fbf9f3'; ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle=LINE; ctx.strokeRect(x,y,w,h);
+    /* 装饰图形 */
+    ctx.fillStyle='rgba(123,92,214,.25)';
+    ctx.beginPath(); ctx.arc(x+w*0.75,y+h*0.30,w*0.13,0,7); ctx.fill();
+    ctx.fillStyle='rgba(30,127,79,.22)';
+    ctx.fillRect(x+w*0.10,y+h*0.55,w*0.35,h*0.30);
+    ctx.fillStyle=INK; ctx.textAlign='left';
+    if(stage>=2){ ctx.font='700 22px sans-serif'; ctx.fillText('SALE', x+w*0.10, y+h*0.16); }
+    if(stage>=3){ ctx.font='700 17px sans-serif'; ctx.fillStyle=ACC;
+      ctx.fillText('开业大吉', x+w*0.10, y+h*0.30);
+      ctx.font='12px sans-serif'; ctx.fillStyle='#c96a2b';
+      ctx.fillText('Grand Opening', x+w*0.10, y+h*0.38); }
+    if(stage>=4){ ctx.font='9.5px sans-serif'; ctx.fillStyle=INKSOFT;
+      const lines=['本店自今日起正式开业，全场五折','活动时间：8 月 5 日至 8 月 15 日','地址：杭州市西湖区文三路 100 号','—— 欢迎惠顾 ——'];
+      lines.forEach(function(s,i){ ctx.fillText(s, x+w*0.52, y+h*0.60+i*15); }); }
+    if(stage===1){ ctx.fillStyle=FAINT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('（纯自然图像 · 无文字监督）', x+w/2, y+h*0.5); }
+  }
+  function draw(){
+    const st=+sS.value; sV.textContent=NAMES[st-1];
+    const [ctx,W,H]=fitCanvas(cv);
+    /* 左：海报示意 */
+    const px=W*0.04, py=H*0.12, pw=W*0.30, ph=H*0.66;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(NAMES[st-1]+'  ·  '+RATIO[st-1], px, py-14);
+    drawPoster(ctx, px, py, pw, ph, st);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('训练样本文字复杂度（示意）', px, py+ph+18);
+    /* 右：柱状图 */
+    const bx=W*0.44, by=H*0.12, bw=W*0.50, bh=H*0.66, n=BARS.length;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    ctx.fillText('最终渲染基准成绩（越高越好）', bx, by-14);
+    const rowH=bh/n;
+    BARS.forEach(function(b,i){
+      const y=by+rowH*i+rowH*0.16, hh=rowH*0.26, foc=FOCUS[st-1].indexOf(i)>=0;
+      const dim=(st<4 && FOCUS[st-1].length && !foc);
+      ctx.globalAlpha=dim?0.35:1;
+      ctx.fillStyle=INKSOFT; ctx.font=(foc?'700 ':'')+'11.5px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(b.n, bx+bw*0.24, y+hh*0.85);
+      const x0=bx+bw*0.26, full=bw*0.68;
+      ctx.fillStyle=ACC; ctx.fillRect(x0, y, full*b.v, hh);
+      if(b.g!==null){ ctx.fillStyle='#2b4acb'; ctx.fillRect(x0, y+hh+2, full*b.g, hh*0.8);
+        ctx.fillStyle='#8a90a3'; ctx.fillRect(x0, y+hh*1.8+4, full*b.s, hh*0.8); }
+      ctx.fillStyle=ACC; ctx.font='700 11px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText(b.v.toFixed(3), x0+full*b.v+6, y+hh*0.85);
+      if(b.g!==null){ ctx.fillStyle=FAINT; ctx.font='10px ui-monospace,monospace';
+        ctx.fillText('GPT '+b.g.toFixed(3)+' / SD3.0 '+b.s.toFixed(3), x0+full*b.g+6, y+hh*2.4); }
+      ctx.globalAlpha=1;
+    });
+    const msgs=[
+      '纯自然图像打通用底座——此时文字渲染能力为零，但逼模型先学「无字也很正常」，防止后期强行塞字。',
+      '简单短词、先字母语言——对应 OneIG-Text EN 0.891 这类短文本指标的成型期。',
+      '复杂多行 + 中文语素文字登场——ChineseWord(ZH) 0.583 vs 对照 0.33~0.36 的断层优势在此阶段拉开。',
+      '段落级正文（UI/PPT/海报）——LongText ZH 0.946 / EN ≈0.945，段落渲染首次达到生产可用。'];
+    read.innerHTML='<b>'+NAMES[st-1]+'</b>（'+RATIO[st-1]+'）：'+msgs[st-1];
+  }
+  sS.addEventListener('input',draw); draw();
+})();
+/* ---------- 演示 2：MMDiT 双流注意力可视化 ---------- */
+(function(){
+  const cv=document.getElementById('cv-att'); if(!cv) return;
+  const lS=document.getElementById('att-l'), lV=document.getElementById('att-lv'), read=document.getElementById('att-read');
+  let tok=0;
+  const TOKS=[{n:'「海报」',cx:0.50,cy:0.16,spread:0.16,desc:'全局语义 token：浅层关注整个版面，深层聚焦标题区'},
+              {n:'「开业大吉」',cx:0.50,cy:0.34,spread:0.13,desc:'中文文字 token：深层牢牢钉住招牌区——渲染「写得对」的结构基础'},
+              {n:'"Sale 50%"',cx:0.80,cy:0.72,spread:0.12,desc:'英文促销文字 token：聚焦右下角价格区'},
+              {n:'背景',cx:0.5,cy:0.5,spread:0.55,desc:'背景 token：始终弥散，负责氛围而非字形'}];
+  const N=12;
+  function draw(){
+    const L=+lS.value; lV.textContent='第 '+L+' 层';
+    const t=TOKS[tok];
+    const [ctx,W,H]=fitCanvas(cv);
+    /* 左：文本流 token 列 */
+    const lx=W*0.05, ly=H*0.14;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('文本流 tokens（Qwen2.5-VL 语义特征）', lx, ly-16);
+    TOKS.forEach(function(tk,i){
+      const y=ly+i*H*0.12, on=i===tok;
+      ctx.fillStyle=on?'#7b5cd6':'#eef1fd';
+      ctx.strokeStyle=on?'#7b5cd6':'#c9c3b4';
+      ctx.beginPath(); ctx.roundRect(lx,y,W*0.20,H*0.09,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=on?'#fff':INK; ctx.font=(on?'700 ':'')+'13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(tk.n, lx+W*0.10, y+H*0.058);
+    });
+    /* 箭头示意 */
+    ctx.strokeStyle='#2b4acb'; ctx.lineWidth=1.6; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(lx+W*0.23, ly+tok*H*0.12+H*0.045);
+    ctx.lineTo(W*0.40, ly+tok*H*0.12+H*0.045); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#2b4acb'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('joint attention', lx+W*0.315, ly+tok*H*0.12+H*0.03);
+    /* 右：图像 patch 网格热力 */
+    const gx=W*0.42, gy=H*0.14, gw=W*0.50, gh=H*0.68, cell=Math.min(gw,gh)/N;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('图像流 patch 网格（'+N+'×'+N+'）注意力热力', gx, gy-16);
+    const sharp=0.25+0.75*(L/24);           /* 层深 → 聚焦度 */
+    const rng=mulberry32(20250804+tok*97+L);
+    let mx=0; const grid=[];
+    for(let i=0;i<N;i++){ grid.push([]); for(let j=0;j<N;j++){
+      const dx=(j+0.5)/N-t.cx, dy=(i+0.5)/N-t.cy;
+      const sig=t.spread*(1.6-sharp);
+      let v=Math.exp(-(dx*dx+dy*dy)/(2*sig*sig));
+      v=v*sharp+(1-sharp)*rng()*0.8;        /* 浅层噪声化 */
+      grid[i].push(v); if(v>mx)mx=v; } }
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+      const v=grid[i][j]/mx;
+      ctx.fillStyle='rgba(201,106,43,'+(v*0.9).toFixed(3)+')';
+      ctx.fillRect(gx+j*cell, gy+i*cell, cell-1.5, cell-1.5); }
+    ctx.strokeStyle='#c9c3b4'; ctx.strokeRect(gx,gy,cell*N,cell*N);
+    /* 招牌区标注 */
+    ctx.strokeStyle='#7b5cd6'; ctx.lineWidth=2; ctx.setLineDash([4,3]);
+    ctx.strokeRect(gx+2*cell, gy+2.5*cell, 8*cell, 2*cell); ctx.setLineDash([]);
+    ctx.fillStyle='#7b5cd6'; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('招牌区（文字应出现处）', gx+6*cell, gy+2.3*cell);
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif';
+    ctx.fillText('注意力峰值强度：'+(sharp*100).toFixed(0)+'%（随层深聚焦）', gx+cell*N/2, gy+cell*N+20);
+    read.innerHTML='<b>'+t.n+'</b> · 第 <b>'+L+'</b> 层：'+t.desc+'。'
+      +(L<8?' 浅层：注意力接近均匀——语义尚未定位到像素。'
+        :L<17?' 中层：高响应区域开始收拢到语义相关位置。'
+        :' 深层：文字 token 已「钉」在目标区域——字形渲染在此精修。');
+  }
+  lS.addEventListener('input',draw);
+  document.querySelectorAll('[data-tok]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-tok]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      tok=+b.dataset.tok; draw(); });
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

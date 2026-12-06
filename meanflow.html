@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeanFlow 深度解读：平均速度场与一步生成 · 论文精读 57</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="meanflow">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 66 篇 · 生成模型与扩散</div>
+<h1>MeanFlow：把「瞬时速度」换成「平均速度」——从零训练的一步生成</h1>
+<div class="en">Mean Flows for One-step Generative Modeling（Geng, Deng, Bai, He, Kolter · MIT &amp; CMU · NeurIPS 2025）</div>
+<div class="meta"><span class="chip">Zhengyang Geng · Mingyang Deng · Xingjian Bai · Kaiming He · J. Zico Kolter</span><span class="chip">NeurIPS 2025</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2505.13447" target="_blank">2505.13447</a>（2025-05-19）</span><span class="chip">代码 <a href="https://github.com/Gsunshine/meanflow" target="_blank">Gsunshine/meanflow</a>（MIT）</span><span class="chip">系列 66 / 111 篇</span></div>
+<p class="hero-meta"><span>方向：<b>生成模型与扩散</b>（步数压缩 / 一步生成）· 2025</span><span>约 50 分钟阅读</span><span>上承 <a href="cmfmdit.html">《Consistency Models》</a> 与 <a href="mar.html">《MAR》</a></span></p>
+<p class="abstract">扩散模型采样要几十上百步，因为网络学的是<b>瞬时速度</b>——每一小步的局部方向，必须一小步一小步积分才能走完噪声到图像的全程。MeanFlow（何恺明团队 MIT + CMU，NeurIPS 2025）换了一个物理量：让网络直接学<b>平均速度</b> u = 位移 ÷ 时间间隔，一步跨过任意区间。关键机关是 MeanFlow 恒等式：平均速度对时间求导，可以只用瞬时速度项构造出训练目标——<b>无需预训练教师、无需蒸馏、无需课程学习</b>，从零训出的模型就是一步模型。ImageNet 256×256 上 1-NFE FID <b>3.43</b>（XL/2，676M，240 epoch），对前 SOTA 一步模型相对提升 <b>50%–70%</b>；2-NFE 降到 <b>2.20</b>，打平 250×2 步采样的 DiT-XL/2（2.27）。一步生成与多步扩散之间的质量鸿沟，这篇论文基本抹平了。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">3.43</div><div class="k">ImageNet 256×256 1-NFE FID（XL/2，从零训练 240 epoch）——一步生成 SOTA</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">2.20</div><div class="k">2-NFE FID，打平 250×2-NFE 的 DiT-XL/2（2.27）与 SiT-XL/2（2.06/2.15）</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">≈16%</div><div class="k">JVP 的额外墙钟开销（v4-8 TPU 实测 0.052 vs 0.045 s/iter）</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">0 教师</div><div class="k">无需预训练扩散模型 / 蒸馏 / 课程学习——一步模型从零直训</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：步数压缩的三代方案</a></li>
+<li><a href="#s2">核心思想：平均速度与 MeanFlow 恒等式</a></li>
+<li><a href="#s3">架构：DiT 不改结构，JVP 一次算全导数</a></li>
+<li><a href="#s4">代码走读：meanflow_train.py</a></li>
+<li><a href="#s5">主结果：1-NFE FID 3.43 与系统级对比</a></li>
+<li><a href="#s6">消融：r≠t 比例、切向量与 CFG 折入</a></li>
+<li><a href="#s7">局限：未验证 T2I 与 CFG 依赖</a></li>
+<li><a href="#s8">脉络：一步生成的转折点</a></li>
+</ol>
+</div>
+</header>
+<main>
+
+<section id="s1">
+<h2><span>01</span>背景：步数压缩的三代方案</h2>
+<p>扩散/流模型生成一张图，本质是解一条从噪声到数据的常微分方程（ODE）：网络给出每个时刻的<b>瞬时速度</b> \(v(z_t,t)\)，采样器像欧拉法一样一步步积分。步数越多越准，但每一步都要过一次完整骨干——DiT-XL 的 250 步采样就是 250 次 675M 参数的前向。把步数压下来，是扩散落地最硬的工程命题，此前已有三代方案：</p>
+<ul>
+<li><b>第一代 · 更好求解器</b>：<a href="ddim.html">DDIM（第 56 篇）</a> 把马尔可夫链换成确定性跳跃，<a href="scoresde.html">Score SDE（第 57 篇）</a> 统一出 ODE 视角——采样从 1000 步压到 50 步级，但再往下精度崩塌，求解器再聪明也绕不开「每步一次大网络」；</li>
+<li><b>第二代 · 蒸馏</b>：先训一个多步教师，再让学生拟合教师多步跳跃的结果（Progressive Distillation 等）。能到 4 步以内，但<b>学生上限被教师锁死</b>，且要付两份训练成本；</li>
+<li><b>第三代 · 一致性模型</b>：<a href="cmfmdit.html">Consistency Models（第 61 篇）</a> 强制「同一轨迹上任意两点映射到同一终点」，可蒸馏也可直训——但一致性是<b>对网络行为的约束</b>，直训时依赖离散化课程（逐步加密时间网格），训练曲线敏感。</li>
+</ul>
+<div class="callout warm"><div class="t">换一个问法</div>
+三代方案都在问「怎么让网络少走几步」。MeanFlow 反问：<b>为什么网络学的是瞬时速度？</b>走一步需要的是「这段区间的平均速度」而非「起点的瞬时速度」——如果网络直接输出平均速度，一步位移就是精确位移，根本不需要迭代。问题于是变成：平均速度场能不能<b>不用先知道瞬时速度的积分解</b>就直接训练？MeanFlow 恒等式说：能。</div>
+<p>这条脉络在站内的位置：<a href="edm.html">EDM（第 60 篇）</a> 厘清了扩散的设计空间，<a href="sd3.html">SD3（第 63 篇）</a> 把整流流推到工业级，<a href="mar.html">MAR（第 64 篇）</a> 用 per-token 小扩散头换速度——MeanFlow 则从「速度定义」这个根上动手，是 2025 年「步数压缩」主线从蒸馏技巧走向原生训练框架的转折点。</p>
+</section>
+
+<section id="s2">
+<h2><span>02</span>核心思想：平均速度与 MeanFlow 恒等式</h2>
+<p>设流模型在时刻 \(\tau\) 的瞬时速度场为 \(v(z_\tau,\tau)\)。定义<b>平均速度</b>为区间 \([r,t]\) 上瞬时速度的均值——也就是「位移 ÷ 时间间隔」：</p>
+<div class="formula"><div class="cap">平均速度的定义（论文式 (2)）</div>
+$$u(z_t,\, r,\, t) \;=\; \frac{1}{t-r}\int_{r}^{t} v(z_\tau,\, \tau)\, d\tau \;=\; \frac{z_r - z_t}{t - r}$$
+<div class="formula-note"><p>\(z_t\) 是时刻 \(t\) 的样本状态。右边第二个等号来自 ODE 的位移分解：沿真实轨迹，位移就是瞬时速度的积分。若网络能输出 \(u(z_1, 0, 1)\)（从纯噪声到数据的全程平均速度），则一步欧拉式位移 \(z_0 = z_1 - u(z_1,0,1)\) 直达终点——这就是 1-NFE 生成的全部。</p></div></div>
+<p>麻烦在于：定义里的积分沿真实轨迹，训练时拿不到。MeanFlow 的破局是对定义式<b>关于 \(t\) 求导</b>，整理出只含瞬时速度的恒等式：</p>
+<div class="formula"><div class="cap">MeanFlow 恒等式（论文式 (5)-(6)）</div>
+$$u(z_t, r, t) \;=\; v(z_t, t) \;-\; (t-r)\,\frac{d\,u(z_t, r, t)}{d t},\qquad \frac{d u}{d t} = v\cdot \partial_z u + \partial_t u$$
+<div class="formula-note"><p>全导数 \(du/dt\) 沿流轨迹展开为 JVP（Jacobian-向量积）形式：空间项 \(v\cdot\partial_z u\) 加时间项 \(\partial_t u\)。瞬时速度 \(v\) 训练时是已知的（条件速度 \(v_t = \varepsilon - x\)），于是移项即得训练目标 \(u_{tgt} = v_t - (t-r)\cdot du/dt\)——<b>只依赖瞬时速度，却能监督平均速度</b>。\(r=t\) 时 \(u=v\)，退化为标准 Flow Matching，所以 MeanFlow 是 Flow Matching 的真推广。</p></div></div>
+<p>训练目标最终写成带 stop-grad 的回归：</p>
+<div class="formula"><div class="cap">训练损失（自适应加权，p=1.0 最优）</div>
+$$\mathcal{L}(\theta) = \mathbb{E}\,\Big\|\,u_\theta(z_t, r, t) \;-\; \mathrm{sg}\big(v_t - (t-r)\big(v_t\cdot \partial_z u_\theta + \partial_t u_\theta\big)\big)\,\Big\|^2,\qquad v_t = \varepsilon - x$$
+<div class="formula-note"><p>sg 表示 stop-grad：目标里的 \(du_\theta/dt\) 不回传梯度，避免二阶导。JVP 用 jax.jvp / torch.func.jvp 一次前向-反向算出，额外墙钟开销仅约 16%。时间对 \((r,t)\) 用 lognorm(−0.4, 1.0) 独立采样再排序；CFG 折进基真场：\(\tilde v = \omega\, v_t + (1-\omega)\, u_\theta(z_t, t, t)\)，推理仍是 1-NFE。</p></div></div>
+<div class="callout purple"><div class="t">和一致性模型的本质差别</div>
+Consistency Models（<a href="cmfmdit.html">第 61 篇</a>）约束的是「网络在相邻时间点输出要一致」——这是<b>行为级</b>约束，需要离散时间网格逐步加密（课程学习）。MeanFlow 约束的是「场的定义本身」——恒等式来自求导恒等变形，是<b>定义级</b>约束，任意 \((r,t)\) 对都成立，因此可以独立采样时间对、无需课程。一个是「让网络表现像平均速度」，一个是「直接定义平均速度场」。</div>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构：DiT 不改结构，JVP 一次算全导数</h2>
+<p>MeanFlow 对网络架构几乎是零侵入的：骨干沿用 DiT（adaLN-Zero 条件化）原封不动，唯一的改动是<b>条件输入</b>——网络不再只吃一个时间 \(t\)，而是吃时间对 \((t,\;t-r)\)（两个标量各做位置嵌入后相加）。训练与推理两段的系统图如下：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<img src="arch/meanflow.svg" alt="MeanFlow 架构：训练用恒等式构造目标（JVP），推理一步欧拉式位移" style="width:100%;height:auto;display:block">
+<div class="ac" style="font:400 12px/1.7 sans-serif;color:#8a90a3;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,32,51,.12)">图 · MeanFlow 训练/推理数据流——据论文 §3-§5 与附录算法重绘的教学示意图；模块命名与数据流按原文归纳，非官方复刻。源文件 arch/meanflow.svg。</div>
+</div>
+<p>训练段的四个环节：</p>
+<ul>
+<li><b>构造插值与瞬时速度</b>：数据 \(x\)（潜空间 SD-VAE，32×32×4）与噪声 \(\varepsilon\) 线性插值得 \(z_t\)，条件速度 \(v_t = \varepsilon - x\) 当场可得——这是 Flow Matching 的标准起手式；</li>
+<li><b>采样时间对</b>：\(r, t \sim \mathrm{lognorm}(-0.4, 1.0)\) 独立采样再排序，保证 \(r \le t\)。其中约 75% 的样本满足 \(r=t\)（退化为普通 Flow Matching 监督），25% 的 \(r \ne t\) 样本负责教网络「跨区间平均」——这个比例是消融里最关键的旋钮（第 06 节）；</li>
+<li><b>JVP 求全导数</b>：以切向量 \((v, 0, 1)\) 对 \(u_\theta(z, r, t)\) 做一次 Jacobian-向量积，一次前向-反向同时得到 \(u_\theta\) 与 \(du_\theta/dt = v\cdot\partial_z u_\theta + \partial_t u_\theta\)；</li>
+<li><b>stop-grad 回归</b>：目标 \(u_{tgt} = v_t - (t-r)\cdot du/dt\) 不回传梯度，损失用自适应加权（幂次 \(p=1.0\)）。</li>
+</ul>
+<p>推理段简单到可以一行写完：\(z_0 = z_1 - u_\theta(z_1, 0, 1)\)。没有 ODE 求解器、没有步数调度、没有离散化误差——网络输出的就是「从 \(t=1\) 到 \(t=0\) 的全程平均速度」，乘以区间长度 1 就是位移本身。CFG 也不付双倍代价：训练时把引导折进基真场 \(\tilde v = \omega v_t + (1-\omega)\,u_\theta(z_t,t,t)\)，推理仍是一次前向。</p>
+<div class="callout green"><div class="t">为什么不直接回归「位移」？</div>
+最朴素的一步模型思路是让网络直接预测 \(z_0\)（或位移 \(z_1 - z_0\)）——这退化成确定性回归，学到条件均值，多样性崩塌（<a href="mar.html">第 64 篇</a>的 L2 基线 FID &gt; 100 就是同款失败）。平均速度场不同：它对<b>每个区间 \((r,t)\)</b> 都有定义，恒等式把这些定义互相咬住，网络学的是一整族自洽的场而非单点映射。多个约束互相钉死，分布信息就保住了。</div>
+</section>
+
+<section id="s4">
+<h2><span>04</span>代码走读：meanflow_train.py</h2>
+<p>按论文算法与官方 JAX 实现（Gsunshine/meanflow）改写的 PyTorch 教学版，核心是 <code>meanflow_loss</code> 里那次 JVP：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">meanflow_train.py —— 恒等式训练 + 一步采样</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ===== 采样时间对 (r, t)：lognorm 独立采样再排序 =====</span>
+<span class="kw">def</span> <span class="fn">sample_rt</span>(bs, p_rt_neq=<span class="num">0.25</span>):
+    r = lognorm_sample(bs, mu=-<span class="num">0.4</span>, sigma=<span class="num">1.0</span>)  <span class="cm"># 两个独立 lognorm 样本</span>
+    t = lognorm_sample(bs, mu=-<span class="num">0.4</span>, sigma=<span class="num">1.0</span>)
+    r, t = torch.minimum(r, t), torch.maximum(r, t)  <span class="cm"># 排序保证 r ≤ t</span>
+    <span class="cm"># 75% 样本令 r=t：退化为标准 Flow Matching 监督</span>
+    keep = torch.rand(bs) &gt; p_rt_neq
+    r = torch.where(keep, t, r)
+    <span class="kw">return</span> r, t
+
+<span class="cm"># ===== 核心：MeanFlow 恒等式训练损失（一次 JVP） =====</span>
+<span class="kw">def</span> <span class="fn">meanflow_loss</span>(net, x, y, p=<span class="num">1.0</span>):
+    bs = x.shape[<span class="num">0</span>]
+    eps = torch.randn_like(x)                     <span class="cm"># 高斯噪声 ε</span>
+    r, t = sample_rt(bs)                          <span class="cm"># 时间对</span>
+    z   = (<span class="num">1</span>-t)[...,<span class="kw">None</span>]*x + t[...,<span class="kw">None</span>]*eps   <span class="cm"># 线性插值 z_t</span>
+    v   = eps - x                                 <span class="cm"># 条件瞬时速度 v_t</span>
+    <span class="cm"># ★ JVP：切向量取 (v, 0, 1)，一次前向-反向得 u 与 du/dt</span>
+    <span class="kw">def</span> <span class="fn">u_fn</span>(z_, r_, t_): <span class="kw">return</span> net(z_, r_, t_, y)
+    u, dudt = torch.func.jvp(u_fn, (z, r, t), (v, torch.zeros_like(r), torch.ones_like(t)))
+    u_tgt = v - (t - r)[...,<span class="kw">None</span>] * dudt         <span class="cm"># 恒等式移项构造目标</span>
+    err   = u - u_tgt.detach()                    <span class="cm"># stop-grad，避免二阶梯度</span>
+    w     = <span class="num">1.0</span> / (err.norm(dim=(<span class="num">1</span>,<span class="num">2</span>,<span class="num">3</span>))**<span class="num">2</span> + 1e-3)**p  <span class="cm"># 自适应加权</span>
+    <span class="kw">return</span> (w * err.norm(dim=(<span class="num">1</span>,<span class="num">2</span>,<span class="num">3</span>))**<span class="num">2</span>).mean()
+
+<span class="cm"># ===== CFG 折进基真场：训练时引导，推理不付双倍 NFE =====</span>
+<span class="kw">def</span> <span class="fn">train_step</span>(net, x, y, omega, kappa):
+    <span class="cm"># 以概率 κ 混合「条件速度 v_t」与「网络在 r=t 处的输出」构造伪引导</span>
+    <span class="cm"># v~ = ω·v_t + (1−ω)·u_θ(z, t, t)，把 CFG 写进监督信号</span>
+    <span class="kw">pass</span>  <span class="cm"># 细节见论文 §3.4 / 附录</span>
+
+<span class="cm"># ===== 采样：一步欧拉式位移，1-NFE =====</span>
+<span class="kw">def</span> <span class="fn">sample_1nfe</span>(net, y, shape):
+    z1 = torch.randn(shape)                       <span class="cm"># t=1 纯噪声</span>
+    u  = net(z1, r=<span class="num">0</span>, t=<span class="num">1</span>, y=y)                  <span class="cm"># 全程平均速度（一次前向）</span>
+    z0 = z1 - u                                   <span class="cm"># 位移 = 平均速度 × 区间长 1</span>
+    <span class="kw">return</span> vae_decode(z0)                         <span class="cm"># 潜空间 → 像素</span></code></pre></div>
+<p>整段训练与标准 Flow Matching 的差别只有三行：采<b>两个</b>时间、算一次 <code>jvp</code>、目标里多一项 \((t-r)\cdot du/dt\)。工程上唯一的代价是 JVP 的前向-反向复合——实测仅约 <b>16%</b> 额外墙钟（TPU v4-8 上 0.052 vs 0.045 s/iter），换来的回报是采样从 250 步压到 1 步。这笔账怎么算都划算。</p>
+<p>注意 <code>sample_1nfe</code> 里没有循环：这就是「平均速度」三个字的分量。多步扩散的采样循环本质是用瞬时速度做数值积分；当网络直接给出区间平均，积分就被解析地「提前做完」了——数值积分器的活儿被搬进了训练目标。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>主结果：1-NFE FID 3.43 与系统级对比</h2>
+<p>主战场是 ImageNet 256×256 类条件生成（潜空间 SD-VAE）。MeanFlow-XL/2（676M）<b>从零训练 240 epoch</b>，1-NFE FID <b>3.43</b>——把前 SOTA 一步模型甩开 50%–70% 的相对差距：</p>
+<div class="tblwrap"><table>
+<caption>表 · ImageNet 256×256 类条件生成（论文 Table 2；NFE = 网络前向次数）</caption>
+<tr><th>模型</th><th class="num">NFE</th><th class="num">FID ↓</th><th>类型</th></tr>
+<tr><td>iCT-XL/2</td><td class="num">1</td><td class="num">34.24</td><td>一致性蒸馏</td></tr>
+<tr><td>Shortcut-XL/2</td><td class="num">1</td><td class="num">10.60</td><td>步数条件蒸馏</td></tr>
+<tr class="hl"><td>MeanFlow-B/2（本文）</td><td class="num">1</td><td class="num">6.17</td><td>平均速度场 · 从零训练</td></tr>
+<tr class="hl"><td>MeanFlow-M/2（本文）</td><td class="num">1</td><td class="num">5.01</td><td>同上</td></tr>
+<tr class="hl"><td>MeanFlow-L/2（本文）</td><td class="num">1</td><td class="num">3.84</td><td>同上</td></tr>
+<tr class="hl"><td>MeanFlow-XL/2（本文）</td><td class="num">1</td><td class="num">3.43</td><td>同上</td></tr>
+<tr><td>LDM-4-G</td><td class="num">250×2</td><td class="num">3.60</td><td>潜空间扩散（<a href="ldm.html">第 59 篇</a>）</td></tr>
+<tr><td>DiT-XL/2</td><td class="num">250×2</td><td class="num">2.27</td><td>整图扩散 Transformer</td></tr>
+<tr><td>VAR-d30</td><td class="num">10×2</td><td class="num">1.92</td><td>多尺度自回归</td></tr>
+<tr><td>MAR-H</td><td class="num">256×2</td><td class="num">1.55</td><td>掩码 AR + 扩散头（<a href="mar.html">第 64 篇</a>）</td></tr>
+<tr class="hl"><td>MeanFlow-XL/2+（本文，1000 epoch）</td><td class="num">2</td><td class="num">2.20</td><td>平均速度场 · 从零训练</td></tr>
+</table></div>
+<p>三个读数要点：</p>
+<ul>
+<li><b>一步档的代差</b>：同为 1-NFE，iCT 34.24、Shortcut 10.60，MeanFlow 直接 3.43——一步生成第一次进入「可用」区间；</li>
+<li><b>干净的规模红利</b>：B/2 6.17 → M/2 5.01 → L/2 3.84 → XL/2 3.43，模型越大越好，没有出现蒸馏方法常见的「学生撞教师天花板」现象——因为根本没有教师；</li>
+<li><b>2-NFE 已打平多步扩散</b>：XL/2+（1000 epoch）2-NFE FID <b>2.20</b>，打平 250×2-NFE 的 DiT-XL/2（2.27）与 SiT-XL/2（2.06/2.15，两表口径）。采样开销差 250 倍，精度同档。</li>
+</ul>
+<p>CIFAR-10 无条件生成上，MeanFlow 1-NFE FID <b>2.92</b>——特意<b>不使用</b> <a href="edm.html">EDM（第 60 篇）</a> 的预处理器，仍优于 ECT（3.60）、sCT（2.97）、IMM（3.20），与 iCT（2.83）接近。说明方法的优势不依赖精心的预处理设计。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 瞬时速度 vs 平均速度场</div><div class="ds">拖动区间滑杆 [r, t]，观察弯曲轨迹上「逐步积分瞬时速度」与「一步平均速度」的关系——区间越宽，平均速度越偏离起点瞬时速度</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<div class="dslider"><span>区间右端 t</span><input type="range" id="mf-t" min="20" max="100" value="60"><span class="dv" id="mf-tv">t=0.60</span></div>
+<div class="dslider"><span>区间左端 r</span><input type="range" id="mf-r" min="0" max="80" value="0"><span class="dv" id="mf-rv">r=0.00</span></div>
+</div>
+<canvas id="cv-mffield" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>真实 ODE 轨迹（弯曲）</span><span><i style="background:#c96a2b"></i>瞬时速度 v（沿轨迹切线）</span><span><i style="background:#7b5cd6"></i>平均速度 u（位移÷区间，弦方向）</span><span><i style="background:#c0392b"></i>用起点瞬时速度走一步的落点（误差）</span></div>
+<div class="demo-read" id="mff-read"></div>
+<div class="demo-note">示意（2D 投影）：轨迹取自一条先慢后快再转向的弯曲流线。瞬时速度是切线，只对小步长成立；平均速度是弦，一步跨过任意区间——MeanFlow 让网络直接学弦的方向与长度。</div>
+</div>
+</div>
+</section>
+
+<section id="s6">
+<h2><span>06</span>消融：r≠t 比例、切向量与 CFG 折入</h2>
+<p>MeanFlow 的消融表（Table 1，B/4 80 epoch 基准，1-NFE FID 61.06 起评）是本篇最好读的部分——每个设计决策都有「做错了就崩」的对照：</p>
+<h3><span class="no">6.1</span>r≠t 样本比例：25% 是甜点</h3>
+<p>如果所有样本都取 \(r=t\)（比例 0%），模型退化为纯 Flow Matching，从没见过「跨区间」的监督，1-NFE FID 直接崩到 <b>328.91</b>——平均速度场在区间端点外完全未定义。把 25% 的样本换成 \(r \ne t\)，FID 落到最优的 <b>61.06</b>。这 25% 就是教网络「学弦而非学切线」的全部学费。</p>
+<h3><span class="no">6.2</span>JVP 切向量：必须是 (v, 0, 1)</h3>
+<p>恒等式里的全导数 \(du/dt = v\cdot\partial_z u + \partial_t u\) 对应切向量 \((v, 0, 1)\)：状态沿速度 \(v\) 走、参数 \(r\) 不动、时间 \(t\) 以速率 1 走。改成 \((v,0,0)\)（漏掉时间项）FID 恶化到 <b>268.06</b>，改成 \((v,1,0)\)（把 \(r\) 也拖上）崩到 <b>329.22</b>——求导对象搞错，恒等式就错了，监督信号变成噪声。</p>
+<h3><span class="no">6.3</span>损失加权与 CFG</h3>
+<p>自适应加权损失的幂次 \(p=1.0\) 最优（61.06），纯 L2（\(p=0\)）退到 <b>79.75</b>——大误差样本需要被降权。CFG 折入基真场的效果最戏剧化：无 CFG（\(\omega=1\)）时 1-NFE FID 61.06，\(\omega=3.0\) 时 <b>15.53</b>；再加 \(\kappa\) 混合技巧从 20.15 进一步压到 <b>18.63</b>（Table 1f/5 的不同设置）。注意这组消融是 B/4 短训基准，绝对值不能和 XL 主表混读——但相对趋势清楚：<b>CFG 折入训练是 1-NFE 好数字的重要支柱</b>（也是第 07 节的局限）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 1-NFE 一步生成 vs 250 步扩散</div><div class="ds">点击播放：左侧 MeanFlow 一步直达，右侧扩散沿瞬时速度逐小步积分；观察两者抵达同一终点所需的网络前向次数（NFE）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="mfn-btns">
+<button id="mfn-play">▶ 播放对比</button><button id="mfn-reset">重置</button>
+<div class="dslider" style="margin-left:auto"><span>扩散步数</span><input type="range" id="mfn-steps" min="10" max="250" value="250" step="10"><span class="dv" id="mfn-sv">250 步</span></div>
+</div>
+<canvas id="cv-mfnfe" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#7b5cd6"></i>MeanFlow：一步平均速度位移（1-NFE）</span><span><i style="background:#8a90a3"></i>扩散：瞬时速度逐步积分（N-NFE）</span><span><i style="background:#1e7f4f"></i>共同终点（数据流形）</span></div>
+<div class="demo-read" id="mfn-read"></div>
+<div class="demo-note">示意：同一条弯曲 ODE 轨迹，MeanFlow 用「弦」一步跨完，扩散用「切线」分段逼近。步数越少切线误差越大——拖滑杆到 10 步可见扩散落点明显偏离；MeanFlow 的落点与步数无关（它没有步数）。</div>
+</div>
+</div>
+<div class="callout green"><div class="t">消融表怎么读</div>
+Table 1 的基准分（61.06）刻意用弱配置（B/4、80 epoch、无 CFG）——消融要的是<b>相对灵敏度</b>而非绝对性能。三个旋钮各有明确分工：r≠t 比例管「场是否被定义」、切向量管「恒等式是否算对」、加权与 CFG 管「精度天花板」。把三者同时拧对，才有 XL 档的 3.43。</div>
+</section>
+
+<section id="s7">
+<h2><span>07</span>局限：未验证 T2I 与 CFG 依赖</h2>
+<ul>
+<li><b>只在类条件与 CIFAR 上验证</b>。全部实验限于 ImageNet 类条件与 CIFAR-10 无条件，<b>没有文本到图像、没有大规模 T2I</b>。从 676M 类条件到百亿级文生图的可扩展性未经本文证实——后续工作（iMF、Modular MeanFlow，2025-12 起，arXiv:2512.02012）专门讨论了其规模化难点。</li>
+<li><b>1-NFE 好数字依赖 CFG 折入</b>。消融显示无 CFG 时（ω=1，B/4 基准）1-NFE FID 为 61.06，ω=3.0 时才到 15.53——无引导的一步质量差一个量级。XL 档 3.43 的好成绩建立在「训练期折入 CFG」之上，纯无条件的原生一步质量没有主表数字支撑。</li>
+<li><b>JVP 的工程摩擦</b>。每步训练一次 JVP，约 16% 额外墙钟；且前向-反向复合与部分算子、并行栈（如某些 flash-attention / 序列并行实现）兼容性差，大规模落地需要框架层适配。</li>
+<li><b>超参敏感</b>。r≠t 采样比例、lognorm(−0.4, 1.0) 的参数、损失幂次 p、CFG 的 ω 与 κ 都需要逐数据集调节（Table 1 的消融全在 ImageNet B/4 上做）——「免课程」不等于「免调参」。</li>
+<li><b>与多步上限仍有距离</b>。2-NFE 的 2.20 打平了 DiT-XL/2，但距 MAR-H 的 1.55（256×2 NFE，<a href="mar.html">第 64 篇</a>）仍有差距——「一步打平多步」目前只在特定档位成立。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv:2505.13447（v1）正文与 Table 1/2/3/5、附录 B.4 为准；跨模型对比（DiT、SiT、LDM、VAR、MAR 等）为原表报告值。官方 JAX 实现已开源（MIT 许可，621 stars），社区另有多个 PyTorch 复现仓。</div>
+</section>
+
+<section id="s8">
+<h2><span>08</span>脉络：一步生成的转折点</h2>
+<p>MeanFlow 位于「步数压缩」主线的 2025 节点：往前是离散化/蒸馏/一致性三代技巧的积累，往后是 AlphaFlow（2025-10）、iMF（2025-12）等把平均速度场推向规模化的跟进。站内脉络：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020</div><div class="tl-title">DDPM / DDIM：扩散复兴与第一代加速（第 46 / 47 篇）</div></div><div class="tl-body"><p>DDPM 立下「逐步去噪」范式，DDIM 用确定性跳跃把 1000 步压到 50 步级——求解器路线的起点与上限。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021</div><div class="tl-title">Score SDE：ODE 统一视角（第 57 篇）</div></div><div class="tl-body"><p>把扩散写成 SDE/概率流 ODE——「采样 = 解 ODE」的世界观确立，瞬时速度场的概念由此成形。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022–2023</div><div class="tl-title">Consistency Models：行为级一致性约束（第 61 篇）</div></div><div class="tl-body"><p>强制轨迹上任意点映射到同一终点，首次让「一两步生成」可用；但直训依赖离散课程，蒸馏又受教师锁死——留下「原生一步训练」的空位。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">EDM / SD3：设计空间与整流流工业化（第 51 / 54 篇）</div></div><div class="tl-body"><p>EDM 厘清预处理与设计空间，SD3 把 rectified flow + MM-DiT 推到工业级——Flow Matching 系成为瞬时速度训练的标准框架，MeanFlow 正是它的真推广（r=t 即退化回 FM）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.05</div><div class="tl-title">MeanFlow：平均速度场，一步从零训练（本篇）</div></div><div class="tl-body"><p>把学习对象从瞬时速度换成「位移÷时间」的平均速度，恒等式使训练只需瞬时速度；1-NFE FID 3.43、2-NFE 2.20 打平 250 步 DiT——一步生成从蒸馏技巧走向原生训练框架。</p><div class="kv"><span>无教师 · 无蒸馏 · 无课程</span><span>恒等式监督</span><span>JVP +16% 开销</span><span>NeurIPS 2025</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.10–12</div><div class="tl-title">AlphaFlow / iMF / Modular MeanFlow：规模化攻坚</div></div><div class="tl-body"><p>后续工作把平均速度场推向更大模型与 T2I 场景，同时暴露规模化新难点——「一步生成」进入工程深水区。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：生成模型的「实时化」</div></div><div class="tl-body"><p>一步生成抹平与多步扩散的质量差后，交互式生成（实时编辑、视频流生成、世界模型rollout，对照 <a href="worldmodels.html">第 92 篇</a>）的成本结构被改写——推理延迟从「秒级排队」变成「帧级响应」。</p></div></div>
+</div>
+<p>这篇论文的手法有何恺明团队的鲜明印记：<b>不动架构，动定义</b>。ResNet 改的是「学什么映射」（残差而非恒等），MeanFlow 改的是「学什么场」（平均而非瞬时）。一次定义层面的平移，把采样器的数值积分搬进了训练目标——1-NFE 与 250-NFE 之间 250 倍的推理开销差，就这样被一个恒等式吃掉了。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Geng, Z., Deng, M., Bai, X., He, K., Kolter, J.Z. <i>Mean Flows for One-step Generative Modeling</i>. NeurIPS 2025. <a href="https://arxiv.org/abs/2505.13447" target="_blank">arXiv:2505.13447</a> · <a href="https://github.com/Gsunshine/meanflow" target="_blank">官方 JAX 代码</a>（本页主角）</li>
+<li>Lipman, Y. et al. <i>Flow Matching for Generative Modeling</i>. ICLR 2023. <a href="https://arxiv.org/abs/2210.02747" target="_blank">arXiv:2210.02747</a> · Liu, X. et al. <i>Flow Straight and Fast (Rectified Flow)</i>. ICLR 2023. <a href="https://arxiv.org/abs/2209.03003" target="_blank">arXiv:2209.03003</a>（瞬时速度基真场来源）</li>
+<li>Song, Y. et al. <i>Consistency Models</i>. ICML 2023. <a href="https://arxiv.org/abs/2303.01469" target="_blank">arXiv:2303.01469</a>（<a href="cmfmdit.html">第 61 篇</a>，行为级一致性的对照）</li>
+<li>Song, Y., Dhariwal, P. et al. <i>Improved Techniques for Training Consistency Models (iCT)</i>. ICLR 2024. <a href="https://arxiv.org/abs/2310.14189" target="_blank">arXiv:2310.14189</a>（1-NFE 34.24 / CIFAR 2.83 的基线）</li>
+<li>Frans, K. et al. <i>One Step Diffusion via Shortcut Models</i>. ICLR 2025. <a href="https://arxiv.org/abs/2410.12557" target="_blank">arXiv:2410.12557</a>（1-NFE 10.60 的前 SOTA）</li>
+<li>Karras, T. et al. <i>Elucidating the Design Space of Diffusion-Based Generative Models (EDM)</i>. NeurIPS 2022. <a href="https://arxiv.org/abs/2206.00364" target="_blank">arXiv:2206.00364</a>（<a href="edm.html">第 60 篇</a>，CIFAR 实验中特意不用的预处理器）</li>
+<li>Peebles, W., Xie, S. <i>Scalable Diffusion Models with Transformers (DiT)</i>. ICCV 2023. <a href="https://arxiv.org/abs/2212.09748" target="_blank">arXiv:2212.09748</a> · Ma, N. et al. <i>SiT: Exploring Flow that Interpolates...</i>. ECCV 2024. <a href="https://arxiv.org/abs/2401.10740" target="_blank">arXiv:2401.10740</a>（多步扩散对照组）</li>
+<li>Rombach, R. et al. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022. <a href="https://arxiv.org/abs/2112.10752" target="_blank">arXiv:2112.10752</a>（<a href="ldm.html">第 59 篇</a>，SD-VAE 潜空间与 LDM-4-G 基线）</li>
+<li>Li, T. et al. <i>Autoregressive Image Generation without Vector Quantization (MAR)</i>. NeurIPS 2024. <a href="https://arxiv.org/abs/2406.11838" target="_blank">arXiv:2406.11838</a>（<a href="mar.html">第 64 篇</a>，MAR-H 1.55 的多步上限对照）</li>
+<li>Ho, J. et al. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020. <a href="https://arxiv.org/abs/2006.11239" target="_blank">arXiv:2006.11239</a>（<a href="ddpm.html">第 55 篇</a>）· Song, J. et al. <i>DDIM</i>. ICLR 2021. <a href="https://arxiv.org/abs/2010.02502" target="_blank">arXiv:2010.02502</a>（<a href="ddim.html">第 56 篇</a>）</li>
+<li>Esser, P. et al. <i>Scaling Rectified Flow Transformers (SD3)</i>. ICML 2024. <a href="https://arxiv.org/abs/2403.03206" target="_blank">arXiv:2403.03206</a>（<a href="sd3.html">第 63 篇</a>，整流流工业化）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE · MeanFlow ================= */
+/* ---------- 演示 1：瞬时速度 vs 平均速度场 ---------- */
+(function(){
+  var cv=document.getElementById('cv-mffield'); if(!cv) return;
+  var read=document.getElementById('mff-read');
+  var tS=document.getElementById('mf-t'), tV=document.getElementById('mf-tv');
+  var rS=document.getElementById('mf-r'), rV=document.getElementById('mf-rv');
+  /* 弯曲流线：z(τ)，τ=1 为噪声端、τ=0 为数据端（归一化坐标） */
+  var N0=[0.10,0.16], D0=[0.90,0.82];
+  var dx=D0[0]-N0[0], dy=D0[1]-N0[1];
+  var len=Math.sqrt(dx*dx+dy*dy), px=-dy/len, py=dx/len; /* 垂直方向 */
+  var BEND=0.30;
+  function zc(tau){ var s=Math.sin(Math.PI*tau);
+    return [D0[0]+(N0[0]-D0[0])*tau+BEND*s*px, D0[1]+(N0[1]-D0[1])*tau+BEND*s*py]; }
+  function vel(tau){ var c=Math.cos(Math.PI*tau); /* dz/dτ */
+    return [(N0[0]-D0[0])+BEND*Math.PI*c*px, (N0[1]-D0[1])+BEND*Math.PI*c*py]; }
+  function draw(){
+    var t=+tS.value/100, r=+rS.value/100;
+    if(r>t){ r=t; rS.value=tS.value; }
+    tV.textContent='t='+t.toFixed(2); rV.textContent='r='+r.toFixed(2);
+    var [ctx,W,H]=fitCanvas(cv);
+    var gx=W*0.07, gy=H*0.10, gw=W*0.60, gh=H*0.78;
+    function X(u){return gx+u*gw;} function Y(v){return gy+v*gh;}
+    /* 完整轨迹 */
+    ctx.strokeStyle='#b8bdd0'; ctx.lineWidth=2; ctx.beginPath();
+    for(var i=0;i<=120;i++){ var p=zc(i/120), x=X(p[0]), y=Y(p[1]);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.stroke();
+    /* 端点 */
+    ctx.fillStyle=FAINT; ctx.beginPath(); ctx.arc(X(N0[0]),Y(N0[1]),7,0,7); ctx.fill();
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(X(D0[0]),Y(D0[1]),7,0,7); ctx.fill();
+    ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillStyle=FAINT; ctx.fillText('噪声 z₁ (t=1)', X(N0[0]), Y(N0[1])-14);
+    ctx.fillStyle=GRN; ctx.fillText('数据 z₀ (t=0)', X(D0[0]), Y(D0[1])+22);
+    /* 区间内瞬时速度箭头（5 个采样点） */
+    var span=t-r;
+    ctx.lineWidth=1.6;
+    for(var k=0;k<=4;k++){ var tau=r+span*k/4, zp=zc(tau), vv=vel(tau);
+      var vl=Math.sqrt(vv[0]*vv[0]+vv[1]*vv[1])||1;
+      var ax=X(zp[0]), ay=Y(zp[1]);
+      var bx=X(zp[0]-vv[0]*0.07/vl*len), by=Y(zp[1]-vv[1]*0.07/vl*len);
+      ctx.strokeStyle=WARM; ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(bx,by,2.6,0,7); ctx.fill(); }
+    /* 区间端点 */
+    var zt=zc(t), zr=zc(r);
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(X(zt[0]),Y(zt[1]),6,0,7); ctx.fill();
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(X(zr[0]),Y(zr[1]),6,0,7); ctx.fill();
+    ctx.fillStyle=INK; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('z_t', X(zt[0]), Y(zt[1])-12);
+    ctx.fillStyle=ACC; ctx.fillText('z_r（一步落点）', X(zr[0]), Y(zr[1])+20);
+    /* 平均速度：弦（z_t → z_r） */
+    ctx.strokeStyle=ACC; ctx.lineWidth=3; ctx.setLineDash([7,5]);
+    ctx.beginPath(); ctx.moveTo(X(zt[0]),Y(zt[1])); ctx.lineTo(X(zr[0]),Y(zr[1])); ctx.stroke();
+    ctx.setLineDash([]);
+    /* 用瞬时速度走一步的落点（错误） */
+    if(span>0.01){
+      var vt=vel(t); /* 生成方向：z 随 τ 减小走，一步估计 z_t − (t−r)·dz/dτ */
+      var bad=[zt[0]-vt[0]*span, zt[1]-vt[1]*span];
+      ctx.strokeStyle=RED; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(X(zt[0]),Y(zt[1])); ctx.lineTo(X(bad[0]),Y(bad[1])); ctx.stroke();
+      ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(X(bad[0]),Y(bad[1]),5,0,7); ctx.fill();
+      ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('瞬时速度一步落点', X(bad[0]), Y(bad[1])-10);
+      var err=Math.sqrt((bad[0]-zr[0])*(bad[0]-zr[0])+(bad[1]-zr[1])*(bad[1]-zr[1]));
+      var errPx=err*gw;
+      read.innerHTML='区间 <b>['+r.toFixed(2)+', '+t.toFixed(2)+']</b>（宽 '+span.toFixed(2)+'）：平均速度 u = 弦方向，一步位移 <b>精确落到 z_r</b>；'
+        +'用起点瞬时速度走一步（切线外推）偏差约 <b>'+errPx.toFixed(0)+' px</b>。'
+        +(span<0.25?' 区间窄：切线≈弦，瞬时速度近似可用——这就是多步扩散的工作区。'
+          :span<0.6?' 区间变宽：轨迹弯曲显现，切线外推明显偏离，步数压缩的误差来源。'
+          :' 区间很宽：切线外推完全失败——只有「平均速度场」能一步跨完整段。');
+    }else{
+      read.innerHTML='r = t 时退化为标准 Flow Matching：平均速度 = 瞬时速度，MeanFlow 的 75% 训练样本正是这个特例。拖开区间看差别。';
+    }
+    /* 右侧注释面板 */
+    var rx=W*0.74;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('两个物理量', rx, gy+10);
+    ctx.font='11.5px sans-serif'; ctx.fillStyle=INKSOFT;
+    var lines=['v(z,t)：瞬时速度，轨迹切线','  —— 扩散/FM 学的对象，','    必须小步积分才准','','u(z,r,t)：平均速度 = 位移÷区间','  —— MeanFlow 学的对象，','    一步跨过任意 [r,t]','','恒等式 u = v − (t−r)·du/dt','  让「学 u」只需「已知 v」'];
+    for(var i=0;i<lines.length;i++){ ctx.fillText(lines[i], rx, gy+34+i*17); }
+  }
+  tS.addEventListener('input',draw); rS.addEventListener('input',draw); draw();
+})();
+/* ---------- 演示 2：1-NFE 一步生成 vs 250 步扩散 ---------- */
+(function(){
+  var cv=document.getElementById('cv-mfnfe'); if(!cv) return;
+  var read=document.getElementById('mfn-read');
+  var sS=document.getElementById('mfn-steps'), sV=document.getElementById('mfn-sv');
+  var playBtn=document.getElementById('mfn-play');
+  /* 同一条弯曲流线 */
+  var N0=[0.10,0.16], D0=[0.90,0.82];
+  var dx=D0[0]-N0[0], dy=D0[1]-N0[1];
+  var len=Math.sqrt(dx*dx+dy*dy), px=-dy/len, py=dx/len, BEND=0.30;
+  function zc(tau){ var s=Math.sin(Math.PI*tau);
+    return [D0[0]+(N0[0]-D0[0])*tau+BEND*s*px, D0[1]+(N0[1]-D0[1])*tau+BEND*s*py]; }
+  function vel(tau){ var c=Math.cos(Math.PI*tau);
+    return [(N0[0]-D0[0])+BEND*Math.PI*c*px, (N0[1]-D0[1])+BEND*Math.PI*c*py]; }
+  /* Euler 积分：从 τ=1 到 0，n 步 */
+  function eulerPath(n){
+    var pts=[[N0[0],N0[1]]], z=[N0[0],N0[1]], dt=1/n;
+    for(var k=0;k<n;k++){ var tau=1-k*dt, v=vel(tau);
+      z=[z[0]-v[0]*dt, z[1]-v[1]*dt]; pts.push([z[0],z[1]]); }
+    return pts;
+  }
+  var playing=false, prog=0; /* prog∈[0,1] 动画进度 */
+  function draw(){
+    var n=+sS.value; sV.textContent=n+' 步';
+    var [ctx,W,H]=fitCanvas(cv);
+    var gy=H*0.13, gh=H*0.70;
+    function panel(ox,gw,title,color){
+      ctx.strokeStyle=LINE; ctx.strokeRect(ox,gy,gw,gh);
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(title, ox, gy-10);
+      return [ox,gw];
+    }
+    var lw=W*0.44, lx1=W*0.03, lx2=W*0.53;
+    function X(o,gw,u){return o+u*gw;} function Y(v){return gy+v*gh;}
+    function curve(o,gw){
+      ctx.strokeStyle='#ddd8c9'; ctx.lineWidth=1.8; ctx.beginPath();
+      for(var i=0;i<=100;i++){ var p=zc(i/100);
+        i?ctx.lineTo(X(o,gw,p[0]),Y(p[1])):ctx.moveTo(X(o,gw,p[0]),Y(p[1])); }
+      ctx.stroke();
+      ctx.fillStyle=FAINT; ctx.beginPath(); ctx.arc(X(o,gw,N0[0]),Y(N0[1]),5,0,7); ctx.fill();
+      ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(X(o,gw,D0[0]),Y(D0[1]),6,0,7); ctx.fill();
+      ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle=FAINT; ctx.fillText('噪声', X(o,gw,N0[0]), Y(N0[1])-11);
+      ctx.fillStyle=GRN; ctx.fillText('数据流形', X(o,gw,D0[0]), Y(D0[1])+18);
+    }
+    /* ---- 左：MeanFlow 一步 ---- */
+    panel(lx1,lw,'MeanFlow：一步平均速度（1-NFE）',ACC);
+    curve(lx1,lw);
+    var q=playing?prog:0;
+    var mp=[N0[0]+(D0[0]-N0[0])*q, N0[1]+(D0[1]-N0[1])*q];
+    ctx.strokeStyle=ACC; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(X(lx1,lw,N0[0]),Y(N0[1]));
+    ctx.lineTo(X(lx1,lw,mp[0]),Y(mp[1])); ctx.stroke();
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(X(lx1,lw,mp[0]),Y(mp[1]),7,0,7); ctx.fill();
+    ctx.fillStyle=ACC; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('NFE = 1', lx1+8, gy+gh-10);
+    /* ---- 右：扩散 N 步 ---- */
+    panel(lx2,lw,'扩散：瞬时速度逐步积分（'+n+'-NFE）',FAINT);
+    curve(lx2,lw);
+    var path=eulerPath(n);
+    var upto=playing?Math.max(1,Math.round(prog*n)):1;
+    ctx.strokeStyle='#8a90a3'; ctx.lineWidth=2; ctx.beginPath();
+    for(var k=0;k<upto;k++){ var p=path[k];
+      k?ctx.lineTo(X(lx2,lw,p[0]),Y(p[1])):ctx.moveTo(X(lx2,lw,p[0]),Y(p[1])); }
+    ctx.stroke();
+    var cur=path[Math.min(upto-1,n)];
+    ctx.fillStyle=INKSOFT; ctx.beginPath(); ctx.arc(X(lx2,lw,cur[0]),Y(cur[1]),6,0,7); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('NFE = '+(playing?Math.min(upto,n):0)+' / '+n, lx2+8, gy+gh-10);
+    /* 终点偏差 */
+    var end=path[n];
+    var dev=Math.sqrt((end[0]-D0[0])*(end[0]-D0[0])+(end[1]-D0[1])*(end[1]-D0[1]))*lw;
+    if(prog>=1){
+      ctx.strokeStyle=RED; ctx.lineWidth=1.6; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(X(lx2,lw,end[0]),Y(end[1]));
+      ctx.lineTo(X(lx2,lw,D0[0]),Y(D0[1])); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if(playing){
+      read.innerHTML='播放中… MeanFlow 沿「弦」一步位移；扩散沿切线已走 <b>'+Math.min(upto,n)+'</b> / '+n+' 步。';
+    }else{
+      read.innerHTML='扩散 '+n+' 步 Euler 积分的落点偏差约 <b>'+dev.toFixed(0)+' px</b>（步数越少偏差越大）；'
+        +'MeanFlow 无步数概念，1 次前向落点即真终点。FID 对照：DiT-XL/2 250×2-NFE 2.27，MeanFlow-XL/2 <b>1-NFE 3.43 / 2-NFE 2.20</b>。点击播放看动画。';
+    }
+  }
+  function step(){
+    if(!playing) return;
+    prog+=0.016;
+    if(prog>=1){ prog=1; playing=false; playBtn.textContent='▶ 播放对比'; draw(); return; }
+    draw(); setTimeout(step, 30);
+  }
+  playBtn.addEventListener('click', function(){
+    if(playing){ playing=false; playBtn.textContent='▶ 播放对比'; return; }
+    prog=0; playing=true; playBtn.textContent='⏸ 暂停'; step(); });
+  document.getElementById('mfn-reset').addEventListener('click', function(){
+    playing=false; prog=0; playBtn.textContent='▶ 播放对比'; draw(); });
+  sS.addEventListener('input', function(){ if(!playing) draw(); });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

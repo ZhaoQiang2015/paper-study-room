@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiffusionDrive 深度解读：截断扩散让多模态规划实时 · 论文精读 41</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="diffusiondrive">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 47 篇 · 端到端驾驶</div>
+<h1>DiffusionDrive：把扩散策略截断成两步，多模态规划首次实时</h1>
+<div class="en">DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving（CVPR 2025 Highlight）</div>
+<div class="meta"><span class="chip">华中科技大学 · 地平线 · CVPR 2025 Highlight</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2411.15139" target="_blank">2411.15139</a></span><span class="chip">开源 · hustvl/DiffusionDrive</span><span class="chip">系列 47 / 111 篇</span></div>
+<p class="abstract">驾驶规划本质上是<b>多模态</b>的：同一个路口，可以直行、可以让行、可以绕行——回归式规划器被逼着输出「平均动作」，而扩散模型天生会建模多峰分布，却嫌它太慢。DiffusionDrive 给出了一个异常干净的解法——<b>截断扩散策略</b>：先用 K-Means 从训练集人类轨迹中聚出 <b>20 条锚点轨迹</b>，去噪不再从纯高斯噪声出发，而是从「围绕锚点的小范围锚定高斯」出发，扩散链被截短到只需 <b>2 步去噪</b>（相比朴素扩散策略的 20 步，<b>10× 减少</b>），再配合级联扩散解码器与场景上下文充分交互。结果：NAVSIM navtest 上 <b>PDMS 88.1</b> 创纪录（TransFuser 基座 84.0、UniAD 83.4、挑战赛冠军方案 Hydra-MDP 86.5），4090 上 <b>45 FPS</b> 实时；nuScenes 开环比 VAD（<a href="vad.html">第 40 篇</a>）<b>L2 低 20.8%、碰撞率低 63.6%、速度快 1.8×</b>。这是扩散策略从机器人栏目（Diffusion Policy 思想谱系，参见 <a href="ddpm.html">第 55 篇</a> DDPM）真正开进实时端到端驾驶的一篇。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">88.1</div><div class="k">NAVSIM navtest PDMS（相同 ResNet-34 骨干，无后处理刷新纪录）</div></div>
+<div class="hs"><div class="v">2 步</div><div class="k">去噪步数（朴素扩散策略 20 步 → 10× 减少），轨迹多样性不降反升</div></div>
+<div class="hs"><div class="v">45 FPS</div><div class="k">NVIDIA 4090 上全系统实时推理（朴素扩散适配仅 ~7 FPS）</div></div>
+<div class="hs"><div class="v">-63.6 %</div><div class="k">nuScenes 开环碰撞率 vs VAD（同 ResNet-50 骨干），L2 再低 20.8%</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：回归的「平均坍缩」与扩散的「速度墙」</a></li>
+<li><a href="#s2">核心思想：锚点截断扩散</a></li>
+<li><a href="#s3">架构与训练：级联扩散解码器</a></li>
+<li><a href="#s4">代码走读：20 行看懂的截断扩散</a></li>
+<li><a href="#s5">实验一：NAVSIM navtest 主战场</a></li>
+<li><a href="#s6">实验二：nuScenes 开环与消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与扩散规划脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：回归的「平均坍缩」与扩散的「速度墙」</h2>
+<p>端到端驾驶十年（<a href="e2edrive.html">第 45 篇</a>起）有一个挥之不去的结构性矛盾：<b>动作空间是多峰的，而回归损失是单峰的</b>。路口前车刹车，人类司机可能变道绕行、可能减速跟随——训练集里两种都有，L2 回归的最优解却是二者的平均：一条既不变道也不减速、径直追尾的轨迹。从 NVIDIA E2E 的平均化转向，到 ST-P3（<a href="stp3.html">第 46 篇</a>）不得不用「采样 256 条候选 + 成本评分」来人工维持多模态，这个问题换了无数件马甲，从未消失。</p>
+<p>机器人领域给出的答案是<b>扩散策略</b>：不回归动作，而是学一个从噪声到动作分布的生成过程——DDPM（<a href="ddpm.html">第 55 篇</a>）的迭代去噪天然覆盖多峰分布。但把它直接搬进驾驶会撞上两面墙：</p>
+<ul>
+<li><b>速度墙</b>：朴素 DDIM 式扩散策略需要约 20 步去噪。论文的 roadmap 实验显示，把 TransFuser 的规划头换成朴素扩散策略（UNet 解码器），每步 6.5 ms × 20 步 = 130 ms，全系统只剩约 <b>7 FPS</b>——而驾驶需要 10 Hz 以上的反应频率；</li>
+<li><b>模式坍缩</b>：反直觉的是，直接适配的扩散策略在驾驶场景里多样性并不好——不同随机噪声出发的采样经常收敛到相似轨迹（论文测得模式多样性得分仅 11，而单模态基线为 0）。交通场景比机器人桌面操作更动态、更开放，从纯噪声「漫游」到合理轨迹的路太长，模型中途就坍缩到主流模式上。</li>
+</ul>
+<div class="callout warm"><div class="t">另一条现成的路：锚点词表</div>
+几乎同一时期，VADv2 用 8192 条预聚类锚点轨迹做「分类式」规划，效果不俗（Hydra-MDP 即沿此路线）。但 8192 条锚点意味着巨大的分类头与稀疏的监督信号。DiffusionDrive 的洞见是把两个世界的优点焊在一起：<b>锚点提供先验起点，扩散负责局部精修</b>——锚点只要 20 条（400× 缩减），因为不需要锚点覆盖全空间，扩散会去把剩下的距离走完。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：锚点截断扩散</h2>
+<p>标准扩散的前向过程把数据 \(x_0\) 逐步加噪到纯高斯 \(x_T\)，生成时再从 \(x_T\) 一步步去噪回来。DiffusionDrive 的问题意识很直接：<b>驾驶轨迹不是任意分布——训练集里人类轨迹的形状高度规律</b>（直行、左右转、变道、减速的各种组合）。既然早已知道答案大致长什么样，为什么还要从纯噪声出发？</p>
+<p>第一步，<b>建锚点词表</b>：对训练集所有人类驾驶轨迹做 K-Means 聚类，得到 20 条锚点轨迹 \(\{\bar\tau_k\}\)——直行、左右转、左右变道、减速等典型模式的质心。第二步，<b>截断扩散链</b>：前向加噪不走到 \(T\)，只走一小段到 \(k\ll T\)，使噪声轨迹分布在锚点周围形成一个「锚定高斯」：</p>
+<div class="formula"><div class="cap">锚定高斯初始化（截断前向过程）</div>
+$$\tau_k^{\,i}=\sqrt{\bar\alpha_k}\;\bar\tau_i+\sqrt{1-\bar\alpha_k}\;\epsilon,\qquad \epsilon\sim\mathcal N(0,I),\quad k\ll T$$</div>
+<p>推理时，把 20 条锚点各自加上上述小噪声作为 20 个起点，模型只需学会「把锚点周围的噪声抹平、并对齐到当前场景」这一小段去噪——<b>2 步足矣</b>。训练目标与标准扩散一致（回归被加的噪声 / 重建原始轨迹），只是条件里多了场景上下文 \(z\)：</p>
+<div class="formula"><div class="cap">训练目标：重建 + 模式分类</div>
+$$\mathcal L=\lambda\,\mathcal L_{\mathrm{rec}}+\mathcal L_{\mathrm{BCE}},\qquad \{\hat s_k,\hat\tau_k\}=f_\theta\big(\{\tau_k^{\,i}\},\,z\big)$$</div>
+<p>其中 \(\hat s_k\) 是每条输出轨迹的得分：与真值轨迹最接近的锚点被标为正样本，其余为负——模型同时学会「怎么修」和「选哪条」。这个分类头正是多模态得以保留的关键：20 条锚点各自去噪、各自打分，<b>不存在被平均的机会</b>。</p>
+<div class="callout"><div class="t">一句话直觉</div>
+朴素扩散是「闭眼从随机点走到目的地」，20 步还可能走岔；截断扩散是「已经站在 20 个常去的路口，只需把脚下最后两步走稳」。起点里压缩了全部驾驶先验，去噪只剩局部修正——这就是 10× 提速与多样性上升可以同时成立的原因。</div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 截断扩散 vs 朴素扩散：起点决定路径长度</div><div class="ds">切换两种生成方式并点击「去噪」，观察轨迹族如何收敛；注意多样性得分与步数差异</div></div>
+<div class="demo-body">
+<div class="btn-row" id="dd-btns">
+<button data-dm="0">朴素扩散（纯噪声出发 · 20 步）</button><button data-dm="1" class="on">截断扩散（锚点出发 · 2 步）</button><button id="dd-denoise">▶ 去噪一步</button><button id="dd-reset">↺ 重置</button>
+</div>
+<canvas id="cv-dd" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>当前噪声轨迹</span><span><i style="background:#c96a2b"></i>锚点轨迹（K-Means 质心）</span><span><i style="background:#1e7f4f"></i>收敛后的多模态轨迹族</span></div>
+<div class="demo-read" id="dd-read"></div>
+<div class="demo-note">示意演示：锚点、噪声与收敛过程为示意；步数（20→2）与多样性趋势（11→74）取自论文 roadmap 实验。</div>
+</div>
+</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：级联扩散解码器</h2>
+<p>感知前端沿用成熟的 TransFuser 式方案（图像 + LiDAR 融合为 BEV 表示，便于与基座严格对齐比较），创新全部集中在规划侧的<b>级联扩散解码器</b>（cascade diffusion decoder）：以 Transformer 解码器替代机器人扩散策略惯用的 UNet，让带噪轨迹 query 与场景条件分层交互——先与自车状态交互，再依次与 BEV 特征、感知出的 agent/map 实例特征做交叉注意力，逐级吸收条件信息。消融显示，相比 UNet 方案，这个 60M 参数的解码器在更少交互开销下把 PDMS 从 85.7 推到 88.1。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker></defs>
+<text x="480" y="26" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">DiffusionDrive：锚点截断扩散 + 级联扩散解码器</text>
+<rect x="30" y="56" width="150" height="50" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="105" y="76" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">相机 + LiDAR</text>
+<text x="105" y="93" font-size="11" fill="#4a5168" text-anchor="middle">多传感器输入</text>
+<rect x="30" y="124" width="150" height="56" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="105" y="144" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">TransFuser 式编码器</text>
+<text x="105" y="161" font-size="11" fill="#4a5168" text-anchor="middle">ResNet-34 → BEV 特征</text>
+<text x="105" y="176" font-size="11" fill="#4a5168" text-anchor="middle">agent / map 实例特征</text>
+<rect x="30" y="206" width="150" height="44" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="105" y="224" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">自车状态</text>
+<text x="105" y="241" font-size="11" fill="#4a5168" text-anchor="middle">速度 / 加速度 / 导航</text>
+<rect x="250" y="56" width="170" height="66" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.8"/>
+<text x="335" y="76" font-size="11.5" font-weight="bold" fill="#c96a2b" text-anchor="middle">锚点词表（离线）</text>
+<text x="335" y="94" font-size="11" fill="#4a5168" text-anchor="middle">训练集人类轨迹 K-Means</text>
+<text x="335" y="110" font-size="11" fill="#4a5168" text-anchor="middle">20 条典型模式质心</text>
+<rect x="250" y="146" width="170" height="66" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="335" y="166" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">锚定高斯初始化</text>
+<text x="335" y="184" font-size="11" fill="#4a5168" text-anchor="middle">锚点 + 小噪声（截断链 k≪T）</text>
+<text x="335" y="200" font-size="11" fill="#4a5168" text-anchor="middle">20 个去噪起点</text>
+<rect x="490" y="86" width="220" height="200" rx="12" fill="#f5f2ea" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="600" y="106" font-size="11.5" font-weight="bold" fill="#c96a2b" text-anchor="middle">级联扩散解码器（Transformer）</text>
+<rect x="510" y="118" width="180" height="44" rx="9" fill="#ffffff" stroke="#4a5168" stroke-width="1.2"/>
+<text x="600" y="136" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">层 1：自车状态交互</text>
+<text x="600" y="152" font-size="10.5" fill="#4a5168" text-anchor="middle">ego query 交叉注意力</text>
+<rect x="510" y="170" width="180" height="44" rx="9" fill="#ffffff" stroke="#4a5168" stroke-width="1.2"/>
+<text x="600" y="188" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">层 2：BEV 空间交互</text>
+<text x="600" y="204" font-size="10.5" fill="#4a5168" text-anchor="middle">spatial cross-attention</text>
+<rect x="510" y="222" width="180" height="44" rx="9" fill="#ffffff" stroke="#4a5168" stroke-width="1.2"/>
+<text x="600" y="240" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">层 3：agent / map 交互</text>
+<text x="600" y="256" font-size="10.5" fill="#4a5168" text-anchor="middle">实例级交叉注意力</text>
+<rect x="760" y="86" width="170" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.8"/>
+<text x="845" y="108" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">2 步去噪 × 20 锚点</text>
+<text x="845" y="126" font-size="11" fill="#4a5168" text-anchor="middle">每步仅 3.8 ms</text>
+<text x="845" y="140" font-size="11" fill="#1e7f4f" text-anchor="middle" font-weight="bold">合计 7.6 ms</text>
+<rect x="760" y="170" width="170" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="845" y="190" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">多模态轨迹 + 得分</text>
+<text x="845" y="208" font-size="11" fill="#4a5168" text-anchor="middle">重建头 + BCE 分类头</text>
+<text x="845" y="222" font-size="11" fill="#4a5168" text-anchor="middle">取最高分执行</text>
+<line x1="180" y1="81" x2="246" y2="140" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="180" y1="152" x2="486" y2="190" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="180" y1="228" x2="486" y2="140" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="335" y1="122" x2="335" y2="142" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#ao)"/>
+<line x1="420" y1="180" x2="486" y2="186" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#ao)"/>
+<line x1="710" y1="150" x2="756" y2="120" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="845" y1="146" x2="845" y2="166" stroke="#1e7f4f" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M845,226 C845,250 640,250 620,288 C612,302 600,310 600,318" fill="none" stroke="#1e7f4f" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="480" y="330" font-size="11" fill="#8a90a3" text-anchor="middle">训练：真值轨迹截断加噪 → 解码器重建（L1）+ 最近锚点为正样本的 BCE 分类；推理：20 锚点加噪 → 2 步去噪 → 得分选优</text>
+<text x="480" y="350" font-size="11" fill="#c96a2b" text-anchor="middle">对比 VADv2：锚点 8192 → 20（400× 缩减），PDMS 反而 +7.2 —— 锚点只负责「覆盖模式」，扩散负责「走完距离」</text>
+<text x="480" y="370" font-size="11" fill="#4a5168" text-anchor="middle">全系统 45 FPS @ RTX 4090（感知 + 规划）；朴素扩散适配（UNet · 20 步）仅约 7 FPS</text>
+</svg>
+<figcaption>图 · DiffusionDrive 方法总览——据论文 §3（Truncated Diffusion Policy / Cascade Diffusion Decoder）重绘的示意图，非官方复刻。</figcaption>
+</div>
+<p>为什么级联交互重要？消融实验（论文 Tab. 3）给出清晰阶梯：纯 UNet 解码器 85.7 PDMS；换 Transformer 解码器但去掉空间/实例交互掉到 55.1；逐级补回自车交互、BEV 空间交互、agent/map 实例交互后回到 87.1 → 87.4 → <b>88.1</b>。轨迹 query 必须「看见」场景，才能把锚点修正到当下——条件信息不是锦上添花，而是去噪质量的全部来源。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：20 行看懂的截断扩散</h2>
+<p>截断扩散的美妙之处在于它对标准扩散管线的侵入极小——真正改变的只有「起点分布」与「步数」。按论文描述重建（示意代码，官方实现见 hustvl/DiffusionDrive）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">diffusiondrive.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ---------- 离线：构建锚点词表 ----------</span>
+anchors = KMeans(n_clusters=<span class="num">20</span>).fit(train_set.trajectories).centers_  <span class="cm"># [20, T, 2]</span>
+
+<span class="kw">class</span> <span class="fn">TruncatedDiffusionPlanner</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.decoder = CascadeDiffusionDecoder()  <span class="cm"># Transformer：ego/BEV/agent-map 级联交互</span>
+
+    <span class="kw">def</span> <span class="fn">anchor_gaussian</span>(self, anchors, k):
+        <span class="cm"># 截断前向：只加噪到第 k 步（k≪T）——起点是「锚点周围的小高斯」</span>
+        <span class="kw">return</span> sqrt(ab[k]) * anchors + sqrt(<span class="num">1</span> - ab[k]) * randn_like(anchors)
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, scene_ctx, steps=<span class="num">2</span>):         <span class="cm"># scene_ctx: (ego, bev, agent, map)</span>
+        x = self.anchor_gaussian(anchors_buf, k=<span class="num">50</span>)  <span class="cm"># 20 个带噪起点</span>
+        <span class="kw">for</span> t <span class="kw">in</span> schedule[:steps]:                <span class="cm"># 只需 2 步去噪</span>
+            x, score = self.decoder(x, t, scene_ctx)  <span class="cm"># 重建轨迹 + 模式得分</span>
+        <span class="kw">return</span> x[score.argmax()], (x, score)       <span class="cm"># 执行最高分；保留多模态集合</span>
+
+<span class="cm"># ---------- 训练：重建 + 分类 ----------</span>
+<span class="kw">for</span> ctx, tau_gt <span class="kw">in</span> loader:
+    x0 = anchor_gaussian(anchors, k)              <span class="cm"># 截断加噪（而非从纯噪声）</span>
+    tau_hat, s = model.decoder(x0, k, ctx)
+    y  = (dist(anchors, tau_gt).argmin(-<span class="num">1</span>)       <span class="cm"># 离真值最近的锚点为正样本</span>
+          == arange(<span class="num">20</span>)).float()
+    loss = lam * l1(tau_hat, tau_gt) + bce(s, y)  <span class="cm"># L_rec + L_BCE</span></code></pre></div>
+<p>对照 ST-P3（<a href="stp3.html">第 46 篇</a>）的「采样 256 条候选 + 成本图评分」看这段代码最有味道：二者都在对抗回归的单模态坍缩，但 ST-P3 的候选是<b>程序生成</b>的（运动学采样器），成本是<b>学出来的</b>；DiffusionDrive 的候选是<b>数据聚类</b>出来的（锚点），修正是<b>生成出来的</b>（去噪）。规划从「搜索 + 打分」彻底变成了「生成 + 选择」——这是 2022 到 2024 两年间端到端规划世界观的迁移。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：NAVSIM navtest 主战场</h2>
+<p>主评测在 NAVSIM——专为规划设计的非反应式仿真 benchmark，用 PDMS（Predictive Driver Model Score，综合无碰撞、可行驶区域、碰撞时间、舒适性、自车进度等子项的闭环代理指标）打分。相同 ResNet-34 感知骨干下：</p>
+<div class="tblwrap"><table>
+<caption>NAVSIM navtest 闭环代理指标对比（PDMS，越高越好）</caption>
+<thead><tr><th>方法</th><th>规划范式</th><th class="num">PDMS</th><th class="num">FPS</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>UniAD（<a href="uniad.html">第 39 篇</a>）</td><td>query 回归</td><td class="num">83.4</td><td class="num">—</td><td>CVPR 2023 最佳论文</td></tr>
+<tr><td>PARA-Drive（<a href="paradrive.html">第 43 篇</a>）</td><td>并行 head</td><td class="num">84.0</td><td class="num">—</td><td>CVPR 2024</td></tr>
+<tr><td>TransFuser（官方基座）</td><td>MLP 回归</td><td class="num">84.0</td><td class="num">~60</td><td>DiffusionDrive 的感知基座</td></tr>
+<tr><td>Hydra-MDP（挑战赛冠军方案）</td><td>8192 锚点词表 + 规则蒸馏 + 后处理</td><td class="num">86.5</td><td class="num">—</td><td>含额外监督与后处理</td></tr>
+<tr class="hl"><td>DiffusionDrive（本文）</td><td>20 锚点截断扩散 · 2 步</td><td class="num">88.1</td><td class="num">45</td><td>纯人类示范学习，无后处理</td></tr>
+</tbody>
+</table></div>
+<p>几个读表要点：其一，<b>+4.1 PDMS 全部来自规划头</b>——与 TransFuser 基座只换规划模块，感知完全对齐；其二，对比 8192 锚点的 VADv2 路线，DiffusionDrive 用 <b>20 条锚点（400× 缩减）反而高 7.2 PDMS</b>——锚点贵精不贵多，扩散补上了覆盖率；其三，挑战赛冠军方案 Hydra-MDP 变体依赖规则评估器的额外蒸馏与加权后处理，DiffusionDrive 纯从人类示范学习、零后处理仍高出 1.6 PDMS。</p>
+<p>论文的 roadmap 表（TransFuser → DiffusionDrive 逐步改造）是整个论证的骨架，值得单独展开：</p>
+<div class="tblwrap"><table>
+<caption>Roadmap：从 TransFuser 到 DiffusionDrive（4090 实测）</caption>
+<thead><tr><th>配置</th><th>解码器</th><th class="num">去噪步数</th><th class="num">单步耗时</th><th class="num">PDMS</th><th class="num">模式多样性 D</th></tr></thead>
+<tbody>
+<tr><td>TransFuser（回归基线）</td><td>MLP</td><td class="num">1</td><td class="num">0.2 ms</td><td class="num">84.0</td><td class="num">0</td></tr>
+<tr><td>+ 朴素扩散策略</td><td>UNet</td><td class="num">20</td><td class="num">6.5 ms</td><td class="num">84.6</td><td class="num">11</td></tr>
+<tr><td>+ 截断扩散（2 步）</td><td>UNet</td><td class="num">2</td><td class="num">6.9 ms</td><td class="num">85.7</td><td class="num">70</td></tr>
+<tr class="hl"><td>+ 级联扩散解码器（完整）</td><td>Transformer</td><td class="num">2</td><td class="num">3.8 ms</td><td class="num">88.1</td><td class="num">74</td></tr>
+</tbody>
+</table></div>
+<p>注意多样性得分 D 那一列：朴素扩散只有 11（模式坍缩实锤），截断扩散直接跳到 70——<b>截断不只是提速手段，它本身就是多样性的来源</b>：锚点强制 20 条轨迹从不同的「模式盆地」出发，2 步短链没有足够时间让它们合并。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 去噪步数 × 质量 × 速度：找到「2 步」这个甜点</div><div class="ds">拖动去噪步数，观察 PDMS 与推理帧率的权衡（基于论文 roadmap 与消融的示意插值）</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">去噪步数</span><input type="range" id="sl-steps" min="1" max="20" value="2"><span class="sl-val" id="sv-steps">2 步</span></div>
+<canvas id="cv-trade" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="trade-read"></div>
+<div class="demo-note">锚点取自论文实测：1 步 PDMS 已接近饱和、2 步 88.1 / 45 FPS；20 步朴素扩散（UNet）84.6 / ~7 FPS。中间值为示意插值。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：nuScenes 开环与消融</h2>
+<p>第二个战场是 nuScenes 开环规划（沿用 ST-P3 / UniAD 以来的标准协议，见 <a href="stp3.html">第 46 篇</a>对该口径的说明）。与 VAD（<a href="vad.html">第 40 篇</a>，同一作者团队的向量化方法）在相同 ResNet-50 骨干下对比：</p>
+<ul>
+<li><b>L2 位移误差低 20.8%</b>——多模态生成没有牺牲精度，反而更准；</li>
+<li><b>碰撞率低 63.6%</b>——这延续了 ST-P3 时代「安全指标比 L2 更能区分方法」的传统，且差距是数量级式的；</li>
+<li><b>推理快 1.8×</b>——规划头只有 7.6 ms，比 VAD 的向量化规划还轻。</li>
+</ul>
+<p>消融进一步确认两个设计缺一不可：<b>去掉锚点</b>（退回纯噪声起点）则 2 步去噪质量崩溃——短链必须搭配好起点；<b>去掉截断</b>（锚点保留但走完整链）则多样性回落且速度优势消失。级联解码器中，实例级 agent/map 交互对碰撞率改善最大——轨迹 query 需要「点名」具体障碍，而非只看稠密 BEV。</p>
+<p>定性结果（论文 Fig. 4 一类可视化）展示了该方法真正的卖点：在分叉路口、变道窗口、拥堵蠕行等场景，20 条输出轨迹形成<b>语义上可分组的簇</b>——「让行簇」「绕行簇」「跟随簇」各自紧致而彼此分明，得分头再按当前场景选簇。相比之下，朴素扩散的 20 次采样经常糊成一团，回归基线则只有一条。多模态第一次以一个<b>可视化、可选择、可打分</b>的形态出现在实时系统里。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>NAVSIM 是非反应式仿真</b>。背景交通不响应自车行为，PDMS 是闭环能力的代理而非闭环本身；88.1 的分量在「同基准大幅领先」，不等于真实路测安全。</li>
+<li><b>锚点分布 = 训练集分布</b>。20 条 K-Means 锚点承载的是训练数据的先验——遇到训练集中罕见的驾驶模式（极端绕行、非常规让行），最近的锚点可能离正确答案太远，2 步去噪救不回来。锚点数量与泛化的权衡尚未被系统研究。</li>
+<li><b>开环 nuScenes 对比的口径问题</b>。与 VAD 的 20.8% / 63.6% 提升沿用开环协议，而开环指标与闭环能力的相关性在本系列已反复被质疑（<a href="stp3.html">第 46 篇</a>）——该数字宜作参考而非定论。</li>
+<li><b>模式得分的可靠性</b>。BCE 分类头决定最终执行哪条轨迹；在分布外场景，得分排序可能失准——多模态的好处依赖「选得对」。</li>
+<li><b>未与强化学习/规则兜底结合</b>。系统纯模仿人类示范，没有安全约束层；Hydra-MDP 系方法的规则蒸馏被证明对 EP 子项有效，二者结合的空间论文未探索。</li>
+<li><b>时序一致性</b>。每帧独立做 2 步去噪，相邻帧的轨迹族可能跳变；论文未讨论跨帧平滑机制。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+DiffusionDrive 的贡献边界清晰：<b>它没有发明扩散策略，也没有发明锚点，而是发现二者在驾驶规划上的精确焊接点</b>——锚点把扩散截短到实时，扩散把锚点从 8192 减到 20。这类「组合式创新」常被低估，但它解决了该领域当时最现实的矛盾（多模态 vs 实时），且开源完整、基座对齐、消融干净，是近两年端到端规划复现价值最高的工作之一。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与扩散规划脉络</h2>
+<p>把 DiffusionDrive 放回两条河流的交汇处看最清楚：一条是<b>生成模型的扩散主线</b>（DDPM 到机器人策略），一条是<b>端到端驾驶的规划主线</b>（回归到词表到生成）。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020</div><div class="tl-title">DDPM：扩散模型开山</div></div><div class="tl-body"><p>迭代去噪建模任意分布（<a href="ddpm.html">第 55 篇</a>）；DDIM（<a href="ddim.html">第 56 篇</a>）随后把采样压缩到几十步。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">Diffusion Policy：扩散进入机器人动作空间</div></div><div class="tl-body"><p>机器人栏目的关键一篇（第 82 篇）：动作序列作为扩散对象，多模态操作技能首次被生成式建模——DiffusionDrive 思想的直接源头。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">UniAD / VAD：规划导向与向量化</div></div><div class="tl-body"><p>UniAD 统一全栈（<a href="uniad.html">第 39 篇</a>）；VAD 向量化提速（<a href="vad.html">第 40 篇</a>）——DiffusionDrive 的同团队前作与 nuScenes 主要对照。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">VADv2 / Hydra-MDP：锚点词表范式</div></div><div class="tl-body"><p>8192 条锚点把规划变成分类问题，拿下 NAVSIM 挑战赛——证明了锚点先验的价值，也暴露了词表规模的代价。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.11</div><div class="tl-title">DiffusionDrive：截断扩散 = 锚点 × 生成（本篇）</div></div><div class="tl-body"><p>20 锚点锚定高斯 + 2 步去噪 + 级联解码器：PDMS 88.1 创纪录、45 FPS 实时、多样性 74。多模态与实时的矛盾第一次被同时解决。</p><div class="kv"><span>PDMS 88.1 @ NAVSIM navtest</span><span>20 锚点（400× 缩减）</span><span>2 步去噪 · 7.6 ms</span><span>45 FPS @ 4090</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025→</div><div class="tl-title">展望：动态锚点、反应式闭环、与世界模型合流</div></div><div class="tl-body"><p>后续工作已开始让锚点本身可学习/场景自适应（动态锚点）；反应式闭环评测（NAVSIM v2 一类）与规则/RL 兜底是下一步；世界模型路线（<a href="drivewm.html">第 100 篇</a>、<a href="vista.html">第 101 篇</a>）则可能在同一生成式框架内统一「想象未来」与「生成动作」。</p></div></div>
+</div>
+<p>对本系列的呼应也值得一笔：π 系机器人用流匹配解决「平均坍缩」（<a href="pi07.html">第 81 篇</a>），DiffusionDrive 用截断扩散解决同一个问题的驾驶版——<b>动作空间的多峰性，正在成为整个具身智能共同面对的元问题</b>，而生成式建模是它目前最好的通用答案。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Liao, B., Chen, S., Yin, H., Jiang, B., Wang, C., Yan, S., Zhang, X., Li, X., Zhang, Y., Zhang, Q., Wang, X. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025 Highlight / arXiv:2411.15139.（本页主角，代码：github.com/hustvl/DiffusionDrive）</li>
+<li>Ho, J., Jain, A., Abbeel, P. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.（扩散开山，<a href="ddpm.html">第 55 篇</a>）</li>
+<li>Song, J., Meng, C., Ermon, S. <i>Denoising Diffusion Implicit Models</i>. ICLR 2021.（少步采样的基础，<a href="ddim.html">第 56 篇</a>）</li>
+<li>Chi, C., Feng, S., Du, Y., et al. <i>Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</i>. RSS 2023.（机器人扩散策略，本系列第 82 篇思想源头）</li>
+<li>Chitta, K., Prakash, A., Jaeger, B., et al. <i>TransFuser: Imitation with Transformer-Based Sensor Fusion for Autonomous Driving</i>. TPAMI 2022.（感知基座与 NAVSIM 官方 baseline）</li>
+<li>Jiang, B., Chen, S., Xu, Q., et al. <i>VAD: Vectorized Scene Representation for Efficient Autonomous Driving</i>. ICCV 2023.（同团队前作，<a href="vad.html">第 40 篇</a>）</li>
+<li>Chen, S., Jiang, B., Gao, H., et al. <i>VADv2: End-to-End Vectorized Autonomous Driving via Probabilistic Planning</i>. arXiv:2402.13243, 2024.（8192 锚点词表范式）</li>
+<li>Li, Z., Yu, Z., Lan, S., et al. <i>Hydra-MDP: End-to-end Multimodal Planning via Multi-target Hydra-Distillation</i>. arXiv:2406.06978, 2024.（NAVSIM 挑战赛冠军方案）</li>
+<li>Dauner, D., Hallgarten, M., Geiger, A., Chitta, K. <i>Parting with Misconceptions about Learning-based Vehicle Motion Planning</i>（NAVSIM）. CoRL 2023.（评测基准与 PDMS 指标）</li>
+<li>Hu, Y., Yang, J., Chen, L., et al. <i>Planning-oriented Autonomous Driving</i>. CVPR 2023 Best Paper.（UniAD，<a href="uniad.html">第 39 篇</a>）· Hu, S., et al. <i>ST-P3</i>. ECCV 2022.（<a href="stp3.html">第 46 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：截断扩散 vs 朴素扩散 ---------- */
+(function(){
+  const cv=document.getElementById('cv-dd'); if(!cv) return;
+  const read=document.getElementById('dd-read');
+  let mode=1, step=2, maxSteps=2;
+  /* 锚点：自车出发的 5 类模式（贝塞尔控制点，画布归一化坐标） */
+  const ANCHORS=[
+    {name:'直行', pts:[[0,0],[0.20,0],[0.42,0],[0.62,0]], col:'#1e7f4f'},
+    {name:'左转', pts:[[0,0],[0.18,-0.02],[0.30,-0.20],[0.36,-0.42]], col:'#1e7f4f'},
+    {name:'右转', pts:[[0,0],[0.18,0.02],[0.32,0.18],[0.42,0.36]], col:'#1e7f4f'},
+    {name:'左变道', pts:[[0,0],[0.20,-0.04],[0.40,-0.14],[0.60,-0.16]], col:'#1e7f4f'},
+    {name:'减速', pts:[[0,0],[0.12,0],[0.24,0],[0.34,0]], col:'#1e7f4f'}];
+  function bez(p,t){ const u=1-t; return [u*u*u*p[0][0]+3*u*u*t*p[1][0]+3*u*t*t*p[2][0]+t*t*t*p[3][0],
+                                           u*u*u*p[0][1]+3*u*u*t*p[1][1]+3*u*t*t*p[2][1]+t*t*t*p[3][1]]; }
+  const rng=mulberry32(42);
+  const JIT=ANCHORS.map(function(){ const a=[]; for(let i=0;i<40;i++) a.push([(rng()-0.5),(rng()-0.5)]); return a; });
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#f3efe4'; ctx.fillRect(0,0,W,H);
+    /* 道路 */
+    ctx.fillStyle='#ddd7c6';
+    ctx.fillRect(W*0.08,H*0.40,W*0.84,H*0.34);
+    ctx.fillRect(W*0.30,H*0.06,W*0.20,H*0.34);
+    ctx.fillRect(W*0.55,H*0.74,W*0.20,H*0.22);
+    ctx.strokeStyle='#bdb6a2'; ctx.setLineDash([10,8]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(W*0.08,H*0.57); ctx.lineTo(W*0.92,H*0.57); ctx.stroke(); ctx.setLineDash([]);
+    const ox=W*0.16, oy=H*0.57, sx=W*0.72, sy=H*0.9;
+    /* 自车 */
+    ctx.fillStyle=WARM; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(ox-22,oy-11,44,22,6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('ego',ox,oy+4);
+    const remain = maxSteps===0?0: 1 - step/maxSteps;  /* 剩余噪声比例 */
+    ANCHORS.forEach(function(an,ai){
+      /* 锚点参考（虚线橙） */
+      ctx.strokeStyle='rgba(201,106,43,.55)'; ctx.setLineDash([5,5]); ctx.lineWidth=1.4;
+      ctx.beginPath();
+      for(let k=0;k<=30;k++){ const t=k/30,p=bez(an.pts,t);
+        const x=ox+p[0]*sx, y=oy+p[1]*sy; k?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+      ctx.stroke(); ctx.setLineDash([]);
+      /* 当前轨迹：锚点 + 噪声；朴素模式下合并到“平均轨迹” */
+      const col = remain<0.15 ? (mode===1?'#1e7f4f':'#c0392b') : '#8a90a3';
+      const amp = mode===1 ? remain*0.10 : remain*0.34;
+      const collapse = (mode===0) ? remain*0 : (1-remain)*0 ; /* truncated: 向锚点收敛 */
+      const merge = (mode===0) ? (1-remain) : 0;              /* vanilla: 向均值坍缩 */
+      const mean=ANCHORS[0].pts;
+      ctx.strokeStyle=col; ctx.lineWidth= remain<0.15? 3:2;
+      ctx.globalAlpha= mode===0? 0.85 : 0.95;
+      ctx.beginPath();
+      for(let k=0;k<=30;k++){ const t=k/30;
+        let p=bez(an.pts,t);
+        if(merge>0){ const m=bez(mean,t); p=[p[0]*(1-merge)+m[0]*merge, p[1]*(1-merge)+m[1]*merge]; }
+        const j=JIT[ai][k];
+        const x=ox+(p[0]+j[0]*amp)*sx, y=oy+(p[1]+j[1]*amp)*sy;
+        k?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+      ctx.stroke(); ctx.globalAlpha=1;
+    });
+    /* 状态面板 */
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(W*0.66,H*0.06,W*0.30,H*0.30,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(mode===1?'截断扩散（锚点出发）':'朴素扩散（纯噪声出发）', W*0.685, H*0.06+24);
+    ctx.fillStyle=INKSOFT; ctx.font='12px ui-monospace,monospace';
+    ctx.fillText('去噪进度：'+step+' / '+maxSteps+' 步', W*0.685, H*0.06+46);
+    ctx.fillText('剩余噪声：'+Math.round(remain*100)+'%', W*0.685, H*0.06+66);
+    const D = mode===1 ? Math.round(11+(74-11)*(1-remain)) : Math.round(74-(74-11)*(1-remain));
+    ctx.fillStyle=INK; ctx.font='700 12px ui-monospace,monospace';
+    ctx.fillText('模式多样性 D ≈ '+D, W*0.685, H*0.06+88);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText(mode===1?'（论文实测：2 步 / D=70+）':'（论文实测：20 步 / D=11）', W*0.685, H*0.06+108);
+    if(step>=maxSteps){
+      read.innerHTML = mode===1
+        ? '<b>2 步完成</b>：20 个起点（每类模式若干锚点）各自落在自己的「模式盆地」里——轨迹族语义分明（直行/转向/变道/减速），多样性 D≈74，单步仅 3.8 ms。'
+        : '<b>20 步完成</b>：从纯噪声长途漫游，多数样本坍缩到「主流模式」（直行均值）——多样性 D≈11，且耗时 130 ms（~7 FPS），无法实时。';
+    } else {
+      read.innerHTML = '点击「去噪一步」观察收敛：剩余噪声 '+Math.round(remain*100)+'%。'+(mode===1?'锚点把每段旅程缩到「最后两步」。':'长链路中样本逐渐滑向平均模式……');
+    }
+  }
+  function setMode(m){ mode=m; maxSteps = m===1?2:20; step=0;
+    document.querySelectorAll('[data-dm]').forEach(function(x){ x.classList.toggle('on', +x.dataset.dm===m); });
+    draw(); }
+  document.querySelectorAll('[data-dm]').forEach(function(b){ b.addEventListener('click', function(){ setMode(+b.dataset.dm); }); });
+  document.getElementById('dd-denoise').addEventListener('click', function(){ if(step<maxSteps){ step++; draw(); } });
+  document.getElementById('dd-reset').addEventListener('click', function(){ step=0; draw(); });
+  setMode(1);
+})();
+/* ---------- 演示 2：步数 × 质量 × 速度权衡 ---------- */
+(function(){
+  const cv=document.getElementById('cv-trade'); if(!cv) return;
+  const read=document.getElementById('trade-read');
+  const sl=document.getElementById('sl-steps'), sv=document.getElementById('sv-steps');
+  /* 示意模型：PDMS 随步数饱和（1步已接近峰值）；FPS ≈ 1000/(14.4 + steps*3.8) */
+  function pdms(s){ if(s<=1) return 87.8; if(s===2) return 88.1; return 88.1 - Math.min(0.4,(s-2)*0.02); }
+  function fps(s){ return Math.min(60, 1000/(14.4 + s*3.8)); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const s=+sl.value;
+    const gx=W*0.09, gy=H*0.16, gw=W*0.58, gh=H*0.62;
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let i=0;i<=4;i++){ const y=gy+gh*i/4;
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((60-i*15)+'', gx-8, y+4);
+      ctx.textAlign='left'; ctx.fillText((88.4-i*0.3).toFixed(1), gx+gw+8, y+4); }
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('去噪步数 vs PDMS（右轴）与 FPS（左轴）', gx, gy-12);
+    const X=function(v){ return gx+gw*(v-1)/19; };
+    /* FPS 曲线 */
+    ctx.strokeStyle='#8a90a3'; ctx.lineWidth=2.5; ctx.beginPath();
+    for(let v=1;v<=20;v++){ const y=gy+gh*(1-fps(v)/60); v===1?ctx.moveTo(X(v),y):ctx.lineTo(X(v),y); }
+    ctx.stroke();
+    /* PDMS 曲线 */
+    ctx.strokeStyle=WARM; ctx.lineWidth=3; ctx.beginPath();
+    for(let v=1;v<=20;v+=0.5){ const y=gy+gh*(1-(88.4-pdms(v))/1.2); v===1?ctx.moveTo(X(v),y):ctx.lineTo(X(v),y); }
+    ctx.stroke();
+    /* 当前点 */
+    [[fps(s),60,'#8a90a3','FPS'],[(88.4-pdms(s))/1.2*60,60,WARM,'PDMS']].forEach(function(c){
+      const y=gy+gh*(1-c[0]/c[1]);
+      ctx.fillStyle='#fff'; ctx.strokeStyle=c[2]; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.arc(X(s),y,7,0,7); ctx.fill(); ctx.stroke();
+    });
+    /* 甜点标注 */
+    ctx.strokeStyle=GRN; ctx.setLineDash([5,4]); ctx.beginPath();
+    ctx.moveTo(X(2),gy); ctx.lineTo(X(2),gy+gh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('甜点：2 步', X(2)+6, gy+14);
+    ctx.fillStyle=INKSOFT; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='center';
+    [1,5,10,15,20].forEach(function(v){ ctx.fillText(v+'', X(v), gy+gh+18); });
+    ctx.fillText('去噪步数', gx+gw/2, gy+gh+36);
+    /* 右侧面板 */
+    const bx=W*0.73, bw=W*0.24;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(bx,gy,bw,gh,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('当前配置：'+s+' 步', bx+bw/2, gy+28);
+    ctx.fillStyle=WARM; ctx.font='800 30px serif'; ctx.fillText(pdms(s).toFixed(1), bx+bw/2, gy+66);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText('PDMS', bx+bw/2, gy+84);
+    ctx.fillStyle=INKSOFT; ctx.font='800 22px serif'; ctx.fillText(Math.round(fps(s))+' FPS', bx+bw/2, gy+118);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText('推理帧率（示意）', bx+bw/2, gy+136);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText(s<=2?'✓ 实时区间（≥10 Hz）':(fps(s)>=10?'✓ 勉强实时':'✗ 低于实时需求'), bx+bw/2, gy+164);
+    read.innerHTML='步数 <b>'+s+'</b>：PDMS <b>'+pdms(s).toFixed(1)+'</b>、约 <b>'+Math.round(fps(s))+' FPS</b>。截断扩散的关键发现：从锚点出发时 PDMS 在 1–2 步即饱和——更多步数只增加延迟，不增加质量（朴素扩散从纯噪声出发则需要 20 步且更差）。';
+  }
+  sl.addEventListener('input', function(){ sv.textContent=sl.value+' 步'; draw(); });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

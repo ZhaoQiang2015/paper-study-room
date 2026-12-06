@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAM 3 深度解读：Presence 头解耦识别与定位 · 论文精读 第 15 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="sam3">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 15 篇 · 目标检测 · DETR 家族</div>
+<h1>SAM 3：给「分割一切」装上概念开关——Presence Token 解耦识别与定位</h1>
+<div class="en">SAM 3: Segment Anything with Concepts</div>
+<div class="meta"><span class="chip">Meta Superintelligence Labs · Nicolas Carion / Piotr Dollár / Christoph Feichtenhofer 等 · arXiv 2025.11</span><span class="chip"><a href="https://arxiv.org/abs/2511.16719" target="_blank">arXiv 2511.16719</a></span><span class="chip">概念提示分割 PCS · Presence Token · 开放词汇</span><span class="chip">系列 15 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · arXiv v1 2025-11-20 · 代码 github.com/facebookresearch/sam3 · 在线 Demo segment-anything.com · SA-Co 基准 207K 概念 / 120K 图</div>
+<p class="abstract">「分割一切」的前两代会按点、按框切物体，却听不懂「所有红色的灯」这种<b>概念级</b>指令；开放词汇检测器（<a href="groundingdino.html">Grounding DINO，第 6 篇</a>）听得懂短语，却把「图里有没有」和「它在哪里」搅在同一个分数里，面对海量难负例短语误检不断。SAM 3 提出 <b>Promptable Concept Segmentation（PCS）</b>：输入一个短名词短语或若干正/负图像示例框，返回<b>所有</b>匹配实例的掩码与跨帧 ID。检测器走 DETR 系路线——共享 Perception Encoder（视觉约 450M + 文本约 300M）、fusion encoder 交叉注意 prompt token、DETR 式 decoder，检测与跟踪解耦。点睛之笔是 <b>Presence Token</b>：一个全局 token 只预测概念存在概率，每个 query 只做条件定位，最终得分为两者乘积。配合人+AI 在环数据引擎（5.2M 图 / 4M 短语 / 52M 掩码精标 + 38M 短语 / 1.4B 掩码合成），SAM 3 在 SA-Co/Gold 上 cgF1 54.1——OWLv2⋆（24.6）的两倍多、达人类水平 74%；H200 上单图（100+ 目标）仅 30 ms。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">54.1 cgF1</div><div class="k">SA-Co/Gold：OWLv2⋆ 24.6 的 2 倍以上，达人类水平 74%</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">48.5 AP</div><div class="k">LVIS 零样本 mask AP，对比 DINO-X 38.5</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">30 ms</div><div class="k">H200 单图（100+ 目标），总参数约 850M</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">1.4B 掩码</div><div class="k">合成数据 + SA-Co/HQ 精标（5.2M 图 / 4M 短语 / 52M 掩码）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开放词汇的「识别-定位」耦合之痛</a></li>
+<li><a href="#s2">核心思想：PCS 任务与 Presence Token</a></li>
+<li><a href="#s3">方法细节：四阶段训练与数据引擎</a></li>
+<li><a href="#s4">代码走读：sam3_presence.py 最小骨架</a></li>
+<li><a href="#s5">实验：SA-Co、LVIS、ODinW 三线主结果</a></li>
+<li><a href="#s6">工程细节：难负例、指标与跟踪解耦</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开放词汇的「识别-定位」耦合之痛</h2>
+<p>检测器「听懂人话」的路线，系列里已经写过两条：<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>把文本短语接地进 <a href="dino.html">DINO（第 5 篇）</a>的 query 体系，开开放词汇检测之先；<a href="yoloworld.html">YOLO-World（第 9 篇）</a>把同样的能力压进实时 YOLO 管线。它们的打分方式一脉相承：<b>每个候选框直接输出「它属于这个短语」的分数</b>——识别（这个概念在图里存不存在）与定位（这个框匹不匹配）被压进一个 logit。</p>
+<p>这种耦合在封闭词表下问题不大，在开放概念场景却会放大成一个结构性缺陷：当训练数据包含<b>海量难负例短语</b>（图里根本没有的概念，或只在远处相似的概念），模型为了压低负例分数，被迫同时修正「识别」与「定位」两份梯度——定位学得好好的 query 被全局否定的梯度带歪，识别又学不扎实，因为监督信号混着位置噪声。实践中的症状就是：换个稀有短语，满图误检；调低阈值，召回又掉。</p>
+<div class="callout"><div class="t">SAM 3 的拆解</div>
+把「图里有没有这个概念」和「这个实例在哪」拆成两个正交的问题：<b>一个全局 Presence Token 专职回答前者</b>（存在概率），<b>每个检测 query 只回答后者</b>（条件定位概率），最终分数是两者乘积。概念不存在时，presence 一项就把全体 query 的得分压到近零——定位分支再也不用替识别背锅。这个看似微小的结构改动，正是 SAM 3 在难负例大海里稳住精度的关键。</div>
+<p>同时，SAM 系列的招牌是<b>分割</b>与<b>视频跟踪</b>：前两代 SAM 的提示是点、框这类几何提示，无法理解语义概念。SAM 3 把提示升级到「概念」——一个名词短语，或几个正/负示例框——输出也随之升级：不只是掩码，还有所有匹配实例的<b>跨帧一致 ID</b>。这把开放词汇检测、实例分割、多目标跟踪三件事第一次装进同一个提示接口。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：PCS 任务与 Presence Token</h2>
+<p>新任务 <b>Promptable Concept Segmentation（PCS）</b> 的定义干净利落：给定图像（或视频）与一个概念提示——短名词短语，或若干正/负图像示例框——模型返回<b>所有</b>匹配实例的分割掩码，并在视频中维持每个实例的跨帧 ID。它把「开放词汇检测 + 实例分割 + 多目标跟踪」统一成一次提示调用。</p>
+<p>检测器走 DETR 系（MDETR 路线）的融合架构，数据流如下：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · SAM 3 检测器数据流（据论文架构节整理）</caption>
+<tr><th>阶段</th><th>模块</th><th>职责</th></tr>
+<tr class="hl"><td>① 编码</td><td>Perception Encoder（PE）</td><td>共享视觉编码器（约 450M 参数）+ 文本编码器（约 300M），各自产出 token</td></tr>
+<tr class="hl"><td>② 融合</td><td>fusion encoder</td><td>视觉 token 与 prompt（短语/示例）token 交叉注意，注入概念条件</td></tr>
+<tr class="hl"><td>③ 解码</td><td>DETR 式 decoder</td><td>一组 object query + 一个全局 Presence Token，输出候选框与掩码</td></tr>
+<tr class="hl"><td>④ 跟踪</td><td>解耦跟踪器</td><td>检测与跟踪分离；冻结骨干单独训练跟踪分支，输出跨帧 ID</td></tr>
+</table></div>
+<p>核心创新落在解码端的打分结构上。对每个 query \(q_i\) 与名词短语 NP，最终分数写成：</p>
+<div class="formula"><div class="cap">Presence × 条件定位：SAM 3 的实例打分</div>
+$$s_i = p(\text{NP present in input})\ \cdot\ p(q_i\ \text{is a match}\mid \text{NP present})$$</div>
+<p>第一项是 <b>Presence Token</b> 的输出——一个全局 token 经过融合编码后，只预测「这个概念在输入中出现的概率」，不带任何位置信息；第二项是 query \(q_i\) 的条件定位概率——「<b>在概念存在的前提下</b>，我是其一个实例的概率」。两者的分工是正交的：presence 对全图负责，query 对单个实例负责。当短语是难负例（图里根本没有），\(p(\text{present})\approx 0\)，所有 \(s_i\) 被整体压灭——<b>定位分支连犯错的机会都没有</b>。</p>
+<div class="callout warm"><div class="t">为什么这件事对训练更香</div>
+乘积结构让两类监督各归各位：存在性监督（图像级「有/没有」标签）只更新 presence 通路，实例级监督（框、掩码）只更新 query 通路。于是训练集可以放心混入<b>海量难负例短语</b>——每个负例都是 presence 头的免费训练信号，而不会污染定位分支。论文明确把这个设计列为应对难负例的关键。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：四阶段训练与数据引擎</h2>
+<p>训练侧有两大支柱。其一是 <b>DAC-DETR 双重监督 + Align loss</b>：检测分支沿用 DETR 式一对一匹配监督，同时叠加对齐损失，把 query 的分类分数与定位质量对齐——保证乘积里的第二项真的是「条件定位概率」而非裸置信度。其二是<b>四阶段训练</b>管线：</p>
+<ul>
+<li><b>阶段一 · PE 预训练</b>：先练好共享的 Perception Encoder（视觉约 450M + 文本约 300M），这是表征底座；</li>
+<li><b>阶段二 · 检测器预训练</b>：大规模概念-检测数据上预训练融合编码器与 decoder；</li>
+<li><b>阶段三 · 微调</b>：在高质量的 SA-Co/HQ 精标数据上微调，打磨难负例下的 presence 判别；</li>
+<li><b>阶段四 · 冻结骨干训跟踪器</b>：检测与跟踪解耦——冻结检测骨干，单独训练跟踪分支输出跨帧 ID，避免两个目标互相拖累。</li>
+</ul>
+<p>数据侧是一台<b>人+AI 在环的数据引擎</b>：标注员与模型互标互校，其中 <b>Llama 3.2 担任 AI 校验员</b>，负责过滤错标与难负例挖掘。产出分两档：精标的 <b>SA-Co/HQ</b>——5.2M 图、4M 短语、52M 掩码；以及规模优先的<b>合成数据</b>——38M 短语、1.4B 掩码。评测基准 <b>SA-Co</b> 覆盖 207K 概念、120K 图，量级远超 LVIS 这类封闭词表基准。</p>
+<p>评测指标也随之升级。PCS 既要看定位（找到的实例准不准），也要看识别（概念判断对不对），SAM 3 用乘积式组合指标：</p>
+<div class="formula"><div class="cap">cgF1：定位质量 × 识别校准</div>
+$$\mathrm{cgF1} = \mathrm{pmF1}\times \mathrm{IL\_MCC}$$</div>
+<p>其中 \(\mathrm{pmF1}\)（positive micro F1）衡量正类概念上的实例级定位质量，\(\mathrm{IL\_MCC}\)（image-level Matthews 相关系数）衡量「概念在不在图里」这一图像级判断的校准程度。乘积结构意味着：<b>定位做得再好，presence 判错一批图，总分照样塌</b>——指标层面就把「识别与定位同等重要」写死了。第 6 节的演示 2 可以亲手拧这两个因子。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：sam3_presence.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格示意骨架（官方实现见 github.com/facebookresearch/sam3）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">sam3_presence.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">SAM3Detector</span>(nn.Module):
+    <span class="cm"># PCS 检测器：短语/示例提示 → 全部匹配实例的框与掩码</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.pe_img  = PerceptionEncoderViT()   <span class="cm"># 视觉 PE，约 450M</span>
+        self.pe_txt  = TextEncoder()            <span class="cm"># 文本 PE，约 300M</span>
+        self.fusion  = FusionEncoder()          <span class="cm"># 视觉×prompt 交叉注意</span>
+        self.decoder = DETRDecoder()            <span class="cm"># query 条件定位</span>
+        self.presence_head = nn.Linear(D, <span class="num">1</span>)   <span class="cm"># 全局存在概率头</span>
+        self.mask_head     = MaskHead()         <span class="cm"># 实例掩码</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, img, noun_phrase):
+        v = self.pe_img(img)                    <span class="cm"># 视觉 token</span>
+        t = self.pe_txt(noun_phrase)            <span class="cm"># 短语 token</span>
+        f = self.fusion(v, t)                   <span class="cm"># 注入概念条件</span>
+        q, pres_tok = self.decoder(f)           <span class="cm"># object query + Presence Token</span>
+        p_present = torch.sigmoid(self.presence_head(pres_tok))
+        p_match   = torch.sigmoid(q.cls_logit)  <span class="cm"># 条件定位：p(match | present)</span>
+        score     = p_present * p_match         <span class="cm"># 乘积打分：识别 × 定位</span>
+        keep      = score &gt; <span class="num">0.5</span>                <span class="cm"># 阈值出实例</span>
+        <span class="kw">return</span> q.box[keep], self.mask_head(q)[keep], score[keep]
+
+<span class="cm"># ---------- 训练：两类监督各走各路 ----------</span>
+<span class="cm"># 图像级（有/没有该概念）→ 只监督 presence 头</span>
+loss_presence = F.binary_cross_entropy(p_present, img_level_label)
+<span class="cm"># 实例级（框/掩码 + DAC-DETR 双重监督 + Align loss）→ 只监督 query 通路</span>
+loss_instance = dac_detr_loss(q, targets) + align_loss(q, targets)
+loss = loss_presence + loss_instance
+
+<span class="cm"># ---------- 视频：检测与跟踪解耦 ----------</span>
+<span class="kw">with</span> torch.no_grad():                    <span class="cm"># 阶段四：冻结检测骨干</span>
+    dets = detector(frame, noun_phrase)
+ids = tracker(dets, memory)                  <span class="cm"># 单独训练的跟踪分支输出跨帧 ID</span></code></pre></div>
+<p>三个细节值得停下来读：其一，<code>score = p_present * p_match</code> 这一行乘法是全文灵魂——presence 一旦判「无」，<code>keep</code> 必然为空，误检在结构上被根除；其二，<code>loss_presence</code> 与 <code>loss_instance</code> 的梯度路径天然隔离，难负例短语可以无限量加入训练而只强化识别头；其三，跟踪分支在 <code>torch.no_grad()</code> 冻结骨干下独立训练——检测与跟踪解耦不只是推理架构，也是训练策略。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：SA-Co、LVIS、ODinW 三线主结果</h2>
+<p>SAM 3 的实验横跨三条战线：自家新概念基准 SA-Co、经典零样本检测 LVIS / ODinW13、以及示例提示分割。主表如下（均为论文报告值）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · SAM 3 主结果（据论文实验节；对照为各领域强基线）</caption>
+<tr><th>基准 / 设置</th><th>指标</th><th class="num">SAM 3</th><th class="num">最强对照</th><th>差距</th></tr>
+<tr class="hl"><td>SA-Co/Gold（概念分割）</td><td>cgF1</td><td class="num">54.1</td><td class="num">24.6（OWLv2⋆）</td><td>&gt;2×，达人类水平 74%</td></tr>
+<tr class="hl"><td>LVIS 零样本分割</td><td>mask AP</td><td class="num">48.5</td><td class="num">38.5（DINO-X）</td><td>+10.0</td></tr>
+<tr class="hl"><td>ODinW13 零样本</td><td>AP0</td><td class="num">61.0</td><td class="num">49.7（GroundingDINO-T）</td><td>+11.3</td></tr>
+<tr class="hl"><td>ODinW13 10-shot</td><td>AP</td><td class="num">71.8</td><td class="num">67.9（gDino1.5-Pro）</td><td>+3.9</td></tr>
+<tr class="hl"><td>单图示例提示（COCO）</td><td>AP</td><td class="num">76.8</td><td class="num">58.5（T-Rex2）</td><td>+18.3</td></tr>
+</table></div>
+<p>三个读数最值得记住：<b>SA-Co 的倍杀</b>——cgF1 54.1 对 OWLv2⋆ 的 24.6 超过两倍，且已达人类标注者水平（约 74%）的四分之三量级，概念分割第一次有了「可用」的模型；<b>零样本全线压制</b>——LVIS +10.0、ODinW13 +11.3，对手包括 <a href="groundingdino.html">Grounding DINO（第 6 篇）</a>一系的最强变体；<b>示例提示的统治力</b>——给几张正/负示例框就能在 COCO 拿 76.8 AP，把 T-Rex2 甩开 18.3 个点，「用例子教模型」这条提示路线被彻底打通。效率侧：H200 上处理一张含 100+ 目标的图约 30 ms，总参数约 850M。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · Presence × Localization 打分拆解器</div><div class="ds">左侧场景预置 8 个物体（确定性布局）。选择一个短语，右栏给出全局 presence 仪表与各 query 的局部匹配分，最终得分 = 两者乘积，超阈值出框（绿=正确，红=误检）。点击任意物体看分解；切到「去掉 presence 头」，观察负例短语「熊猫」下误检暴增——这正是论文强调难负例训练的动机（分数为确定性示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-ph="猫" class="on">短语：猫</button><button data-ph="狗">短语：狗</button><button data-ph="熊猫">短语：熊猫（负例）</button>
+<button id="pc-tog" class="on">Presence 头：开</button>
+<div class="dslider">阈值<input type="range" id="pc-th" min="20" max="80" value="50"><span class="dv" id="pc-th-v">0.50</span></div>
+</div>
+<canvas id="cv-pc" width="1040" height="460" style="width:100%;border-radius:10px;background:#fff;cursor:crosshair"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>正确检出</span><span><i style="background:#c0392b"></i>误检（负例短语）</span><span><i style="background:#8a90a3"></i>低于阈值</span><span><i style="background:#2b4acb"></i>Presence 仪表 / query 乘积得分</span></div>
+<div class="demo-read" id="pc-read"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>工程细节：难负例、指标与跟踪解耦</h2>
+<ul>
+<li><b>现象：稀有/相似概念短语下满图误检。</b>根因：识别与定位耦合在同一分数里，定位分支被迫替「概念根本不存在」背锅。<b>最佳实践</b>：乘积打分 \(s_i=p_{\mathrm{present}}\cdot p_{\mathrm{match}}\)，presence 判负即整体压灭；训练时大量混入难负例短语，专练 presence 头。</li>
+<li><b>现象：检测分数高但「图里有没有」判断飘忽。</b>根因：只用实例级指标（AP/F1）评测，看不见图像级的识别校准。<b>最佳实践</b>：用 \(\mathrm{cgF1}=\mathrm{pmF1}\times\mathrm{IL\_MCC}\) 这类乘积指标，把识别校准写进总分——演示 2 可见 IL_MCC 掉一半时总分同步塌一半。</li>
+<li><b>现象：检测与跟踪联合训练，两边都到不了各自上限。</b>根因：检测要判别性特征，跟踪要时序一致性特征，梯度互相牵制。<b>最佳实践</b>：SAM 3 的第四阶段——冻结检测骨干、单独训练跟踪分支，各司其职。</li>
+<li><b>现象：概念数据标注贵到做不动。</b>根因：20 万级概念靠纯人工标注不现实。<b>最佳实践</b>：人+AI 在环（Llama 3.2 做校验员），精标 52M 掩码 + 合成 1.4B 掩码混用，质量与规模分档管理。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · cgF1 = pmF1 × IL_MCC 乘积指标拆解</div><div class="ds">拖动两个因子：pmF1（实例定位质量）与 IL_MCC（图像级识别校准），看乘积 cgF1 如何变化。虚线为论文参考点：OWLv2⋆ 24.6、SAM 3 54.1、人类水平约 73（按「54.1 = 人类 74%」推算）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<div class="dslider">pmF1（定位）<input type="range" id="cg-pm" min="0" max="100" value="70"><span class="dv" id="cg-pm-v">70</span></div>
+<div class="dslider">IL_MCC（识别）<input type="range" id="cg-il" min="0" max="100" value="77"><span class="dv" id="cg-il-v">0.77</span></div>
+</div>
+<canvas id="cv-cg" width="1040" height="360" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>pmF1</span><span><i style="background:#c96a2b"></i>IL_MCC</span><span><i style="background:#1e7f4f"></i>cgF1（乘积）</span></div>
+<div class="demo-read" id="cg-read"></div>
+</div></div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>体量与硬件门槛。</b>总参数约 850M，30 ms 是 H200 口径——离端侧与消费级实时仍有距离；「Segment Anything」的「Anywhere」这次没被打包进去。</li>
+<li><b>概念=短名词短语/示例框。</b>复杂关系型查询（「被猫追的狗」）、属性组合与计数推理并非 PCS 的设计目标；提示表达能力受短语粒度限制。</li>
+<li><b>新指标横比需谨慎。</b>cgF1 中的 IL_MCC 分量使 SA-Co 分数与历史 AP 榜单不可直接横比；OWLv2⋆ 等对照带星号，提示评测协议存在适配成本。</li>
+<li><b>数据引擎的可审计性。</b>1.4B 合成掩码的质量由 AI 校验员（Llama 3.2）兜底，长尾概念的标注偏差难以外部复核；许可与权重发布条款以官方仓库为准（截至 2025-11）。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv 2511.16719（v1 2025-11-20）论文报告为准；30 ms 为 H200 单图（100+ 目标）口径。「人类水平 74%」指 SAM 3 cgF1 达人类标注者表现的 74%，演示 2 中人类参考线按此推算标注。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>在系列的检测脉络里，SAM 3 站在「开放词汇」支线的最新一格：<a href="detr.html">DETR（第 1 篇）</a>给出 decoder 范式，<a href="dino.html">DINO（第 5 篇）</a>把 query 体系做成熟，<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>接通文本接地，<a href="yoloworld.html">YOLO-World（第 9 篇）</a>压进实时——SAM 3 则把提示的语义层级从「词表」抬到「概念」，并用 Presence Token 治好识别-定位耦合的老病。它与同批的 <a href="rfdetr.html">RF-DETR（第 14 篇）</a>构成镜像：一个走「零样本通用概念」，一个走「微调轻量专家」——部署时能微调选后者，不能微调选前者。旋转框场景则交给 <a href="riodetr.html">RiO-DETR（第 16 篇）</a>。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2022</div><div class="tl-title">DETR → DINO：decoder 范式成熟</div></div><div class="tl-body"><p>集合预测开山（<a href="detr.html">第 1 篇</a>），对比去噪集大成（<a href="dino.html">第 5 篇</a>）——SAM 3 的解码器血统由此而来。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">SAM / SAM 2 与开放词汇检测</div></div><div class="tl-body"><p>SAM 系列确立「可提示分割」范式但只懂几何提示；<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>与 <a href="yoloworld.html">YOLO-World（第 9 篇）</a>打通文本提示检测，却共用识别-定位耦合的打分。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">SAM 3：概念提示 + Presence Token（本篇）</div></div><div class="tl-body"><p>PCS 任务统一开放词汇检测/分割/跟踪；Presence×Localization 乘积打分破解难负例；SA-Co/Gold cgF1 54.1（人类 74%），LVIS 零样本 48.5 AP，H200 单图 30 ms。</p><div class="kv"><span>PCS 任务</span><span>Presence Token</span><span>DAC-DETR + Align</span><span>人+AI 数据引擎</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">RF-DETR：专家路线镜像（第 14 篇）</div></div><div class="tl-body"><p><a href="rfdetr.html">RF-DETR</a> 以权重共享 NAS 走「微调专家」路线，RF100-VL 上快 GroundingDINO-T 约 20×——与 SAM 3 的零样本通用路线互为补集。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.03</div><div class="tl-title">RiO-DETR：朝向维度的补全（第 16 篇）</div></div><div class="tl-body"><p><a href="riodetr.html">RiO-DETR</a> 把端到端检测推进旋转框——概念、身材、朝向，DETR 家族的三块新拼图在本批聚齐。</p></div></div>
+</div>
+<p>一句话总结：SAM 3 把「分割一切」的提示从几何升到概念——一个 Presence Token 的乘法，让开放词汇检测第一次扛住难负例的海洋。下一步阅读：<a href="rfdetr.html">RF-DETR（第 14 篇）</a>看专家路线的另一面，<a href="riodetr.html">RiO-DETR（第 16 篇）</a>看角度周期建模。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Carion, N., Dollár, P., Feichtenhofer, C., et al. <i>SAM 3: Segment Anything with Concepts</i>. arXiv:2511.16719（v1 2025-11-20）.（本页主角）</li>
+<li>Kirillov, A., Mintun, E., Ravi, N., et al. <i>Segment Anything</i>. ICCV 2023. arXiv:2304.02643.（SAM 系列开山）</li>
+<li>Kamath, A., Singh, M., LeCun, Y., et al. <i>MDETR: Modulated Detection for End-to-End Multi-Modal Understanding</i>. ICCV 2021. arXiv:2104.12763.（文本条件 DETR 路线源头）</li>
+<li>Liu, S., Ren, T., Chen, J., et al. <i>Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</i>. ECCV 2024. arXiv:2303.05499.（开放词汇前身，<a href="groundingdino.html">第 6 篇</a>）</li>
+<li>Minderer, M., Gritsenko, A., Houlsby, N. <i>Scaling Open-Vocabulary Object Detection</i>. NeurIPS 2023. arXiv:2306.09683.（OWLv2，SA-Co 对照）</li>
+<li>Carion, N., Massa, F., Synnaeve, G., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. arXiv:2005.12872.（decoder 范式源头，<a href="detr.html">第 1 篇</a>）</li>
+<li>Bolya, D., Huang, P.-Y., Sun, P., et al. <i>Perception Encoder: The Best Visual Embeddings Are Not at the Output of the Network</i>. arXiv:2504.13181.（PE 骨干）</li>
+<li>Cheng, T., Song, L., Ge, Y., et al. <i>YOLO-World: Real-Time Open-Vocabulary Object Detection</i>. CVPR 2024. arXiv:2401.17270.（实时开放词汇对照，<a href="yoloworld.html">第 9 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：Presence × Localization 打分拆解器 ---------- */
+(function(){
+  const cv=document.getElementById('cv-pc'); if(!cv) return;
+  const read=document.getElementById('pc-read');
+  const thEl=document.getElementById('pc-th'), thV=document.getElementById('pc-th-v');
+  const tog=document.getElementById('pc-tog');
+  /* 8 个物体：类型与确定性布局（4 列 × 2 行） */
+  const TYPES=['猫','猫','狗','车','猫','狗','车','树'];
+  /* 各短语下的局部匹配分（query 条件定位），确定性仿真 */
+  const LOCAL={'猫':{'猫':0.90,'狗':0.12,'车':0.08,'树':0.05},
+               '狗':{'猫':0.18,'狗':0.88,'车':0.07,'树':0.04},
+               '熊猫':{'猫':0.62,'狗':0.30,'车':0.10,'树':0.05}};
+  const PRES={'猫':0.97,'狗':0.90,'熊猫':0.05};   /* 全局 presence：熊猫为难负例 */
+  const rng=mulberry32(20251120);
+  const OBJS=TYPES.map(function(t,i){
+    const q={};
+    for(const ph in LOCAL){ let v=LOCAL[ph][t]+(rng()-0.5)*0.10; q[ph]=Math.min(0.97,Math.max(0.02,v)); }
+    return {t:t,q:q};
+  });
+  let ph='猫', usePres=true, thr=0.5, sel=-1;
+  function score(o){ return usePres ? PRES[ph]*o.q[ph] : o.q[ph]; }
+  function isTrue(o){ return o.t===ph; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const sw=W*0.52;                       /* 左：场景 */
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('场景（8 个物体）', W*0.035, H*0.075);
+    const gx0=W*0.035, gy0=H*0.11, cw=sw*0.92/4, ch=H*0.38;
+    OBJS.forEach(function(o,i){
+      const cx=gx0+(i%4)*cw, cy=gy0+Math.floor(i/4)*(ch+H*0.045);
+      const s=score(o), hit=s>=thr, good=hit&&isTrue(o), bad=hit&&!isTrue(o);
+      /* 物体块 */
+      ctx.fillStyle='rgba(43,74,203,.07)';
+      ctx.strokeStyle=good?GRN:(bad?RED:'rgba(138,144,163,.55)');
+      ctx.lineWidth=hit?2.6:1.4;
+      if(!hit) ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.roundRect(cx+5,cy+5,cw-10,ch-10,10); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(o.t, cx+cw/2, cy+ch/2-4);
+      ctx.font='10.5px ui-monospace,monospace';
+      ctx.fillStyle=good?GRN:(bad?RED:FAINT);
+      ctx.fillText('s='+s.toFixed(2), cx+cw/2, cy+ch/2+14);
+      if(sel===i){ ctx.strokeStyle=INK; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(cx+2,cy+2,cw-4,ch-4,12); ctx.stroke(); }
+    });
+    /* 右上：presence 仪表 */
+    const px0=W*0.575, pw=W*0.39;
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('全局 Presence：p(「'+ph+'」在图中) = '+(usePres?PRES[ph].toFixed(2):'—（已移除）'), px0, H*0.075);
+    ctx.fillStyle='rgba(28,32,51,.10)'; ctx.beginPath(); ctx.roundRect(px0,H*0.10,pw,16,8); ctx.fill();
+    if(usePres){
+      ctx.fillStyle=PRES[ph]>0.5?ACC:RED;
+      ctx.beginPath(); ctx.roundRect(px0,H*0.10,Math.max(10,pw*PRES[ph]),16,8); ctx.fill();
+    }
+    /* 右下：各 query 乘积得分条 */
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif';
+    ctx.fillText('各 query 最终得分 s = presence × 局部匹配', px0, H*0.245);
+    const by0=H*0.29, bh=(H*0.66)/8;
+    OBJS.forEach(function(o,i){
+      const y=by0+i*bh, s=score(o), hit=s>=thr;
+      const bw=pw*0.72;
+      /* 浅色底条 = 局部匹配分 */
+      ctx.fillStyle='rgba(43,74,203,.18)';
+      ctx.fillRect(px0+34,y+2,bw*o.q[ph],bh-8);
+      /* 深色实条 = 乘积得分 */
+      ctx.fillStyle=hit?(isTrue(o)?GRN:RED):'rgba(138,144,163,.5)';
+      ctx.fillRect(px0+34,y+2,bw*s,bh-8);
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(o.t+'#'+i, px0+28, y+bh-11);
+      ctx.textAlign='left';
+      ctx.fillText(s.toFixed(2), px0+36+bw*Math.max(s,o.q[ph])+6, y+bh-11);
+    });
+    /* 阈值线 */
+    const tx=px0+34+pw*0.72*thr;
+    ctx.strokeStyle=WARM; ctx.setLineDash([5,4]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(tx,by0); ctx.lineTo(tx,by0+8*bh-6); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=WARM; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('阈值 '+thr.toFixed(2), tx, by0+8*bh+10);
+    /* 状态行 */
+    const hits=OBJS.map(function(o,i){return {o:o,i:i,s:score(o)};}).filter(function(r){return r.s>=thr;});
+    const tp=hits.filter(function(r){return isTrue(r.o);}).length, fp=hits.length-tp;
+    if(sel>=0){
+      const o=OBJS[sel], lq=o.q[ph], pv=usePres?PRES[ph]:1;
+      read.innerHTML='物体 #'+sel+'（<b>'+o.t+'</b>）对短语「'+ph+'」：局部匹配 p(match|present) = <b>'+lq.toFixed(2)+'</b>'
+        +(usePres?' × presence <b>'+pv.toFixed(2)+'</b>':'（presence 头已移除，得分=局部匹配）')
+        +' → 最终得分 <b>'+(pv*lq).toFixed(2)+'</b>，'+(pv*lq>=thr?'≥ 阈值，出框':'< 阈值， suppressed 不出框')+'。';
+    } else {
+      read.innerHTML='短语「<b>'+ph+'</b>」'+(usePres?('presence = <b>'+PRES[ph].toFixed(2)+'</b>'):'<b>presence 头已移除</b>')
+        +'：检出 <b>'+hits.length+'</b> 个（正确 '+tp+' / 误检 '+fp+'）。'
+        +(ph==='熊猫'?(usePres?'熊猫不在图中，presence≈0.05 把全体 query 得分压到阈值下——识别与定位解耦的意义正在于此。':'注意：去掉 presence 头后，与猫局部相似的 query 分数裸奔，误检立刻出笼——这就是难负例短语下的结构性风险。')
+        :(usePres?'乘积打分下，只有同时过「存在」与「匹配」两关的实例才出框。':'试试切回 presence 头，对比误检数量变化。'));
+    }
+  }
+  document.querySelectorAll('[data-ph]').forEach(function(b){
+    b.addEventListener('click',function(){ ph=b.dataset.ph; sel=-1;
+      document.querySelectorAll('[data-ph]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  tog.addEventListener('click',function(){ usePres=!usePres;
+    tog.textContent='Presence 头：'+(usePres?'开':'关'); tog.classList.toggle('on',usePres); sel=-1; draw(); });
+  thEl.addEventListener('input',function(){ thr=thEl.value/100; thV.textContent=thr.toFixed(2); draw(); });
+  cv.addEventListener('click',function(e){
+    const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    const sw=r.width*0.52, gx0=r.width*0.035, gy0=r.height*0.11, cw=sw*0.92/4, ch=r.height*0.38;
+    let hit=-1;
+    OBJS.forEach(function(o,i){
+      const cx=gx0+(i%4)*cw, cy=gy0+Math.floor(i/4)*(ch+r.height*0.045);
+      if(mx>cx&&mx<cx+cw&&my>cy&&my<cy+ch) hit=i;
+    });
+    sel=hit; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+
+/* ---------- 演示 2：cgF1 = pmF1 × IL_MCC 乘积拆解 ---------- */
+(function(){
+  const cv=document.getElementById('cv-cg'); if(!cv) return;
+  const read=document.getElementById('cg-read');
+  const pmEl=document.getElementById('cg-pm'), ilEl=document.getElementById('cg-il');
+  let pm=70, il=77;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const cg=pm*il/100;
+    const padL=W*0.16, padR=W*0.06, padT=H*0.14, padB=H*0.20, pw=W-padL-padR, bh=(H-padT-padB)/3;
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('cgF1 = pmF1 × IL_MCC（乘积指标，满分 100）', padL, padT-14);
+    const rows=[['pmF1（定位质量）',pm,ACC],['IL_MCC（识别校准）',il,WARM],['cgF1（乘积）',cg,GRN]];
+    rows.forEach(function(r,i){
+      const y=padT+i*bh+bh*0.18;
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(r[0], padL-12, y+bh*0.28);
+      ctx.fillStyle='rgba(28,32,51,.08)'; ctx.beginPath(); ctx.roundRect(padL,y,pw,bh*0.55,7); ctx.fill();
+      ctx.fillStyle=r[2]; ctx.beginPath(); ctx.roundRect(padL,y,Math.max(4,pw*r[1]/100),bh*0.55,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText(r[1].toFixed(1), padL+pw*r[1]/100+8, y+bh*0.28);
+    });
+    /* 参考虚线：OWLv2⋆ 24.6 / SAM 3 54.1 / 人类≈73 */
+    const refs=[[24.6,'OWLv2⋆ 24.6',FAINT],[54.1,'SAM 3 54.1',ACC],[73.1,'人类 ≈73（推算）',PUR]];
+    refs.forEach(function(rf){
+      const x=padL+pw*rf[0]/100;
+      ctx.strokeStyle=rf[2]; ctx.setLineDash([4,4]); ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.moveTo(x,padT-4); ctx.lineTo(x,padT+3*bh-8); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=rf[2]; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(rf[1], x, padT+3*bh+6);
+    });
+    read.innerHTML='pmF1 = <b>'+pm.toFixed(0)+'</b>，IL_MCC = <b>'+(il/100).toFixed(2)+'</b> → cgF1 = <b>'+cg.toFixed(1)+'</b>。'
+      +(cg>=54.1?'已超过 SAM 3 的 54.1——但注意论文的 54.1 是在 207K 概念的真实基准上取得的，难点恰在识别分量。'
+        :cg>=24.6?'已过 OWLv2⋆（24.6），距 SAM 3（54.1）还差 '+(54.1-cg).toFixed(1)+'。试试把 IL_MCC 拉到 0.5 以下：定位再好，识别一塌乘积同步塌。'
+        :'低于 OWLv2⋆（24.6）——乘积指标的残酷之处：任一因子拉胯，总分同步陪葬。这正是 SAM 3 用 Presence Token 专修识别的原因。');
+  }
+  pmEl.addEventListener('input',function(){ pm=+pmEl.value; document.getElementById('cg-pm-v').textContent=pm; draw(); });
+  ilEl.addEventListener('input',function(){ il=+ilEl.value; document.getElementById('cg-il-v').textContent=(il/100).toFixed(2); draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenVLA 深度解读 · An Open-Source Vision-Language-Action Model（开源通用机器人操作策略的标杆）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="openvla">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav">
+  <a class="brand" href="index.html">OpenVLA 深度解读</a>
+  <div class="navlinks">
+    <a href="#sec-bg">背景动机</a>
+    <a href="#sec-arch">模型架构</a>
+    <a href="#sec-tok">动作分词</a>
+    <a href="#sec-data">数据与训练</a>
+    <a href="#sec-code">代码走读</a>
+    <a href="#sec-exp">实验</a>
+    <a href="#sec-limit">局限与效率</a>
+    <a href="#sec-follow">后续进展</a>
+    <a href="#sec-sum">总结</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="kicker">论文精读 · STANFORD × UC BERKELEY × TRI · CoRL 2024</div>
+  <h1>OpenVLA：把机器人动作「讲」成 token 的开源 VLA 标杆</h1>
+  <div class="en">OpenVLA: An Open-Source Vision-Language-Action Model</div>
+  <div class="meta">Moo Jin Kim · Karl Pertsch · Siddharth Karamcheti 等 · Stanford / UC Berkeley / Toyota Research / Google DeepMind · arXiv 2024.06.12</div>
+  <div>
+    <a class="chip" href="https://arxiv.org/abs/2406.09246" target="_blank">arXiv:2406.09246</a>
+    <a class="chip" href="https://openvla.github.io" target="_blank">项目主页 · openvla.github.io</a>
+    <a class="chip" href="https://github.com/openvla/openvla" target="_blank">代码 · openvla/openvla</a>
+    <a class="chip" href="https://huggingface.co/openvla/openvla-7b" target="_blank">权重 · HuggingFace openvla-7b</a>
+    <a class="chip" href="pi0.html">后作衔接 · π0（流匹配 VLA）</a>
+  </div>
+  <p class="abstract">OpenVLA 回答了一个直截了当的问题：<b>能否把一个开源的视觉-语言大模型，直接在机器人数据上端到端微调成通用操作策略？</b>答案是把 224×224 的图像经 SigLIP + DINOv2 双塔编码成 256 个视觉 token，连同语言指令一起送进 Llama&nbsp;2&nbsp;7B，让模型像「说话」一样自回归地吐出 7 个离散动作 token。在 Open X-Embodiment 的 <b>97 万条</b>真实机器人轨迹上训练后，这个 7B 模型在 29 个零样本任务上以 <b>+16.5%</b> 的绝对成功率击败 7 倍于己的闭源 RT-2-X（55B）；配合 LoRA 与 4-bit 量化，一张消费级显卡即可微调与部署。本页逐层拆解其视觉主干、动作分词、数据配方与训练细节，并沿 CogACT、TraceVLA、FAST、OpenVLA-OFT 等线索追踪它对后续一年 VLA 研究的塑形作用。</p>
+  <div class="hero-stats">
+    <div class="hs" style="--hc:var(--accent)"><div class="v">7 B</div><div class="k">参数（Prismatic 双塔 + Llama 2）</div></div>
+    <div class="hs" style="--hc:var(--warm)"><div class="v">970 k · 22</div><div class="k">OXE 真实机器人轨迹 · 本体数</div></div>
+    <div class="hs" style="--hc:var(--green)"><div class="v">+16.5 %</div><div class="k">29 个零样本任务 vs RT-2-X（55B）</div></div>
+    <div class="hs" style="--hc:var(--purple)"><div class="v">6 Hz · 7 GB</div><div class="k">单卡 RTX 4090 推理 · int4 量化显存</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">背景：通用机器人策略，卡在「闭源」二字上</a></li>
+      <li><a href="#sec-arch">模型架构：Prismatic 双塔视觉 + Llama 2 语言主干</a></li>
+      <li><a href="#sec-tok">动作分词：让机器人动作变成「词表里的 256 个词」</a></li>
+      <li><a href="#sec-data">数据与训练：97 万条轨迹、64 张 A100、27 个 epoch</a></li>
+      <li><a href="#sec-code">代码走读：分词、推理、量化与 LoRA 微调</a></li>
+      <li><a href="#sec-exp">实验：零样本真机、下游微调与仿真基准</a></li>
+      <li><a href="#sec-limit">局限与效率：自回归解码的三重代价</a></li>
+      <li><a href="#sec-follow">后续进展：一条被 OpenVLA 改写的研究时间线</a></li>
+      <li><a href="#sec-sum">总结：OpenVLA 留下了什么</a></li>
+    </ol>
+  </div>
+</header>
+
+
+<main>
+
+<!-- ==================== 01 背景动机 ==================== -->
+<section id="sec-bg">
+  <div class="sec-no">SECTION 01</div>
+  <h2>背景：通用机器人策略，卡在「闭源」二字上</h2>
+
+  <p>让机器人「看懂画面、听懂指令、直接输出动作」的愿景并不新鲜。RT-1（2022）首先在 13 万条真实轨迹上训练了语言条件策略；RT-2（2023.07）更进一步，把 55B 的视觉-语言模型与互联网图文数据<b>协同训练</b>，让机器人继承了 VLM 的语义泛化能力——能听懂「把快灭绝的动物捡起来」这类需要世界知识的指令。RT-2-X（2023.10）则依托 <b>Open X-Embodiment（OXE）</b> 数据集把训练扩展到 22 种机器人本体，成为「跨本体通用策略」的标杆。</p>
+
+  <p>但这条路线有一个致命问题：<b>RT-2 系列完全闭源</b>。模型权重不可得、训练代码不公开、推理需要 Google 的基础设施。研究社区既无法复现，也无法在其上微调改进。与此同时，开源阵营的 Octo（93M，2024.05）虽然完全开放，却选择从头训练一个小型 transformer 加扩散动作头，没有利用预训练 VLM 的能力上限，零样本性能与 RT-2-X 差距悬殊。</p>
+
+  <div class="callout warm"><span class="t">2024 年中的三个未解之题</span>
+    ① 开源 VLM（LLaVA 一系）已经很强，<b>能否直接把它微调成机器人策略</b>，而不是从头造轮子？② 大模型动辄需要数百张 GPU 微调，<b>消费级硬件能否参与</b>VLA 研究？③ 闭源模型无法审计与部署到自有机器人，社区急需一个<b>性能足够强的开源基线</b>。
+  </div>
+
+  <p>OpenVLA 给出了干脆的回答：取当时最干净的开源 VLM 配方 <b>Prismatic-7B</b>（SigLIP + DINOv2 双塔视觉 + Llama 2），在 OXE 的 97 万条真实机器人轨迹上端到端微调，把动作直接表示成语言模型词表里的 token。没有动作头、没有扩散、没有新模块——<b>动作就是另一种「语言」</b>。模型、代码、微调笔记、部署脚本全部开源。</p>
+
+  <div class="callout green"><span class="t">与系列前作的关系</span>
+    如果把本系列串起来看：RT-2 证明了「VLM → 机器人」可行但闭源；Octo 开源但小；<b>OpenVLA 第一次把「开源 + 7B 大模型 + OXE 大数据」三件事同时做对</b>；而 <a href="pi0.html" style="color:inherit">π0</a> 则在其范式之上把离散 token 换成流匹配连续动作，解决高频控制问题——OpenVLA 正是这一切的起点。
+  </div>
+
+  <h3><span class="no">1.1</span> 关键设定：什么是 VLA 的输入输出</h3>
+  <p>在每个控制时刻 \(t\)，策略的观测是一张第三人称 RGB 图像 \(x_t\)（224×224）和一条语言指令 \(l\)（如「put the eggplant into the pot」）；输出是一个 7 自由度的动作向量 \(a_t = (\Delta x, \Delta y, \Delta z, \Delta r, \Delta p, \Delta y, g) \in \mathbb{R}^7\)：末端执行器的 6 维位姿增量 + 1 维夹爪开合。注意论文的刻意简化：<b>单张图像、无本体感知（proprioception）、无历史帧</b>——这三个缺口后来都成了后续工作的突破口。</p>
+</section>
+
+<!-- ==================== 02 模型架构 ==================== -->
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 340" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="340" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">OpenVLA：开源视觉-语言-动作模型</text>
+<rect x="20" y="120" width="110" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="75.0" y="156.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">相机图像</text>
+<rect x="170" y="80" width="180" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="260.0" y="104.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">DINOv2</text>
+<text x="260.0" y="120.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">空间语义特征</text>
+<rect x="170" y="160" width="180" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="260.0" y="184.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">SigLIP</text>
+<text x="260.0" y="200.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">图文对齐特征</text>
+<line x1="130" y1="140" x2="166" y2="112" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="130" y1="156" x2="166" y2="184" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="350" y1="108" x2="406" y2="148" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="350" y1="188" x2="406" y2="168" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="356" y="140" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">特征拼接</text>
+<rect x="410" y="110" width="210" height="110" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="515.0" y="161.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">Llama 2 7B 语言骨干</text>
+<text x="515.0" y="177.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">自回归生成</text>
+<rect x="410" y="250" width="210" height="48" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="515.0" y="278.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">语言指令</text>
+<line x1="515" y1="250" x2="515" y2="224" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ao)"/>
+<rect x="670" y="90" width="260" height="70" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="800.0" y="121.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">离散动作 token</text>
+<text x="800.0" y="137.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">每维 256 桶量化</text>
+<line x1="620" y1="150" x2="666" y2="132" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="670" y="190" width="260" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="800.0" y="214.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">7 自由度动作</text>
+<text x="800.0" y="230.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">位置 / 旋转 / 夹爪</text>
+<line x1="800" y1="160" x2="800" y2="186" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="20" y="320" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#7b3fb8" text-anchor="start">970k 条 Open X 轨迹训练 · 权重与代码全开源</text>
+</svg>
+
+<figcaption>图 · OpenVLA 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-arch">
+  <div class="sec-no">SECTION 02</div>
+  <h2>模型架构：Prismatic 双塔视觉 + Llama 2 语言主干</h2>
+
+  <p>OpenVLA 的网络几乎原封不动地继承了 <b>Prismatic VLM</b>（arXiv:2402.07865，同一团队前作）的配方，只是把「文本输出头」换成了「动作 token 输出」。整条流水线可以一句话讲完：<b>图像 → 双塔各切 256 个 patch → 通道维拼接 → MLP 投影 → 与指令 token 拼接 → Llama 2 自回归生成 7 个动作 token</b>。</p>
+
+  <div class="formula"><div class="cap">公式 1 · 双塔视觉特征的通道维融合与投影</div>
+$$v_i = \big[\, f_{\text{SigLIP}}(x)_i \;\Vert\; f_{\text{DINOv2}}(x)_i \,\big] \in \mathbb{R}^{2176}, \qquad z_i = \mathrm{MLP}(v_i) \in \mathbb{R}^{4096}, \quad i = 1, \dots, 256$$
+    <div class="formula-note"><p>两个视觉编码器都以 patch 14 处理 224×224 输入，各输出 \(16 \times 16 = 256\) 个 patch 特征：SigLIP-So400M 给出 1152 维<b>语义</b>特征（图文对比学习预训练），DINOv2-Large 给出 1024 维<b>空间/几何</b>特征（自监督预训练）。二者<b>逐 patch 沿通道维拼接</b>成 2176 维，再经两层 MLP 投影到 Llama 2 的 4096 维词嵌入空间——一张图最终变成 <b>256 个视觉 token</b>，与文本 token 完全同构地进入 transformer。</p></div>
+  </div>
+
+  <div class="tblwrap"><table>
+    <caption>表 1 · OpenVLA 模块组成（Prismatic-7B 配方）</caption>
+    <thead><tr><th>模块</th><th>配置</th><th>参数量</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td>视觉塔 A</td><td>SigLIP-So400M/14 · 224px</td><td class="num">≈ 0.4 B</td><td>语义特征：物体类别、属性、语言对齐</td></tr>
+      <tr><td>视觉塔 B</td><td>DINOv2-L/14 · 224px</td><td class="num">≈ 0.3 B</td><td>空间特征：位置、几何、抓取可供性</td></tr>
+      <tr><td>特征融合</td><td>逐 patch 通道拼接</td><td class="num">—</td><td>256 token × 2176 维</td></tr>
+      <tr><td>投影器</td><td>2 层 MLP（2176 → 4096，GELU）</td><td class="num">≈ 0.03 B</td><td>对齐到 Llama 2 词嵌入空间</td></tr>
+      <tr><td>语言主干</td><td>Llama 2 7B · 32 层 · hidden 4096</td><td class="num">≈ 6.7 B</td><td>指令理解 + 自回归生成动作 token</td></tr>
+      <tr><td>动作接口</td><td>覆写词表末尾 256 个 token</td><td class="num">—</td><td>7 维动作 × 256 bin 离散化（见 §03）</td></tr>
+      <tr class="hl"><td><b>合计</b></td><td>端到端微调，无冻结模块</td><td class="num"><b>≈ 7.5 B</b></td><td>论文口径为 7B 级，单卡可推理</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout purple"><span class="t">为什么是两个视觉编码器，而不是一个？</span>
+    Prismatic 的消融实验发现：只用 SigLIP/CLIP 类对比学习特征时，模型语义很强但<b>空间推理偏弱</b>（分不清左右、估不准相对位置）；只用 DINOv2 则语义 grounding 不足。二者拼接后互补——这对机器人操作至关重要，因为「把茄子放进锅里」既需要认出茄子和锅（语义），也需要知道它们在哪（空间）。这一「双塔融合」设计后来被 π0 以外的许多 VLA 沿用。
+  </div>
+
+  <h3><span class="no">2.1</span> 两个反直觉的训练决策</h3>
+  <p><b>视觉编码器也要微调。</b>论文尝试了冻结视觉塔（常见 VLM 做法），成功率显著变差——机器人场景与互联网图文分布差异太大，视觉特征必须适配。<b>224px 足够。</b>把输入提高到 384×384 后 patch 数变 4 倍、训练算力变 3 倍，但成功率没有任何提升，于是果断选择 224px。这两个决策直接决定了 OpenVLA 的训练预算量级。</p>
+
+  <div class="callout"><span class="t">与 RT-2 的架构差异</span>
+    RT-2 用 PaLI-X（55B）或 PaLM-E 系巨型模型，动作 token 与互联网图文<b>协同训练</b>以保住语义泛化；OpenVLA 只用 7B 的 Prismatic、<b>纯机器人数据微调</b>——参数量 7× 缩减，却在操作任务上反超。代价是语义泛化略有损失（论文坦言 RT-2-X 在需要互联网知识的指令上仍更强），这是 §06 实验部分的重要注脚。
+  </div>
+</section>
+
+<!-- ==================== 03 动作分词 ==================== -->
+<section id="sec-tok">
+  <div class="sec-no">SECTION 03</div>
+  <h2>动作分词：让机器人动作变成「词表里的 256 个词」</h2>
+
+  <p>OpenVLA 最核心、也最「暴力美学」的设计，是把连续的 7 维动作向量变成 7 个离散 token，交给语言模型做标准的 next-token 预测。这一步沿用了 RT-2 的分词方案，但做了两处面向开源实现的简化与加固。</p>
+
+  <div class="formula"><div class="cap">公式 2 · 逐维度的分位点均匀离散化</div>
+$$b_d(a) = \mathrm{clip}\!\left( \left\lfloor 255 \cdot \frac{a_d - q_{1\%}^{(d)}}{q_{99\%}^{(d)} - q_{1\%}^{(d)}} \right\rceil,\; 0,\; 255 \right) \in \{0, 1, \dots, 255\}, \quad d = 1, \dots, 7$$
+    <div class="formula-note"><p>对训练集中每个动作维度 \(d\) 统计 <b>1% 与 99% 分位点</b> \(q_{1\%}^{(d)}, q_{99\%}^{(d)}\)，把该区间均匀切成 256 个 bin；落在区间外的动作被截断到边界。之所以不用 min-max 归一化，是因为遥操作数据常有异常尖峰（例如通信丢帧导致的瞬间跳变）——一个离群值就会把 min-max 的区间撑大数倍，把 99% 的真实动作挤进极少数几个 bin 里，等效于把 256 级分辨率浪费掉。下方沙盒可直观验证这一点。</p></div>
+  </div>
+
+  <div class="demo">
+    <div class="demo-t">交互沙盒 · 动作离散化：bin 数、分位点截断与异常值</div>
+    <div class="demo-s">一条平滑的真实动作维度曲线（含可选的异常尖峰）。切换「分位点 1%–99%」与「min-max」两种区间、调节 bin 数，观察重建阶梯与量化误差如何变化。</div>
+    <canvas id="cv-token" width="960" height="440"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" id="btn-q-on">分位点 [1%, 99%]（论文方案）</button>
+      <button class="btn ghost" id="btn-q-off">min-max 区间</button>
+      <button class="btn ghost" id="btn-outlier">注入异常尖峰</button>
+      <span class="dslider">bin 数 <input type="range" id="sl-bins" min="3" max="8" step="1" value="8"> <span class="dv" id="dv-bins">256</span></span>
+    </div>
+    <div class="demo-read" id="read-token"></div>
+    <div class="demo-note">灰线为真实动作，蓝阶梯为离散化重建；淡红区域是被截断的区间外部分。打开「异常尖峰」并切到 min-max，可看到有效动作被压进少数 bin、误差暴增——这正是论文选择分位点方案的原因。</div>
+  </div>
+
+  <h3><span class="no">3.1</span> 词表不够用？覆写最少使用的 256 个 token</h3>
+  <p>离散化之后还需要把这 256 个 bin「塞进」Llama 的词表。Llama 分词器只预留了 100 个 special token，放不下 256 个新词。OpenVLA 跟随 RT-2 的做法：<b>直接覆写词表中最少被使用的 256 个 token</b>（恰好是词表末尾的 256 个 id，32000 词表中的第 31744～31999 号）。这些 token 在正常英文语料中几乎从不出现，覆写它们对语言能力的损伤可以忽略——一个简单到近乎取巧、却极其有效的工程决策。</p>
+
+  <div class="formula"><div class="cap">公式 3 · 训练目标：仅在动作 token 上的下一 token 预测</div>
+$$\mathcal{L}_{\text{VLA}} = - \sum_{t=1}^{T} \sum_{d=1}^{7} \log p_{\theta}\Big( a^{\mathrm{tok}}_{t,\, d} \;\Big|\; x_t,\; l,\; a^{\mathrm{tok}}_{t,\, &lt;d} \Big)$$
+    <div class="formula-note"><p>训练就是把「视觉 token + 指令 token + 动作 token」拼成一条序列，做标准的自回归交叉熵，但<b>只对动作 token 位置计算损失</b>（图像与指令部分是条件，不计 loss）。7 个动作维度按固定顺序逐个生成：\(\Delta x \to \Delta y \to \Delta z \to \Delta r \to \Delta p \to \Delta y \to g\)。推理时把生成的 token id 减去词表偏移得到 bin 编号，取 <b>bin 中心</b>再反映射回物理量纲。</p></div>
+  </div>
+
+  <div class="callout warm"><span class="t">这个设计的两面性</span>
+    <b>好处</b>：零新模块、零新损失，直接复用整个 LLM 生态（FlashAttention、FSDP、量化、LoRA、vLLM……），这也是 OpenVLA 能迅速成为社区基线的原因。<b>代价</b>：① 256-bin 量化引入了不可消除的离散化误差；② 自回归逐 token 生成 7 维动作，推理延迟随维度线性增长（§07）；③ 单步动作、无动作块。这三点后来被 FAST（压缩式动作分词）、OpenVLA-OFT（并行解码 + 动作块 + 连续回归）、π0（流匹配）分别攻破。
+  </div>
+</section>
+
+<!-- ==================== 04 数据与训练 ==================== -->
+<section id="sec-data">
+  <div class="sec-no">SECTION 04</div>
+  <h2>数据与训练：97 万条轨迹、64 张 A100、27 个 epoch</h2>
+
+  <p>OpenVLA 的训练数据来自 <b>Open X-Embodiment</b> 数据集——一个汇集了 60 余个机器人数据集、覆盖 22 种本体的联盟级语料。作者从中筛选出 <b>970k 条真实机器人轨迹</b>（不含仿真），并做了细致的清洗：按本体对齐动作空间到 7-DoF 末端增量、过滤全零动作等坏段、统一坐标系约定。值得注意的是，训练后期新增的 DROID 数据集曾以 10% 的保守权重混入，但其动作 token 准确率始终偏低（数据多样性太高、模型容量吃紧），为不拖累最终模型<b>被移出了混合配方</b>——这个负面结果被作者明确写进了论文。</p>
+
+  <div class="tblwrap"><table>
+    <caption>表 2 · OpenVLA 预训练配方一览（论文 §3.2–3.5）</caption>
+    <thead><tr><th>项目</th><th>取值</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr><td>训练数据</td><td class="num">970k 轨迹 · 22 种本体</td><td>OXE 真实机器人子集，剔除 DROID</td></tr>
+      <tr><td>算力</td><td class="num">64 × A100 × 14 天 ≈ 21,500 A100 时</td><td>FSDP 分片 + FlashAttention + 混合精度</td></tr>
+      <tr><td>batch size</td><td class="num">2048</td><td>全局批量</td></tr>
+      <tr><td>学习率</td><td class="num">2e-5 恒定（无 warmup）</td><td>与 VLM 预训练一致；扫过多数量级后选定</td></tr>
+      <tr><td>训练轮数</td><td class="num">27 epochs</td><td>VLM 微调通常 1–2 轮；VLA 需迭代至动作 token 准确率 &gt; 95%</td></tr>
+      <tr><td>输入分辨率</td><td class="num">224 × 224</td><td>384px 无收益且 3× 训练开销（消融结论）</td></tr>
+      <tr class="hl"><td>下游微调</td><td class="num">LoRA r=32 · 单卡 A100 × 10–15 h</td><td>仅更新 1.4% 参数，匹配全量微调；算力 8× 缩减</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout"><span class="t">「27 个 epoch」为什么值得记住</span>
+    VLM 社区的经验是微调 1–2 个 epoch 就会饱和；而 OpenVLA 发现机器人动作预测完全不同——真机成功率随训练轮数持续爬升，直到<b>动作 token 训练准确率突破 95%</b> 才趋于平稳，最终跑了 27 个 epoch。这暗示离散动作建模的「拟合难度」远高于图文描述，也为后续「更大模型 / 更长训练」的 scaling 路线（GR00T、π 系列）提供了早期证据。
+  </div>
+
+  <p>推理侧的数字同样务实：bfloat16 加载需约 <b>15–16 GB</b> 显存，在一张 RTX 4090 上以约 <b>6 Hz</b> 运行（无编译、无投机解码等任何加速技巧）；4-bit 量化后显存降至 <b>7 GB</b>。这让「一张游戏显卡跑 7B 机器人基础模型」第一次成为现实。</p>
+</section>
+
+<!-- ==================== 05 代码走读 ==================== -->
+<section id="sec-code">
+  <div class="sec-no">SECTION 05</div>
+  <h2>代码走读：分词、推理、量化与 LoRA 微调</h2>
+
+  <p>OpenVLA 的官方仓库（<a href="https://github.com/openvla/openvla" target="_blank">openvla/openvla</a>）基于 PyTorch + HuggingFace 生态，模型直接注册为 <code>AutoModelForVision2Seq</code>。下面三段代码分别对应 §03 的分词机制、推理部署与高效微调，均按官方实现简化改写。</p>
+
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">action_tokenizer.py · 连续动作 ↔ 256 个词表 token</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">import numpy as np
+
+class ActionTokenizer:
+    """连续 7-DoF 动作 ↔ 词表末尾 256 个 token（覆写 Llama 最少使用的 token）。"""
+
+    def __init__(self, tokenizer, bins: int = 256):
+        self.bins = bins
+        # Llama 仅预留 100 个 special token，放不下 256 个动作 token
+        # → 跟随 RT-2：覆写词表末尾 256 个 id（正常语料中几乎不出现）
+        self.action_token_begin_idx = tokenizer.vocab_size - bins   # 32000 - 256
+
+    # ---- 训练侧：连续动作 → token id ----------------------------------
+    def encode(self, action, q01, q99):
+        a = np.clip(action, q01, q99)                    # ① 截断到逐维 [1%, 99%] 分位点
+        a = 2.0 * (a - q01) / (q99 - q01) - 1.0          # ② 线性映射到 [-1, 1]
+        b = (a + 1.0) / (2.0 / self.bins)                # ③ 均匀切 256 个 bin
+        b = np.clip(np.floor(b), 0, self.bins - 1).astype(np.int64)   # 0..255
+        return self.action_token_begin_idx + b           # ④ 加词表偏移 → [7] 个 token id
+
+    # ---- 推理侧：token id → 连续动作 -----------------------------------
+    def decode(self, token_ids, q01, q99):
+        b = token_ids - self.action_token_begin_idx      # 0..255
+        a = -1.0 + (b + 0.5) * (2.0 / self.bins)         # 取 bin 中心（减半最大量化误差）
+        return q01 + (a + 1.0) / 2.0 * (q99 - q01)       # 反映射回物理量纲
+
+# q01 / q99 为训练集逐维度分位点，随 checkpoint 一并保存（dataset_statistics.json）</code></pre>
+  </div>
+
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">serve_openvla.py · 加载与单步推理（含 4-bit 量化）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">import torch
+from transformers import AutoModelForVision2Seq, AutoProcessor, BitsAndBytesConfig
+from PIL import Image
+
+# ---- 方式一：bfloat16（≈16 GB 显存，RTX 4090 上约 6 Hz）----------------
+processor = AutoProcessor.from_pretrained("openvla/openvla-7b", trust_remote_code=True)
+vla = AutoModelForVision2Seq.from_pretrained(
+    "openvla/openvla-7b",
+    torch_dtype=torch.bfloat16,
+    trust_remote_code=True,            # 模型类由仓库 remote code 提供
+).to("cuda")
+
+# ---- 方式二：4-bit 量化（≈7 GB 显存，论文 Table 2：成功率与 bf16 持平）------
+quant_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.bfloat16)
+vla_q = AutoModelForVision2Seq.from_pretrained(
+    "openvla/openvla-7b",
+    quantization_config=quant_cfg,
+    torch_dtype=torch.bfloat16,
+    trust_remote_code=True,
+).to("cuda")
+
+# ---- 单步推理：图像 + 指令 → 7-DoF 动作 -----------------------------------
+image = Image.open("obs.png").convert("RGB")     # 预处理：中心裁剪 + 缩放到 224×224
+prompt = "In: What action should the robot take to pick up the eggplant?\nOut:"
+
+inputs = processor(prompt, image).to("cuda", dtype=torch.bfloat16)
+action = vla_q.predict_action(**inputs, unnorm_key="bridge_orig", do_sample=False)
+#   ↑ 自回归生成 7 个动作 token → bin 中心反量化 → 按 bridge_orig 的
+#     数据集统计量反归一化；action.shape == (7,)</code></pre>
+  </div>
+
+  <div class="formula"><div class="cap">公式 4 · LoRA 低秩适配：只学 1.4% 的参数</div>
+$$W = W_0 + \Delta W = W_0 + \frac{\alpha}{r}\, B A, \qquad B \in \mathbb{R}^{d \times r},\; A \in \mathbb{R}^{r \times k},\; r = 32$$
+    <div class="formula-note"><p>冻结全部预训练权重 \(W_0\)，只为每个线性层学习低秩增量 \(BA\)。论文系统比较了四种微调策略：仅最后一层、冻结视觉塔、三明治微调（视觉塔 + 词嵌入 + 末层）、LoRA——<b>LoRA 以 1.4% 的可训练参数匹配了全量微调的成功率</b>，且 rank 在 8～64 间对性能几乎无影响，推荐默认 \(r = 32\)。这是 VLA 领域第一次系统验证参数高效微调。</p></div>
+  </div>
+
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"></span><span class="fname">lora_finetune.py · 单卡微调一个下游任务（10–15 小时）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">from peft import LoraConfig, get_peft_model
+
+lora_config = LoraConfig(
+    r=32,                        # 论文推荐秩；rank 对成功率影响很小
+    lora_alpha=16,
+    lora_dropout=0.0,
+    target_modules="all-linear", # 注意力与 MLP 的全部线性层
+    init_lora_weights="gaussian",
+)
+vla = get_peft_model(vla, lora_config)
+vla.print_trainable_parameters()
+# trainable params: ≈105M / 7.5B ≈ 1.4%   ← 单卡 A100 10–15 h 即可完成
+
+# 启动命令（官方 vla-scripts/finetune.py）：
+# torchrun --nproc_per_node 1 vla-scripts/finetune.py \
+#   --vla_path openvla/openvla-7b \
+#   --data_root_dir &lt;OXE/RLDS 路径&gt; --dataset_name bridge_orig \
+#   --use_lora True --lora_rank 32 \
+#   --batch_size 8 --grad_accumulation_steps 4 --learning_rate 5e-4 \
+#   --image_aug True --max_steps 30000</code></pre>
+  </div>
+</section>
+
+<!-- ==================== 06 实验结果 ==================== -->
+<section id="sec-exp">
+  <div class="sec-no">SECTION 06</div>
+  <h2>实验：零样本真机、下游微调与仿真基准</h2>
+
+  <h3><span class="no">6.1</span> 零样本真机评测：29 个任务，两台真实机器人</h3>
+  <p>主实验在两种真实机器人本体上做<b>零样本</b>评测（训练中见过同本体数据，但任务场景、物体、指令全新）：BridgeData V2 环境的 <b>WidowX 机械臂（17 个任务 × 10 次）</b>与 <b>Google 移动操作机器人（12 个任务 × 60 次 rollout）</b>，覆盖抓取放置、开关抽屉、擦拭桌面、语义 grounding 等五个难度层级。对手是三个同数据训练的基线：RT-1-X、Octo 与 RT-2-X。</p>
+
+  <div class="demo">
+    <div class="demo-t">图 · 零样本成功率：OpenVLA vs RT-1-X / Octo / RT-2-X</div>
+    <div class="demo-s">两台机器人各自的任务平均成功率（± 标准误）。悬停查看精确数值；OpenVLA 以 7× 更少参数全面反超 55B 的 RT-2-X。</div>
+    <canvas id="cv-zs" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" id="btn-zs-both">两台机器人并排</button>
+      <button class="btn ghost" id="btn-zs-bridge">仅 Bridge WidowX</button>
+      <button class="btn ghost" id="btn-zs-google">仅 Google 机器人</button>
+    </div>
+    <div class="demo-read" id="read-zs"></div>
+    <div class="demo-note">数据来源：论文 Table 4（Bridge，170 次 rollout/模型）与 Table 5（Google，60 次 rollout/模型）。29 个任务合计，OpenVLA 比 RT-2-X 高 +16.5% 绝对成功率。</div>
+  </div>
+
+  <div class="tblwrap"><table>
+    <caption>表 3 · 零样本真机任务平均成功率（% ± 标准误）</caption>
+    <thead><tr><th>模型</th><th>参数量</th><th>Bridge WidowX（17 任务）</th><th>Google 机器人（12 任务）</th></tr></thead>
+    <tbody>
+      <tr><td>RT-1-X</td><td class="num">35 M</td><td class="num">18.5 ± 2.7</td><td class="num">33.3 ± 6.1</td></tr>
+      <tr><td>Octo</td><td class="num">93 M</td><td class="num">20.0 ± 2.6</td><td class="num">26.7 ± 5.8</td></tr>
+      <tr><td>RT-2-X（闭源）</td><td class="num">55 B</td><td class="num">50.6 ± 3.5</td><td class="num">78.3 ± 5.4</td></tr>
+      <tr class="hl"><td><b>OpenVLA</b></td><td class="num"><b>7 B</b></td><td class="num"><b>70.6 ± 3.2</b></td><td class="num"><b>85.0 ± 4.6</b></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>逐任务看差距更直观：在「把茄子放进锅」上 RT-2-X 十次只成功 5 次而 OpenVLA 十次全胜；「举起奶酪/红辣椒」类精细抓取上 RT-1-X 与 Octo 几乎全败。论文同时诚实地指出 RT-2-X 唯一占优的维度：<b>语义泛化</b>（识别训练分布外的新物体类别）——这归功于它与互联网图文数据的协同训练，是 OpenVLA 纯机器人数据配方的固有短板。</p>
+
+  <h3><span class="no">6.2</span> 下游微调：+20.4% 击败从零训练的 Diffusion Policy</h3>
+  <p>第二组实验考察「把 OpenVLA 适配到新场景」的能力：在 Franka-Tabletop 的多任务语言 grounding 设置（每任务数十至百余条新演示，33 次 rollout 评测）上，微调后的 OpenVLA 比<b>从零训练</b>的 Diffusion Policy 高出 <b>+20.4%</b> 绝对成功率——说明预训练 VLA 的知识确实能迁移，而不仅仅是「大模型刷基准」。同一节中 LoRA 以 1.4% 参数追平全量微调的结论（公式 4）也出自这组实验。</p>
+
+  <h3><span class="no">6.3</span> LIBERO 仿真：微调后的系统性对比</h3>
+  <p>附录 E.2 在 LIBERO 的四个套件（Spatial / Object / Goal / Long，各 500 次试验、3 个随机种子）上对比了微调后的 OpenVLA 与 Octo、以及从零训练的 Diffusion Policy：</p>
+
+  <div class="demo">
+    <div class="demo-t">图 · LIBERO 四套件成功率（微调设置，%）</div>
+    <div class="demo-s">OpenVLA 微调版在空间理解、目标达成与长程任务上领先，平均成功率 76.5% 居首；Diffusion Policy 仅靠 Object 套件撑分。悬停查看数值。</div>
+    <canvas id="cv-libero" width="960" height="430"></canvas>
+    <div class="demo-read" id="read-libero"></div>
+    <div class="demo-note">数据来源：论文附录 Table 12（每套件 10 任务 × 50 次试验 × 3 种子）。注意这是「各自微调后」的对比，与 §6.1 的零样本设置不同。</div>
+  </div>
+
+  <div class="tblwrap"><table>
+    <caption>表 4 · LIBERO 微调评测（% ± 标准误，论文 Table 12）</caption>
+    <thead><tr><th>模型</th><th>Spatial</th><th>Object</th><th>Goal</th><th>Long</th><th>平均</th></tr></thead>
+    <tbody>
+      <tr><td>Diffusion Policy（从零训练）</td><td class="num">78.3 ± 1.1</td><td class="num">92.5 ± 0.7</td><td class="num">68.3 ± 1.2</td><td class="num">50.5 ± 1.3</td><td class="num">72.4 ± 0.7</td></tr>
+      <tr><td>Octo（微调）</td><td class="num">78.9</td><td class="num">85.7</td><td class="num">84.6</td><td class="num">51.1</td><td class="num">75.1 ± 0.6</td></tr>
+      <tr class="hl"><td><b>OpenVLA（微调）</b></td><td class="num"><b>84.7 ± 0.9</b></td><td class="num">88.4 ± 0.8</td><td class="num"><b>79.2 ± 1.0</b></td><td class="num"><b>53.7 ± 1.3</b></td><td class="num"><b>76.5 ± 0.6</b></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="no">6.4</span> 量化部署：4-bit 不掉点，显存减半还多</h3>
+  <div class="tblwrap"><table>
+    <caption>表 5 · 量化推理（8 个 Bridge 任务，论文 Table 2）</caption>
+    <thead><tr><th>精度</th><th>Bridge 成功率</th><th>显存占用</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr><td>bfloat16</td><td class="num">71.3 ± 4.8%</td><td class="num">16.8 GB</td><td>默认方案，RTX 4090 约 6 Hz</td></tr>
+      <tr><td>int8</td><td class="num">58.1 ± 5.1%</td><td class="num">10.2 GB</td><td>量化算子开销使推理变慢（A5000 上仅 1.2 Hz），控制系统动力学失配 → 成功率下滑</td></tr>
+      <tr class="hl"><td><b>int4</b></td><td class="num"><b>71.9 ± 4.7%</b></td><td class="num"><b>7.0 GB</b></td><td>显存减半且吞吐更高，成功率与 bf16 持平</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout green"><span class="t">一个被低估的发现：int8 比 int4 还差</span>
+    直觉上精度越高越好，但 int8 的量化/反量化开销拖慢了推理，机器人以 5 Hz 训练的策略被迫在 1.2 Hz 下闭环——动作间隔变长，系统动力学偏离训练分布，成功率反而大跌。<b>控制频率本身就是性能变量</b>，这一观察直接预告了 §07 的效率瓶颈与后续 OpenVLA-OFT 的并行解码改造。
+  </div>
+</section>
+
+<!-- ==================== 07 局限与效率 ==================== -->
+<section id="sec-limit">
+  <div class="sec-no">SECTION 07</div>
+  <h2>局限与效率：自回归解码的三重代价</h2>
+
+  <p>OpenVLA 把动作完全交给 LLM 的标准生成流程，简单优雅的代价是效率。每个控制周期要串行生成 <b>7 个动作 token</b>，每个 token 都是一次完整的 7B 前向传播：256 个视觉 token 的前缀可以复用 KV-cache，但 7 步解码无法并行。论文实测 RTX 4090 上约 <b>6 Hz</b>——对 5 Hz 的 Bridge 式任务够用，对 ALOHA 这类 50 Hz 的双臂灵巧操作则完全不够。</p>
+
+  <div class="demo">
+    <div class="demo-t">交互沙盒 · 推理延迟模型：自回归 vs OpenVLA-OFT 并行解码</div>
+    <div class="demo-s">拖动单 token 解码耗时与动作块长度 \(K\)，对比 OpenVLA（7 token 串行）与其官方改进版 OFT（一次前向并行回归 \(K\) 步动作）的延迟与有效动作吞吐。</div>
+    <canvas id="cv-inf" width="960" height="260"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" id="btn-m-ar">OpenVLA · 自回归 7 token</button>
+      <button class="btn ghost" id="btn-m-oft">OpenVLA-OFT · 并行 + 动作块</button>
+      <button class="btn on" id="btn-p-bf">bf16</button>
+      <button class="btn ghost" id="btn-p-int4">int4</button>
+      <span class="dslider">单 token 解码 <input type="range" id="sl-dec" min="8" max="24" step="0.5" value="13.5"> <span class="dv" id="dv-dec">13.5 ms</span></span>
+      <span class="dslider">动作块 K <input type="range" id="sl-k" min="1" max="32" step="1" value="8"> <span class="dv" id="dv-k">8</span></span>
+    </div>
+    <div class="demo-read" id="read-inf"></div>
+    <div class="demo-note">延迟为示意模型（视觉编码 30 ms + 前缀预填充 42 ms + 解码），锚点校准到论文实测：OpenVLA bf16 ≈ 6 Hz（RTX 4090）；OFT 实测 72.9 ms/块、K=8 时等效 109.7 Hz（A100），吞吐提升约 26×。</div>
+  </div>
+
+  <div class="callout red"><span class="t">论文坦承的四条局限</span>
+    ① <b>单张图像</b>：无腕部视角、无本体感知、无历史帧，遮挡与精细操作受限；② <b>推理频率</b>：6 Hz 不足以支持高频控制；③ <b>成功率天花板</b>：困难任务仍低于 90%，距离可靠部署有差距；④ <b>仿真复现翻车</b>：后续工作在 SimplerEnv 的 WidowX 视觉匹配设置下复现 OpenVLA 仅得个位数成功率（如 PixelVLA 报告平均约 1%），暴露其对训练相机视角/场景分布的过拟合——真机强 ≠ 跨环境稳。
+  </div>
+
+  <p>此外，离散化本身也有代价：256-bin 在分位点截断后区间内的量化步长约为动作范围的 1/256，对毫米级精细操作是可见的瓶颈；且 7 个 token 按固定顺序串行生成，维度间无法并行。这些「设计的裂缝」恰好标注了后续一年的研究地图。</p>
+</section>
+
+<!-- ==================== 08 后续进展 ==================== -->
+<section id="sec-follow">
+  <div class="sec-no">SECTION 08</div>
+  <h2>后续进展：一条被 OpenVLA 改写的研究时间线</h2>
+
+  <p>OpenVLA 发布后的 18 个月里，VLA 研究沿着它标注出的四个缺口——<b>分词、解码效率、连续动作、空间/时序感知</b>——迅速展开。点击任意节点展开细节：</p>
+
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2023.10</span><span class="tl-name">RT-2-X × Open X-Embodiment</span><span class="tl-brief">闭源标杆与数据底座</span></div>
+      <div class="tl-body"><p>Google 的 RT-2-X（55B）依托 22 本体、100 万+ 轨迹的 OXE 数据集确立「跨本体通用策略」范式，但模型闭源。OXE 成为此后一切开源 VLA 的数据底座。</p>
+        <div class="kv"><span>arXiv:2310.08864</span><span>55B · 闭源</span><span>OXE 数据集发布</span></div>
+        <a href="https://arxiv.org/abs/2310.08864" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.02</span><span class="tl-name">Prismatic VLMs</span><span class="tl-brief">OpenVLA 的主干配方</span></div>
+      <div class="tl-body"><p>同一团队系统研究 VLM 设计空间，提出 SigLIP + DINOv2 双塔融合 + 单阶段训练的 Prismatic-7B，成为 OpenVLA 的直接前身。</p>
+        <div class="kv"><span>arXiv:2402.07865</span><span>双塔视觉融合</span></div>
+        <a href="https://arxiv.org/abs/2402.07865" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.05</span><span class="tl-name">Octo</span><span class="tl-brief">开源通用策略先驱</span></div>
+      <div class="tl-body"><p>Berkeley 等的 93M 开源通用策略：从头训练 transformer + 扩散动作头，完全开放权重与数据管线，但未利用预训练 VLM，零样本性能有限。</p>
+        <div class="kv"><span>arXiv:2405.12213</span><span>93M · 开源</span><span>扩散动作头</span></div>
+        <a href="https://arxiv.org/abs/2405.12213" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item open"><div class="tl-card" style="border-left:3px solid var(--accent)">
+      <div class="tl-head"><span class="tl-date">2024.06</span><span class="tl-name">OpenVLA（本篇）</span><span class="tl-brief">开源 7B VLA 标杆</span></div>
+      <div class="tl-body"><p>Prismatic 主干 + OXE 970k 轨迹 + 离散动作 token，零样本击败 7× 大的 RT-2-X；首次系统验证 LoRA 微调与量化部署，权重代码全开源，迅速成为社区标准基线。</p>
+        <div class="kv"><span>arXiv:2406.09246</span><span>7B · 开源</span><span>CoRL 2024</span></div>
+        <a href="https://arxiv.org/abs/2406.09246" target="_blank">论文 →</a> <a href="https://github.com/openvla/openvla" target="_blank">代码 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.09</span><span class="tl-name">TinyVLA</span><span class="tl-brief">更快、更省数据的 VLA</span></div>
+      <div class="tl-body"><p>针对 OpenVLA「大、慢、吃数据」的三点批评，用紧凑 VLM + 扩散头 + 无 tokenizer 设计，在仿真与真机上以更小的模型追平或超越 OpenVLA 的微调性能。</p>
+        <div class="kv"><span>arXiv:2409.12514</span><span>轻量级路线</span><span>IEEE RA-L 2025</span></div>
+        <a href="https://arxiv.org/abs/2409.12514" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.10</span><span class="tl-name">π0（本系列前作）</span><span class="tl-brief">流匹配连续动作</span></div>
+      <div class="tl-body"><p>Physical Intelligence 用流匹配 + 动作专家 + 50 步动作块取代离散 token，50 Hz 高频输出，证明连续生成式动作才是灵巧操作的正解。</p>
+        <div class="kv"><span>arXiv:2410.24164</span><span>3.3B · 流匹配</span><span>50 Hz 动作块</span></div>
+        <a href="https://arxiv.org/abs/2410.24164" target="_blank">论文 →</a> <a href="pi0.html">系列精读 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.11</span><span class="tl-name">CogACT</span><span class="tl-brief">组件化 + 扩散动作头</span></div>
+      <div class="tl-body"><p>Microsoft 等系统研究「认知 VLM 与动作模块解耦」：冻结/轻调的 VLM 负责认知，小型 Diffusion Action Transformer 负责连续动作，SimplerEnv 与真机大幅超越 OpenVLA 式单体设计。</p>
+        <div class="kv"><span>arXiv:2411.19650</span><span>认知 × 动作解耦</span></div>
+        <a href="https://arxiv.org/abs/2411.19650" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.12</span><span class="tl-name">TraceVLA</span><span class="tl-brief">视觉轨迹提示补时序</span></div>
+      <div class="tl-body"><p>把历史状态-动作轨迹以「视觉轨迹」形式叠画回输入图像，在 150k 轨迹上微调 OpenVLA：SimplerEnv 平均 +10%，真机任务 3.5× 提升，并给出 4B Phi-3 紧凑版。直接补上 OpenVLA「无历史」的短板。</p>
+        <div class="kv"><span>arXiv:2412.10345</span><span>视觉轨迹提示</span><span>SimplerEnv +10%</span></div>
+        <a href="https://arxiv.org/abs/2412.10345" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.01</span><span class="tl-name">FAST × SpatialVLA</span><span class="tl-brief">分词革命与空间表征</span></div>
+      <div class="tl-body"><p>π 团队的 FAST 用 DCT + BPE 把动作压缩成少量高信息量 token，训练提速 5×，成为 π0 系列的分词器；SpatialVLA 则以 Ego2Act 数据与自适应空间网格强化 3D 空间理解，SimplerEnv Google 机器人视觉匹配达 71.9% 零样本。</p>
+        <div class="kv"><span>arXiv:2501.09747 / 2501.15830</span><span>压缩分词 · 空间感知</span></div>
+        <a href="https://arxiv.org/abs/2501.09747" target="_blank">FAST →</a> <a href="https://arxiv.org/abs/2501.15830" target="_blank">SpatialVLA →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.02</span><span class="tl-name">OpenVLA-OFT</span><span class="tl-brief">官方「优化微调」：26× 吞吐</span></div>
+      <div class="tl-body"><p>原作者团队的改进配方：并行解码 + 动作块（K=8）+ 连续 L1 回归 + 本体感知输入。LIBERO 平均 97.1%（+21 个点），推理吞吐提升 26×，ALOHA 双臂 25 Hz 闭环——基本修掉了本页 §07 的全部效率短板。</p>
+        <div class="kv"><span>arXiv:2502.19645</span><span>LIBERO 97.1%</span><span>26× 吞吐</span></div>
+        <a href="https://arxiv.org/abs/2502.19645" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.03–06</span><span class="tl-name">GR00T N1 × SmolVLA</span><span class="tl-brief">开源生态全面爆发</span></div>
+      <div class="tl-body"><p>NVIDIA GR00T N1 把「VLM 推理 + 扩散动作专家」双系统推向人形机器人并开源；Hugging Face 的 SmolVLA 证明 0.45B 也能在消费级硬件上训练出可用 VLA。OpenVLA 开启的「开源 VLA 竞赛」至此全面铺开。</p>
+        <div class="kv"><span>arXiv:2503.14734 / 2506.01844</span><span>人形 · 平价</span></div>
+        <a href="https://arxiv.org/abs/2503.14734" target="_blank">GR00T N1 →</a> <a href="https://arxiv.org/abs/2506.01844" target="_blank">SmolVLA →</a></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ==================== 09 总结 ==================== -->
+<section id="sec-sum">
+  <div class="sec-no">SECTION 09</div>
+  <h2>总结：OpenVLA 留下了什么</h2>
+
+  <div class="callout"><span class="t">三项核心贡献</span>
+    ① <b>开源标杆</b>：第一个性能击败闭源 RT-2-X 的开源 VLA，权重、代码、微调笔记全开放，至今仍是论文复现与方法对比的默认基线；② <b>离散动作 token 范式</b>：证明「VLM 直接微调 + 动作即语言」在 7B 规模即可工作，把 VLA 研究接入整个 LLM 工具链；③ <b>高效适配方法论</b>：LoRA（1.4% 参数）与 int4 量化（7 GB 显存）让消费级硬件第一次能参与 VLA 研究。
+  </div>
+
+  <p>回看这条线：<b>RT-2-X 闭源证明了上限，OpenVLA 开源铺平了道路，π0 与 OFT 们则沿着它暴露的裂缝把范式推向连续、高频与长程。</b>离散 token 自回归这条具体技术路线或许会被替代，但「站在开源巨人的肩膀上端到端微调」这一思想，已经成为整个具身智能社区的共同语言。</p>
+
+  <div class="callout green"><span class="t">下一步读什么</span>
+    想看「离散 token → 连续流匹配」的范式跃迁，读系列前作 <a href="pi0.html" style="color:inherit">π0 精读</a>；想看生成式建模的基本原理，读 <a href="cmfmdit.html" style="color:inherit">Consistency Models × Flow Matching × DiT</a>；想系统理解扩散策略，读 <a href="ddpm.html" style="color:inherit">DDPM</a> 与 <a href="iddpm.html" style="color:inherit">Improved DDPM</a>。
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考资料</b>
+    <a href="https://arxiv.org/abs/2406.09246" target="_blank">OpenVLA: An Open-Source Vision-Language-Action Model（arXiv:2406.09246）</a>
+    <a href="https://openvla.github.io" target="_blank">OpenVLA 项目主页（任务视频与结果）</a>
+    <a href="https://github.com/openvla/openvla" target="_blank">openvla/openvla · 官方代码库（训练 / 微调 / 部署）</a>
+    <a href="https://huggingface.co/openvla/openvla-7b" target="_blank">HuggingFace openvla-7b · 模型权重</a>
+    <a href="https://arxiv.org/abs/2402.07865" target="_blank">Prismatic VLMs（arXiv:2402.07865）</a>
+    <a href="https://arxiv.org/abs/2307.15818" target="_blank">RT-2: Vision-Language-Action Models（arXiv:2307.15818）</a>
+    <a href="https://arxiv.org/abs/2310.08864" target="_blank">Open X-Embodiment × RT-2-X（arXiv:2310.08864）</a>
+    <a href="https://arxiv.org/abs/2405.12213" target="_blank">Octo: An Open-Source Generalist Robot Policy（arXiv:2405.12213）</a>
+    <a href="https://arxiv.org/abs/2308.12952" target="_blank">BridgeData V2（arXiv:2308.12952）</a>
+    <a href="https://arxiv.org/abs/2306.03310" target="_blank">LIBERO 基准（arXiv:2306.03310）</a>
+    <a href="https://arxiv.org/abs/2303.04137" target="_blank">Diffusion Policy（arXiv:2303.04137）</a>
+    <a href="https://arxiv.org/abs/2106.09685" target="_blank">LoRA（arXiv:2106.09685）</a>
+    <a href="https://arxiv.org/abs/2307.09288" target="_blank">Llama 2（arXiv:2307.09288）</a>
+    <a href="https://arxiv.org/abs/2304.07193" target="_blank">DINOv2（arXiv:2304.07193）</a>
+    <a href="https://arxiv.org/abs/2303.15343" target="_blank">SigLIP（arXiv:2303.15343）</a>
+    <a href="https://arxiv.org/abs/2410.24164" target="_blank">π0: A Vision-Language-Action Flow Model（arXiv:2410.24164）</a>
+    <a href="https://arxiv.org/abs/2411.19650" target="_blank">CogACT（arXiv:2411.19650）</a>
+    <a href="https://arxiv.org/abs/2412.10345" target="_blank">TraceVLA: Visual Trace Prompting（arXiv:2412.10345）</a>
+    <a href="https://arxiv.org/abs/2501.09747" target="_blank">FAST: Efficient Action Tokenization for VLA（arXiv:2501.09747）</a>
+    <a href="https://arxiv.org/abs/2501.15830" target="_blank">SpatialVLA（arXiv:2501.15830）</a>
+    <a href="https://arxiv.org/abs/2502.19645" target="_blank">OpenVLA-OFT（arXiv:2502.19645）</a>
+    <a href="https://arxiv.org/abs/2503.14734" target="_blank">GR00T N1（arXiv:2503.14734）</a>
+    <a href="https://arxiv.org/abs/2506.01844" target="_blank">SmolVLA（arXiv:2506.01844）</a>
+    <a href="https://arxiv.org/abs/2409.12514" target="_blank">TinyVLA（arXiv:2409.12514）</a>
+    <a href="https://arxiv.org/abs/2405.05941" target="_blank">SimplerEnv（arXiv:2405.05941）</a>
+  </div>
+  <p style="margin-top:14px">OpenVLA 深度解读 · 交互式论文精读 · 浅色纸质纹理版 · 基于 arXiv:2406.09246 与 openvla/openvla 源码整理，实验数值取自论文 Table 2 / 4 / 5 / 12</p>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ---------- Demo 1 · 动作离散化沙盒 ---------- */
+(function () {
+  const cv = document.getElementById('cv-token');
+  const read = document.getElementById('read-token');
+  const TIP = document.getElementById('chart-tip');
+  const N = 200;
+  const base = i => 0.55 * Math.sin(2 * Math.PI * 1.5 * i / N) + 0.28 * Math.sin(2 * Math.PI * 4.3 * i / N + 1.7);
+  let quantile = true, outlier = false, Bexp = 8;
+  const ACC = '#2b4acb', WARM = '#c96a2b', RED = '#c0392b', FAINT = '#8a90a3',
+        LINE = '#e6e1d4', INKSOFT = '#4a5168', INK = '#1c2033';
+
+  function samples() {
+    const xs = [];
+    for (let i = 0; i < N; i++) xs.push(base(i));
+    if (outlier) xs[124] = 3.8;   // 遥操作数据中常见的通信尖峰
+    return xs;
+  }
+  function bounds(xs) {
+    if (!quantile) return [Math.min(...xs), Math.max(...xs)];
+    const s = xs.slice().sort((a, b) => a - b);
+    return [s[Math.floor(0.01 * N)], s[Math.ceil(0.99 * N) - 1]];
+  }
+
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const B = Math.pow(2, Bexp);
+    const xs = samples();
+    const [lo, hi] = bounds(xs);
+    const bw = (hi - lo) / B;
+    let se = 0, maxe = 0, nb = 0;
+    const rec = xs.map(x => {
+      const c = Math.min(Math.max(x, lo), hi);
+      const b = Math.min(Math.max(Math.floor((c - lo) / bw), 0), B - 1);
+      const r = lo + (b + 0.5) * bw;
+      if (Math.abs(x) <= 1.15) {           // 主体误差：剔除尖峰，只看正常动作分布
+        se += (r - x) * (r - x); maxe = Math.max(maxe, Math.abs(r - x)); nb++;
+      }
+      return r;
+    });
+    const mse = se / nb;
+
+    const L = 58, R = 18, T = 30, Bm = 46;
+    const ymin = -1.25, ymax = outlier ? 4.4 : 1.25;
+    const X = i => L + i / (N - 1) * (W - L - R);
+    const Y = v => T + (ymax - v) / (ymax - ymin) * (H - T - Bm);
+
+    /* 被截断区域（区间外） */
+    ctx.fillStyle = 'rgba(192,57,43,0.055)';
+    ctx.fillRect(L, T, W - L - R, Math.max(0, Y(hi) - T));
+    ctx.fillRect(L, Y(lo), W - L - R, Math.max(0, H - Bm - Y(lo)));
+
+    /* 网格与坐标轴 */
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+    const gridV = outlier ? [-1, 0, 1, 2, 3, 4] : [-1, -0.5, 0, 0.5, 1];
+    gridV.forEach(v => {
+      ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.font = '10.5px var(--sans)'; ctx.textAlign = 'right';
+      ctx.fillText(v.toFixed(1), L - 8, Y(v) + 3.5);
+    });
+    ctx.fillStyle = FAINT; ctx.textAlign = 'center';
+    for (let i = 0; i <= 4; i++) ctx.fillText((i * 0.25).toFixed(2), L + i / 4 * (W - L - R), H - Bm + 18);
+    ctx.fillText('归一化时间 →', (L + W - R) / 2, H - Bm + 34);
+    ctx.save(); ctx.translate(14, (T + H - Bm) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center'; ctx.fillText('动作值', 0, 0); ctx.restore();
+
+    /* bin 边界 */
+    if (B <= 64) {
+      ctx.strokeStyle = 'rgba(43,74,203,0.10)';
+      for (let k = 0; k <= B; k++) {
+        const y = Y(lo + k * bw);
+        if (y < T || y > H - Bm) continue;
+        ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+      }
+    }
+
+    /* 区间上下界 */
+    [[lo, quantile ? 'q1%' : 'min'], [hi, quantile ? 'q99%' : 'max']].forEach(pair => {
+      ctx.strokeStyle = RED; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(L, Y(pair[0])); ctx.lineTo(W - R, Y(pair[0])); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = RED; ctx.font = '10.5px var(--sans)'; ctx.textAlign = 'left';
+      ctx.fillText(pair[1] + ' = ' + pair[0].toFixed(2), W - R - 118, Y(pair[0]) - 5);
+    });
+
+    /* 真实曲线 */
+    ctx.strokeStyle = INKSOFT; ctx.lineWidth = 2;
+    ctx.beginPath();
+    xs.forEach((x, i) => { const px = X(i), py = Y(x); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+
+    /* 量化阶梯 */
+    ctx.strokeStyle = ACC; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const px = X(i), py = Y(rec[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (i < N - 1) ctx.lineTo(X(i + 1), py);
+    }
+    ctx.stroke();
+
+    /* 异常尖峰标注 */
+    if (outlier) {
+      ctx.fillStyle = RED;
+      ctx.beginPath(); ctx.arc(X(124), Y(3.8), 5, 0, 7); ctx.fill();
+      ctx.font = '11px var(--sans)'; ctx.textAlign = 'left';
+      ctx.fillText('异常尖峰 = 3.8', X(124) + 10, Y(3.8) + 4);
+    }
+
+    /* 图例 */
+    ctx.font = '11px var(--sans)'; ctx.textAlign = 'left';
+    ctx.fillStyle = INKSOFT; ctx.fillRect(L + 8, T + 6, 18, 3); ctx.fillText('真实动作', L + 32, T + 11);
+    ctx.fillStyle = ACC; ctx.fillRect(L + 108, T + 6, 18, 3); ctx.fillText('离散化重建', L + 132, T + 11);
+
+    let warn = '';
+    if (outlier) {
+      const sq = xs.slice().sort((a, b) => a - b);
+      const qw = sq[Math.ceil(0.99 * N) - 1] - sq[Math.floor(0.01 * N)];
+      const ratio = (Math.max(...xs) - Math.min(...xs)) / qw;
+      if (!quantile) warn = ' · <span style="color:#c0392b"><b>min-max 区间被尖峰撑大为分位点区间的 ' + ratio.toFixed(1) + '×：同等 bin 数下，主体动作的量化分辨率就粗 ' + ratio.toFixed(1) + ' 倍</b></span>';
+      else warn = ' · <span style="color:#1e7f4f">分位点截断舍掉 2% 极端值：尖峰被压到边界，主体分辨率完全不受影响</span>';
+    }
+    read.innerHTML = 'bin 数 = <b>' + B + '</b> · 区间 [' + lo.toFixed(2) + ', ' + hi.toFixed(2) + ']（宽 ' +
+      (hi - lo).toFixed(2) + '）· 单 bin 宽 <b>' + bw.toFixed(4) + '</b> · 主体 MSE = <b>' + mse.toFixed(5) +
+      '</b> · 主体最大误差 = <b>' + maxe.toFixed(3) + '</b>' + warn;
+  }
+
+  document.getElementById('btn-q-on').addEventListener('click', function () {
+    quantile = true; this.classList.add('on');
+    document.getElementById('btn-q-off').classList.remove('on'); draw();
+  });
+  document.getElementById('btn-q-off').addEventListener('click', function () {
+    quantile = false; this.classList.add('on');
+    document.getElementById('btn-q-on').classList.remove('on'); draw();
+  });
+  document.getElementById('btn-outlier').addEventListener('click', function () {
+    outlier = !outlier; this.classList.toggle('on', outlier); draw();
+  });
+  const sl = document.getElementById('sl-bins'), dv = document.getElementById('dv-bins');
+  sl.addEventListener('input', function () {
+    Bexp = +this.value; dv.textContent = Math.pow(2, Bexp); draw();
+  });
+
+  cv.addEventListener('mousemove', function (e) {
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX - r.left;
+    const L = 58, R = 18;
+    const i = Math.round((mx - L) / (r.width - L - R) * (N - 1));
+    if (i < 0 || i >= N) { TIP.style.display = 'none'; return; }
+    const xs = samples(); const [lo, hi] = bounds(xs); const B = Math.pow(2, Bexp);
+    const bw = (hi - lo) / B;
+    const c = Math.min(Math.max(xs[i], lo), hi);
+    const b = Math.min(Math.max(Math.floor((c - lo) / bw), 0), B - 1);
+    const rv = lo + (b + 0.5) * bw;
+    TIP.style.display = 'block';
+    TIP.style.left = (e.clientX + 14) + 'px'; TIP.style.top = (e.clientY - 8) + 'px';
+    TIP.innerHTML = 't = ' + (i / N).toFixed(2) + '<br>真实 = ' + xs[i].toFixed(3) +
+      ' → bin ' + b + '<br>重建 = ' + rv.toFixed(3) + '（误差 ' + Math.abs(rv - xs[i]).toFixed(3) + '）';
+  });
+  cv.addEventListener('mouseleave', function () { TIP.style.display = 'none'; });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+
+<script>
+/* ---------- Demo 2 · 零样本真机成功率 ---------- */
+(function () {
+  const cv = document.getElementById('cv-zs');
+  const read = document.getElementById('read-zs');
+  const TIP = document.getElementById('chart-tip');
+  const ACC = '#2b4acb', WARM = '#c96a2b', PUR = '#7b3fb8', FAINT = '#8a90a3',
+        LINE = '#e6e1d4', INKSOFT = '#4a5168', INK = '#1c2033';
+  const MODELS = [
+    { name: 'RT-1-X', c: FAINT, b: 18.5, be: 2.7, g: 33.3, ge: 6.1 },
+    { name: 'Octo', c: WARM, b: 20.0, be: 2.6, g: 26.7, ge: 5.8 },
+    { name: 'RT-2-X (55B)', c: PUR, b: 50.6, be: 3.5, g: 78.3, ge: 5.4 },
+    { name: 'OpenVLA (7B)', c: ACC, b: 70.6, be: 3.2, g: 85.0, ge: 4.6 }
+  ];
+  let view = 'both';
+  let bars = [];
+
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    bars = [];
+    const groups = view === 'both' ? ['b', 'g'] : [view === 'bridge' ? 'b' : 'g'];
+    const gtitle = { b: 'Bridge WidowX · 17 任务 × 10 次', g: 'Google 机器人 · 12 任务 × 60 次' };
+    const L = 58, R = 20, T = 46, B = 56;
+    const Y = v => T + (100 - v) / 100 * (H - T - B);
+
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+    for (let v = 0; v <= 100; v += 20) {
+      ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.font = '10.5px var(--sans)'; ctx.textAlign = 'right';
+      ctx.fillText(v + '%', L - 8, Y(v) + 3.5);
+    }
+
+    const gw = (W - L - R) / groups.length;
+    groups.forEach((gk, gi) => {
+      const gx0 = L + gi * gw;
+      const bw = Math.min(52, (gw - 90) / 4 - 10);
+      const inner = 4 * bw + 3 * 10;
+      const sx = gx0 + (gw - inner) / 2;
+      MODELS.forEach((m, mi) => {
+        const v = gk === 'b' ? m.b : m.g, e = gk === 'b' ? m.be : m.ge;
+        const x = sx + mi * (bw + 10), y = Y(v), h = Y(0) - y;
+        ctx.fillStyle = m.c;
+        ctx.fillRect(x, y, bw, h);
+        if (mi === 3) { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, bw - 2, h - 2); }
+        /* 误差线 */
+        ctx.strokeStyle = INKSOFT; ctx.lineWidth = 1.5;
+        const cx = x + bw / 2, y1 = Y(v + e), y2 = Y(Math.max(0, v - e));
+        ctx.beginPath(); ctx.moveTo(cx, y1); ctx.lineTo(cx, y2);
+        ctx.moveTo(cx - 6, y1); ctx.lineTo(cx + 6, y1);
+        ctx.moveTo(cx - 6, y2); ctx.lineTo(cx + 6, y2); ctx.stroke();
+        /* 数值标签 */
+        ctx.fillStyle = INK; ctx.font = 'bold 12px var(--sans)'; ctx.textAlign = 'center';
+        ctx.fillText(v.toFixed(1), cx, y1 - 6);
+        bars.push({ x: x, y: y1 - 14, w: bw, h: Y(0) - y1 + 14, m: m.name, v: v, e: e, g: gtitle[gk] });
+      });
+      ctx.fillStyle = INKSOFT; ctx.font = '12.5px var(--sans)'; ctx.textAlign = 'center';
+      ctx.fillText(gtitle[gk], gx0 + gw / 2, H - B + 22);
+    });
+
+    /* 图例 */
+    ctx.font = '11.5px var(--sans)'; ctx.textAlign = 'left';
+    let lx = L + 6;
+    MODELS.forEach(m => {
+      ctx.fillStyle = m.c; ctx.fillRect(lx, 14, 13, 13);
+      ctx.fillStyle = INKSOFT; ctx.fillText(m.name, lx + 18, 25);
+      lx += 18 + ctx.measureText(m.name).width + 20;
+    });
+
+    if (view === 'both')
+      read.innerHTML = 'Bridge：OpenVLA <b>70.6%</b> vs RT-2-X 50.6%（+20.0）· Google：<b>85.0%</b> vs 78.3%（+6.7）· 29 任务合计 <b>+16.5%</b>，而参数只有 RT-2-X 的 1/7';
+    else if (view === 'bridge')
+      read.innerHTML = 'Bridge WidowX 零样本：RT-1-X 18.5% · Octo 20.0% · RT-2-X 50.6% · <b>OpenVLA 70.6%</b>（每模型 170 次 rollout）';
+    else
+      read.innerHTML = 'Google 机器人零样本：RT-1-X 33.3% · Octo 26.7% · RT-2-X 78.3% · <b>OpenVLA 85.0%</b>（每模型 60 次 rollout）';
+  }
+
+  [['btn-zs-both', 'both'], ['btn-zs-bridge', 'bridge'], ['btn-zs-google', 'google']].forEach(p => {
+    document.getElementById(p[0]).addEventListener('click', function () {
+      view = p[1];
+      ['btn-zs-both', 'btn-zs-bridge', 'btn-zs-google'].forEach(id =>
+        document.getElementById(id).classList.toggle('on', id === p[0]));
+      draw();
+    });
+  });
+
+  cv.addEventListener('mousemove', function (e) {
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const b = bars.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+    if (!b) { TIP.style.display = 'none'; return; }
+    TIP.style.display = 'block';
+    TIP.style.left = (e.clientX + 14) + 'px'; TIP.style.top = (e.clientY - 8) + 'px';
+    TIP.innerHTML = '<b>' + b.m + '</b><br>' + b.g + '<br>成功率 = ' + b.v.toFixed(1) + ' ± ' + b.e.toFixed(1) + '%';
+  });
+  cv.addEventListener('mouseleave', function () { TIP.style.display = 'none'; });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+<script>
+/* ---------- Demo 3 · LIBERO 四套件 ---------- */
+(function () {
+  const cv = document.getElementById('cv-libero');
+  const read = document.getElementById('read-libero');
+  const TIP = document.getElementById('chart-tip');
+  const ACC = '#2b4acb', WARM = '#c96a2b', FAINT = '#8a90a3',
+        LINE = '#e6e1d4', INKSOFT = '#4a5168', INK = '#1c2033';
+  const SUITES = ['Spatial', 'Object', 'Goal', 'Long', '平均'];
+  const MODELS = [
+    { name: 'Diffusion Policy（从零）', c: FAINT, v: [78.3, 92.5, 68.3, 50.5, 72.4] },
+    { name: 'Octo（微调）', c: WARM, v: [78.9, 85.7, 84.6, 51.1, 75.1] },
+    { name: 'OpenVLA（微调）', c: ACC, v: [84.7, 88.4, 79.2, 53.7, 76.5] }
+  ];
+  let bars = [];
+
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    bars = [];
+    const L = 58, R = 20, T = 46, B = 56;
+    const Y = v => T + (100 - v) / 100 * (H - T - B);
+
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+    for (let v = 0; v <= 100; v += 20) {
+      ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.font = '10.5px var(--sans)'; ctx.textAlign = 'right';
+      ctx.fillText(v + '%', L - 8, Y(v) + 3.5);
+    }
+
+    const gw = (W - L - R) / SUITES.length;
+    SUITES.forEach((s, si) => {
+      const gx0 = L + si * gw;
+      const bw = Math.min(40, (gw - 60) / 3 - 8);
+      const inner = 3 * bw + 2 * 8;
+      const sx = gx0 + (gw - inner) / 2;
+      const best = Math.max(...MODELS.map(m => m.v[si]));
+      MODELS.forEach((m, mi) => {
+        const v = m.v[si];
+        const x = sx + mi * (bw + 8), y = Y(v), h = Y(0) - y;
+        ctx.fillStyle = m.c;
+        ctx.fillRect(x, y, bw, h);
+        if (v === best) { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, bw - 2, h - 2); }
+        ctx.fillStyle = INK; ctx.font = (v === best ? 'bold ' : '') + '11px var(--sans)';
+        ctx.textAlign = 'center';
+        ctx.fillText(v.toFixed(1), x + bw / 2, y - 5);
+        bars.push({ x: x, y: y - 12, w: bw, h: Y(0) - y + 12, m: m.name, s: s, v: v });
+      });
+      ctx.fillStyle = INKSOFT; ctx.font = si === 4 ? 'bold 12.5px var(--sans)' : '12.5px var(--sans)';
+      ctx.textAlign = 'center';
+      ctx.fillText(s, gx0 + gw / 2, H - B + 22);
+    });
+
+    ctx.font = '11.5px var(--sans)'; ctx.textAlign = 'left';
+    let lx = L + 6;
+    MODELS.forEach(m => {
+      ctx.fillStyle = m.c; ctx.fillRect(lx, 14, 13, 13);
+      ctx.fillStyle = INKSOFT; ctx.fillText(m.name, lx + 18, 25);
+      lx += 18 + ctx.measureText(m.name).width + 22;
+    });
+
+    read.innerHTML = '平均成功率：<b>OpenVLA 76.5%</b> ＞ Octo 75.1% ＞ Diffusion Policy 72.4% · ' +
+      'OpenVLA 在 Spatial / Goal / Long 三套件领先 · Long 套件全员 ≤ 54% —— 长程多阶段任务仍是 VLA 的开放难题';
+  }
+
+  cv.addEventListener('mousemove', function (e) {
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const b = bars.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+    if (!b) { TIP.style.display = 'none'; return; }
+    TIP.style.display = 'block';
+    TIP.style.left = (e.clientX + 14) + 'px'; TIP.style.top = (e.clientY - 8) + 'px';
+    TIP.innerHTML = '<b>' + b.m + '</b><br>LIBERO-' + b.s + '<br>成功率 = ' + b.v.toFixed(1) + '%（10 任务 × 50 次 × 3 种子）';
+  });
+  cv.addEventListener('mouseleave', function () { TIP.style.display = 'none'; });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+
+<script>
+/* ---------- Demo 4 · 推理延迟：自回归 vs 并行解码 ---------- */
+(function () {
+  const cv = document.getElementById('cv-inf');
+  const read = document.getElementById('read-inf');
+  const ACC = '#2b4acb', WARM = '#c96a2b', PUR = '#7b3fb8', GRN = '#1e7f4f',
+        LINE = '#e6e1d4', INKSOFT = '#4a5168', INK = '#1c2033', FAINT = '#8a90a3';
+  let mode = 'ar', prec = 'bf', dec = 13.5, K = 8;
+
+  function latency(m, p, d, k) {
+    const vision = 30, prefill = p === 'bf' ? 42 : 30;
+    const dpt = p === 'bf' ? d : d * 0.5;              // int4 单 token 解码约减半
+    if (m === 'ar') return { total: vision + prefill + 7 * dpt, vision: vision, prefill: prefill, dec: 7 * dpt, steps: 7 };
+    return { total: vision + 42 + d, vision: vision, prefill: 42, dec: d, steps: 1 };  // OFT：一次前向并行回归 K×7 维
+  }
+
+  function bar(ctx, x0, y0, hh, scale, L, label, decBlocks, decColor) {
+    let x = x0;
+    const seg = (w, c) => { ctx.fillStyle = c; ctx.fillRect(x, y0, w, hh); x += w; };
+    seg(L.vision * scale, INKSOFT);
+    seg(L.prefill * scale, PUR);
+    if (decBlocks === 7) {
+      for (let i = 0; i < 7; i++) seg(L.dec / 7 * scale, i % 2 ? ACC : '#4460d6');
+    } else seg(L.dec * scale, decColor);
+    /* 段标签 */
+    ctx.font = '10.5px var(--sans)'; ctx.textAlign = 'center';
+    const lbl = (t, off, w, c) => {
+      ctx.fillStyle = c;
+      if (w > 34) ctx.fillText(t, off - w / 2, y0 + hh / 2 + 3.5);
+    };
+    let xx = x0;
+    lbl('视觉 30', xx + L.vision * scale, L.vision * scale, '#fff'); xx += L.vision * scale;
+    lbl('预填充', xx + L.prefill * scale, L.prefill * scale, '#fff'); xx += L.prefill * scale;
+    lbl(label, xx + L.dec * scale, L.dec * scale, '#fff');
+    ctx.fillStyle = INK; ctx.font = 'bold 12px var(--sans)'; ctx.textAlign = 'left';
+    ctx.fillText(L.total.toFixed(1) + ' ms', x + 8, y0 + hh / 2 + 4);
+    return x;
+  }
+
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const cur = latency(mode, prec, dec, K);
+    const ref = latency('ar', 'bf', 13.5, 8);          // 论文锚点：166.5 ms ≈ 6 Hz
+    const maxT = Math.max(cur.total, ref.total) * 1.14;
+    const L = 16, R = 20, T = 30;
+    const scale = (W - L - R - 90) / maxT;
+
+    /* 参考线：论文锚点 166.5 ms（6 Hz） */
+    ctx.strokeStyle = FAINT; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(L + ref.total * scale, T - 8); ctx.lineTo(L + ref.total * scale, H - 62); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = FAINT; ctx.font = '10.5px var(--sans)'; ctx.textAlign = 'center';
+    ctx.fillText('论文锚点 166.5 ms ≈ 6 Hz', L + ref.total * scale, H - 50);
+
+    /* 20 ms 控制周期刻度 */
+    ctx.strokeStyle = LINE;
+    for (let t = 0; t <= maxT; t += 20) {
+      const x = L + t * scale;
+      ctx.beginPath(); ctx.moveTo(x, H - 40); ctx.lineTo(x, H - 34); ctx.stroke();
+      if (t % 40 === 0) {
+        ctx.fillStyle = FAINT; ctx.font = '10px var(--sans)';
+        ctx.fillText(t + '', x, H - 22);
+      }
+    }
+    ctx.fillStyle = INKSOFT; ctx.font = '11px var(--sans)'; ctx.textAlign = 'left';
+    ctx.fillText('ms（细格 = 20 ms 控制周期）', L, H - 8);
+
+    /* 主延迟条 */
+    ctx.fillStyle = INKSOFT; ctx.font = '12px var(--sans)'; ctx.textAlign = 'left';
+    ctx.fillText(mode === 'ar' ? 'OpenVLA · 自回归 7 token（' + (prec === 'bf' ? 'bf16' : 'int4') + '）'
+                               : 'OpenVLA-OFT · 并行解码 + 动作块 K=' + K, L, T - 12);
+    bar(ctx, L, T + 2, 34, scale, cur,
+        mode === 'ar' ? '7× 解码' : '1 次并行回归', mode === 'ar' ? 7 : 1, WARM);
+
+    /* 对照条：另一种模式 */
+    const other = latency(mode === 'ar' ? 'oft' : 'ar', prec, dec, K);
+    ctx.fillStyle = FAINT; ctx.font = '12px var(--sans)';
+    ctx.fillText('对照 · ' + (mode === 'ar' ? 'OFT 并行（K=' + K + '）' : 'OpenVLA 自回归（' + (prec === 'bf' ? 'bf16' : 'int4') + '）'), L, T + 62);
+    ctx.globalAlpha = 0.45;
+    bar(ctx, L, T + 76, 22, scale, other, '', mode === 'ar' ? 1 : 7, WARM);
+    ctx.globalAlpha = 1;
+
+    const hz = 1000 / cur.total;
+    const thr = mode === 'ar' ? hz : K * 1000 / cur.total;
+    const base = 1000 / ref.total;
+    const speed = thr / base;
+    read.innerHTML = (mode === 'ar'
+      ? '总延迟 = 30 + ' + (prec === 'bf' ? '42' : '30') + ' + 7×' + (prec === 'bf' ? dec.toFixed(1) : (dec * 0.5).toFixed(1)) +
+        ' = <b>' + cur.total.toFixed(1) + ' ms</b> · 重规划 <b>' + hz.toFixed(1) + ' Hz</b> · 每步只交付 1 个动作'
+      : '总延迟 = 30 + 42 + ' + dec.toFixed(1) + ' = <b>' + cur.total.toFixed(1) + ' ms</b>/块 · 每块交付 K=' + K +
+        ' 步 · 有效动作吞吐 <b>' + thr.toFixed(0) + ' Hz</b> · 较自回归 bf16 锚点提升 <b>' + speed.toFixed(1) + '×</b>') +
+        '<br><span style="color:#8a90a3">对照组 ' + other.total.toFixed(1) + ' ms · 论文实测：OFT 72.9 ms/块（A100, K=8）→ 109.7 Hz，约 26× 吞吐</span>';
+  }
+
+  [['btn-m-ar', 'ar'], ['btn-m-oft', 'oft']].forEach(p => {
+    document.getElementById(p[0]).addEventListener('click', function () {
+      mode = p[1];
+      document.getElementById('btn-m-ar').classList.toggle('on', mode === 'ar');
+      document.getElementById('btn-m-oft').classList.toggle('on', mode === 'oft');
+      draw();
+    });
+  });
+  [['btn-p-bf', 'bf'], ['btn-p-int4', 'int4']].forEach(p => {
+    document.getElementById(p[0]).addEventListener('click', function () {
+      prec = p[1];
+      document.getElementById('btn-p-bf').classList.toggle('on', prec === 'bf');
+      document.getElementById('btn-p-int4').classList.toggle('on', prec === 'int4');
+      draw();
+    });
+  });
+  const sd = document.getElementById('sl-dec'), dd = document.getElementById('dv-dec');
+  sd.addEventListener('input', function () { dec = +this.value; dd.textContent = dec.toFixed(1) + ' ms'; draw(); });
+  const sk = document.getElementById('sl-k'), dk = document.getElementById('dv-k');
+  sk.addEventListener('input', function () { K = +this.value; dk.textContent = K; draw(); });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

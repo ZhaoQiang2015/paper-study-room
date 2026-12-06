@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grounding DINO 深度解读 · 让检测器听懂人话</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px;vertical-align:middle;margin-right:12px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.cap{font-size:13px;color:var(--ink-faint);margin:6px 0 16px;line-height:1.7}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots i{width:11px;height:11px;border-radius:50%;display:block}
+.codehead .dots i:nth-child(1){background:#e35d5b}
+.codehead .dots i:nth-child(2){background:#e6b23c}
+.codehead .dots i:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:16px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:0 22px}
+.tl-item.open .tl-body{max-height:680px;padding:4px 22px 16px}
+.tl-body p{margin:10px 0 4px}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="groundingdino">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 6 篇 · 目标检测 · DETR 家族</div>
+<h1>Grounding DINO：让检测器听懂人话</h1>
+<div class="en">Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</div>
+<div class="meta"><span class="chip">IDEA × 港中文 × 清华 · ECCV 2024</span><span class="chip"><a href="https://arxiv.org/abs/2303.05499" target="_blank">arXiv 2303.05499</a></span><span class="chip">开放词汇 · 视觉接地 · 跨模态融合</span><span class="chip">系列 6 / 111 篇</span></div>
+<p class="abstract">封闭集检测器的天花板，是训练时见过的那 80 个类别；要识别世界万物，就得把「类别空间」换成「语言」。Grounding DINO 把 IDEA 自家的最强闭集检测器 <b>DINO</b> 与 GLIP 开创的<b>接地预训练（grounded pre-training）</b>联姻：在<b>特征增强器、查询选择、跨模态解码器</b>三处做深度跨模态融合，用文本 token 作为类别空间做<b>子句级对比监督</b>——任意自然语言短语从此都能变成检测目标。它在 COCO 零样本上拿下 <b>48.4 AP</b>（T 模型，未见过一张 COCO 图），L 模型更达 52.5 AP 并刷新 ODinW 纪录；与 SAM 组合成 <b>Grounded-SAM</b> 后，成为「检测 → 分割一切」的事实标准流水线。本篇逐层拆解三处融合设计与那个优雅的对比分类头。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">48.4 AP</div><div class="k">COCO zero-shot（Grounding DINO-T，Swin-T 骨干）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">26+ 个</div><div class="k">下游评测基准覆盖（ODinW35、LVIS、RefCOCO/+/g 等零样本直评）</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">3 处</div><div class="k">跨模态融合点：颈部 · 查询初始化 · 检测头</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">#1</div><div class="k">ODinW 零样本 26.1 mean AP（L 模型），开放集基准长期霸榜</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：封闭词汇的天花板与 GLIP 路线</a></li>
+      <li><a href="#s2">总体架构：双塔骨干 + 检测头</a></li>
+      <li><a href="#s3">融合点①：特征增强器与子句级文本表示</a></li>
+      <li><a href="#s4">融合点②③：语言引导查询选择、跨模态解码器与对比分类头</a></li>
+      <li><a href="#s5">代码实现：融合层与对比分类头</a></li>
+      <li><a href="#s6">实验：COCO / LVIS / ODinW / RefCOCO 全线测评</a></li>
+      <li><a href="#s7">局限：短语级语义仍有限、长尾组合弱</a></li>
+      <li><a href="#s8">后续进展与总结：从 Grounded-SAM 到开放词汇生态</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：封闭词汇的天花板与 GLIP 路线</h2>
+<p>以 Faster R-CNN、YOLO、DETR 为代表的经典检测器，分类头是最后一个线性层：输出维度 = 训练集的类别数 + 1（背景）。COCO 训练的模型永远只会说那 80 个词——这不是精度问题，而是<b>类别空间被写死在权重里</b>。开放集检测（open-set object detection）要回答的问题是：能否让「类别」变成推理时的自由文本输入？</p>
+<p>2021–2022 年间出现了两条主要路线：</p>
+<ul>
+<li><b>CLIP 蒸馏路线</b>（ViLD、RegionCLIP）：借助 CLIP 强大的图文对齐能力，把区域特征蒸馏进 CLIP 的语义空间，分类时用 CLIP 文本编码器算出每个候选类的句子级嵌入做匹配。问题是 CLIP 在<b>整图-整句</b>上预训练，对「区域-短语」粒度的对齐天然不适配；</li>
+<li><b>接地重构路线</b>（GLIP，arXiv 2112.03857）：把检测<b>重构为短语接地（phrase grounding）</b>——将所有候选类名拼成一句 prompt，模型预测每个框对应 prompt 中的哪些词，用区域-词对比损失代替 softmax 分类。检测数据、接地数据、字幕伪标注数据由此可以统一训练，类别空间彻底开放。</li>
+</ul>
+<div class="callout"><span class="t">关键洞察（论文 Fig. 2）</span>任何闭集检测器都可以概念性地拆成三段：<b>颈部（neck，特征增强）→ 查询/候选初始化 → 检测头（区域精修）</b>。要变成开放集检测器，语言可以在任意一段注入。GLIP 只做了颈部融合（phase A），OV-DETR 只做了查询初始化（phase B）——<b>融合得越「深」、越「多」，语言对齐越好</b>。Grounding DINO 的主张：三段全做（A+B+C 紧融合）。</div>
+<p>为什么之前没人做全段融合？因为经典检测器的卷积结构与语言模块「接口不通」。而 DINO（arXiv 2203.03605，本系列精读第 5 篇）这样纯 Transformer 的检测器，每一层都是注意力块，与 BERT 的模块天然同构——语言特征可以像视觉特征一样在任意层间流动。这是 Grounding DINO 选择 DINO 做底座的根本原因。</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 开放集检测器的融合位置对比（据论文 Table 1 整理）</caption>
+<tr><th style="width:20%">方法</th><th style="width:22%">基础检测器</th><th style="width:18%">融合阶段</th><th style="width:16%">文本表示</th><th>评估设置</th></tr>
+<tr><td>ViLD / RegionCLIP</td><td>Mask R-CNN / Faster R-CNN</td><td>—（CLIP 蒸馏）</td><td>句子级</td><td>partial label（训基类测新类）</td></tr>
+<tr><td>MDETR</td><td>DETR</td><td>A + C</td><td>词级</td><td>REC 微调</td></tr>
+<tr><td>GLIP</td><td>DyHead</td><td><b>A</b></td><td>词级</td><td>真·零样本</td></tr>
+<tr><td>OV-DETR</td><td>Deformable DETR</td><td><b>B</b></td><td>句子级（CLIP）</td><td>partial label</td></tr>
+<tr class="hl"><td>Grounding DINO</td><td><b>DINO</b></td><td><b>A + B + C</b></td><td><b>子句级</b></td><td>真·零样本 + REC</td></tr>
+</table></div>
+<p>注意最后一列：Grounding DINO 坚持<b>完全零样本</b>（训练集与测试集零重叠）而非「训基类测新类」的宽松设置，这让它的数字在横向比较中格外硬。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 350" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">Grounding DINO：语言引导的开放词汇检测</text><rect x="20" y="70" width="100" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="96.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">输入图像</text><rect x="160" y="70" width="120" height="44" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="220.0" y="88.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">图像骨干</text><text x="220.0" y="103.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Swin-T</text><rect x="20" y="190" width="100" height="44" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="70.0" y="208.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">输入文本</text><text x="70.0" y="223.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">类别短语/描述</text><rect x="160" y="190" width="120" height="44" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="220.0" y="208.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">文本骨干</text><text x="220.0" y="223.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">BERT</text><rect x="330" y="100" width="170" height="110" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="415.0" y="139.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">特征增强器 ×N</text><text x="415.0" y="154.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">图像→文本注意力</text><text x="415.0" y="169.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">文本→图像注意力</text><text x="415.0" y="184.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">（跨模态交互）</text><rect x="540" y="110" width="160" height="90" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="620.0" y="151.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">语言引导查询选择</text><text x="620.0" y="166.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">图文相关性 Top-K</text><rect x="740" y="110" width="110" height="90" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="795.0" y="151.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">跨模态解码器</text><text x="795.0" y="166.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">×6 层</text><rect x="858" y="110" width="87" height="90" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="901.5" y="151.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">框-短语对齐</text><text x="901.5" y="166.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">token 打分</text><polyline points="120,92 160,92" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="120,212 160,212" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="280,92 310,92 310,140 330,140" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="280,212 310,212 310,170 330,170" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="500,155 540,155" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="700,155 740,155" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="850,155 858,155" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="220,234 220,270 620,270 620,200" fill="none" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4"/><text x="420" y="262" text-anchor="middle" font-size="11" fill="#7b3fb8" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">文本特征引导</text><text x="480" y="320" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">开放词汇：输出框与文本 token 的相似度打分，可检测训练未见类别</text></svg>
+<figcaption>图 · Grounding DINO 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>总体架构：双塔骨干 + 检测头</h2>
+<p>Grounding DINO 是一个 <b>dual-encoder-single-decoder</b>（双编码器-单解码器）架构。给定 (图像, 文本) 对，数据沿五条链路流动：</p>
+<ol>
+<li><b>双塔提特征</b>：图像走 Swin Transformer（T/L 两档），抽多尺度特征（T 模型 3 尺度，8×–32× 下采样）；文本走 BERT-base，得 token 级特征（上限 256 token）；</li>
+<li><b>特征增强器</b>（融合点①，6 层）：图文特征在其中反复自注意力 + 双向交叉注意力，完成「颈部」深融合；</li>
+<li><b>语言引导查询选择</b>（融合点②）：从上万个图像 token 中，按「与文本的相关性」选出 900 个作为解码器查询；</li>
+<li><b>跨模态解码器</b>（融合点③，6 层）：查询在自注意力、图像交叉注意力、文本交叉注意力中逐层精修；</li>
+<li><b>双头输出</b>：框回归头输出边界框（L1 + GIoU 监督），对比分类头把每个查询与每个文本 token 做点积打分（focal loss 监督），得分最高的 token 反查出对应短语即为标签。</li>
+</ol>
+<div class="diagram"><svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+<!-- 输入 -->
+<rect x="20" y="60" width="120" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb"/><text x="80" y="91" text-anchor="middle" font-size="14" fill="#1c2033">输入文本</text>
+<rect x="20" y="250" width="120" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb"/><text x="80" y="281" text-anchor="middle" font-size="14" fill="#1c2033">输入图像</text>
+<!-- 骨干 -->
+<rect x="180" y="52" width="150" height="68" rx="10" fill="#f4edfb" stroke="#7b3fb8"/><text x="255" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#45246b">文本骨干</text><text x="255" y="102" text-anchor="middle" font-size="12" fill="#7b3fb8">BERT-base · ≤256 token</text>
+<rect x="180" y="242" width="150" height="68" rx="10" fill="#f4edfb" stroke="#7b3fb8"/><text x="255" y="272" text-anchor="middle" font-size="14" font-weight="700" fill="#45246b">图像骨干</text><text x="255" y="292" text-anchor="middle" font-size="12" fill="#7b3fb8">Swin-T/L · 多尺度</text>
+<!-- 特征增强器 -->
+<rect x="380" y="140" width="180" height="100" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-width="2"/><text x="470" y="172" text-anchor="middle" font-size="14.5" font-weight="700" fill="#5c4028">特征增强器 ×6</text><text x="470" y="194" text-anchor="middle" font-size="11.5" fill="#5c4028">融合点① 自注意力</text><text x="470" y="212" text-anchor="middle" font-size="11.5" fill="#5c4028">+ 双向交叉注意力</text>
+<!-- 查询选择 -->
+<rect x="610" y="140" width="170" height="100" rx="12" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="2"/><text x="695" y="172" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4a33">语言引导查询选择</text><text x="695" y="194" text-anchor="middle" font-size="11.5" fill="#1d4a33">融合点② 按图文相似度</text><text x="695" y="212" text-anchor="middle" font-size="11.5" fill="#1d4a33">取 Top-900 查询</text>
+<!-- 解码器 -->
+<rect x="610" y="272" width="170" height="86" rx="12" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="2"/><text x="695" y="302" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4a33">跨模态解码器 ×6</text><text x="695" y="324" text-anchor="middle" font-size="11.5" fill="#1d4a33">融合点③ 文本交叉注意力</text><text x="695" y="342" text-anchor="middle" font-size="11.5" fill="#1d4a33">注入查询</text>
+<!-- 输出头 -->
+<rect x="830" y="140" width="110" height="52" rx="10" fill="#fdecea" stroke="#c0392b"/><text x="885" y="162" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6b241b">对比分类头</text><text x="885" y="180" text-anchor="middle" font-size="11" fill="#6b241b">s = q·t</text>
+<rect x="830" y="212" width="110" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb"/><text x="885" y="234" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1c2033">框回归头</text><text x="885" y="252" text-anchor="middle" font-size="11" fill="#4a5168">L1 + GIoU</text>
+<!-- 连线 -->
+<line x1="140" y1="86" x2="180" y2="86" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<line x1="140" y1="276" x2="180" y2="276" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<path d="M330,86 C360,86 350,150 380,160" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<path d="M330,276 C360,276 350,226 380,216" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<line x1="560" y1="190" x2="610" y2="190" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<path d="M695,240 L695,272" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<path d="M470,240 C470,315 560,315 610,315" fill="none" stroke="#4a5168" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arw)"/>
+<path d="M780,315 C810,315 800,238 830,238" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<path d="M780,300 C805,300 800,166 830,166" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)"/>
+<path d="M560,150 C590,120 800,110 845,140" fill="none" stroke="#7b3fb8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arw)"/>
+<text x="700" y="112" text-anchor="middle" font-size="11" fill="#7b3fb8">增强后文本特征直达分类头（Key/Value）</text>
+</svg>
+<div class="figcap">图 1 · Grounding DINO 数据流（据论文 Fig. 3 重绘）。三路融合（橙/绿）+ 双头输出（红/蓝），虚线为跨层直连的图文特征。</div></div>
+<h3><span class="no">2.1</span>关键超参与模型规模</h3>
+<div class="tblwrap"><table>
+<tr><th style="width:28%">项目</th><th style="width:34%">Grounding DINO-T</th><th>Grounding DINO-L</th></tr>
+<tr><td>图像骨干</td><td>Swin-T（O365v1 预训练）</td><td>Swin-L（O365v2 + OI 等）</td></tr>
+<tr><td>文本骨干</td><td colspan="2">BERT-base-uncased（HuggingFace），BPE 分词，最大 256 token</td></tr>
+<tr><td>隐藏维度 / 查询数</td><td colspan="2">d = 256；解码器查询 900 个；图像 token \(N_I \gt 10000\)</td></tr>
+<tr><td>融合结构</td><td colspan="2">特征增强器 6 层 + 跨模态解码器 6 层，图像侧用可变形注意力（deformable attention）</td></tr>
+<tr><td>参数量</td><td><b>172M</b>（比 GLIPv2-T 的 232M 更紧凑）</td><td>341M</td></tr>
+<tr><td>训练资源</td><td>16 × V100，batch 32</td><td>64 × A100，batch 64</td></tr>
+</table></div>
+<p>预训练数据分三类，与 GLIP 一脉相承：<b>检测数据</b>（COCO、Objects365、OpenImages，类名随机采样拼成 prompt）；<b>接地数据</b>（GoldG = Flickr30k Entities + Visual Genome，经 MDETR 预处理，外加 RefCOCO/+/g）；<b>字幕数据</b>（Cap4M，用 GLIP 自训练生成的伪框标注，把语义密度拉满）。三类数据在同一条「框 ↔ 短语」监督下统一消化——这正是「grounded pre-training」的含义。</p>
+</section>
+<section id="s3"><h2><span>03</span>融合点①：特征增强器与子句级文本表示</h2>
+<p>特征增强器（feature enhancer）相当于检测器的「颈部」，但在 Grounding DINO 里它是一个<b>双流 Transformer</b>：图像 token 与文本 token 各自做自注意力，再通过<b>双向交叉注意力</b>互相渗透，堆叠 6 层。一层的完整结构（论文 Fig. 3 block 2）为：</p>
+<div class="callout purple"><span class="t">一个特征增强层 = 6 个子模块</span>
+图像流：Deformable Self-Attention（多尺度，省显存）→ 作为 Query 参加 <b>Image-to-Text Cross-Attention</b> → FFN。<br>
+文本流：Self-Attention（带子句级掩码）→ 作为 Query 参加 <b>Text-to-Image Cross-Attention</b> → FFN。<br>
+两轮交叉之后，图像特征「知道」用户要找什么词，文本特征「看到」图里有什么内容——这发生在进入检测头<b>之前</b>。</div>
+<p>与 GLIP 的 deep fusion（在 DyHead 颈部插入 cross-attention）相比，这里的差异在于：Grounding DINO 的图像/文本两侧都是标准注意力块，融合可以做得更「对称、更深」，且图像侧的可变形自注意力让每个图像 token 只需关注少数采样点，撑得起 \(N_I \gt 10000\) 的多尺度 token 规模。</p>
+<h3><span class="no">3.1</span>子句级（sub-sentence）文本表示：一个掩码解决类名互染</h3>
+<p>把检测数据转成接地格式时，GLIP 的做法是把所有类名随机排序拼成一句话：<code>"cat. person. mouse. ..."</code>，然后整句过 BERT。问题来了：BERT 的自注意力是<b>全连接</b>的——「cat」的表示会混入与它毫无关系的「mouse」「toaster」的上下文，尤其当拼接顺序随机时，这种互相污染是纯粹的噪声。Grounding DINO 对比了三种文本表示粒度：</p>
+<div class="tblwrap"><table>
+<tr><th style="width:18%">表示级别</th><th style="width:40%">做法</th><th>问题</th></tr>
+<tr><td>句子级</td><td>整句编码为一个向量（ViLD、OWL-ViT 等）</td><td>丢失词级细粒度，多短语句子无法区分</td></tr>
+<tr><td>词级</td><td>所有词一起过 Transformer（GLIP、MDETR）</td><td>无关类名之间发生不必要的注意力交互</td></tr>
+<tr class="hl"><td><b>子句级</b></td><td>保留逐词特征，但<b>屏蔽不同子句（类名）之间的注意力</b></td><td>——兼得隔离性与细粒度</td></tr>
+</table></div>
+<div class="formula"><div class="cap">式 (1) · 子句级注意力掩码（加性掩码，加在 attention logits 上）</div>
+$$M_{ij}=\begin{cases} 0, & \text{token } i,\, j \text{ 属于同一子句（同一类名/短语）} \\[2pt] -\infty, & \text{否则} \end{cases}$$
+<div class="cap">效果：每个短语内部仍是完整的双向上下文（"a red car" 的三个词互相可见），但短语之间被硬隔断。实现上只需维护一个 token → 子句 id 的映射，零参数、零额外算力。消融显示它比 GLIP 式词级 prompt 在 LVIS 零样本上再 +0.5 AP，COCO +0.3 AP。</div></div>
+<div class="callout warm"><span class="t">点评</span>子句级掩码是那种「读完觉得显然该做」的设计：类别拼接本质上是<b>多个独立句子的批处理</b>，而不是一句话。GLIP 用全量注意力把它们当一句话读，相当于人为引入了随机顺序依赖；一个掩码就把这个噪声源掐掉了。它也解释了为什么 Grounding DINO 对 prompt 中类别的排列顺序不敏感——这对实际部署很重要。</div>
+</section>
+<section id="s4"><h2><span>04</span>融合点②③：语言引导查询选择、跨模态解码器与对比分类头</h2>
+<h3><span class="no">4.1</span>融合点②：语言引导查询选择（language-guided query selection）</h3>
+<p>DETR 家族的查询（query）传统上是<b>内容无关的可学习向量</b>，DINO 改进为「混合查询选择」：位置部分（动态锚框）从编码器输出中按置信度选 Top-k。Grounding DINO 再进一步——<b>选择依据从「像不像物体」变成「像不像文本里提到的东西」</b>：</p>
+<div class="formula"><div class="cap">式 (2) · 语言引导查询选择（论文式 1）</div>
+$$\mathbf{I}_{N_q}=\operatorname{Top}_{N_q}\Big(\max\nolimits^{(-1)}\big(\mathbf{X}_I\,\mathbf{X}_T^{\top}\big)\Big)$$
+<div class="cap">\(\mathbf{X}_I\in\mathbb{R}^{N_I\times d}\) 为图像特征，\(\mathbf{X}_T\in\mathbb{R}^{N_T\times d}\) 为文本特征，\(d=256\)。先算 \(N_I\times N_T\) 的图文相似度矩阵，对每个图像 token 沿文本维取 max（「这个区域与文本中某个词最像的程度」），再取 Top-\(N_q=900\) 个图像 token 初始化解码器查询。位置部分沿用 DAB 式动态锚框由编码器预测，内容部分仍设为可学习向量（mixed query selection）。</div></div>
+<p>这 900 个查询从出生起就<b>带着语言偏好</b>：prompt 里没提到的区域很难挤进解码器。等价的 PyTorch 伪代码只有三行（论文 Algorithm 1）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">query_selection.py · 语言引导查询选择（论文 Algorithm 1）</span><button class="copybtn">复制</button></div><pre><code class="language-python">logits = torch.einsum("bic,btc->bit", image_feat, text_feat)  # 图文相似度 (B, N_I, N_T)
+logits_per_img = logits.max(-1)[0]        # 每个图像 token 与文本的最强相关度 (B, N_I)
+topk_idx = torch.topk(logits_per_img, num_query, dim=1)[1]  # 取 Top-900 作为解码器查询</code></pre></div>
+<h3><span class="no">4.2</span>融合点③：跨模态解码器（cross-modality decoder）</h3>
+<p>解码器共 6 层，每层在 DINO 解码器的基础上<b>多插一个文本交叉注意力</b>：Self-Attention → Image Cross-Attention（可变形，查询从多尺度图像特征采样）→ <b>Text Cross-Attention</b>（查询去读文本 token）→ FFN。查询在逐层精修框的同时，反复「回看」文本——融合点③与①②合起来，构成论文宣称的 tight fusion（紧融合）。消融（见 6.3）显示这三处融合每一处在 LVIS 零样本上都值 1.8–3.0 AP。</p>
+<h3><span class="no">4.3</span>对比分类头：类别空间 = 文本 token 空间</h3>
+<p>最优雅的一笔在输出端。Grounding DINO <b>没有分类器</b>——最后一个解码器层的每个查询直接与所有文本 token 做点积：</p>
+<div class="formula"><div class="cap">式 (3) · 对比分类打分与 focal loss 监督</div>
+$$s_{ij}=\mathbf{q}_i^{\top}\mathbf{t}_j,\qquad p_{ij}=\sigma(s_{ij}) \tag{3}$$
+$$\mathcal{L}_{\mathrm{cls}}=\frac{1}{|\mathcal{P}|}\sum_{(i,j)}\mathrm{FocalLoss}(p_{ij},\,y_{ij}),\quad \mathrm{FL}(p)=-\alpha(1-p)^{\gamma}\log p-(1-\alpha)\,p^{\gamma}\log(1-p)$$
+<div class="cap">\(\mathbf{q}_i\) 是第 \(i\) 个查询的输出特征，\(\mathbf{t}_j\) 是第 \(j\) 个文本 token 特征。每个 (查询, token) 对是一个独立的二分类：该框是否对应该词。正样本由匈牙利匹配给出（匹配代价 = 对比分类 + L1 + GIoU，权重 2.0 / 5.0 / 2.0），focal loss 对抗海量负 token 的失衡。推理时对每个框取 sigmoid 分最高的若干 token，拼回原文即得短语标签——「类别」彻底变成运行时输入。</div></div>
+<p>框回归侧沿用 DETR 标配：L1 + GIoU 损失，匈牙利二分匹配，每层解码器与编码器输出都挂辅助损失。</p>
+<div class="demo"><div class="demo-t">演示 1 · 短语-候选框相似度热力与 Top-k 查询选择</div><div class="demo-s">下方 6×6 网格示意图像 token（真实模型中超过 10000 个）。点击一个词 token，网格按「该词与每个图像区域的相似度 \(s_{ij}\)」染色（越深越像）；拖动滑杆改变 \(N_q\)，紫框圈出的即为按式 (2) 选入解码器的 Top-k 查询，暖色粗框为 Top-1。注意「dog」高亮左下几片、「frisbee」高亮中部一条横带、「grass」铺底、「person」立在最右——不同短语把注意力引向完全不同的区域。</div>
+<canvas id="cv-ground" width="960" height="420"></canvas>
+<div class="demo-btns">
+<button class="btn ghost on" data-tok="dog">dog</button><button class="btn ghost" data-tok="frisbee">frisbee</button><button class="btn ghost" data-tok="grass">grass</button><button class="btn ghost" data-tok="person">person</button>
+<span class="dslider">查询数 Nq <input type="range" id="sl-k" min="1" max="18" value="6"><span class="dv" id="dv-k">Top-6</span></span>
+</div>
+<div class="demo-read" id="read-ground"></div>
+<div class="demo-note">示意性模拟：相似度场由预设高斯斑 + mulberry32 噪声生成，数值归一化到 [0,1]。真实模型中相似度来自增强后图文特征的点积，Top-1 框坐标按所在 cell 映射回归一化图像坐标 [x, y, w, h]。这一模块正是「语言引导查询选择」的可视化——选中的 Top-k 区域将作为解码器查询进入融合点③。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：融合层与对比分类头</h2>
+<p>下面把特征增强层、跨模态解码器层与对比分类头串成一段可读的 PyTorch 骨架（对齐官方实现 IDEA-Research/GroundingDINO 的结构，省略可变形注意力的采样细节）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">grounding_dino.py · 跨模态融合层 + 对比分类头核心片段</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class FeatureEnhancerLayer(nn.Module):
+    """融合点①：双流自注意力 + 双向交叉注意力（堆叠 6 层）"""
+    def __init__(self, d=256, nhead=8):
+        super().__init__()
+        self.img_self_attn  = DeformableSelfAttention(d, nhead)  # 图像侧：可变形自注意力(多尺度)
+        self.txt_self_attn  = nn.MultiheadAttention(d, nhead, batch_first=True)
+        self.img2txt_attn   = nn.MultiheadAttention(d, nhead, batch_first=True)  # 文本读图
+        self.txt2img_attn   = nn.MultiheadAttention(d, nhead, batch_first=True)  # 图读文本
+        self.img_ffn = FFN(d); self.txt_ffn = FFN(d)
+
+    def forward(self, img, txt, sub_sentence_mask):
+        img = img + self.img_self_attn(img)                       # 图像自注意力
+        # 文本自注意力：attn_mask 中不同子句(类名)之间为 -inf → 子句级表示
+        txt = txt + self.txt_self_attn(txt, txt, txt, attn_mask=sub_sentence_mask)[0]
+        txt = txt + self.img2txt_attn(txt, img, img)[0]           # image-to-text 交叉注意力
+        img = img + self.txt2img_attn(img, txt, txt)[0]           # text-to-image 交叉注意力
+        return self.img_ffn(img), self.txt_ffn(txt)
+
+class CrossModalityDecoderLayer(nn.Module):
+    """融合点③：比 DINO 解码器多一个文本交叉注意力"""
+    def __init__(self, d=256, nhead=8):
+        super().__init__()
+        self.self_attn  = nn.MultiheadAttention(d, nhead, batch_first=True)
+        self.img_attn   = DeformableCrossAttention(d, nhead)      # 查询 → 多尺度图像特征
+        self.txt_attn   = nn.MultiheadAttention(d, nhead, batch_first=True)  # 查询 → 文本特征
+        self.ffn = FFN(d)
+
+    def forward(self, q, img, txt, ref_anchor):
+        q = q + self.self_attn(q, q, q)[0]
+        q = q + self.img_attn(q, img, ref_anchor)                 # 按锚框位置采样图像特征
+        q = q + self.txt_attn(q, txt, txt)[0]                     # 注入语言信息
+        return self.ffn(q)
+
+class ContrastiveHead(nn.Module):
+    """对比分类头：类别空间 = 文本 token 空间，无独立分类器"""
+    def __init__(self, d=256):
+        super().__init__()
+        self.query_scale = nn.Linear(d, d)    # 投影查询特征
+
+    def forward(self, hs, txt_feat, txt_pad_mask):
+        # hs: (B, 900, d) 解码器输出；txt_feat: (B, N_T, d)
+        q = self.query_scale(hs)
+        logits = torch.einsum("bqc,btc->bqt", q, txt_feat)        # 式(3): s_ij = q_i · t_j
+        logits = logits.masked_fill(txt_pad_mask.unsqueeze(1), float("-inf"))
+        return logits           # (B, 900, N_T)，逐 token 二分类，用 focal loss 监督
+
+# ---- 推理：把得分最高的 token 映射回短语 ----
+# scores = logits.sigmoid().max(dim=1)  → 每个 token 的最高分
+# phrases = [text[span_of(token)] for token in topk(scores)]  → 框 + 短语 输出</code></pre></div>
+<div class="callout green"><span class="t">工程细节</span>官方仓库的推理接口极其简单：<code>predict(image, caption="cat. dog. frisbee.", box_threshold, text_threshold)</code>——caption 用「. 」分隔短语，两道阈值分别过滤框分与词分。正因为类别是运行时字符串，Grounding DINO 才能成为下游一切「按名取物」系统的即插即用前端。</div>
+</section>
+<section id="s6"><h2><span>06</span>实验：COCO / LVIS / ODinW / RefCOCO 全线测评</h2>
+<h3><span class="no">6.1</span>COCO：零样本 48.4，微调 57.2（T 模型）</h3>
+<div class="tblwrap"><table>
+<caption>表 2 · COCO val2017 零样本迁移与微调（据论文 Table 2 节选）</caption>
+<tr><th style="width:26%">模型</th><th style="width:14%">骨干</th><th style="width:30%">预训练数据</th><th class="num" style="width:14%">Zero-Shot AP</th><th class="num">Fine-Tune AP</th></tr>
+<tr><td>DyHead-T †</td><td>Swin-T</td><td>O365</td><td class="num">43.6</td><td class="num">53.3</td></tr>
+<tr><td>GLIP-T (C)</td><td>Swin-T</td><td>O365, GoldG</td><td class="num">46.7</td><td class="num">55.1</td></tr>
+<tr><td>GLIP-L</td><td>Swin-L</td><td>FourODs, GoldG, Cap24M</td><td class="num">49.8</td><td class="num">60.8</td></tr>
+<tr><td>DINO †（零样本基线）</td><td>Swin-T</td><td>O365</td><td class="num">46.2</td><td class="num">56.9</td></tr>
+<tr><td>Grounding DINO-T</td><td>Swin-T</td><td>O365</td><td class="num">46.7</td><td class="num">56.9</td></tr>
+<tr><td>Grounding DINO-T</td><td>Swin-T</td><td>O365, GoldG</td><td class="num">48.1</td><td class="num">57.1</td></tr>
+<tr class="hl"><td><b>Grounding DINO-T</b></td><td>Swin-T</td><td>O365, GoldG, Cap4M</td><td class="num"><b>48.4</b></td><td class="num"><b>57.2</b></td></tr>
+<tr class="hl"><td><b>Grounding DINO-L</b></td><td>Swin-L</td><td>O365, OI, GoldG</td><td class="num"><b>52.5</b></td><td class="num"><b>62.6 / 62.7</b></td></tr>
+</table></div>
+<p>三个值得圈出的数字：同设置下比 GLIP-T 高 <b>+1.8 AP</b>、比 DINO 零样本基线高 <b>+2.2 AP</b>；加入接地数据 GoldG 一步就值 <b>+1.4 AP</b>（46.7→48.1）；L 模型以 <b>52.5 AP</b> 创下「没见过一张 COCO 图」的纪录，超过了当年所有全监督的 Faster R-CNN 与不少专用检测器。微调侧 57.2 AP（T）/ 62.6 AP（L，1.5× 大图下 test-dev 63.0）证明它作为闭集检测器同样不输 DINO 本体。</p>
+<h3><span class="no">6.2</span>LVIS、ODinW 与 RefCOCO</h3>
+<div class="tblwrap"><table>
+<caption>表 3 · 三个开放集基准（据论文 Table 3/4/5 节选，均为零样本直评）</caption>
+<tr><th style="width:26%">模型</th><th class="num">LVIS minival AP</th><th class="num">ODinW AP<sub>avg</sub></th><th class="num">RefCOCO val@1</th></tr>
+<tr><td>GLIP-T (C)</td><td class="num">24.9</td><td class="num">19.6 †</td><td class="num">49.96</td></tr>
+<tr><td>GLIPv2-T</td><td class="num">—</td><td class="num">22.3</td><td class="num">—</td></tr>
+<tr><td>DetCLIP / DetCLIPv2</td><td class="num">40.4（v2）</td><td class="num">24.9</td><td class="num">—</td></tr>
+<tr><td>Grounding DINO-T (O365,GoldG,Cap4M)</td><td class="num">27.4</td><td class="num">22.3</td><td class="num">50.41</td></tr>
+<tr class="hl"><td><b>Grounding DINO-L</b></td><td class="num"><b>33.9</b></td><td class="num"><b>26.1（纪录）</b></td><td class="num"><b>90.56 ‡</b></td></tr>
+</table></div>
+<p style="font-size:13px;color:var(--ink-faint)">† GLIP-T 行为 GLIP-T(O365,GoldG,Cap4M) 的 ODinW 结果；‡ L 模型训练含 RefC 数据且经微调（论文注明 COCO 与 RefC 图片可能重叠，属参考值）。T 模型 RefCOCO 微调后 val@1 达 89.19。</p>
+<ul>
+<li><b>LVIS（1000+ 长尾类）</b>：T 模型零样本 27.4 AP，优于 GLIP-T 的 26.0，但<b>稀有类 APr 只有 18.1，低于 GLIP-T 的 20.8</b>——DETR 系检测器的长尾短板在开放集上同样存在（作者坦言无额外数据时这是架构性局限）；微调后 52.1 AP 反超 DetCLIPv2-T 1.5 AP，说明底座表征质量更高；</li>
+<li><b>ODinW（35 个真实场景数据集）</b>：L 模型 26.1 mean AP 刷新纪录，甚至超过 841M 参数的 Florence（25.8）；与 GLIPv2-T 同为 22.3 均值时，T 模型 <b>AP 中位数 11.9 vs 8.9</b>——方差更小、跨域更稳，且参数更少（172M vs 232M）；</li>
+<li><b>RefCOCO/+/g（指代表达定位 REC）</b>：零样本下仅 ~50% top-1 准确率（比 GLIP 略高），<b>注入 RefC 数据微调后跳到 89.2</b>——属性级细粒度语义是数据问题，不是架构问题；但代价是 RefC 数据会伤害 LVIS/ODinW 的零样本表现（48.5→21.9/17.7，论文 Table 6），泛化与专精不可兼得。</li>
+</ul>
+<h3><span class="no">6.3</span>消融：每一处融合都货真价实</h3>
+<div class="abla">
+<div class="card"><div class="delta up">+3.0</div><div class="lbl">LVIS 零样本 AP：编码器融合（特征增强器）的贡献，COCO 零样本 +0.9</div></div>
+<div class="card"><div class="delta up">+2.5</div><div class="lbl">LVIS：语言引导查询选择 vs 静态查询选择（16.1 vs 13.6），零参数零算力开销</div></div>
+<div class="card"><div class="delta up">+1.8</div><div class="lbl">LVIS：解码器文本交叉注意力的贡献（16.1 vs 14.3）</div></div>
+<div class="card"><div class="delta up">+0.5</div><div class="lbl">LVIS：子句级文本表示 vs GLIP 式词级 prompt（16.1 vs 15.6）</div></div>
+</div>
+<div class="demo"><div class="demo-t">演示 2 · 三大基准零样本横评</div><div class="demo-s">切换基准查看各模型零样本 AP（柱长按比例，Grounding DINO 用主题色高亮）。COCO 与 LVIS 为 minival AP，ODinW 为 35 个数据集的 AP 均值。</div>
+<canvas id="cv-bench" width="960" height="400"></canvas>
+<div class="demo-btns"><button class="btn ghost on" data-bench="coco">COCO zero-shot</button><button class="btn ghost" data-bench="lvis">LVIS zero-shot</button><button class="btn ghost" data-bench="odinw">ODinW zero-shot</button></div>
+<div class="demo-read" id="read-bench"></div>
+<div class="demo-note">数值取自论文 Table 2/3/4（DINO 与 DyHead 的 COCO 零样本为 O365 类别映射的近似评估，论文以 † 标注）。注意 ODinW 上 Grounding DINO-T 与 GLIPv2-T 均值相同但中位数大幅领先（11.9 vs 8.9）——均值看不出稳定性差异。</div></div>
+</section>
+<section id="s7"><h2><span>07</span>局限：短语级语义仍有限、长尾组合弱</h2>
+<ul>
+<li><b>REC 零样本远未解决</b>：面对「左边穿红衣服的人」这类带属性与关系的指代表达，零样本 top-1 只有 ~50%；模型更擅长<b>名词短语级</b>对齐，对空间关系、属性组合的理解依赖后续微调数据——论文自己呼吁社区重视 REC 零样本评估；</li>
+<li><b>长尾与稀有类是架构性短板</b>：LVIS 稀有类 APr 18.1 反低于 GLIP-T；DETR 的集合预测 + 匈牙利匹配天然偏向常见类，这一问题在后续 Grounding DINO 1.5 等工作中才通过数据工程缓解；</li>
+<li><b>幻觉式假阳性</b>：作者明确承认模型在某些场景会「看出」不存在的东西——文本条件化越强，越容易把语言先验投射到歧义区域上，实际使用需精心调 box/text 双阈值；</li>
+<li><b>没有分割能力</b>：输出止于框（GLIPv2 可同时做分割），这也是 Grounded-SAM 组合管线诞生的直接动机；</li>
+<li><b>推理成本与延迟</b>：双塔骨干 + 6 层增强 + 6 层解码 + 上万图像 token 的交叉注意力，T 模型 172M 参数在边缘端并不轻；prompt 变长时文本侧开销同步上升，这给了 YOLO-World 一类实时方案生存空间。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：从 Grounded-SAM 到开放词汇生态</h2>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · Grounding DINO（本篇）</div>
+      <div class="tl-title">DINO + 接地预训练，开放集检测的新基座</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2303.05499" target="_blank">arXiv 2303.05499</a>：三处紧融合 + 子句级文本表示，COCO 零样本 48.4/52.5 AP，ECCV 2024 正式发表。代码与权重开源（IDEA-Research/GroundingDINO），成为此后两年开放词汇研究默认的对比基线与落地首选。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.04 · Grounded-SAM</div>
+      <div class="tl-title">「检测一切 + 分割一切」的事实标准流水线</div></div>
+      <div class="tl-body">SAM（<a href="https://arxiv.org/abs/2304.02643" target="_blank">arXiv 2304.02643</a>）能分割一切却「不知道自己在切什么」；Grounding DINO 恰好补上语义开口：文本 → 框 → 掩码。组合项目 <a href="https://github.com/IDEA-Research/Grounded-Segment-Anything" target="_blank">Grounded-Segment-Anything</a> 发布即爆火，并继续串联 Stable Diffusion（局部重绘）、BLIP（自动标注）、Whisper 等，成为数据标注与图像编辑的事实标准管线。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.01 · YOLO-World</div>
+      <div class="tl-title">把开放词汇检测做到实时</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2401.17270" target="_blank">arXiv 2401.17270</a>（腾讯 ARC Lab）：Re-parameterizable 视觉-语言 PAN + 区域-文本对比损失，52 FPS 下 LVIS 35.4 AP——牺牲一部分精度换取可部署性，与 Grounding DINO 形成「精度档 / 速度档」互补。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.03 · T-Rex2</div>
+      <div class="tl-title">文本提示 + 视觉提示双引擎</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2403.14610" target="_blank">arXiv 2403.14610</a>（IDEA）：同一团队把「框选示例」也变成提示——文本覆盖常见概念、视觉提示兜底长尾与难以言说的类别，解决纯文本 prompt 的表达瓶颈。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.05 · Grounding DINO 1.5</div>
+      <div class="tl-title">数据规模与边缘部署双线推进</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2405.10347" target="_blank">arXiv 2405.10347</a>：Pro 版（2000 万+ 接地标注）把 COCO 零样本推到 54+ AP，Edge 版用知识蒸馏压进端侧；同期 OpenMMLab 的 MM-Grounding-DINO 将 T 模型零样本 COCO 复现/提升至 50.6 AP，生态全面接管。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.01 · LLMDet 与 LLM 协同</div>
+      <div class="tl-title">开放词汇检测进入「大模型监督」时代</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2501.18954" target="_blank">arXiv 2501.18954</a>：让检测器与 LLM 协同训练，用 LLM 的长 caption 监督换取更强的细粒度接地——Grounding DINO 的「文本作为类别空间」思想被自然延伸到「LLM 作为监督者」。</div>
+    </div>
+</div>
+<h3><span class="no">8.1</span>总结：一次「联姻」改变了一条产品线</h3>
+<p>回看 Grounding DINO，它的单项技术没有一个是凭空发明：接地预训练来自 GLIP，查询选择来自 DINO，focal loss 对比分类头来自 GLIP 的分类重构，子句级掩码是 BERT 注意力的一次小手术。<b>真正的贡献是「组合的正确性」</b>——发现 Transformer 检测器可以在颈部、查询、头部三处同时张开语言接口，并用扎实的消融证明每一处都在赚钱。这条「tight fusion」原则此后被 T-Rex2、Grounding DINO 1.5、LLMDet 反复继承。与本系列上一篇 DINO 对照着读更有意思：DINO 把闭集检测的精度推到 63 AP 的天花板，Grounding DINO 则证明同一个骨架只要换一套监督语言，就能从「80 类的冠军」变成「万物皆可检」的通用前端——检测的下半场，属于会听话的检测器。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Liu S., Zeng Z., Ren T., Li F., Zhang H., Yang J., Jiang Q., Li C., Yang J., Su H., Zhu J., Zhang L. <a href="https://arxiv.org/abs/2303.05499" target="_blank">Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</a>. arXiv:2303.05499, ECCV 2024.（本篇）</li>
+      <li>Zhang H., Li F., Liu S., et al. <a href="https://arxiv.org/abs/2203.03605" target="_blank">DINO: DETR with Improved DeNoising Anchor Boxes for End-to-End Object Detection</a>. arXiv:2203.03605.（本系列精读第 5 篇）</li>
+      <li>Li L.H., Zhang P., Zhang H., et al. <a href="https://arxiv.org/abs/2112.03857" target="_blank">Grounded Language-Image Pre-training（GLIP）</a>. arXiv:2112.03857, CVPR 2022.</li>
+      <li>Kirillov A., et al. <a href="https://arxiv.org/abs/2304.02643" target="_blank">Segment Anything（SAM）</a>. arXiv:2304.02643, ICCV 2023.</li>
+      <li>IDEA-Research. <a href="https://github.com/IDEA-Research/Grounded-Segment-Anything" target="_blank">Grounded-SAM（Grounded-Segment-Anything）项目页</a>：Grounding DINO + SAM 组合流水线.</li>
+      <li>Cheng T., Song L., Ge Y., et al. <a href="https://arxiv.org/abs/2401.17270" target="_blank">YOLO-World: Real-Time Open-Vocabulary Object Detection</a>. arXiv:2401.17270, CVPR 2024.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 短语-候选框相似度热力与 Top-k 查询选择 ================= */
+(function(){
+  const cv=document.getElementById('cv-ground'); if(!cv) return;
+  const read=document.getElementById('read-ground');
+  const sl=document.getElementById('sl-k'), dv=document.getElementById('dv-k');
+  const G=6; // 6x6 图像 token 网格
+  /* 每个词的相似度场 = 0.22*噪声 + Σ 高斯斑 (中心r, 中心c, σr, σc, 幅度) */
+  const TOKENS={
+    dog:    {seed:11, bumps:[[4.3,1.2,1.0,1.0,0.85],[3.2,2.1,0.8,0.9,0.30]]},
+    frisbee:{seed:22, bumps:[[2.4,3.0,0.8,2.1,0.90]]},
+    grass:  {seed:33, bumps:[[5.3,2.5,1.3,4.0,0.70],[5.0,0.5,1.0,1.5,0.30]]},
+    person: {seed:44, bumps:[[1.4,4.6,1.0,1.0,0.80],[0.6,5.2,0.8,0.7,0.35]]}
+  };
+  function bump(r,c,b){
+    const dr=(r-b[0])/b[2], dc=(c-b[1])/b[3];
+    return b[4]*Math.exp(-(dr*dr+dc*dc)/2);
+  }
+  /* 预计算并归一化到 [0,1] */
+  const FIELDS={};
+  Object.keys(TOKENS).forEach(function(tok){
+    const cfg=TOKENS[tok], rng=mulberry32(cfg.seed);
+    const noise=[];
+    for(let r=0;r<G;r++){ noise.push([]); for(let c=0;c<G;c++) noise[r].push(rng()); }
+    const f=[];
+    let mx=0;
+    for(let r=0;r<G;r++){ f.push([]); for(let c=0;c<G;c++){
+      let v=0.22*noise[r][c];
+      cfg.bumps.forEach(function(b){ v+=bump(r,c,b); });
+      f[r].push(v); if(v>mx) mx=v;
+    }}
+    for(let r=0;r<G;r++) for(let c=0;c<G;c++) f[r][c]/=mx;
+    FIELDS[tok]=f;
+  });
+  let tok='dog', K=6;
+  function hexLerp(a,b,t){ // '#rrggbb' 线性插值
+    const pa=[1,3,5].map(function(i){return parseInt(a.substr(i,2),16);});
+    const pb=[1,3,5].map(function(i){return parseInt(b.substr(i,2),16);});
+    const pc=pa.map(function(v,i){return Math.round(v+(pb[i]-v)*t);});
+    return 'rgb('+pc.join(',')+')';
+  }
+  function ranked(){
+    const f=FIELDS[tok], arr=[];
+    for(let r=0;r<G;r++) for(let c=0;c<G;c++) arr.push({r:r,c:c,s:f[r][c]});
+    arr.sort(function(a,b){return b.s-a.s;});
+    return arr;
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44};
+    const iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const cw=iw/G, ch=ih/G;
+    const f=FIELDS[tok], order=ranked();
+    /* 热力格子 */
+    for(let r=0;r<G;r++) for(let c=0;c<G;c++){
+      const s=f[r][c];
+      ctx.fillStyle=hexLerp('#f5f3fb','#2b4acb',Math.pow(s,1.4));
+      ctx.fillRect(M.l+c*cw+1.5, M.t+r*ch+1.5, cw-3, ch-3);
+    }
+    /* Top-k 紫框 + Top-1 暖色粗框 */
+    for(let i=0;i<Math.min(K,order.length);i++){
+      const o=order[i], x=M.l+o.c*cw, y=M.t+o.r*ch;
+      if(i===0){
+        ctx.strokeStyle=WARM; ctx.lineWidth=4; ctx.strokeRect(x+2,y+2,cw-4,ch-4);
+      } else {
+        ctx.strokeStyle=PUR; ctx.lineWidth=2; ctx.strokeRect(x+4,y+4,cw-8,ch-8);
+      }
+    }
+    /* Top-1 标注 */
+    const t1=order[0], x1=M.l+t1.c*cw+cw/2, y1=M.t+t1.r*ch;
+    ctx.fillStyle=WARM; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('Top-1 分数 '+t1.s.toFixed(2), x1, Math.max(y1-8, M.t-4));
+    /* 轴标签 */
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.textAlign='center';
+    for(let c=0;c<G;c++) ctx.fillText('c'+c, M.l+c*cw+cw/2, M.t+ih+17);
+    ctx.textAlign='right';
+    for(let r=0;r<G;r++) ctx.fillText('r'+r, M.l-9, M.t+r*ch+ch/2+4);
+    ctx.textAlign='left'; ctx.fillText('图像 token 网格（6×6 示意，真实 N_I > 10000）', M.l, M.t+ih+36);
+    /* 色标 */
+    const gx=M.l+iw-180, gy=M.t+8, gw=140;
+    for(let i=0;i<gw;i++){
+      ctx.fillStyle=hexLerp('#f5f3fb','#2b4acb',Math.pow(i/gw,1.4));
+      ctx.fillRect(gx+i, gy, 1.2, 9);
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('0', gx, gy+22); ctx.textAlign='right'; ctx.fillText('s_ij → 1', gx+gw, gy+22);
+  }
+  function upd(){
+    dv.textContent='Top-'+K;
+    const order=ranked(), t1=order[0];
+    const bx=(t1.c/G).toFixed(3), by=(t1.r/G).toFixed(3), bw=(1/G).toFixed(3);
+    read.innerHTML='当前短语：<b>「'+tok+'」</b> · Top-1 候选框 cell(r'+t1.r+', c'+t1.c+') → 归一化坐标 <b>['+bx+', '+by+', '+bw+', '+bw+']</b> · 分数 s = <b>'+t1.s.toFixed(3)+'</b> · 紫框内 '+Math.min(K,36)+' 个区域将作为查询进入跨模态解码器';
+    draw();
+  }
+  document.querySelectorAll('[data-tok]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-tok]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      tok=b.dataset.tok; upd();
+    });
+  });
+  sl.addEventListener('input', function(){ K=+sl.value; upd(); });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · 三大基准零样本横评 ================= */
+(function(){
+  const cv=document.getElementById('cv-bench'); if(!cv) return;
+  const read=document.getElementById('read-bench');
+  const DATA={
+    coco:{title:'COCO val2017 zero-shot AP', max:60, note:'同设置（Swin-T）下 Grounding DINO-T 48.4，比 GLIP-T(C) 高 1.8、比 DINO 零样本基线高 2.2；L 模型 52.5 创纪录。',
+      rows:[['GLIP-T (C)',46.7],['GLIP-L',49.8],['DINO-T †',46.2],['Grounding DINO-T',48.4],['Grounding DINO-L',52.5]]},
+    lvis:{title:'LVIS minival zero-shot AP', max:45, note:'T 模型 27.4 优于 GLIP-T 26.0；稀有类 APr 18.1 是 DETR 系短板。DetCLIPv2 凭 15M 字幕数据领先——数据规模仍是硬通货。',
+      rows:[['GLIP-T (C)',24.9],['GLIP-T',26.0],['DetCLIPv2',40.4],['Grounding DINO-T',27.4],['Grounding DINO-L',33.9]]},
+    odinw:{title:'ODinW35 zero-shot AP（均值）', max:30, note:'L 模型 26.1 刷新纪录，超过 841M 参数的 Florence；T 模型与 GLIPv2-T 均值相同（22.3）但中位数 11.9 vs 8.9，跨域更稳。',
+      rows:[['GLIP-T',19.6],['GLIPv2-T',22.3],['Florence',25.8],['Grounding DINO-T',22.3],['Grounding DINO-L',26.1]]}
+  };
+  let bench='coco';
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const d=DATA[bench];
+    const M={l:190,r:60,t:44,b:30}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    ctx.fillStyle=INK; ctx.font='700 14px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(d.title, M.l, M.t-18);
+    const n=d.rows.length, bh=ih/n*0.52, gap=ih/n;
+    d.rows.forEach(function(row,i){
+      const name=row[0], v=row[1];
+      const y=M.t+gap*i+(gap-bh)/2;
+      const gd=name.indexOf('Grounding DINO')===0;
+      const bw=iw*v/d.max;
+      ctx.fillStyle=gd?ACC:'#c9c4b4';
+      ctx.fillRect(M.l, y, bw, bh);
+      ctx.fillStyle=gd?INK:INKSOFT; ctx.font=(gd?'700 ':'')+'12.5px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(name, M.l-10, y+bh/2+4.5);
+      ctx.fillStyle=gd?ACC:INKSOFT; ctx.font='700 12.5px monospace'; ctx.textAlign='left';
+      ctx.fillText(v.toFixed(1), M.l+bw+8, y+bh/2+4.5);
+    });
+    /* 刻度线 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let v=0;v<=d.max;v+=10){
+      const x=M.l+iw*v/d.max;
+      ctx.beginPath(); ctx.moveTo(x,M.t); ctx.lineTo(x,M.t+ih); ctx.stroke();
+      ctx.fillText(String(v), x, M.t+ih+18);
+    }
+  }
+  function upd(){
+    read.innerHTML=DATA[bench].note;
+    draw();
+  }
+  document.querySelectorAll('[data-bench]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-bench]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      bench=b.dataset.bench; upd();
+    });
+  });
+  upd();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

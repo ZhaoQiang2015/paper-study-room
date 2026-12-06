@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · 分布式训练与部署</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="ddp">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 8 篇 · 进阶篇</div>
+<h1>分布式训练与部署——从单卡脚本到多卡集群，再到生产推理</h1>
+<div class="en">Distributed Data Parallel, Profiling and Deployment: DDP, torch.profiler, TorchScript &amp; ONNX in PyTorch 2.x</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.distributed / torch.export</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/ddp.html" target="_blank">Distributed Data Parallel</a></span><span class="chip">上承 <a href="trainloop.html">第 7 篇 · 训练循环与 AMP</a></span><span class="chip">PyTorch 8 / 13 篇</span></div>
+<p class="abstract">第 7 篇把单机训练循环写到了「正确且快」，本篇回答两个更大的问题：<b>一张卡装不下、等不起怎么办？训完的模型如何走出 Python？</b>前半篇讲分布式训练：为什么 <code>DataParallel</code>（单进程多线程，GIL 竞争 + 主卡瓶颈）已被淘汰，<code>DistributedDataParallel</code>（一卡一进程，梯度 bucket 分桶 all-reduce、与反向计算重叠）才是标配；<code>torchrun</code> 如何拉起进程组，<code>DistributedSampler</code> 与 <code>set_epoch</code> 如何保证各 rank 分片不重叠、每 epoch 重洗。后半篇讲落地：用 <code>torch.profiler</code> 按 schedule 采样并导出 Chrome trace 定位瓶颈；部署三条路径——TorchScript（trace 与 script 的本质差异）、<code>torch.export</code> 与 ONNX（2.x 的 <code>dynamo=True</code> 导出）、以及一行 <code>quantize_dynamic</code> 的动态量化。DDP 只是并发推广——把第 7 篇的单机循环原样复制到 N 个进程，梯度由框架替你同步。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">2(N-1)/N</div><div class="k">ring all-reduce 每卡通信量系数（×梯度总量 M），N 增大时收敛于 2M</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">~25 MB</div><div class="k">DDP 默认梯度 bucket 容量（bucket_cap_mb），分桶与反向重叠通信</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">1 行</div><div class="k">torchrun --nproc_per_node=N 启动 N 进程；quantize_dynamic 一行量化 Linear</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">3 条</div><div class="k">部署路径：TorchScript · torch.export / ONNX · 量化，按运行时自由度取舍</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：为什么 DataParallel 慢、DDP 是标配</a></li>
+<li><a href="#s2">核心概念：进程组、ring all-reduce 与梯度分桶</a></li>
+<li><a href="#s3">API 全景：分布式、剖析与部署三件套</a></li>
+<li><a href="#s4">代码实战：DDP 训练 + profiler + 导出三件套</a></li>
+<li><a href="#s5">交互演示：ring all-reduce 与 DP 主卡瓶颈对照</a></li>
+<li><a href="#s6">常见坑：多卡训练六个高频事故</a></li>
+<li><a href="#s7">与其它模块协作：AMP、数据管道与 FSDP</a></li>
+<li><a href="#s8">小结与时间线：分布式与部署的标准化之路</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：为什么 DataParallel 慢、DDP 是标配</h2>
+<p>PyTorch 的多卡训练有两个名字很像、机制完全不同的 API：<code>nn.DataParallel</code>（DP）与 <code>nn.parallel.DistributedDataParallel</code>（DDP）。理解 DP 为什么慢，就理解了 DDP 的每一个设计决策。DP 是<b>单进程多线程</b>：一个 Python 进程把 batch 切到各卡、前向由各卡线程算、梯度<b>汇总回主卡</b>（GPU 0）做 all-reduce 与更新、再把新参数广播出去。三个结构性缺陷：</p>
+<ul>
+<li><b>GIL 竞争</b>：所有线程共享一个 Python 解释器锁，前向/反向的 Python 调度被串行化，卡越多竞争越狠；</li>
+<li><b>主卡瓶颈</b>：每个 step 梯度 gather 到 GPU 0、参数从 GPU 0 广播——主卡的 PCIe/NVLink 流量是其他卡的 N 倍，且显存占用显著偏高（要装下全量梯度汇聚），负载天然不均；</li>
+<li><b>无法跨机</b>：进程边界就是机器边界，DP 永远到不了多机。</li>
+</ul>
+<p>DDP 反其道而行：<b>一卡一进程</b>，每个进程有自己独立的 Python 解释器、独立的优化器、独立的数据分片；N 个进程各自前向反向，梯度在反向传播过程中由 NCCL <b>all-reduce</b>（求和取均）同步——通信被切成 bucket、与反向计算<b>重叠</b>，没有主卡，没有 GIL 竞争，单机多机同一套代码。代价是编程模型从「单进程直觉」切换到「SPMD（单程序多数据）直觉」：同一份脚本被 N 个进程各跑一遍，凡涉及「全局唯一」的操作（打印、保存、指标汇总）都要显式指定 rank。</p>
+<div class="callout warm"><div class="t">本篇地图</div>
+分布式训练（§1–§6）：进程组 → DDP 包装 → 数据分片 → 梯度同步 → BatchNorm 同步 → 性能剖析。部署（§3/§4 后半）：TorchScript、torch.export/ONNX、动态量化。前者解决「训得起」，后者解决「用得上」——中间以第 7 篇的 checkpoint 为交接物。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：进程组、ring all-reduce 与梯度分桶</h2>
+<p>DDP 的第一性原理可以压缩成一句：<b>让所有 rank 的梯度在数学上等价于「全局大 batch 的梯度」</b>。设 rank \(i\) 在本地分片上的梯度为 \(g_i\)，则同步后每个 rank 拿到的都是均值梯度：</p>
+<div class="formula"><div class="cap">梯度 all-reduce（平均）：N 个 rank 收敛到同一更新方向</div>
+$$\bar{g} \;=\; \frac{1}{N}\sum_{i=0}^{N-1} g_i \;\xrightarrow{\;\text{all-reduce}\;}\; \text{每个 rank 持有相同的 } \bar{g}$$</div>
+<p>只要各 rank 初始权重一致（DDP 构造时自动从 rank 0 广播）、每步梯度都同步为 \(\bar{g}\)、优化器状态一致（同一种子构造），N 个进程的参数就<b>逐位保持相同</b>——这就是「数据并行」的语义：逻辑上是一个模型吃全局 batch，物理上是 N 个副本各吃 1/N。</p>
+<p><b>ring all-reduce 怎么做到每卡只传 ~2M？</b>朴素做法（所有人发给主卡、主卡算完再广播）每卡通信量与主卡流量都是 \(O(NM)\) 级。ring 算法把梯度切成 N 块，沿环形拓扑做 N-1 步 scatter-reduce（每步每卡只收发 \(M/N\)）+ N-1 步 all-gather，每卡总通信量：</p>
+<div class="formula"><div class="cap">ring all-reduce 每卡通信量（M = 梯度总字节数，N = rank 数）</div>
+$$T_{\text{ring}} \;=\; 2\,(N-1)\cdot\frac{M}{N} \;\approx\; 2M \quad (N \gg 1)$$</div>
+<p>关键性质：<b>与 N 几乎无关</b>——从 2 卡扩到 512 卡，每卡通信量恒定在 2M 附近，这是 DDP 可扩展性的数学根基（对照 DP：主卡流量 \(N \cdot M\)，随卡数线性恶化，§5 的演示有直观对照）。</p>
+<p><b>通信与计算重叠：bucket 机制</b>。all-reduce 不等到反向全部结束：DDP 按 ~25MB（<code>bucket_cap_mb</code>）把参数梯度分桶，某一桶的梯度在反向过程中就绪即发起该桶的 all-reduce——反向还在算前面的层，后面层的梯度已在网卡上传输。理想情况下通信被完全藏在计算背后，多卡扩展效率（scaling efficiency）可达 90%+。这也让「梯度累积」有了一个 DDP 专属优化：中间步用 <code>model.no_sync()</code> 临时关闭同步，只在累积窗口的最后一步做 all-reduce，通信量直接除以累积步数。</p>
+<div class="callout green"><div class="t">一句话直觉</div>
+DP 像「一个包工头收所有工人的砖、砌完再发还图纸」；DDP 是「每个工人各砌一面墙，边砌边和邻座对尺寸」——没有对图纸的 centralized 瓶颈，且对尺寸的沟通（all-reduce）与砌墙（反向计算）同时进行。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>API 全景：分布式、剖析与部署三件套</h2>
+<p>本篇 API 分三组：<b>分布式训练</b>（torch.distributed + DDP）、<b>性能剖析</b>（torch.profiler）、<b>部署导出</b>（TorchScript / torch.export / ONNX / 量化）。</p>
+<div class="tblwrap"><table>
+<caption>分布式训练 API（PyTorch 2.x）</caption>
+<thead><tr><th>API</th><th>位置</th><th>作用</th><th>要点 / 易错</th></tr></thead>
+<tbody>
+<tr><td><code>torchrun --nproc_per_node=N train.py</code></td><td>启动</td><td>拉起 N 个进程并注入 RANK / WORLD_SIZE / LOCAL_RANK 等环境变量</td><td>取代旧的 torch.distributed.launch；多机加 --nnodes/--rdzv_endpoint</td></tr>
+<tr class="hl"><td><code>dist.init_process_group('nccl')</code></td><td>脚本开头</td><td>建立进程组（GPU 用 nccl，CPU 用 gloo）</td><td>torchrun 下用 env:// 初始化；每个进程都必须调用</td></tr>
+<tr><td><code>torch.cuda.set_device(LOCAL_RANK)</code></td><td>建组后立刻</td><td>把本进程绑定到本卡</td><td>漏掉则多进程挤在 cuda:0，显存互踩</td></tr>
+<tr class="hl"><td><code>DDP(model, device_ids=[LOCAL_RANK])</code></td><td>模型 .to(device) 之后、优化器之前</td><td>广播初始权重、接管梯度 all-reduce、分桶重叠通信</td><td>必须先搬到正确设备再包装；优化器要建在 DDP 参数上</td></tr>
+<tr><td><code>DistributedSampler(dataset)</code></td><td>DataLoader</td><td>把数据集切成互不重叠的 N 片，每 rank 一片</td><td>与 shuffle=True 互斥（sampler 自带 shuffle）；num_replicas/rank 自动取</td></tr>
+<tr class="hl"><td><code>sampler.set_epoch(epoch)</code></td><td>每个 epoch 开头</td><td>用 epoch 做种子重洗分片顺序</td><td>漏调：每 epoch 各 rank 分片顺序不变，等价于打乱失效</td></tr>
+<tr><td><code>model.no_sync()</code></td><td>梯度累积中间步</td><td>临时关闭 all-reduce</td><td>只在累积窗口最后一步同步，通信量 ÷ 累积步数</td></tr>
+<tr><td><code>SyncBatchNorm.convert_sync_batchnorm(model)</code></td><td>DDP 包装前</td><td>把 BN 换成跨 rank 统计的 SyncBN</td><td>每卡 batch 很小（如检测/分割）时必需；有一点额外通信</td></tr>
+<tr><td><code>dist.all_reduce(t) / dist.all_gather(...)</code></td><td>指标汇总</td><td>跨 rank 归约标量 / 收集张量</td><td>验证精度要按各 rank 样本数加权归约，别只报 rank 0</td></tr>
+<tr><td><code>dist.destroy_process_group()</code></td><td>脚本末尾</td><td>清理进程组</td><td>配合 try/finally，避免僵尸进程占卡</td></tr>
+</tbody>
+</table></div>
+<div class="tblwrap"><table>
+<caption>性能剖析与部署导出 API</caption>
+<thead><tr><th>API</th><th>位置</th><th>作用</th><th>要点 / 易错</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>torch.profiler.profile(schedule=..., on_trace_ready=...)</code></td><td>训练循环外</td><td>按 schedule（wait/warmup/active）采样 CPU+CUDA kernel</td><td>导出 Chrome trace（tensorboard_trace_handler）；prof.step() 每迭代调用</td></tr>
+<tr><td><code>prof.key_averages().table(sort_by=...)</code></td><td>剖析后</td><td>按 CUDA 时间/CPU 时间聚合排序</td><td>先看 self_cuda_time_total 找大头 kernel</td></tr>
+<tr><td><code>torch.jit.trace(model, example)</code></td><td>导出</td><td>录一次前向成静态图</td><td>数据依赖的控制流（if/for 随输入变）会被「录死」</td></tr>
+<tr><td><code>torch.jit.script(model)</code></td><td>导出</td><td>编译 Python 子集（TorchScript）保留控制流</td><td>只支持 Python 子集 + 类型注解；动态模型选它不选 trace</td></tr>
+<tr class="hl"><td><code>torch.export.export(model, args)</code></td><td>导出（2.x 推荐）</td><td>Dynamo 图捕获成标准化 IR（ExportedProgram）</td><td>官方主推方向；shape 约束显式化（dynamic shapes）</td></tr>
+<tr><td><code>torch.onnx.export(..., dynamo=True)</code></td><td>导出 ONNX</td><td>2.x 基于 torch.export 的新导出器</td><td>dynamo=True 取代旧 TorchScript 路径，opset 建议 ≥17</td></tr>
+<tr><td><code>torch.ao.quantization.quantize_dynamic(model, {nn.Linear}, dtype=qint8)</code></td><td>推理加速</td><td>动态量化：权重 int8、激活运行时量化</td><td>对 Linear/LSTM 类收益最大；CPU 推理常见 2-4×；一行可用</td></tr>
+</tbody>
+</table></div>
+<p>两条速记结论：其一，<b>DDP 改造 = 三处插入</b>——进程组与设备绑定（开头）、DDP 包装 + Sampler（建图时）、<code>set_epoch</code> + rank 0 守门（循环里），第 7 篇的 AMP/checkpoint 逻辑原样保留；其二，<b>导出路径按「运行时要不要 Python」选</b>——要 C++/移动端用 TorchScript 或 ONNX，要标准化图表示做下游编译用 torch.export，只想 CPU 推理提速先试一行动态量化。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：DDP 训练 + profiler + 导出三件套</h2>
+<p>把第 7 篇的训练器改造成 DDP 版，改动集中在三处（注释 ①–⑧），训练/验证核心逻辑一行不动：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">train_ddp.py —— torchrun --nproc_per_node=4 train_ddp.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> os, torch, torch.distributed <span class="kw">as</span> dist
+<span class="kw">from</span> torch.nn.parallel <span class="kw">import</span> DistributedDataParallel <span class="kw">as</span> DDP
+<span class="kw">from</span> torch.utils.data.distributed <span class="kw">import</span> DistributedSampler
+
+<span class="kw">def</span> <span class="fn">setup</span>():
+    dist.init_process_group(<span class="str">'nccl'</span>)                  <span class="cm"># ① 建组：GPU 集群用 nccl（CPU 用 gloo）</span>
+    local_rank = <span class="fn">int</span>(os.environ[<span class="str">'LOCAL_RANK'</span>])       <span class="cm"># ② torchrun 注入：本进程用第几张卡</span>
+    torch.cuda.set_device(local_rank)               <span class="cm"># ③ 先绑卡，后续 .to(device) 才对</span>
+    <span class="kw">return</span> local_rank, dist.get_rank(), dist.get_world_size()
+
+local_rank, rank, world = setup()
+device = torch.device(<span class="str">'cuda'</span>, local_rank)
+is_main = (rank == <span class="num">0</span>)                               <span class="cm"># ④ 全局守门：打印/存盘只 rank 0</span>
+
+train_set, val_set = build_datasets()
+tr_sampler = DistributedSampler(train_set, num_replicas=world, rank=rank, shuffle=<span class="kw">True</span>)
+train_loader = DataLoader(train_set, batch_size=<span class="num">64</span>, sampler=tr_sampler,  <span class="cm"># ⑤ 用 sampler 就别再 shuffle</span>
+                          num_workers=<span class="num">8</span>, pin_memory=<span class="kw">True</span>, persistent_workers=<span class="kw">True</span>)
+
+model = MyModel().to(device)
+model = torch.nn.SyncBatchNorm.convert_sync_batchnorm(model)  <span class="cm"># ⑥ 每卡小 batch 时换 SyncBN</span>
+model = DDP(model, device_ids=[local_rank])         <span class="cm"># ⑦ 包装：广播初始权重 + 接管梯度同步</span>
+optimizer = torch.optim.AdamW(model.parameters(), lr=<span class="num">3e-4</span> * world / <span class="num">4</span>)  <span class="cm"># lr 随全局 batch 线性/开方缩放</span>
+scaler = torch.amp.GradScaler(<span class="str">'cuda'</span>)
+
+<span class="kw">for</span> epoch <span class="kw">in</span> <span class="fn">range</span>(<span class="num">30</span>):
+    tr_sampler.set_epoch(epoch)                     <span class="cm"># ⑧ 每 epoch 重洗分片——漏调=打乱失效</span>
+    model.train()
+    <span class="kw">for</span> x, y <span class="kw">in</span> train_loader:
+        x, y = x.to(device, non_blocking=<span class="kw">True</span>), y.to(device, non_blocking=<span class="kw">True</span>)
+        optimizer.zero_grad(set_to_none=<span class="kw">True</span>)
+        <span class="kw">with</span> torch.autocast(<span class="str">'cuda'</span>, dtype=torch.float16):   <span class="cm"># AMP 与第 7 篇完全相同</span>
+            loss = loss_fn(model(x), y)
+        scaler.scale(loss).backward()               <span class="cm"># 反向中 DDP 自动分桶 all-reduce</span>
+        scaler.unscale_(optimizer)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), <span class="num">1.0</span>)
+        scaler.step(optimizer)
+        scaler.update()
+    <span class="kw">if</span> is_main:                                     <span class="cm"># ⑨ 只有 rank 0 保存（存的是 model.module）</span>
+        torch.save({<span class="str">'model'</span>: model.module.state_dict(), <span class="str">'epoch'</span>: epoch}, <span class="str">'last.pt'</span>)
+dist.destroy_process_group()</code></pre></div>
+<p>两个细节：<code>model.module</code>——DDP 包装后原模型挂在 <code>.module</code> 上，存权重时取它，得到的 state_dict 与单机版完全通用；<b>验证指标的跨卡汇总</b>——各 rank 只看到 1/N 验证集，正确做法是把 <code>correct</code> 与 <code>total</code> 两个标量 <code>dist.all_reduce</code> 求和后再相除，而不是各 rank 各报各的。</p>
+<p>第二件：性能剖析。怀疑吞吐不达标时，不要猜，采样几个 step 看 trace：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">profile_steps.py —— schedule 采样 + Chrome trace</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">from</span> torch.profiler <span class="kw">import</span> profile, ProfilerActivity, schedule, tensorboard_trace_handler
+
+sched = schedule(wait=<span class="num">2</span>, warmup=<span class="num">2</span>, active=<span class="num">3</span>, repeat=<span class="num">1</span>)   <span class="cm"># 跳过 2 步预热 2 步采样 3 步</span>
+<span class="kw">with</span> profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA],
+             schedule=sched,
+             on_trace_ready=tensorboard_trace_handler(<span class="str">'./log'</span>),  <span class="cm"># Chrome trace：chrome://tracing 打开</span>
+             record_shapes=<span class="kw">True</span>, with_stack=<span class="kw">True</span>) <span class="kw">as</span> prof:
+    <span class="kw">for</span> step, (x, y) <span class="kw">in</span> <span class="fn">enumerate</span>(train_loader):
+        <span class="kw">if</span> step &gt;= <span class="num">7</span>: <span class="kw">break</span>
+        train_step(x, y)
+        prof.step()                                 <span class="cm"># 每迭代推进 schedule，必须有</span>
+<span class="fn">print</span>(prof.key_averages().table(sort_by=<span class="str">'self_cuda_time_total'</span>, row_limit=<span class="num">15</span>))</code></pre></div>
+<p>读表要点：<code>Self CUDA time</code> 大头应该是 GEMM/卷积 kernel；若 <code>Memcpy HtoD</code> 占比高说明数据管线在拖（回看第 5 篇）；大量零散小 kernel 说明算子融合不足，该试 <code>torch.compile</code>；NCCL kernel 长期不被计算覆盖则说明通信受限（小模型大集群、或该开 <code>no_sync</code> 梯度累积）。</p>
+<p>第三件：部署导出。同一份训练产物，三条路径对应三种运行时：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">export_model.py —— TorchScript / ONNX(dynamo) / 动态量化</span><button class="copybtn">复制</button></div><pre><code class="language-python">model = MyModel(); model.load_state_dict(torch.load(<span class="str">'best.pt'</span>, weights_only=<span class="kw">True</span>))
+model.eval()
+example = torch.randn(<span class="num">1</span>, <span class="num">3</span>, <span class="num">224</span>, <span class="num">224</span>)
+
+<span class="cm"># 路径 A：TorchScript —— 静态图选 trace，有数据依赖控制流选 script</span>
+ts = torch.jit.trace(model, example)              <span class="cm"># trace 只记录「这一次」前向的算子</span>
+<span class="cm"># ts = torch.jit.script(model)                  # 保留 if/for：但只支持 Python 子集</span>
+torch.jit.save(ts, <span class="str">'model_ts.pt'</span>)               <span class="cm"># C++ (libtorch) / 移动端可加载，无需 Python</span>
+
+<span class="cm"># 路径 B：ONNX（2.x dynamo 导出器，基于 torch.export 图捕获）</span>
+torch.onnx.export(model, (example,), <span class="str">'model.onnx'</span>, dynamo=<span class="kw">True</span>,
+                  input_names=[<span class="str">'image'</span>], output_names=[<span class="str">'logits'</span>],
+                  dynamic_axes={<span class="str">'image'</span>: {<span class="num">0</span>: <span class="str">'batch'</span>}})   <span class="cm"># 动态 batch 维</span>
+<span class="cm"># 底层等价：ep = torch.export.export(model, (example,))  → 标准化 IR，供下游编译器消费</span>
+
+<span class="cm"># 路径 C：动态量化 —— CPU 推理一行提速（Linear/LSTM 类收益最大）</span>
+qmodel = torch.ao.quantization.quantize_dynamic(
+    model, {torch.nn.Linear}, dtype=torch.qint8)  <span class="cm"># 权重 int8，激活运行时量化</span></code></pre></div>
+<p>trace vs script 的取舍一句话：<b>控制流是否依赖输入数据</b>。依赖（如可变长度序列的循环）必须 script；纯前馈网络 trace 即可且更简单。2.x 的新主线是 torch.export 系（ONNX 的 dynamo 导出器也建立在它之上）——图语义更标准、动态形状支持更好，新工程优先这条线。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：ring all-reduce 与 DP 主卡瓶颈对照</h2>
+<p>下面的演示把 §2 的数学画出来：N 个 GPU 节点各持有一份「本地梯度」（4 个分块，颜色各异），播放后沿环做 scatter-reduce + all-gather，每个分块颜色逐步收敛为同一色（平均值）。滑杆切换 2/4/8 卡，右下角对照小图给出两种方案的<b>每步主通道通信量</b>：ring 每卡恒 ~2M，DP 主卡随 N 线性增长——这就是 DP 扩展性坍塌的几何解释。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 四卡 ring all-reduce：梯度颜色的收敛之旅</div><div class="ds">播放后观察梯度分块沿环传递、颜色逐步平均化；切换 GPU 数量，对照右侧通信量（ring 每卡 vs DP 主卡，示意）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="ar-play" class="on">▶ 播放</button>
+<button id="ar-step">单步 →</button>
+<button id="ar-reset">↺ 重置</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">GPU 数量 N</span><input type="range" id="sl-ngpu" min="0" max="2" value="1" step="1"><span class="sl-val" id="sv-ngpu">4 卡</span></div>
+<canvas id="cv-ar" width="1040" height="440" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>正在传输的分块</span><span><i style="background:#4a5168"></i>本地梯度（未同步）</span><span><i style="background:#1e7f4f"></i>已收敛为全局均值</span></div>
+<div class="demo-read" id="ar-read"></div>
+<div class="demo-note">示意演示：ring 阶段共 2(N-1) 步（N-1 步 scatter-reduce + N-1 步 all-gather）；通信量以梯度总量 M 为单位——ring 每卡 2(N-1)M/N ≈ 2M（与 N 无关），DP 主卡 N·M（线性膨胀），为教学化理想值，未计协议开销。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：多卡训练六个高频事故</h2>
+<p>DDP 的坑分两类：<b>结果静默变差</b>（前三个）与<b>直接挂掉</b>（后三个）：</p>
+<div class="callout red"><div class="t">坑 1 · 忘了 sampler.set_epoch(epoch)</div>
+<code>DistributedSampler</code> 的分片打乱以「epoch + 固定种子」为随机源。漏调 <code>set_epoch</code>，每个 epoch 各 rank 拿到<b>完全相同顺序</b>的分片——数据打乱名存实亡，模型年复一年按同一顺序看数据，泛化悄悄变差，且不报任何错。这是 DDP 事故率第一名。</div>
+<div class="callout red"><div class="t">坑 2 · 所有 rank 都在打印、存 checkpoint</div>
+N 个进程跑同一份脚本，<code>print</code> 打 N 份只是污染日志；<code>torch.save</code> 同时写同一文件则是真事故——多进程交错写出的 checkpoint 直接损坏，续训时 load 报错才发现几天白跑。铁律：IO 操作包 <code>if rank == 0:</code>（或 <code>dist.barrier()</code> + 仅主进程）；保存用 <code>model.module.state_dict()</code>。</div>
+<div class="callout red"><div class="t">坑 3 · 每卡 batch 很小却还用普通 BatchNorm</div>
+检测/分割类任务每卡可能只有 1-2 张图，BN 的批统计噪声极大，且各 rank 统计互不相同——训练勉强能走，精度明显低于单机大 batch。对策：<code>SyncBatchNorm.convert_sync_batchnorm</code>（在 DDP 包装<b>之前</b>调用），让 mean/var 跨 rank 聚合；或改用 GN/LN 这类与 batch 无关的归一化。</div>
+<div class="callout warm"><div class="t">坑 4 · 设备绑定与包装顺序错误</div>
+两种典型死法：① 漏了 <code>torch.cuda.set_device(local_rank)</code>，所有进程挤上 cuda:0，显存瞬间爆掉；② 先 <code>DDP(model)</code> 再 <code>model.to(device)</code>——包装时模型还在 CPU，行为未定义。正确顺序：set_device → model.to(device) → （可选 SyncBN 转换）→ DDP 包装 → 建优化器。另外优化器必须建在 <code>DDP(model).parameters()</code> 之后，否则动量状态不随同步。</div>
+<div class="callout warm"><div class="t">坑 5 · 各 rank 输入不均导致挂起（hang）</div>
+某个 rank 的 DataLoader 先耗尽（样本数不能被 N×batch 整除、或按长度 bucketing），其余 rank 在 all-reduce 里干等——进程不报错、不死，就是不动。对策：DDP 提供 <code>join()</code> 上下文（<code>with model.join():</code>）处理不均输入；或 <code>DistributedSampler(..., drop_last=True)</code> / 数据集补 padding 对齐。排查 hang 先设 <code>NCCL_BLOCKING_WAIT=1</code> 或 timeout 参数拿栈。</div>
+<div class="callout purple"><div class="t">坑 6 · 导出时的三个「训练残留」</div>
+① 忘 <code>model.eval()</code> 就 trace/export——Dropout/BN 按训练模式录进图，线上结果抖动；② 把 DDP 包装的模型直接导出，图里混入 all-reduce/broadcast 算子，推理引擎不认——先取 <code>.module</code>；③ 动态 shape 没声明：trace 的 batch 维被录死为 1，上线 batch&gt;1 直接报错——ONNX 用 <code>dynamic_axes</code>，torch.export 用 <code>Dim</code> 约束显式声明。导出后务必用样例输入在目标运行时做一次数值对齐（与 PyTorch 输出误差 &lt; 1e-4 量级）。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与其它模块协作：AMP、数据管道与 FSDP</h2>
+<ul>
+<li><b>× 训练循环与 AMP（<a href="trainloop.html">第 7 篇</a>）</b>：DDP 与 AMP 正交——autocast/GradScaler 的代码原样保留，all-reduce 在半精度梯度上直接进行（NCCL 支持 fp16 通信，还省带宽）。checkpoint 逻辑加两条：rank 0 守门 + 存 <code>model.module</code>；</li>
+<li><b>× 数据管道（<a href="dataloader.html">第 5 篇</a>）</b>：<code>DistributedSampler</code> 是 Sampler 家族的一员，与第 5 篇的 Weighted/Subset sampler 同接口；多卡下 <code>num_workers</code> 是<b>每进程</b>的——8 卡 × 8 worker = 64 个进程抢 CPU，配太高反而抖动，常见配置是每卡 4-8；</li>
+<li><b>× 优化器（<a href="optimizer.html">第 6 篇</a>）</b>：全局 batch = 每卡 batch × N，lr 按线性（大 batch SGD 惯例）或开方缩放；scheduler 在每个 rank 上以同样步调推进（参数本来就逐位一致，调度也必须一致）；</li>
+<li><b>× nn.Module（<a href="nnmodule.html">第 3 篇</a>）</b>：DDP 本质是 Module 的装饰器——注册反向 hook 在梯度就绪时发起 bucket all-reduce，正是 Module 篇钩子机制的工业级应用；</li>
+<li><b>× FSDP2 与 DTensor（<a href="ptfsdp2.html">第 10 篇</a>）</b>：当模型大到单卡放不下，DDP「每卡一份完整副本」就不再可行——FSDP 把参数、梯度与优化器状态切分、用时再 all-gather；FSDP2 进一步以 per-parameter DTensor 表达分片。它承接本篇的进程组与集合通信，但把「复制模型」改写成「分片模型」。</li>
+</ul>
+<div class="callout"><div class="t">选型速查</div>
+单卡够用 → 第 7 篇即可；模型放得下但算得慢 → DDP（本篇）；模型单卡放不下 → FSDP / 张量并行；训练完要上线 → eval() + .module + torch.export/ONNX，CPU 推理先试动态量化。<b>复杂度是按需引入的，不是默认引入的。</b></div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：分布式与部署的标准化之路</h2>
+<p>本篇把第 7 篇的单机训练机复制成集群，并把产物送出 Python：训练侧记住三个数——ring all-reduce 每卡 ~2M、bucket ~25MB、改造只动三处；部署侧记住三条路——TorchScript 去 Python、ONNX/torch.export 跨框架、动态量化白捡 CPU 速度。至此，L1–L8 已把张量、自动微分、训练循环、多卡与部署串成主干；L9–L13 再沿编译、分片、显存、导出和自定义算子向内部下钻。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016–2017</div><div class="tl-title">DataParallel：多卡的第一个答案</div></div><div class="tl-body"><p>单进程多线程、主卡汇聚——API 一行就能用，但 GIL 与主卡瓶颈决定了它只能是小规模过渡方案（如今官方明确建议弃用）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018–2019</div><div class="tl-title">DDP 成熟：一卡一进程 + bucket all-reduce</div></div><div class="tl-body"><p>DDP 论文（Li et al., VLDB 2020）系统阐述梯度分桶与计算-通信重叠；torch.distributed.launch 成为标准启动器，多机训练平民化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2021</div><div class="tl-title">torchrun、profiler 与 FSDP</div></div><div class="tl-body"><p>1.9/1.10 起 <code>torchrun</code> 取代 launch；<code>torch.profiler</code> 统一 Kineto 剖析；FairScale 的 FSDP 进入主干（1.11），数据并行走向「参数也并行」。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">PyTorch 2.x：torch.export 与 dynamo ONNX</div></div><div class="tl-body"><p>编译栈统一后，导出链路重构：<code>torch.export</code> 给出标准化图 IR，ONNX 导出器切换到 dynamo 路径，动态形状成为一等公民——部署从「录一次前向」走向「带约束的图规格」。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L8</div><div class="tl-title">分布式与部署：从单机走向集群与产线</div></div><div class="tl-body"><p>DDP 三处改造 + set_epoch 纪律 + SyncBN + profiler 定位瓶颈；TorchScript / torch.export / ONNX / 动态量化四路部署。</p><div class="kv"><span>ring all-reduce ≈ 2M</span><span>bucket 重叠通信</span><span>Chrome trace 剖析</span><span>dynamo ONNX 导出</span></div></div></div>
+</div>
+<p>把 L1–L13 连起来看：L1–L3 给出「张量、微分、容器」三块地基，L4–L7 搭起训练流水线，L8 推向集群与产线；随后 <a href="ptcompile.html">L9 编译栈</a>、<a href="ptfsdp2.html">L10 FSDP2</a>、<a href="ptmemory.html">L11 显存优化</a>、<a href="ptexport.html">L12 Export/AOTI</a> 与 <a href="pttriton.html">L13 自定义算子</a>，把同一条通路拆到可测量、可优化的实现层。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/ddp.html" target="_blank">Distributed Data Parallel</a> 与 <a href="https://pytorch.org/docs/stable/distributed.html" target="_blank">torch.distributed</a>（init_process_group / 集合通信原语）。</li>
+<li>Li, S., et al. <i>PyTorch Distributed: Experiences on Accelerating Data Parallel Training</i>. VLDB 2020（bucket 分桶与计算-通信重叠的设计出处）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/tutorials/intermediate/ddp_tutorial.html" target="_blank">Getting Started with DDP</a>、<a href="https://pytorch.org/docs/stable/run.html" target="_blank">torchrun (Elastic Launch)</a>。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/profiler.html" target="_blank">torch.profiler</a>（schedule / table / Chrome trace 导出）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/onnx.html" target="_blank">torch.onnx</a>（dynamo=True 导出器）与 <a href="https://pytorch.org/docs/stable/export.html" target="_blank">torch.export</a>。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/quantization.html" target="_blank">Quantization</a> 与 <a href="https://pytorch.org/docs/stable/jit.html" target="_blank">TorchScript</a>（trace / script 语义差异）。</li>
+<li>本系列前置：<a href="trainloop.html">第 7 篇 · 训练循环与 AMP</a>、<a href="dataloader.html">第 5 篇 · Data 数据管道</a>——本篇的循环与 sampler 均建立其上。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：ring all-reduce 动画 + DP 主卡瓶颈对照 ================= */
+(function(){
+  const cv=document.getElementById('cv-ar'); if(!cv) return;
+  const read=document.getElementById('ar-read');
+  const btnPlay=document.getElementById('ar-play'), btnStep=document.getElementById('ar-step'),
+        btnReset=document.getElementById('ar-reset');
+  const sl=document.getElementById('sl-ngpu'), sv=document.getElementById('sv-ngpu');
+  const NS=[2,4,8], CH=4;
+  let ni=1, N=4, step=0, playing=false, timer=null;
+
+  /* 每卡每分块的本地梯度值 = 均值 + 种子扰动（可复现） */
+  function deltas(){
+    const rng=mulberry32(N*97+13), d=[];
+    for(let i=0;i<N;i++){ const row=[]; for(let c=0;c<CH;c++) row.push((rng()-0.5)*0.55); d.push(row); }
+    return d;
+  }
+  let D=deltas();
+  const meanOf=c=>0.28+0.15*c;                     /* 各分块的全局均值（收敛目标） */
+  function scale(t){                               /* 0..1 → 蓝-琥珀-红 */
+    const a=[43,74,203], m=[161,98,7], r=[192,57,43];
+    let u,v,k;
+    if(t<0.5){u=a;v=m;k=t/0.5;}else{u=m;v=r;k=(t-0.5)/0.5;}
+    return 'rgb('+u.map((x,j)=>Math.round(x+(v[j]-x)*k)).join(',')+')';
+  }
+  const total=()=>2*(N-1);
+  const conv=c=>{                                  /* 分块 c 的收敛进度：scatter 与 gather 各贡献一半 */
+    if(step===0) return 0;
+    const s=Math.min(step,N-1), g=Math.max(0,step-(N-1));
+    return Math.min(1, (s/(N-1))*0.5 + (g/(N-1))*0.5 );
+  };
+  function phase(){
+    if(step===0) return '就绪：各 GPU 持有本地梯度（颜色不同）';
+    if(step<=N-1) return 'scatter-reduce 第 '+step+' / '+(N-1)+' 步：分块沿环累加';
+    if(step<total()) return 'all-gather 第 '+(step-(N-1))+' / '+(N-1)+' 步：均值分块沿环分发';
+    return '完成：所有 GPU 的 4 个分块颜色一致 = 全局均值梯度';
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    const cx=W*0.33, cy=H*0.54, R=Math.min(W*0.20,H*0.35);
+    const nw=N<=4?116:92, nh=N<=4?58:48, cs=N<=4?17:13;
+    const pos=[]; for(let i=0;i<N;i++){ const a=-Math.PI/2+i*2*Math.PI/N; pos.push([cx+R*Math.cos(a),cy+R*Math.sin(a)]); }
+    /* 环形边 */
+    for(let i=0;i<N;i++){
+      const j=(i+1)%N, active=(step>0&&((step-1)%N)===i);
+      ctx.strokeStyle=active?ACC:'rgba(74,81,104,.28)'; ctx.lineWidth=active?3.5:1.6;
+      ctx.beginPath(); ctx.moveTo(pos[i][0],pos[i][1]); ctx.lineTo(pos[j][0],pos[j][1]); ctx.stroke();
+      if(active){                                   /* 传输中的分块：边中点小方块 */
+        const mx=(pos[i][0]+pos[j][0])/2, my=(pos[i][1]+pos[j][1])/2;
+        ctx.fillStyle=ACC; ctx.fillRect(mx-6,my-6,12,12);
+        ctx.strokeStyle=INK; ctx.lineWidth=1; ctx.strokeRect(mx-6,my-6,12,12);
+      }
+    }
+    /* GPU 节点与梯度分块 */
+    for(let i=0;i<N;i++){
+      const [x,y]=pos[i];
+      ctx.fillStyle='#fff'; ctx.strokeStyle=INK; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.roundRect(x-nw/2,y-nh/2,nw,nh,9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('GPU '+i, x, y-nh/2+13);
+      for(let c=0;c<CH;c++){
+        const p=conv(c), v=meanOf(c)+D[i][c]*(1-p);
+        const bx=x-(CH*(cs+4)-4)/2+c*(cs+4), by=y-nh/2+20;
+        ctx.fillStyle=scale(Math.min(1,Math.max(0,v)));
+        ctx.fillRect(bx,by,cs,cs);
+        ctx.strokeStyle='rgba(28,32,51,.4)'; ctx.lineWidth=1; ctx.strokeRect(bx,by,cs,cs);
+        if(p>=1){ ctx.strokeStyle=GRN; ctx.lineWidth=1.6; ctx.strokeRect(bx-1.5,by-1.5,cs+3,cs+3); }
+      }
+    }
+    /* 中央步骤标签 */
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('step '+step+' / '+total(), cx, cy-6);
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif';
+    ctx.fillText(step===0?'ring 拓扑（N='+N+'）':(step<=N-1?'scatter-reduce':'all-gather'), cx, cy+12);
+    /* 右侧：通信量对照 */
+    const px=W*0.60, pw=W*0.36, py=H*0.16;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('每步主通道通信量（×M，M=梯度总量）', px, py);
+    const ring=2*(N-1)/N, dp=N, max=Math.max(dp,2);
+    const rows=[['ring all-reduce · 每卡', ring, ACC, '≈ 2M，与 N 无关'],
+                ['DataParallel · 主卡', dp, RED, '= N·M，随卡数线性膨胀']];
+    rows.forEach(function(r,k){
+      const by=py+26+k*66, bw=pw*r[1]/max;
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.fillText(r[0], px, by);
+      ctx.fillStyle=r[2]; ctx.fillRect(px, by+8, bw, 20);
+      ctx.strokeStyle='rgba(28,32,51,.25)'; ctx.strokeRect(px, by+8, pw, 20);
+      ctx.fillStyle=INK; ctx.font='700 12px monospace';
+      ctx.fillText(r[1].toFixed(2)+'M', px+bw+8>px+pw-50?px+bw-52:px+bw+8, by+23);
+      ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText(r[3], px, by+44);
+    });
+    ctx.fillStyle=ACC; ctx.font='700 12.5px sans-serif';
+    ctx.fillText('N='+N+'：DP 主卡负载 ≈ ring 每卡的 '+(dp/ring).toFixed(1)+'×，N 越大差距越悬殊', px, py+26+2*66+6);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('（DP 非主卡约 2M：发送梯度 + 接收参数）', px, py+26+2*66+26);
+    /* 读数 */
+    read.innerHTML='GPU 数 <b>'+N+'</b> · 阶段：<b>'+phase()+'</b><br>ring 每卡通信量 <b>'+ring.toFixed(2)+'M</b>（公式 2(N-1)M/N）· DP 主卡 <b>'+dp.toFixed(0)+'M</b> · 收敛进度 <b>'+Math.round(conv(0)*100)+'%</b>';
+  }
+  function pause(){ playing=false; btnPlay.textContent='▶ 播放'; clearInterval(timer); }
+  function tick(){ if(step<total()){ step++; draw(); } else pause(); }
+  btnPlay.addEventListener('click',function(){
+    if(playing){ pause(); return; }
+    if(step>=total()){ step=0; }
+    playing=true; btnPlay.textContent='⏸ 暂停'; timer=setInterval(tick,750);
+  });
+  btnStep.addEventListener('click',function(){ pause(); tick(); });
+  btnReset.addEventListener('click',function(){ pause(); step=0; draw(); });
+  sl.addEventListener('input',function(){
+    ni=+sl.value; N=NS[ni]; sv.textContent=N+' 卡'; D=deltas(); pause(); step=0; draw();
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

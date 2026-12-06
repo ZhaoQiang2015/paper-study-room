@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3DGS 光栅化 · 协方差、Tile 与 Alpha · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="gsraster">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>3DGS 光栅化 · 协方差、Tile 与 Alpha</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="projection">
+  <h2>投影中心后，还要投影三维协方差</h2>
+  <p>把中心变到相机系，先用针孔模型得到 \(\mu_{2D}\)。再在中心处线性化透视投影。令 \(J_\pi\) 是 \(2\times 3\) 投影 Jacobian，\(R_{cw}\) 是世界到相机的旋转，3D 高斯的近似二维协方差可写为</p>
+  <div class="slam-math">\[\Sigma_{2D}=J_\pi R_{cw}\Sigma_{3D}R_{cw}^\top J_\pi^\top+\epsilon I_2.\]</div>
+  <p>左乘和右乘把方向和方差一起带到图像。两条主轴长是协方差特征值的平方根，单位是 px。对角加 \(\epsilon\) 可提供最小屏幕投影尺度，本实验取 0.3 px²。深度越大通常投影越小，离光轴较远时 \(J_\pi\) 中的第三列也影响形状。</p>
+  <p>前相机下 A 落到 (240,180)。实验计算 \(\Sigma_{00}=1034.54\)、\(\Sigma_{01}=384.0\)、\(\Sigma_{11}=576.3\) px²。共同中心的 B 处于更远深度，且两枚高斯的协方差方向不同。可以把滑杆拉远，看中心是否出画以及外接框是否仍与图像相交。</p>
+</section>
+<section id="tiles">
+  <h2>源码 · 高斯如何被分发到图像 Tile</h2>
+  <div class="table-scroll"><table><caption>原版 CUDA rasterizer 的三段路径</caption>
+    <thead><tr><th scope="col">函数</th><th scope="col">读入和写出</th><th scope="col">读代码时核对</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>preprocessCUDA</code></th><td>3D 位置、协方差到 2D 中心、深度、conic 和覆盖 tile 数</td><td>视锥裁剪、协方差、逆矩阵和 footprint</td></tr>
+      <tr><th scope="row"><code>duplicateWithKeys</code></th><td>每个高斯为覆盖的 tile 写一条记录</td><td>前缀和分配偏移，key 的高位是 tile、低位是正深度位模式</td></tr>
+      <tr><th scope="row"><code>renderCUDA</code></th><td>排序后的 tile 列表到像素</td><td>像素处权重、背景透射率与提前终止</td></tr>
+    </tbody>
+  </table></div>
+  <p>在 <code>rasterizer_impl.cu</code> 跟 CUB <code>InclusiveSum → SortPairs → identifyTileRanges</code>，可看到每个 tile 的连续记录范围。排序采用高斯中心深度，是局部近似。对交叉或巨大椭球，同一高斯之间的前后关系可能随像素变化。</p>
+</section>
+<section id="alpha">
+  <h2>前到后合成时，近处先分走透射率</h2>
+  <div class="slam-math">\[\alpha_i(x)=a_i e^{-\frac12(x-\mu_i)^\top\Sigma_i^{-1}(x-\mu_i)},\quad
+    T_i=\prod_{j&lt;i}(1-\alpha_j),\quad
+    I(x)=\sum_i T_i\alpha_i c_i+T_{\rm end}I_{\rm bg}.\]</div>
+  <p>固定像素处 A 的 α=0.6，B 的 α=0.5。近到远时 A 权重 0.6，B 权重 \(0.4\times0.5=0.2\)。反序时 B 与 A 的权重是 0.5 和 0.3。透射率总是 0.2，颜色会随顺序变化。</p>
+  <pre data-filename="slam_gs.py"><code class="language-python">def composite(projected, gaussians, uv, reverse, scene):
+    """Evaluate one pixel with a teaching 3-sigma cutoff and no early exit."""
+    active = sorted(((p, g) for p, g in zip(projected, gaussians) if p["overlap"]),
+                    key=lambda item: item[0]["camera_xyz"][2], reverse=reverse)
+    rgb = [0.0, 0.0, 0.0]
+    transmittance = 1.0
+    layers = []
+    for point, gaussian in active:
+        a, b, d = point["cov2d"]
+        du, dv = (q - p for q, p in zip(uv, point["uv"]))
+        quadratic = (d * du**2 - 2 * b * du * dv + a * dv**2) / (a * d - b**2)
+        alpha = gaussian["opacity"] * exp(-0.5 * quadratic) if quadratic &lt;= scene["cutoff"]**2 else 0
+        weight = transmittance * alpha
+        rgb = [value + weight * color for value, color in zip(rgb, gaussian["color"])]
+        layers.append({"id": gaussian["id"], "alpha": alpha, "weight": weight})
+        transmittance *= 1 - alpha
+    rgb = [value + transmittance * bg for value, bg in zip(rgb, scene["background"])]
+    return {"rgb": rgb, "transmittance": transmittance, "layers": layers}</code></pre>
+  <p>实验的 Python 函数评估一个像素，用 3σ 截断。原版 CUDA 实现做 alpha 上限、很小权重跳过，并在透射率很低时提前停止。稀疏 tile 列表、截断和不同输出定义是复现实验时需要声明的实现条件。</p>
+</section>
+<section id="interfaces">
+  <h2>把渲染量接到 gsplat 接口</h2>
+  <p><code>gsplat.rasterization</code> 的一批几何通常是 <code>means[N,3]</code>、<code>quats[N,4]</code>（wxyz）、<code>scales[N,3]</code>、<code>opacities[N]</code>。相机输入 <code>viewmats[C,4,4]</code> 为世界到相机，<code>Ks[C,3,3]</code>。直接 RGB 输入 <code>[N,3]</code> 时让 <code>sh_degree=None</code>。输出 RGB 对应 <code>[C,H,W,3]</code>。</p>
+  <p><code>D</code> 代表用渲染权重累积的深度，<code>ED</code> 用累积权重做归一化。若多个半透明高斯都覆盖同一个像素、或透明背景占很大比重，应明确深度定义和有效掩码再与 RGB-D 深度比较。</p>
+  <p class="slam-actions"><a href="slam-gs-lab.html">切换合成顺序</a><a href="README.md">运行 CPU 复算代码</a><a href="cudareduce.html">回看 CUB 前缀和</a><a href="gstrain.html">查看 CUDA 渲染调用</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

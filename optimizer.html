@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · 优化器与学习率调度</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="optimizer">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 6 篇 · 训练篇</div>
+<h1>优化器与学习率调度——从梯度到参数的「最后一公里」</h1>
+<div class="en">torch.optim 精读：SGD/Momentum · Adam/AdamW · 参数组 · lr_scheduler 家族 · 梯度裁剪与状态存取</div>
+<div class="meta"><span class="chip">torch.optim · PyTorch 2.x 稳定语义</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/optim.html" target="_blank">pytorch.org/docs/stable/optim.html</a></span><span class="chip">上承 Data 数据管道 · 下启 训练循环与 AMP</span><span class="chip">PyTorch 6 / 13 篇</span></div>
+<p class="abstract">Autograd 算出梯度之后，「怎么用这个梯度更新参数」就是优化器的全部职责。torch.optim 用一套统一接口把这件事收敛为三行：<code>zero_grad()</code> 清旧梯度、<code>loss.backward()</code> 算新梯度、<code>step()</code> 按各自的更新规则落笔。但三行背后是二十年优化算法的沉淀：SGD 动量为何能抑制震荡、Adam 的二阶矩与偏差修正各在解决什么、AdamW 把权重衰减从梯度里「解耦」出来为何优于 Adam+L2、参数组如何实现分层学习率、lr_scheduler 家族各自的步进粒度与调用时机、梯度裁剪的范数公式与 RNN/Transformer 场景的刚需性，以及续训时 optimizer.state_dict() 里那份动量状态的价值。本篇按由浅入深拆解这套体系，并用两个可交互演示——学习率曲线切换器与 SGD/动量/Adam 下山竞赛——把公式落到直觉。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">13+</div><div class="k">torch.optim 2.x 内置优化器：SGD、Adam/AdamW、RMSprop、NAdam、RAdam、LBFGS 等</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">3 行</div><div class="k">统一训练接口：zero_grad() → loss.backward() → optimizer.step()，所有优化器同构</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">15 个</div><div class="k">内置 lr_scheduler：StepLR、CosineAnnealing、OneCycle、ReduceLROnPlateau 等，两种步进粒度</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">λ 解耦</div><div class="k">AdamW 的解耦权重衰减：衰减项不进二阶矩归一化，泛化显著优于 Adam+L2</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：优化器在训练循环中的位置</a></li>
+<li><a href="#s2">核心概念：动量、Adam 二阶矩与 AdamW 解耦衰减</a></li>
+<li><a href="#s3">API 全景：优化器对比、参数组与调度器家族</a></li>
+<li><a href="#s4">代码实战：分层学习率 + 调度 + 裁剪 + 续训</a></li>
+<li><a href="#s5">可交互演示：学习率曲线与优化器下山竞赛</a></li>
+<li><a href="#s6">常见坑：step 时机、Adam+L2、zero_grad 与状态丢失</a></li>
+<li><a href="#s7">与其它模块协作：AMP、DDP、梯度累积与 compile</a></li>
+<li><a href="#s8">小结与演化时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>06.1</span>定位：优化器在训练循环中的位置</h2>
+<p>在 <a href="autograd.html">第 2 篇</a> 的计算图视角里，<code>loss.backward()</code> 结束后每个叶子参数 <code>p</code> 的 <code>p.grad</code> 里躺着 \(\nabla_\theta \mathcal L\)。但 Autograd 的职责到此为止——<b>它只算梯度，从不改参数</b>。把梯度变成参数更新，是 torch.optim 的领地。一个最小训练循环把两者的分工写得清清楚楚：</p>
+<ul>
+<li><code>optimizer.zero_grad()</code>：清空上一步的 <code>p.grad</code>（PyTorch 梯度默认<b>累加</b>而非覆盖，这是梯度累积特性的来源，也是坑）；</li>
+<li><code>loss.backward()</code>：Autograd 沿计算图反传，把新梯度写进 <code>p.grad</code>；</li>
+<li><code>optimizer.step()</code>：优化器读取每个参数组的 <code>p.grad</code> 与自己维护的状态（动量缓冲、二阶矩、步数 t），按更新规则原地修改 <code>p.data</code>；</li>
+<li><code>scheduler.step()</code>：在合适的时机修改参数组的 <code>lr</code>——它只是改超参，不碰参数。</li>
+</ul>
+<p>优化器在初始化时拿到的是<b>参数的可迭代对象</b>（通常是 <code>model.parameters()</code>），并把它们组织为 <code>param_groups</code>——一个字典列表，每组有独立的 lr、weight_decay 等超参。所有状态都存在 <code>optimizer.state</code>（以参数为键的字典）里：SGD 的 <code>momentum_buffer</code>、Adam 的 <code>exp_avg / exp_avg_sq / step</code>。理解「<b>超参在 param_groups，历史在 state</b>」这一划分，就理解了 state_dict 存取、分层学习率、以及为什么续训不存优化器会抖（<a href="#s6">§6</a>）。</p>
+<div class="callout"><div class="t">一句话定位</div>
+Autograd 回答「梯度是多少」，优化器回答「这一步迈多大、朝哪迈、记不记得上一步」，调度器回答「随着训练推进，步子该怎么随时间缩放」。三者通过 <code>p.grad</code> 与 <code>param_groups</code> 两个数据结构解耦——换优化器不改模型，换调度器不改优化器。</div>
+</section>
+<section id="s2">
+<h2><span>06.2</span>核心概念：动量、Adam 二阶矩与 AdamW 解耦衰减</h2>
+<h3><span class="no">2.1</span>SGD 与动量：给更新装上「惯性」</h3>
+<p>朴素 SGD 沿负梯度走，在「狭谷」地形（某方向曲率远大于另一方向）上会沿谷壁剧烈震荡、沿谷底缓慢爬行。动量法维护一个速度向量，把历史梯度指数平均地累积进来：</p>
+<div class="formula"><div class="cap">SGD + Momentum（PyTorch 语义，μ 为 momentum，η 为 lr）</div>
+$$v_t \leftarrow \mu\, v_{t-1} + g_t, \qquad \theta_t \leftarrow \theta_{t-1} - \eta\, v_t$$</div>
+<p>注意 PyTorch 的动量公式把梯度<b>不加 (1−μ) 缩放地</b>累进速度——等价于有效学习率放大了 \(1/(1-\mu)\) 倍，这是与部分教材写法的重要差异，复现论文时要对齐。Nesterov 动量（<code>nesterov=True</code>）则「先看一步再修正」，用当前速度与梯度的组合更新：</p>
+<div class="formula"><div class="cap">Nesterov 动量（PyTorch 实现形式）</div>
+$$v_t \leftarrow \mu\, v_{t-1} + g_t, \qquad \theta_t \leftarrow \theta_{t-1} - \eta\,(g_t + \mu\, v_t)$$</div>
+<p>直觉上，动量在震荡方向上相互抵消、在一致方向上不断加速——<a href="#s5">§5 的下山竞赛</a>里可以直观看到动量轨迹「甩过谷壁再回正」的过程。</p>
+<h3><span class="no">2.2</span>Adam：每个参数一部自适应油门</h3>
+<p>Adam 为每个参数维护梯度的一阶矩（均值）与二阶矩（未中心化方差）的指数滑动平均，并做偏差修正：</p>
+<div class="formula"><div class="cap">Adam 更新（β₁=0.9，β₂=0.999，ε=1e-8 为 PyTorch 默认值）</div>
+$$m_t = \beta_1 m_{t-1} + (1-\beta_1)\, g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2$$
+$$\hat{m}_t = \frac{m_t}{1-\beta_1^t}, \qquad \hat{v}_t = \frac{v_t}{1-\beta_2^t}, \qquad \theta_t \leftarrow \theta_{t-1} - \eta\, \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$$</div>
+<p>三个组件各司其职：<b>一阶矩</b>是动量的指数平均版，平滑方向；<b>二阶矩</b>按参数历史梯度大小逐维缩放步长——梯度常年很大的参数步长被压小、稀疏梯度的参数步长被放大，这就是「自适应学习率」；<b>偏差修正</b>解决冷启动——\(m_0=v_0=0\) 使初期估计偏向 0，除以 \(1-\beta^t\) 在前几十步把估计拉回无偏。Adam 的内存代价是每个参数额外两份状态（m、v），约为参数量的 2 倍。</p>
+<h3><span class="no">2.3</span>AdamW：把权重衰减从梯度里「解耦」出来</h3>
+<p>AdamW 的更新只比 Adam 多一项，但这一项的位置是关键：</p>
+<div class="formula"><div class="cap">AdamW（λ 为 weight_decay）——衰减与梯度路径解耦</div>
+$$\theta_t \leftarrow \theta_{t-1} - \eta\left(\lambda\,\theta_{t-1} + \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}\right)$$</div>
+<p>对比「Adam + L2」：L2 正则把 \(\lambda\theta\) 加进梯度 \(g\)，于是衰减项会流经 \(m_t\) 与 \(v_t\)，最终被 \(\sqrt{\hat v_t}\) <b>逐维缩放</b>——历史梯度大的参数（往往正是权重大的参数）实际受到的衰减反而变小，正则强度变得逐参数不一致，这正是 Loshchilov &amp; Hutter 证明 Adam+L2 泛化不佳的原因。AdamW 把衰减项直接作用在参数上、<b>不进入二阶矩归一化</b>，每个参数受到的衰减严格正比于自身大小与 λ。工程结论很直接：<b>用自适应优化器做权重衰减，选 AdamW，不要用 Adam 加 L2</b>；而 SGD 场景下 L2 与解耦衰减在数学上等价（无自适应缩放），所以 SGD 的 weight_decay 维持原样。</p>
+</section>
+<section id="s3">
+<h2><span>06.3</span>API 全景：优化器对比、参数组与调度器家族</h2>
+<p>torch.optim 的 13+ 个优化器共享同一接口（zero_grad / step / state_dict / param_groups），差异在更新规则、状态内存与超参敏感度：</p>
+<div class="tblwrap"><table>
+<caption>常用优化器速查（PyTorch 2.x，状态内存以参数量为 1× 计）</caption>
+<thead><tr><th>优化器</th><th>核心机制</th><th class="num">状态内存</th><th>典型场景</th><th>关键超参</th></tr></thead>
+<tbody>
+<tr><td><code>SGD</code></td><td>梯度（+动量/Nesterov）</td><td class="num">0 或 1×</td><td>CNN/检测分割，泛化标杆</td><td>lr, momentum, weight_decay</td></tr>
+<tr class="hl"><td><code>AdamW</code></td><td>自适应二阶矩 + 解耦衰减</td><td class="num">2×</td><td>Transformer/LLM 默认选择</td><td>lr, betas, weight_decay</td></tr>
+<tr><td><code>Adam</code></td><td>自适应二阶矩</td><td class="num">2×</td><td>快速原型；配 L2 不如 AdamW</td><td>lr, betas, eps</td></tr>
+<tr><td><code>RMSprop</code></td><td>仅二阶矩缩放</td><td class="num">1×</td><td>RL 与非平稳目标</td><td>lr, alpha</td></tr>
+<tr><td><code>NAdam / RAdam</code></td><td>Adam + Nesterov / 方差整流</td><td class="num">2×</td><td>Adam 变体微调</td><td>同 Adam</td></tr>
+<tr><td><code>LBFGS</code></td><td>二阶拟牛顿，闭包求值</td><td class="num">≈2×+</td><td>小数据全批、PINN 精修</td><td>需 closure 接口</td></tr>
+</tbody>
+</table></div>
+<p><b>参数组（param_groups）</b>让不同参数享受不同超参——微调预训练模型的标准手法是给骨干小学习率、新加头部大学习率；另一经典用法是把 BN 层参数与 bias 单独成组并关掉 weight_decay（衰减会破坏归一化层的尺度语义）。传入字典列表即可，未指定的键回退到外层默认值。</p>
+<p>调度器家族按<b>步进粒度</b>分两类：多数按 epoch 步进（每个 epoch 调一次 <code>scheduler.step()</code>），而 OneCycleLR / CyclicLR 按 <b>iteration</b> 步进（每个 optimizer.step 后调用）——搞混粒度是 §6 的头号坑。</p>
+<div class="tblwrap"><table>
+<caption>lr_scheduler 家族速查</caption>
+<thead><tr><th>调度器</th><th>曲线形态</th><th>步进粒度</th><th>关键参数</th><th>典型场景</th></tr></thead>
+<tbody>
+<tr><td><code>StepLR</code></td><td>每 step_size 轮乘 gamma 阶梯下降</td><td>epoch</td><td>step_size, gamma</td><td>CNN 经典配方（30/60/90 衰减）</td></tr>
+<tr><td><code>MultiStepLR</code></td><td>指定里程碑处乘 gamma</td><td>epoch</td><td>milestones, gamma</td><td>ResNet 系标准</td></tr>
+<tr><td><code>ExponentialLR</code></td><td>每轮乘 gamma 指数下降</td><td>epoch</td><td>gamma</td><td>平滑衰减基线</td></tr>
+<tr class="hl"><td><code>CosineAnnealingLR</code></td><td>余弦从 lr 降到 eta_min</td><td>epoch</td><td>T_max, eta_min</td><td>现代训练默认，尾段细调</td></tr>
+<tr><td><code>CosineAnnealingWarmRestarts</code></td><td>余弦 + 周期重启（SGDR）</td><td>epoch</td><td>T_0, T_mult</td><td>快照集成、逃离坏极小</td></tr>
+<tr class="hl"><td><code>OneCycleLR</code></td><td>先升后降的单周期（含 warmup）</td><td class="num"><b>iteration</b></td><td>max_lr, total_steps, pct_start</td><td>超收敛；LLM 的 warmup+decay 思想源头</td></tr>
+<tr><td><code>CyclicLR</code></td><td>三角/余弦循环带</td><td class="num"><b>iteration</b></td><td>base_lr, max_lr</td><td>小数据超收敛实验</td></tr>
+<tr><td><code>ReduceLROnPlateau</code></td><td>指标停滞 patience 轮后乘 factor</td><td>epoch（传指标）</td><td>mode, factor, patience</td><td>step(metrics)，验证驱动的自适应</td></tr>
+</tbody>
+</table></div>
+<div class="callout warm"><div class="t">调用顺序约定</div>
+标准顺序是 <code>optimizer.step()</code> → <code>scheduler.step()</code>（ReduceLROnPlateau 例外，收验证指标：<code>scheduler.step(val_loss)</code>）。若在某 epoch 内先调了 scheduler 再调 optimizer，PyTorch 会警告 "Detected call of lr_scheduler.step() before optimizer.step()"，且第一轮会跳过初始 lr——结果就是热身期学习率莫名低了一档。</div>
+</section>
+<section id="s4">
+<h2><span>06.4</span>代码实战：分层学习率 + 调度 + 裁剪 + 续训</h2>
+<p>下面是一段 PyTorch 2.x 的完整训练骨架：参数组实现「骨干 0.1×、头部 1×」分层学习率，AdamW 解耦衰减，梯度裁剪防爆，按 iteration 步进的 OneCycleLR，以及包含优化器状态的 checkpoint 续训。逐行注释：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">train_optim.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch
+<span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+
+model = MyModel()                                <span class="cm"># 含 backbone 与 head 两部分</span>
+<span class="cm"># ① 参数组：字典列表；同一参数只能进一个组，否则会被重复更新</span>
+decay, no_decay = [], []
+<span class="kw">for</span> n, p <span class="kw">in</span> model.head.named_parameters():      <span class="cm"># 只在 head 内再分衰减/不衰减</span>
+    (no_decay <span class="kw">if</span> p.ndim &lt;= <span class="num">1</span> <span class="kw">else</span> decay).append(p)  <span class="cm"># 一维 = bias 与 Norm 层参数</span>
+opt = torch.optim.AdamW(
+    [{<span class="str">'params'</span>: model.backbone.parameters(), <span class="str">'lr'</span>: <span class="num">1e-4</span>},   <span class="cm"># 骨干：小 lr 微调</span>
+     {<span class="str">'params'</span>: decay},                                  <span class="cm"># head 权重：默认 lr + wd</span>
+     {<span class="str">'params'</span>: no_decay, <span class="str">'weight_decay'</span>: <span class="num">0.0</span>}],         <span class="cm"># head bias/Norm：不衰减</span>
+    lr=<span class="num">1e-3</span>, betas=(<span class="num">0.9</span>, <span class="num">0.999</span>), weight_decay=<span class="num">0.01</span>)          <span class="cm"># ② AdamW 默认组</span>
+
+EPOCHS, steps_per_epoch = <span class="num">10</span>, len(loader)
+sched = torch.optim.lr_scheduler.OneCycleLR(
+    opt, max_lr=[<span class="num">1e-4</span>, <span class="num">1e-3</span>, <span class="num">1e-3</span>],               <span class="cm"># ③ 每参数组各自的峰值 lr</span>
+    total_steps=EPOCHS * steps_per_epoch,        <span class="cm"># ④ 按 iteration 计总步数</span>
+    pct_start=<span class="num">0.3</span>)                              <span class="cm"># 前 30% 步数 warmup 上升</span>
+
+CLIP_NORM = <span class="num">1.0</span>
+<span class="kw">for</span> epoch <span class="kw">in</span> range(EPOCHS):
+    model.train()
+    <span class="kw">for</span> x, y <span class="kw">in</span> loader:
+        x, y = x.to(<span class="str">'cuda'</span>, non_blocking=<span class="num">True</span>), y.to(<span class="str">'cuda'</span>, non_blocking=<span class="num">True</span>)
+        opt.zero_grad(set_to_none=<span class="num">True</span>)          <span class="cm"># ⑤ 清梯度：置 None 比清零更省显存</span>
+        loss = criterion(model(x), y)
+        loss.backward()                          <span class="cm"># ⑥ Autograd 反传，写入 p.grad</span>
+        torch.nn.utils.clip_grad_norm_(model.parameters(), CLIP_NORM)
+                                                 <span class="cm"># ⑦ 全局范数裁剪（公式见下）</span>
+        opt.step()                               <span class="cm"># ⑧ 按 AdamW 规则更新参数</span>
+        sched.step()                             <span class="cm"># ⑨ OneCycle 是 iteration 粒度：每步都调</span>
+
+    <span class="cm"># ⑩ checkpoint：模型 + 优化器 + 调度器三件套缺一不可</span>
+    torch.save({<span class="str">'model'</span>: model.state_dict(),
+                <span class="str">'optim'</span>: opt.state_dict(),      <span class="cm"># 含 m/v 动量状态与步数 t</span>
+                <span class="str">'sched'</span>: sched.state_dict(),
+                <span class="str">'epoch'</span>: epoch}, <span class="str">'ckpt.pt'</span>)
+
+<span class="cm"># ⑪ 续训：先建同构对象，再 load——动量无缝衔接，loss 不起跳</span>
+ckpt = torch.load(<span class="str">'ckpt.pt'</span>, map_location=<span class="str">'cuda'</span>)
+model.load_state_dict(ckpt[<span class="str">'model'</span>]); opt.load_state_dict(ckpt[<span class="str">'optim'</span>])
+sched.load_state_dict(ckpt[<span class="str">'sched'</span>]); start_epoch = ckpt[<span class="str">'epoch'</span>] + <span class="num">1</span></code></pre></div>
+<p>梯度裁剪的数学很简单——把所有参数的梯度拼成一个向量，若其全局 L2 范数超过阈值就整体缩放，<b>方向不变、幅值封顶</b>：</p>
+<div class="formula"><div class="cap">clip_grad_norm_（原地操作，max_norm 为阈值）</div>
+$$G = \sqrt{\sum_p \|g_p\|_2^2}, \qquad g_p \leftarrow g_p \cdot \min\!\Big(1,\; \frac{\text{max\_norm}}{G + 10^{-6}}\Big)$$</div>
+<p>它是 RNN 与 Transformer 训练的标配：长序列反传时梯度范数可能瞬间爆炸（loss 曲线出现尖峰），裁剪把单步更新限制在安全半径内。注意 <code>clip_grad_norm_</code> 是<b>原地</b>修改（下划线后缀，呼应 <a href="tensor.html">第 1 篇</a> 的命名约定），必须放在 <code>backward()</code> 之后、<code>opt.step()</code> 之前；AMP 场景还要先 <code>scaler.unscale_(opt)</code> 把梯度缩回真实值再裁剪（见 <a href="trainloop.html">第 7 篇</a>）。</p>
+</section>
+<section id="s5">
+<h2><span>06.5</span>可交互演示：学习率曲线与优化器下山竞赛</h2>
+<p>两个演示把 §2–§3 的公式落成直觉。<b>演示 1</b> 实时绘制 100 epoch 的学习率曲线，点击按钮在 StepLR / ExponentialLR / CosineAnnealingLR / OneCycleLR 之间切换，拖动滑杆改基础学习率——注意 OneCycle 是「先升后降」的单周期形态，与阶梯/余弦的形状差异一眼可见。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 学习率调度曲线：四种 scheduler 的 100 epoch 形态</div><div class="ds">StepLR(step_size=30, γ=0.1) / Exponential(γ=0.95) / Cosine(T_max=100) / OneCycle(pct_start=0.3, div=25)</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="lr-step" class="on">StepLR</button><button id="lr-exp">ExponentialLR</button><button id="lr-cos">CosineAnnealingLR</button><button id="lr-one">OneCycleLR</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">基础学习率 η</span><input type="range" id="sl-base" min="0.02" max="0.5" value="0.1" step="0.02"><span class="sl-val" id="sv-base">0.10</span></div>
+<canvas id="cv-lr" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="lr-msg"></div>
+<div class="demo-note">OneCycleLR 按 iteration 步进（此处折算为 epoch 横轴展示）：从 η/25 经余弦升至 η（前 30%），再余弦降至 η/25000——「大步伐探索、小步伐收敛」的超收敛思想，也是 LLM warmup+cosine 配方的前身。</div>
+</div>
+</div>
+<p><b>演示 2</b> 在同一狭谷地形 \(f(x,y)=\tfrac12(x^2+8y^2)\)（y 方向曲率是 x 的 8 倍）上同时放下三名选手：朴素 SGD、SGD+Momentum、Adam（梯度含小幅高斯噪声）。点击播放，观察三条轨迹的差异：SGD 沿谷壁之字形缓慢爬行；动量前期冲出谷壁再回正、中后期明显加速；Adam 凭逐维步长缩放几乎直线逼近最优点。三者的差异正是 §2 三个公式的几何画像。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 下山竞赛：SGD vs SGD+Momentum vs Adam（同一等高线地形）</div><div class="ds">狭谷地形 f(x,y)=½(x²+8y²)，起点 (8, 1.5)，梯度含种子固定的高斯噪声；步进播放对比震荡与收敛速度</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="race-play" class="on">▶ 播放</button><button id="race-reset">↺ 重置</button>
+</div>
+<canvas id="cv-race" width="1040" height="460" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#4a5168"></i>SGD（lr=0.05）</span><span><i style="background:#a16207"></i>SGD+Momentum（μ=0.9, lr=0.05）</span><span><i style="background:#1e7f4f"></i>Adam（lr=0.8）</span><span><i style="background:#c0392b"></i>全局最优点 (0,0)</span></div>
+<div class="demo-read" id="race-msg"></div>
+<div class="demo-note">教学化设定：y 方向曲率是 x 方向的 8 倍（狭谷），朴素 SGD 的学习率被最大曲率方向钳制而缓慢；动量把一致方向的速度累积起来；Adam 用 √v̂ 逐维归一化步长，对两方向「一视同仁」。噪声种子固定，重置可复现。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06.6</span>常见坑：step 时机、Adam+L2、zero_grad 与状态丢失</h2>
+<div class="callout red"><div class="t">坑 1 · scheduler.step() 的时机与粒度搞错</div>
+两种错误最常见：<b>顺序错</b>——在 optimizer.step() 之前调 scheduler.step()，PyTorch 会警告且首轮学习率被提前衰减；<b>粒度错</b>——把 OneCycleLR / CyclicLR 当 epoch 级调度器每个 epoch 调一次，等于把 100 epoch 的预算拉成了 100 epoch × steps_per_epoch 的慢动作，warmup 永远走不完。口诀：<b>epoch 级调度器在 epoch 末调一次；iteration 级调度器跟着 optimizer.step() 每次调；ReduceLROnPlateau 收指标 step(val_loss)</b>。</div>
+<div class="callout warm"><div class="t">坑 2 · 以为 Adam + weight_decay 就是 AdamW</div>
+<code>torch.optim.Adam(weight_decay=λ)</code> 实现的是 <b>L2 正则</b>：λθ 进梯度、过二阶矩、被 √v̂ 逐维缩放——大梯度参数衰减被稀释。AdamW 把衰减放在自适应项之外（§2.3 公式），才是论文意义的解耦衰减。迁移学习、Transformer 训练请直接 <code>AdamW</code>；只有 SGD（无自适应缩放）里 L2 与解耦才等价。</div>
+<div class="callout warm"><div class="t">坑 3 · 忘记 zero_grad：梯度在悄悄累加</div>
+PyTorch 的 backward 是<b>累加</b>语义：不调 zero_grad，这一步的梯度会加到上一步的残值上——等效于无意中做了「随机比例的梯度累积」，loss 照降但方向全错且难以排查。反过来利用这个特性可以实现显存受限下的大 batch：<code>loss /= K; backward()</code> 循环 K 次再 step。<code>set_to_none=True</code>（默认已是）把 grad 置 None 而非清零，省一次显存写且避免后续误读旧值。</div>
+<div class="callout purple"><div class="t">坑 4 · 续训只存 model.state_dict()，动量一夜归零</div>
+Adam 的 m、v 与步数 t、SGD 的动量缓冲都在 <code>optimizer.state_dict()</code> 里；只恢复模型权重，优化器从零重启——Adam 前几步的偏差修正会给出巨大的自适应步长，loss 曲线出现明显尖峰，等于白训若干个 epoch。三件套（model / optim / sched）+ epoch 号是 checkpoint 的最低配置；DDP 下还需注意 state_dict 的 rank 一致性（<a href="ddp.html">第 8 篇</a>）。</div>
+<div class="callout green"><div class="t">坑 5 · AMP 下直接裁剪 & 学习率不随 batch 缩放</div>
+两个「组合技」坑：其一，混合精度下梯度被 GradScaler 放大了 scale 倍，必须先 <code>scaler.unscale_(opt)</code> 再 <code>clip_grad_norm_</code>，否则裁剪阈值完全失真（<a href="trainloop.html">第 7 篇</a> 给完整顺序）；其二，batch_size 翻倍而 lr 不动，等效于每步更新缩小一倍——线性缩放规则（lr ∝ batch，Goyal et al.）配合 warmup 是大盘训练的经验起点，AdamW 下可适当放宽但仍需联动调整。</div>
+</section>
+<section id="s7">
+<h2><span>06.7</span>与其它模块协作：AMP、DDP、梯度累积与 compile</h2>
+<ul>
+<li><b>与 DataLoader（<a href="dataloader.html">第 5 篇</a>）</b>：iteration 级调度器的 <code>total_steps = epochs × len(loader)</code>——batch_size 或 drop_last 一改，调度曲线随之改变；epoch 边界同时是数据侧重洗牌与 epoch 级 scheduler 步进的共同节拍。</li>
+<li><b>与 AMP（<a href="trainloop.html">第 7 篇</a>）</b>：GradScaler 的标准四步——<code>scaler.scale(loss).backward()</code> → <code>scaler.unscale_(opt)</code> → <code>clip_grad_norm_</code> → <code>scaler.step(opt)</code> + <code>scaler.update()</code>；scaler 检测到 inf 会跳过本次 step，优化器状态不受影响。</li>
+<li><b>与 DDP（<a href="ddp.html">第 8 篇</a>）</b>：DDP 在 backward 期间对梯度做 all-reduce，各 rank 的 p.grad 天然一致，因此<b>只需在每个 rank 各自调用 step()</b> 即同步更新；但梯度累积配合 no_sync() 上下文避免无效通信，是大模型训练的标准技巧。</li>
+<li><b>与梯度累积</b>：裁剪应在<b>最后一次累积之后</b>、step 之前做（对累积后的总梯度）；调度器若为 iteration 级，应跟着「真实 step」走而非 micro-step 走。</li>
+<li><b>与 torch.compile（2.x）</b>：AdamW 等优化器在 2.x 默认走 foreach 融合实现（多参数单 kernel），并提供 <code>fused=True</code> 的 CUDA 融合版进一步减少 kernel 启动开销——与 compile 编译的前反向叠加，是 2.x 训练提速的免费午餐之一。</li>
+</ul>
+<div class="callout"><div class="t">选型速查</div>
+默认答案：<b>Transformer/微调用 AdamW（lr 1e-5~1e-3，wd 0.01~0.1，配 warmup+余弦/线性衰减）；CNN 从零训练用 SGD+Momentum 0.9（lr 按 batch 线性缩放，StepLR 或余弦）</b>。SGD 调得好时泛化略优、状态省内存；AdamW 收敛快、对 lr 鲁棒——先 AdamW 跑通管线，再视需要换 SGD 精调上限。</div>
+</section>
+<section id="s8">
+<h2><span>06.8</span>小结与演化时间线</h2>
+<p>本篇要点回顾：优化器与调度器通过 param_groups / state 两个数据结构与模型解耦，接口永远三行；动量是历史梯度的不缩放累积（PyTorch 语义注意 1/(1−μ) 放大），Adam 的自适应来自二阶矩逐维缩放与冷启动偏差修正，AdamW 的关键是把权重衰减移出归一化路径；调度器分 epoch 与 iteration 两种粒度，顺序永远在 optimizer.step() 之后；梯度裁剪保持方向、封顶范数，是 RNN/Transformer 的安全带；checkpoint 必须带优化器状态，动量连续性决定续训质量。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">1951</div><div class="tl-title">Robbins–Monro 随机逼近</div></div><div class="tl-body"><p>SGD 的理论源头：用带噪声的梯度估计逐步逼近最优，步长衰减条件（Ση=∞, Ση²&lt;∞）至今仍是学习率调度的理论底色。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2012</div><div class="tl-title">AlexNet：SGD+Momentum 工业化</div></div><div class="tl-body"><p>动量 0.9 + 阶梯衰减的配方随深度学习的爆发成为默认基线；同年前后 RMSprop、Adagrad 开启自适应学习率路线。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2014–2015</div><div class="tl-title">Adam（Kingma &amp; Ba, ICLR 2015）</div></div><div class="tl-body"><p>一阶/二阶矩 + 偏差修正的组合成为「开箱即用」的代名词；PyTorch 2016 年诞生即内置，zero_grad/step 接口自此统一。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017–2019</div><div class="tl-title">AdamW 与 OneCycle 入场</div></div><div class="tl-body"><p>Loshchilov &amp; Hutter 提出解耦权重衰减（ICLR 2019）；Smith 的 OneCycle/超收敛给出「先升后降」的调度范式。PyTorch 1.2 收录 AdamW，1.3 收录 OneCycleLR——Transformer 时代的两件标配到位。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022–至今</div><div class="tl-title">PyTorch 2.x：foreach / fused 内核化（本篇）</div></div><div class="tl-body"><p>优化器数学不变、实现提速：foreach 多参数融合成为默认，fused AdamW 单 kernel 完成整步更新；调度器家族扩展至 15 个并支持 Sequential/Chained 组合。接口自 1.x 起保持完全兼容。</p><div class="kv"><span>13+ 优化器</span><span>15 个调度器</span><span>param_groups 分层</span><span>foreach / fused 内核</span></div></div></div>
+</div>
+<p>对系列的呼应：本篇串起了训练篇的中轴线——梯度来自 <a href="autograd.html">第 2 篇</a> 的计算图，batch 来自 <a href="dataloader.html">第 5 篇</a> 的供给线，裁剪与缩放的完整顺序将由 <a href="trainloop.html">第 7 篇</a> 的 AMP 训练循环收拢，而 state_dict 的多卡一致性则留给 <a href="ddp.html">第 8 篇</a>。<b>优化器是训练流水线里「最后落笔」的模块，也是超参事故最集中的模块</b>——把 §6 的五个坑贴在工作台上，胜过事后调参一周。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档. <i>torch.optim — 优化器 / param_groups / 学习率调度</i>. <a href="https://pytorch.org/docs/stable/optim.html" target="_blank">pytorch.org/docs/stable/optim.html</a>（本页语义基准；含 How to adjust learning rate 与各 scheduler 步进粒度说明）</li>
+<li>Kingma, D. P., Ba, J. <i>Adam: A Method for Stochastic Optimization</i>. ICLR 2015. arXiv:1412.6980（Adam 原论文）</li>
+<li>Loshchilov, I., Hutter, F. <i>Decoupled Weight Decay Regularization</i>（AdamW）. ICLR 2019. arXiv:1711.05101（解耦权重衰减与 Adam+L2 失效分析）</li>
+<li>Smith, L. N., Topin, N. <i>Super-Convergence: Very Fast Training of Neural Networks Using Large Learning Rates</i>. arXiv:1708.07120（OneCycle / 超收敛思想源头）</li>
+<li>Goyal, P., et al. <i>Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour</i>. arXiv:1706.02677（batch-lr 线性缩放规则与 warmup）</li>
+<li>PyTorch 官方文档. <i>torch.nn.utils.clip_grad_norm_</i>. <a href="https://pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html" target="_blank">pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html</a>（全局范数裁剪 API 与公式）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：学习率调度曲线 ---------- */
+(function(){
+  const cv=document.getElementById('cv-lr'); if(!cv) return;
+  const ACC='#a16207', LINE='#4a5168', FAINT='#8a90a3';
+  const msg=document.getElementById('lr-msg');
+  const sl=document.getElementById('sl-base'), sv=document.getElementById('sv-base');
+  let mode='step';
+  const NAMES={step:'StepLR（step_size=30, γ=0.1）', exp:'ExponentialLR（γ=0.95）', cos:'CosineAnnealingLR（T_max=100, η_min=0）', one:'OneCycleLR（pct_start=0.3, div=25, final_div=1e4）'};
+  const FORMS={step:'η(e) = η₀ · 0.1^⌊e/30⌋', exp:'η(e) = η₀ · 0.95^e', cos:'η(e) = η₀ · (1+cos(πe/100)) / 2', one:'e<30：η₀/25 → η₀ 余弦上升；e≥30：η₀ → η₀/25000 余弦下降'};
+
+  function lrAt(e){
+    const base=+sl.value;
+    if(mode==='step') return base*Math.pow(0.1, Math.floor(e/30));
+    if(mode==='exp')  return base*Math.pow(0.95, e);
+    if(mode==='cos')  return base*(1+Math.cos(Math.PI*e/100))/2;
+    const lo=base/25, hi=base, fin=base/25000;
+    if(e<30){ const t=e/30; return lo+(hi-lo)*(1-Math.cos(Math.PI*t))/2; }
+    const t=(e-30)/70; return fin+(hi-fin)*(1+Math.cos(Math.PI*t))/2;
+  }
+
+  function draw(){
+    const out=fitCanvas(cv), ctx=out[0], W=out[1], H=out[2];
+    const base=+sl.value, ymax=base*1.08;
+    const L=W*0.085, R=W*0.03, T=H*0.14, B=H*0.16;
+    const pw=W-L-R, ph=H-T-B;
+    const X=function(e){ return L+e/100*pw; };
+    const Y=function(v){ return T+ph-(v/ymax)*ph; };
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    /* 网格与坐标轴 */
+    ctx.strokeStyle='#e3ddcd'; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let e=0;e<=100;e+=20){
+      ctx.beginPath(); ctx.moveTo(X(e),T); ctx.lineTo(X(e),T+ph); ctx.stroke();
+      ctx.fillText(e+'', X(e), T+ph+18);
+    }
+    ctx.textAlign='right';
+    for(let k=0;k<=4;k++){
+      const v=ymax*k/4;
+      ctx.beginPath(); ctx.moveTo(L,Y(v)); ctx.lineTo(L+pw,Y(v)); ctx.stroke();
+      ctx.fillText(v.toFixed(3), L-8, Y(v)+4);
+    }
+    ctx.textAlign='center'; ctx.fillStyle=LINE; ctx.font='700 12px sans-serif';
+    ctx.fillText('epoch', L+pw/2, H-8);
+    ctx.save(); ctx.translate(16,T+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('learning rate', 0, 0); ctx.restore();
+    ctx.fillText(NAMES[mode], W/2, T-12);
+    /* 面积填充 + 曲线 */
+    ctx.beginPath(); ctx.moveTo(X(0), Y(lrAt(0)));
+    for(let e=0;e<=1000;e++){ const ee=e/10; ctx.lineTo(X(ee), Y(lrAt(ee))); }
+    ctx.lineTo(X(100), Y(0)); ctx.lineTo(X(0), Y(0)); ctx.closePath();
+    ctx.fillStyle='rgba(161,98,7,.10)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(X(0), Y(lrAt(0)));
+    for(let e=0;e<=1000;e++){ const ee=e/10; ctx.lineTo(X(ee), Y(lrAt(ee))); }
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.5; ctx.stroke();
+    /* 关键点标记 */
+    [10,30,50,70,100].forEach(function(e){
+      ctx.fillStyle='#fff'; ctx.strokeStyle=ACC; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(X(e),Y(lrAt(e)),4.5,0,7); ctx.fill(); ctx.stroke();
+    });
+    /* StepLR 阶梯提示 */
+    if(mode==='step'){
+      ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+      [30,60,90].forEach(function(e){
+        ctx.strokeStyle='#d8d2c2'; ctx.setLineDash([4,4]); ctx.beginPath();
+        ctx.moveTo(X(e),T); ctx.lineTo(X(e),T+ph); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillText('×0.1', X(e)+14, T+12);
+      });
+    }
+    msg.innerHTML='公式：<b>'+FORMS[mode]+'</b>　·　η(10)=<b>'+lrAt(10).toExponential(2)+'</b>，η(50)=<b>'+lrAt(50).toExponential(2)+'</b>，η(100)=<b>'+lrAt(100).toExponential(2)+'</b>'+(mode==='one'?'<br>注意 OneCycle 按 <b>iteration</b> 步进：total_steps = epochs × len(loader)，每个 optimizer.step() 后都要 scheduler.step()。':'　·　epoch 级调度器：每个 epoch 末调用一次 scheduler.step()。');
+  }
+
+  [['lr-step','step'],['lr-exp','exp'],['lr-cos','cos'],['lr-one','one']].forEach(function(p){
+    document.getElementById(p[0]).addEventListener('click',function(){
+      mode=p[1];
+      ['lr-step','lr-exp','lr-cos','lr-one'].forEach(function(id){ document.getElementById(id).classList.toggle('on', id===p[0]); });
+      draw();
+    });
+  });
+  sl.addEventListener('input',function(){ sv.textContent=(+sl.value).toFixed(2); draw(); });
+  draw();
+})();
+
+/* ---------- 演示 2：优化器下山竞赛 ---------- */
+(function(){
+  const cv=document.getElementById('cv-race'); if(!cv) return;
+  const ACC='#a16207', LINE='#4a5168', GRN='#1e7f4f', RED='#c0392b', FAINT='#8a90a3';
+  const msg=document.getElementById('race-msg');
+  const playBtn=document.getElementById('race-play');
+
+  const F=function(x,y){ return 0.5*(x*x+8*y*y); };
+  const MAXSTEP=220;
+  let rng, P, playing=false, lastTs=null, acc=0, finishOrder=[];
+
+  function reset(){
+    rng=mulberry32(20240601);
+    P={
+      sgd:{x:8,y:1.5,path:[[8,1.5]],steps:0,done:false,c:LINE,name:'SGD'},
+      mom:{x:8,y:1.5,vx:0,vy:0,path:[[8,1.5]],steps:0,done:false,c:ACC,name:'SGD+Momentum'},
+      adam:{x:8,y:1.5,m:[0,0],v:[0,0],t:0,path:[[8,1.5]],steps:0,done:false,c:GRN,name:'Adam'}
+    };
+    finishOrder=[];
+    draw(); updateMsg();
+  }
+
+  function noise(k){ return gauss(rng)*k; }
+
+  function stepAll(){
+    ['sgd','mom','adam'].forEach(function(k){
+      const p=P[k]; if(p.done) return;
+      const gx=p.x+noise(0.1), gy=8*p.y+noise(0.1);
+      if(k==='sgd'){
+        p.x-=0.05*gx; p.y-=0.05*gy;
+      } else if(k==='mom'){
+        p.vx=0.9*p.vx+gx; p.vy=0.9*p.vy+gy;
+        p.x-=0.05*p.vx; p.y-=0.05*p.vy;
+      } else {
+        p.t++;
+        p.m[0]=0.9*p.m[0]+0.1*gx; p.m[1]=0.9*p.m[1]+0.1*gy;
+        p.v[0]=0.999*p.v[0]+0.001*gx*gx; p.v[1]=0.999*p.v[1]+0.001*gy*gy;
+        const mh0=p.m[0]/(1-Math.pow(0.9,p.t)), mh1=p.m[1]/(1-Math.pow(0.9,p.t));
+        const vh0=p.v[0]/(1-Math.pow(0.999,p.t)), vh1=p.v[1]/(1-Math.pow(0.999,p.t));
+        p.x-=0.8*mh0/(Math.sqrt(vh0)+1e-8); p.y-=0.8*mh1/(Math.sqrt(vh1)+1e-8);
+      }
+      p.steps++;
+      p.path.push([p.x,p.y]);
+      if(F(p.x,p.y)<0.01){ p.done=true; finishOrder.push(p.name); }
+      if(p.steps>=MAXSTEP){ p.done=true; }
+    });
+  }
+
+  function draw(){
+    const out=fitCanvas(cv), ctx=out[0], W=out[1], H=out[2];
+    const cx=W*0.5, cy=H*0.52, sc=Math.min(W/21.5, H/16.5);
+    const X=function(x){ return cx+x*sc; }, Y=function(y){ return cy-y*sc; };
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    /* 坐标轴 */
+    ctx.strokeStyle='#d8d2c2'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(X(-9.5),Y(0)); ctx.lineTo(X(9.5),Y(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0),Y(-7)); ctx.lineTo(X(0),Y(7)); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('x', X(9.5)-10, Y(0)-8); ctx.fillText('y', X(0)+12, Y(7)+14);
+    /* 等高线：x²+8y²=2L → 椭圆 rx=√(2L), ry=√(L/2) */
+    ctx.save();
+    ctx.beginPath(); ctx.rect(X(-9.6),Y(7.1),X(9.6)-X(-9.6),Y(-7.1)-Y(7.1)); ctx.clip();
+    [0.5,1,2,4,8,16,32,64,128].forEach(function(L){
+      const rx=Math.sqrt(2*L)*sc, ry=Math.sqrt(L/2)*sc;
+      ctx.strokeStyle=L<=2?'rgba(74,81,104,.55)':'rgba(74,81,104,.28)';
+      ctx.lineWidth=L<=2?1.4:1;
+      ctx.beginPath(); ctx.ellipse(X(0),Y(0),rx,ry,0,0,7); ctx.stroke();
+    });
+    ctx.restore();
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('f(x,y) = ½(x² + 8y²) 等高线（狭谷沿 x 轴）', W*0.03, H*0.07);
+    /* 最优点 */
+    ctx.fillStyle=RED;
+    ctx.beginPath();
+    for(let i=0;i<10;i++){
+      const r=i%2===0?9:4, a=-Math.PI/2+i*Math.PI/5;
+      const px=X(0)+r*Math.cos(a), py=Y(0)+r*Math.sin(a);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.closePath(); ctx.fill();
+    /* 轨迹 */
+    ['sgd','mom','adam'].forEach(function(k){
+      const p=P[k];
+      ctx.strokeStyle=p.c; ctx.lineWidth=2.2; ctx.beginPath();
+      p.path.forEach(function(pt,i){ i?ctx.lineTo(X(pt[0]),Y(pt[1])):ctx.moveTo(X(pt[0]),Y(pt[1])); });
+      ctx.stroke();
+      /* 头部 */
+      ctx.fillStyle=p.c; ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),5.5,0,7); ctx.fill(); ctx.stroke();
+    });
+    /* 起点 */
+    ctx.fillStyle='#fff'; ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(X(8),Y(1.5),5,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=LINE; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('起点 (8, 1.5)', X(8)+9, Y(1.5)-9);
+  }
+
+  function updateMsg(){
+    const parts=['sgd','mom','adam'].map(function(k){
+      const p=P[k];
+      return p.name+'：'+p.steps+' 步，f=<b>'+F(p.x,p.y).toExponential(1)+'</b>'+(p.done&&F(p.x,p.y)<0.01?' ✓':'');
+    });
+    let verdict;
+    if(finishOrder.length>=3){
+      verdict='完赛顺序：<b>'+finishOrder.join(' → ')+'</b>。Adam 凭 √v̂ 逐维归一化对两方向一视同仁，最先压平狭谷；动量靠速度累积随后赶上；朴素 SGD 的步长被 y 方向曲率钳制，只能在谷底缓慢爬行。';
+    } else {
+      verdict='注意动量轨迹前期会<b>冲出谷壁再回正</b>（惯性 overshoot），随后一致方向的速度累积带来加速；Adam 初期因偏差修正步长较小，随后几乎直线逼近。';
+    }
+    msg.innerHTML=parts.join('　·　')+'<br>'+verdict;
+  }
+
+  function frame(ts){
+    if(!playing){ lastTs=null; return; }
+    if(lastTs===null) lastTs=ts;
+    lastTs=ts;
+    stepAll();
+    if((frame.k=(frame.k||0)+1)%6===0) updateMsg();
+    draw();
+    const allDone=['sgd','mom','adam'].every(function(k){ return P[k].done; });
+    if(allDone){ playing=false; playBtn.textContent='▶ 播放'; playBtn.classList.remove('on'); updateMsg(); return; }
+    requestAnimationFrame(frame);
+  }
+  playBtn.addEventListener('click',function(){
+    const allDone=['sgd','mom','adam'].every(function(k){ return P[k].done; });
+    if(allDone) reset();
+    playing=!playing;
+    playBtn.textContent=playing?'⏸ 暂停':'▶ 播放';
+    playBtn.classList.toggle('on',playing);
+    if(playing) requestAnimationFrame(frame);
+  });
+  document.getElementById('race-reset').addEventListener('click',function(){
+    playing=false; playBtn.textContent='▶ 播放'; playBtn.classList.remove('on'); reset();
+  });
+  reset();
+  playing=true; playBtn.textContent='⏸ 暂停';
+  requestAnimationFrame(frame);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

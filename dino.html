@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DINO 深度解读 · DETR with Improved DeNoising Anchor Boxes</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033;
+  --ink-soft:#4a5168;
+  --ink-faint:#8a90a3;
+  --paper:#faf8f3;
+  --card:#ffffff;
+  --line:#e6e1d4;
+  --accent:#2b4acb;
+  --accent-soft:#eef1fd;
+  --warm:#c96a2b;
+  --warm-soft:#fdf1e7;
+  --green:#1e7f4f;
+  --green-soft:#e9f5ee;
+  --purple:#7b3fb8;
+  --purple-soft:#f4edfb;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 48px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .tag{font-size:12px;font-family:var(--sans);color:var(--accent);background:var(--accent-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-left:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:300px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--ink-faint)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo svg{width:100%;height:auto}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+#cdn-result,#lft-note{font-size:14px;color:var(--ink-soft);margin-top:14px;line-height:1.8}
+#cdn-result b{color:var(--green)}
+#cdn-result .neg{color:#c0392b;font-weight:700}
+
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.chartbox canvas{width:100%;display:block;cursor:crosshair}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.chart-note{font-size:13px;color:var(--ink-faint);margin-top:12px}
+
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:650px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:#c0392b}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+
+.qs-tabs{display:flex;gap:10px;margin:18px 0 0;flex-wrap:wrap}
+.qs-tab{border:1px solid var(--line);background:#fff;padding:8px 18px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink-soft);transition:.15s}
+.qs-tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.qs-panel{display:none;margin-top:16px}
+.qs-panel.on{display:block;animation:fadein .25s}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dino">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="arch-tip"></div>
+<div id="chart-tip"></div>
+
+<nav data-legacy-nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand"><a class="back" href="detr.html">← DETR 篇</a><a class="back" href="petr.html">PETR 篇 →</a><a class="back" href="detr3d.html">DETR3D 篇 →</a><a class="back" href="bevformer.html">BEVFormer 篇 →</a><a class="back" href="uniad.html">UniAD 篇 →</a><a class="back" href="streampetr.html">StreamPETR 篇 →</a><a class="back" href="fbocc.html">FB-OCC 篇 →</a>DINO <em>深度解读</em></div>
+    <div class="navlinks" id="navlinks">
+      <a href="#sec-inherit">技术传承</a>
+      <a href="#sec-arch">整体架构</a>
+      <a href="#sec-cdn">对比去噪 CDN</a>
+      <a href="#sec-mqs">混合查询选择</a>
+      <a href="#sec-lft">Look Forward Twice</a>
+      <a href="#sec-code">代码实现</a>
+      <a href="#sec-exp">实验结果</a>
+      <a href="#sec-follow">后续进展</a>
+      <a href="#sec-sum">总结</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <span class="kicker">论文精读 · ICLR 2023 Spotlight</span>
+  <h1>DINO：DETR 系的集大成者
+    <span class="en">DINO: DETR with Improved DeNoising Anchor Boxes for End-to-End Object Detection</span>
+  </h1>
+  <div class="meta">
+    <span class="chip"><b>作者：</b>Hao Zhang*, Feng Li*, Shilong Liu*, Lei Zhang† 等（*共同一作）</span>
+    <span class="chip"><b>机构：</b>IDEA · 港科大 · 清华</span>
+    <span class="chip"><b>发表：</b><a href="https://arxiv.org/abs/2203.03605" target="_blank" rel="noopener">arXiv:2203.03605</a> · 2022-03-07 · ICLR 2023</span>
+    <span class="chip"><b>代码：</b><a href="https://github.com/IDEA-Research/DINO" target="_blank" rel="noopener">github.com/IDEA-Research/DINO</a></span>
+  </div>
+  <div class="abstract">
+    <b>摘要精要：</b>DINO 在 DN-DETR、DAB-DETR、Deformable DETR 三大前作之上，
+    提出三项新技术——<b>对比式去噪训练（CDN）</b>、<b>混合查询选择（Mixed Query Selection）</b>、
+    <b>前瞻两次框预测（Look Forward Twice）</b>。ResNet-50 + 多尺度特征下，
+    <b>12 epoch 达 49.4 AP、24 epoch 达 51.3 AP</b>，比此前最佳 DETR 系模型 DN-DETR 分别
+    <b>+6.0 / +2.7 AP</b>；Swin-L + Objects365 预训练后以 <b>63.2 / 63.3 AP</b> 同时刷新
+    COCO val2017 与 test-dev 纪录——这是端到端 Transformer 检测器<b>首次登顶 COCO 榜单</b>，
+    且模型仅为 SwinV2-G 的 1/15、预训练数据远少于 Florence。
+  </div>
+
+  <div class="toc-mini">
+    <div class="t">本文导览（建议先读 <a href="detr.html">DETR 篇</a>）</div>
+    <ol>
+      <li><a href="#sec-inherit">技术传承：DINO 站在哪三个肩膀上</a></li>
+      <li><a href="#sec-arch">整体架构与训练 / 推理两条路径</a></li>
+      <li><a href="#sec-cdn">核心算法一：对比去噪训练 CDN（含交互演示）</a></li>
+      <li><a href="#sec-mqs">核心算法二：混合查询选择</a></li>
+      <li><a href="#sec-lft">核心算法三：Look Forward Twice 梯度设计</a></li>
+      <li><a href="#sec-code">PyTorch 代码级实现解析</a></li>
+      <li><a href="#sec-exp">实验结果与消融分析（含收敛对比图）</a></li>
+      <li><a href="#sec-follow">后续进展：从 Grounding DINO 到 DINO-X</a></li>
+      <li><a href="#sec-sum">总结与启示</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<!-- ================= 01 技术传承 ================= -->
+<section id="sec-inherit">
+  <div class="sec-no">SECTION 01</div>
+  <h2>技术传承：DINO 站在三个肩膀上</h2>
+  <p>
+    2020 年 <a href="detr.html" style="color:var(--accent)">DETR</a> 提出后，
+    社区用了近两年时间回答一个核心问题：<b>为什么 DETR 收敛慢、query 不可解释？</b>
+    到 DINO 诞生前，答案已经收敛为三条技术路线——DINO 正是把它们「缝合」后再做三项创新：
+  </p>
+
+  <h3>肩膀一：Deformable DETR <span class="tag">效率</span></h3>
+  <ul>
+    <li><b>可变形注意力</b>：每个 query 只在参考点附近采样少量关键点，把编码器 \(O(d(HW)^2)\) 的注意力瓶颈降为线性，使<b>多尺度特征</b>（4~5 个尺度）可用；</li>
+    <li><b>Query selection（"two-stage" 变体）</b>：从编码器最后一层选 top-K 特征初始化解码器 query；</li>
+    <li><b>迭代框精修 + 层间梯度截断</b>：逐层修正参考框，层间 detach 稳定训练（DINO 称之为 <b>look forward once</b>）。</li>
+  </ul>
+
+  <h3>肩膀二：DAB-DETR <span class="tag">Query 形式化</span></h3>
+  <ul>
+    <li>把解码器的位置 query 显式写成 <b>4D 动态锚框 \((x, y, w, h)\)</b>，每个解码层对其修正更新——
+      DETR 的 query 从此有了清晰的几何意义，与传统 anchor 检测器打通了理论联系；</li>
+    <li>DINO 沿用此设定：decoder query = <b>位置部分（锚框）</b> + <b>内容部分（特征向量）</b>。</li>
+  </ul>
+
+  <h3>肩膀三：DN-DETR <span class="tag">训练稳定性</span></h3>
+  <ul>
+    <li>诊断出收敛慢的病根：<b>二分图匹配在训练早期频繁变动</b>，同一真值这周匹配 query A、下周匹配 query B，监督信号互相打架；</li>
+    <li>疗法：把加噪真值框/标签作为额外 query 直接喂给解码器，让模型学习「从扰动 GT 复原目标」——绕开匹配、提供稳定监督。噪声约束为：</li>
+  </ul>
+  <div class="formula">
+    <div class="cap">公式 1 · DN-DETR 的噪声幅度约束（λ 控制噪声尺度）</div>
+    $$ |\Delta x| < \frac{\lambda w}{2}, \qquad |\Delta y| < \frac{\lambda h}{2}, \qquad |\Delta w| < \lambda w, \qquad |\Delta h| < \lambda h $$
+    <div class="formula-note">
+      带噪 GT 框可视为「附近必有目标」的特殊锚框；DN 分支仅存在于训练，推理时整体移除，模型行为与标准检测器无异。
+    </div>
+  </div>
+
+  <div class="callout purple">
+    <span class="t">但 DN-DETR 留下了一个缺口</span>
+    DN 只教模型「锚框附近有 GT 时如何复原」，<b>从没教它「锚框附近没有目标时应该说没有」</b>。
+    多个锚框挤在同一个目标附近时，模型难以取舍——导致重复预测。DINO 的对比去噪（CDN）
+    正是补这个缺口：同一个 GT 同时生成「近处正样本」与「稍远负样本」，
+    让模型学会对比、学会拒绝。
+  </div>
+</section>
+
+<!-- ================= 02 架构 ================= -->
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">DINO：对比去噪 + 混合查询选择 + 两次框精修</text><rect x="15" y="150" width="80" height="52" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="55.0" y="180.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">输入图像</text><rect x="115" y="150" width="100" height="52" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="165.0" y="172.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">骨干+FPN</text><text x="165.0" y="187.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多尺度特征</text><rect x="240" y="150" width="120" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="300.0" y="172.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Transformer 编码器</text><text x="300.0" y="187.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">可变形注意力</text><rect x="385" y="120" width="160" height="110" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="465.0" y="165.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">混合查询选择</text><text x="465.0" y="180.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">位置查询：编码器 Top-K</text><text x="465.0" y="195.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">内容查询：可学习</text><rect x="570" y="70" width="260" height="240" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/><text x="584" y="92" text-anchor="start" font-size="12" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">解码器 ×6</text><rect x="590" y="110" width="220" height="66" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="700.0" y="133.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">对比去噪（CDN）</text><text x="700.0" y="148.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">同一 GT 两种噪声尺度</text><text x="700.0" y="163.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">正样本重建 / 负样本判负</text><rect x="590" y="200" width="220" height="50" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="700.0" y="221.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">框两次精修</text><text x="700.0" y="236.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">当前层 + 下一层联合更新</text><rect x="855" y="150" width="90" height="52" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="900.0" y="180.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">检测头</text><rect x="180" y="350" width="100" height="44" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/><text x="230.0" y="376.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">GT 框</text><rect x="360" y="350" width="170" height="44" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="445.0" y="368.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">两种尺度加噪</text><text x="445.0" y="383.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">正样本 / 负样本</text><rect x="590" y="350" width="200" height="44" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="690.0" y="368.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">对比去噪损失</text><text x="690.0" y="383.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">重建正样本·判负</text><rect x="810" y="350" width="130" height="44" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="875.0" y="376.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">匈牙利损失</text><polyline points="95,176 115,176" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="215,176 240,176" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="360,176 385,176" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="545,148 590,148" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="300,202 300,255 570,255" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="700,176 700,200" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="810,225 832,225 832,176 855,176" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="280,372 360,372" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="445,350 445,320 558,320 558,143 590,143" fill="none" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="810,143 838,143 838,372 790,372" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="900,202 900,350" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="230,394 230,420 875,420 875,394" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><text x="465" y="288" text-anchor="middle" font-size="11" fill="#7b3fb8" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">去噪查询（含标签噪声）</text></svg>
+<figcaption>图 · DINO 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-arch">
+  <div class="sec-no">SECTION 02</div>
+  <h2>整体架构：一条推理路径 + 一条训练专属支路</h2>
+  <p>
+    DINO 沿用了 DETR 系「骨干 → 编码器 → 解码器 → 预测头」的骨架，但有两个结构性变化：
+    解码器 query 的<b>位置部分由编码器 top-K 特征初始化</b>（混合查询选择），
+    训练时多了一条 <b>CDN 去噪支路</b>。悬停查看各模块说明：
+  </p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1000 400" id="arch-svg">
+      <defs>
+        <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8a90a3"/>
+        </marker>
+      </defs>
+      <!-- 多尺度特征 -->
+      <g class="arch-node" data-tip="ResNet-50 或 Swin 提取多尺度特征（4 或 5 个尺度），配合位置编码展平后送入编码器。多尺度是 DINO 小目标大幅提升（+7.5 AP）的结构性前提。">
+        <rect x="10" y="120" width="120" height="140" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+        <rect x="24" y="140" width="60" height="44" rx="3" fill="#7ba7e8"/>
+        <rect x="38" y="158" width="68" height="48" rx="3" fill="#9dbcf0"/>
+        <rect x="52" y="176" width="64" height="50" rx="3" fill="#c2d5f7"/>
+        <text x="70" y="288" text-anchor="middle" font-size="12" fill="#1c2033">Backbone</text>
+        <text x="70" y="306" text-anchor="middle" font-size="11" fill="#8a90a3">多尺度特征 ×4/5</text>
+      </g>
+      <line x1="130" y1="190" x2="165" y2="190" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr2)"/>
+      <!-- Encoder -->
+      <g class="arch-node" data-tip="Transformer 编码器 ×6（可变形自注意力），增强多尺度特征。输出逐位置特征 memory，同时承担两件事：提供 K/V 给解码器交叉注意力；经检测头打分供 top-K 查询选择。">
+        <rect x="167" y="130" width="130" height="120" rx="10" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+        <text x="232" y="157" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e7f4f">Encoder ×6</text>
+        <rect x="181" y="169" width="102" height="24" rx="5" fill="#fff" stroke="#1e7f4f" stroke-width="1"/>
+        <text x="232" y="185" text-anchor="middle" font-size="10.5" fill="#1c2033">Deformable Self-Attn</text>
+        <rect x="181" y="199" width="102" height="24" rx="5" fill="#fff" stroke="#1e7f4f" stroke-width="1"/>
+        <text x="232" y="215" text-anchor="middle" font-size="10.5" fill="#1c2033">FFN</text>
+        <text x="232" y="278" text-anchor="middle" font-size="12" fill="#1c2033">编码器</text>
+        <text x="232" y="296" text-anchor="middle" font-size="11" fill="#8a90a3">可变形注意力</text>
+      </g>
+      <!-- Mixed Query Selection -->
+      <g class="arch-node" data-tip="混合查询选择：编码器每个位置经检测头打分，取 top-K=900 个特征的『预测框』作为解码器位置 query（锚框，随图像变化）；内容 query 保持可学习静态嵌入（不随图像变化）。">
+        <rect x="330" y="40" width="190" height="96" rx="10" fill="#f4edfb" stroke="#7b3fb8" stroke-width="1.5"/>
+        <text x="425" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#7b3fb8">Mixed Query Selection</text>
+        <text x="425" y="88" text-anchor="middle" font-size="11" fill="#1c2033">top-K=900 特征 → 初始锚框</text>
+        <text x="425" y="108" text-anchor="middle" font-size="11" fill="#8a90a3">仅初始化位置 query</text>
+      </g>
+      <line x1="232" y1="130" x2="232" y2="88" stroke="#8a90a3" stroke-width="1.5"/>
+      <line x1="232" y1="88" x2="326" y2="88" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr2)"/>
+      <line x1="520" y1="88" x2="620" y2="150" stroke="#7b3fb8" stroke-width="1.5" marker-end="url(#arr2)"/>
+      <text x="548" y="105" font-size="11" fill="#7b3fb8">位置 query（锚框）</text>
+      <!-- content queries -->
+      <g class="arch-node" data-tip="内容 query：900 个可学习嵌入向量，所有图像共享。与位置 query 拼合后进入解码器。">
+        <rect x="340" y="300" width="180" height="52" rx="8" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+        <text x="430" y="322" text-anchor="middle" font-size="11.5" fill="#1c2033">可学习内容 query</text>
+        <text x="430" y="340" text-anchor="middle" font-size="10.5" fill="#8a90a3">静态嵌入 ×900</text>
+      </g>
+      <line x1="520" y1="326" x2="618" y2="250" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr2)"/>
+      <!-- memory -->
+      <line x1="297" y1="190" x2="618" y2="205" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr2)"/>
+      <text x="430" y="183" font-size="11" fill="#8a90a3">memory（K/V）</text>
+      <!-- Decoder -->
+      <g class="arch-node" data-tip="解码器 ×6：query 间自注意力 + 可变形交叉注意力 + FFN。每个解码层修正锚框（迭代框精修），层间采用 Look Forward Twice 的梯度设计。推理时只走这条路径。">
+        <rect x="620" y="130" width="150" height="140" rx="10" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+        <text x="695" y="156" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e7f4f">Decoder ×6</text>
+        <rect x="634" y="168" width="122" height="24" rx="5" fill="#fff" stroke="#1e7f4f" stroke-width="1"/>
+        <text x="695" y="184" text-anchor="middle" font-size="10.5" fill="#1c2033">Self-Attn (queries)</text>
+        <rect x="634" y="198" width="122" height="24" rx="5" fill="#fff" stroke="#2b4acb" stroke-width="1"/>
+        <text x="695" y="214" text-anchor="middle" font-size="10.5" fill="#1c2033">Deformable Cross-Attn</text>
+        <rect x="634" y="228" width="122" height="24" rx="5" fill="#fff" stroke="#1e7f4f" stroke-width="1"/>
+        <text x="695" y="244" text-anchor="middle" font-size="10.5" fill="#1c2033">FFN</text>
+        <text x="695" y="292" text-anchor="middle" font-size="12" fill="#1c2033">解码器（LFT 连接）</text>
+        <text x="695" y="310" text-anchor="middle" font-size="11" fill="#8a90a3">逐层精修锚框</text>
+      </g>
+      <!-- CDN branch -->
+      <g class="arch-node" data-tip="CDN 去噪支路（仅训练）：对每个 GT 生成一对正/负带噪 query——正样本噪声 <λ1 学习重建 GT，负样本噪声 ∈(λ1,λ2) 学习预测 ∅。通过注意力掩码与匹配 query 隔离。推理时整条移除。">
+        <rect x="620" y="330" width="150" height="56" rx="8" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+        <text x="695" y="352" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#c96a2b">CDN 支路（仅训练）</text>
+        <text x="695" y="370" text-anchor="middle" font-size="10.5" fill="#8a90a3">GT + 正/负噪声 → 重建/判空</text>
+      </g>
+      <line x1="695" y1="330" x2="695" y2="274" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr2)"/>
+      <!-- heads -->
+      <g class="arch-node" data-tip="预测头：分类分支用 Focal Loss（负样本判背景也是 focal），框回归用 L1 + GIoU。每层解码输出都施加损失（辅助损失）。">
+        <rect x="812" y="140" width="170" height="110" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+        <text x="897" y="166" text-anchor="middle" font-size="13" font-weight="bold" fill="#2b4acb">预测头（每层）</text>
+        <rect x="826" y="178" width="142" height="26" rx="5" fill="#fff" stroke="#2b4acb" stroke-width="1"/>
+        <text x="897" y="195" text-anchor="middle" font-size="11" fill="#1c2033">分类（Focal Loss）</text>
+        <rect x="826" y="210" width="142" height="26" rx="5" fill="#fff" stroke="#2b4acb" stroke-width="1"/>
+        <text x="897" y="227" text-anchor="middle" font-size="11" fill="#1c2033">框回归（L1+GIoU）</text>
+      </g>
+      <line x1="770" y1="195" x2="808" y2="195" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr2)"/>
+      <!-- matching -->
+      <g class="arch-node" data-tip="匈牙利二分匹配（仅匹配 query 参与），与 DETR 相同。CDN 支路的输出不走匹配，直接计算去噪损失。">
+        <rect x="812" y="290" width="170" height="52" rx="8" fill="#fff" stroke="#1c2033" stroke-width="1.5"/>
+        <text x="897" y="312" text-anchor="middle" font-size="11.5" fill="#1c2033">匈牙利匹配 + CDN 损失</text>
+        <text x="897" y="330" text-anchor="middle" font-size="10.5" fill="#8a90a3">仅训练期存在</text>
+      </g>
+      <line x1="897" y1="250" x2="897" y2="286" stroke="#8a90a3" stroke-width="1.5" marker-end="url(#arr2)"/>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#eef1fd;border:1px solid #2b4acb"></i>特征 / 预测</span>
+      <span><i style="background:#e9f5ee;border:1px solid #1e7f4f"></i>Transformer</span>
+      <span><i style="background:#f4edfb;border:1px solid #7b3fb8"></i>查询选择</span>
+      <span><i style="background:#fdf1e7;border:1px solid #c96a2b"></i>训练专属组件</span>
+      <span>💡 悬停模块查看说明</span>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="t">训练 vs 推理：两套截然不同的计算图</span>
+    <b>训练时</b>：解码器同时处理「900 个匹配 query」+「CDN 去噪 query」，两部分通过
+    <b>注意力掩码（attention mask）</b>互相隔离——去噪 query 看不到匹配 query，防止信息泄漏；
+    去噪部分不经过匈牙利匹配，直接计算重建/判空损失。<br>
+    <b>推理时</b>：CDN 支路、匈牙利匹配器全部移除，模型就是一条干净的
+    「多尺度特征 → 编码器 → top-K 锚框 + 静态内容 query → 逐层精修 → 输出」流水线，无需 NMS。
+  </div>
+</section>
+
+<!-- ================= 03 CDN ================= -->
+<section id="sec-cdn">
+  <div class="sec-no">SECTION 03</div>
+  <h2>核心算法一：对比去噪训练（CDN）</h2>
+
+  <h3>3.1 设计动机：让模型学会「拒绝」</h3>
+  <p>
+    DN-DETR 的去噪训练只含「正样本」——噪声幅度一律小于 \(\lambda\)，模型永远在学习
+    「附近有 GT，请复原它」。于是当<b>多个锚框同时挤在一个目标附近</b>时，模型缺乏判断
+    谁该留下、谁该放弃的训练信号，表现为<b>重复预测</b>（论文可视化：同一个男孩被预测出 3 个框）。
+    CDN 的解法极其朴素：同一个 GT，<b>同时生成一个近处正样本和一个稍远负样本</b>，构成对比：
+  </p>
+
+  <div class="formula">
+    <div class="cap">公式 2 · CDN 正/负 query 的生成规则（λ₁ &lt; λ₂）</div>
+    $$ \text{正样本：}\quad \text{noise} < \lambda_1 \;\Rightarrow\; \text{监督重建 GT（L1 + GIoU + Focal）} $$
+    $$ \text{负样本：}\quad \lambda_1 < \text{noise} < \lambda_2 \;\Rightarrow\; \text{监督预测 } \varnothing \text{（Focal 判背景）} $$
+    <div class="formula-note">
+      <p>· 每个 CDN 组含 \(2n\) 个 query（\(n\) 个 GT 各生成一正一负），且使用多个 CDN 组增强效果；</p>
+      <p>· \(\lambda_2\) 刻意取小——<b>离 GT 近的「困难负样本」才最有训练价值</b>，
+        它们正是容易与正样本混淆、产生重复框的那批锚框；</p>
+      <p>· 可视化直觉：以 GT 为中心的同心方框，内方框内是正样本区，内外方框之间是负样本环带。</p>
+    </div>
+  </div>
+
+  <h3>3.2 交互演示：正负样本的「同心环带」 <span class="tag">可交互</span></h3>
+  <p>
+    下方中心方块是一个 GT 框（简化为 2D 示意，实际噪声作用在 4D 锚框上）。
+    点击按钮为 3 个 CDN 组生成查询点：<b>绿色点落在内环（噪声 &lt; λ₁）→ 学习重建 GT；
+    红色点落在环带（λ₁ &lt; 噪声 &lt; λ₂）→ 学习输出 ∅</b>。注意观察红绿点往往只差一点距离——
+    这正是「对比」的含义：逼迫模型分辨锚框的细微差别。
+  </p>
+  <div class="demo">
+    <svg viewBox="0 0 520 340" id="cdn-svg">
+      <!-- 环带 -->
+      <rect x="110" y="20" width="300" height="300" rx="6" fill="#f7e9e6" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <rect x="160" y="70" width="200" height="200" rx="6" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <rect x="235" y="145" width="50" height="50" rx="4" fill="#fff" stroke="#1c2033" stroke-width="2.5"/>
+      <text x="260" y="138" text-anchor="middle" font-size="12" font-weight="bold" fill="#1c2033">GT</text>
+      <text x="260" y="60" text-anchor="middle" font-size="11" fill="#1e7f4f">内环：噪声&lt;λ₁ → 重建 GT</text>
+      <text x="260" y="330" text-anchor="middle" font-size="11" fill="#c0392b">环带：λ₁&lt;噪声&lt;λ₂ → 预测 ∅</text>
+      <g id="cdn-points"></g>
+    </svg>
+    <div class="demo-btns">
+      <button class="btn" id="gen-cdn">▶ 生成 3 组 CDN 查询</button>
+      <button class="btn ghost" id="clear-cdn">清空</button>
+    </div>
+    <div id="cdn-result">每组为每个 GT 生成一正一负两个 query，仅训练时使用。</div>
+  </div>
+
+  <h3>3.3 如何度量「锚框选得好不好」：ATD 指标</h3>
+  <div class="formula">
+    <div class="cap">公式 3 · Average Top-K Distance（论文公式 1）</div>
+    $$ ATD(k) = \frac{1}{k} \sum \left\{ \operatorname{topK}\Big( \big\{ \|b_0 - a_0\|_1,\ \|b_1 - a_1\|_1,\ \dots,\ \|b_{N-1} - a_{N-1}\|_1 \big\},\ k \Big) \right\} $$
+    <div class="formula-note">
+      <p>· \(b_i\) 为 GT 框，\(a_i\) 为「最终被匹配到 \(b_i\) 的那个预测」所对应的<b>初始锚框</b>；</p>
+      <p>· 取距离最大的 top-K 平均——混淆最容易发生在「GT 匹配到远处锚框」的情形，专盯最差情况；</p>
+      <p>· 实验结论：整体 ATD 上 DN 已足够好，但<b>小目标上 CDN 明显找到更近的锚框</b>，
+        对应小目标 <b>+1.3 AP</b> 的单独收益（12 epoch，R50）。</p>
+    </div>
+  </div>
+
+  <div class="callout green">
+    <span class="t">CDN 为什么有效：双重纠偏</span>
+    ① <b>抑制重复</b>：近重复框中只能有一个是正样本，其余被训练为 ∅，重复抑制从「靠 self-attention 悟」
+    变成「被显式教会」；② <b>精选锚框</b>：教会模型拒绝稍远的锚框，
+    让匹配环节的 anchor 选择更精准。消融显示：去掉 CDN 退回普通 DN，AP 从 47.9 → 47.4；
+    而去掉全部去噪，AP 直接掉到 45.1。
+  </div>
+</section>
+<!-- ================= 04 MQS ================= -->
+<section id="sec-mqs">
+  <div class="sec-no">SECTION 04</div>
+  <h2>核心算法二：混合查询选择（Mixed Query Selection）</h2>
+  <p>
+    解码器 query = 位置 query（锚框）+ 内容 query（特征）。一个自然的问题是：
+    <b>这两者该如何初始化？</b>社区先后给出三种答案，点击下方标签对比：
+  </p>
+
+  <div class="demo">
+    <div class="qs-tabs">
+      <button class="qs-tab on" data-p="p1">① 全静态（DETR / DN-DETR）</button>
+      <button class="qs-tab" data-p="p2">② 全选择（Deformable DETR）</button>
+      <button class="qs-tab" data-p="p3">③ 混合选择（DINO）</button>
+    </div>
+    <div class="qs-panel on" id="qs-p1">
+      <p>
+        位置 query 与内容 query 都是<b>可学习的静态嵌入</b>——训练结束后固定，
+        对所有图像一视同仁。它们只能从训练数据统计中学出「一般目标爱出现在哪」的粗略先验，
+        无法利用当前图像的任何信息。
+      </p>
+      <div class="callout warm" style="margin:12px 0">
+        <span class="t">局限</span>
+        完全无视图像内容，相当于闭着眼睛撒网；解码器需要很多层才能把 query「拽」到目标上。
+      </div>
+    </div>
+    <div class="qs-panel" id="qs-p2">
+      <p>
+        Deformable DETR 的 query selection（"two-stage"）变体：编码器最后一层每个位置做密集预测，
+        按分类分数选 <b>top-K 特征</b>，经线性变换同时生成<b>位置 query（预测框）和内容 query（特征本身）</b>。
+        query 从此「看图说话」。
+      </p>
+      <div class="callout warm" style="margin:12px 0">
+        <span class="t">隐患（DINO 论文的批评）</span>
+        选出的特征是<b>未经提炼的原始编码器特征</b>，可能包含多个目标、或只是目标的局部——
+        用它直接当初始内容 query，会把歧义喂给解码器，产生误导。
+      </div>
+    </div>
+    <div class="qs-panel" id="qs-p3">
+      <p>
+        DINO 的折中：<b>只取 top-K 特征的位置信息（预测框）初始化锚框</b>，
+        内容 query 仍保持可学习静态嵌入。位置先验「看图说话」、内容提取「从零开始」，
+        解码器第一层得以专注利用好的空间先验去<b>汇聚（pool）</b>更全面的内容特征。
+      </p>
+      <div class="callout green" style="margin:12px 0">
+        <span class="t">收益</span>
+        相比纯 query selection 再 <b>+0.5 AP</b>（47.0 vs 46.5），且小目标收益更集中
+        （AP<sub>S</sub> 31.1 vs 29.6，+1.5）；编码器选择的锚框已相当准，
+        这也解释了 DINO 对解码器层数更不敏感（6→2 层仅掉 3.0 AP，而 Dynamic DETR 掉 13.8 AP）。
+      </div>
+    </div>
+  </div>
+
+  <div class="formula">
+    <div class="cap">公式 4 · 混合查询选择的形式化</div>
+    $$ \text{top-}K = \operatorname{topK}_{\text{score}}\big(\text{cls}(\text{memory})\big), \qquad a^{init} = \text{box}(\text{memory}_{\text{top-}K}), \qquad q^{content} = \text{nn.Embedding}(K, d) $$
+    <div class="formula-note">
+      <p>· 位置 query \(a^{init}\)：随图像而变（dynamic），来自编码器 top-K 预测的框；</p>
+      <p>· 内容 query \(q^{content}\)：不随图像而变（static），可学习参数，K = 900；</p>
+      <p>· 「混合」即 <b>dynamic anchor + static content</b> 的组合——一词之差，点明了设计的全部。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 LFT ================= -->
+<section id="sec-lft">
+  <div class="sec-no">SECTION 05</div>
+  <h2>核心算法三：Look Forward Twice</h2>
+
+  <h3>5.1 问题：梯度截断的副作用</h3>
+  <p>
+    Deformable DETR 的迭代框精修中，第 \(i\) 层接收上一层输出的框 \(b_{i-1}\)（已 <b>detach</b>），
+    预测偏移 \(\Delta b_i\)，得到精修框。梯度截断能稳定训练，但代价是：
+    <b>第 \(i\) 层的参数只被第 \(i\) 层自己的损失监督</b>——DINO 称之为 <b>look forward once</b>。
+    一个框的最终精度由两个因素决定：<b>初始框 \(b_{i-1}\) 的质量</b>与<b>偏移 \(\Delta b_i\) 的质量</b>，
+    而梯度截断只优化了后者，前者成了「无源之水」。
+  </p>
+
+  <div class="formula">
+    <div class="cap">公式 5 · Look Forward Twice 的框更新（论文公式 2）</div>
+    $$ \Delta b_i = \mathrm{Layer}_i(b_{i-1}), \qquad b'_i = \mathrm{Update}(b_{i-1},\ \Delta b_i) $$
+    $$ b_i = \mathrm{Detach}(b'_i), \qquad b_i^{(pred)} = \mathrm{Update}(b'_{i-1},\ \Delta b_i) $$
+    <div class="formula-note">
+      <p>· \(b'_i\) 是 \(b_i\) 的<b>未截断</b>版本：喂给下一层的是截断版 \(b_i\)（保稳定），
+        但第 \(i\) 层的<b>最终预测</b>用的是上一层的未截断框 \(b'_{i-1}\) 加本层偏移；</p>
+      <p>· 于是第 \(i\) 层的损失梯度可以穿过 \(b'_{i-1}\) <b>回溯到第 \(i-1\) 层的参数</b>——
+        第 \(i-1\) 层同时被第 \(i-1\) 层和第 \(i\) 层的损失监督，即「前瞻两次」；</p>
+      <p>· Update 的实现：在逆 sigmoid 空间相加再取 sigmoid，\(b_{new} = \sigma\big(\sigma^{-1}(b) + \Delta b\big)\)。</p>
+    </div>
+  </div>
+
+  <h3>5.2 交互对比：两种梯度流 <span class="tag">可交互</span></h3>
+  <div class="demo">
+    <div class="demo-btns" style="margin-top:0">
+      <button class="btn ghost on" id="btn-lfo">Look Forward Once（Deformable DETR）</button>
+      <button class="btn ghost" id="btn-lft">Look Forward Twice（DINO）</button>
+    </div>
+    <svg viewBox="0 0 720 240" id="lft-svg" style="margin-top:14px">
+      <!-- 三层 -->
+      <g font-size="12" fill="#1c2033">
+        <rect x="40" y="60" width="150" height="52" rx="9" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+        <text x="115" y="91" text-anchor="middle">Decoder Layer i−1</text>
+        <rect x="290" y="60" width="150" height="52" rx="9" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+        <text x="365" y="91" text-anchor="middle">Decoder Layer i</text>
+        <rect x="540" y="60" width="150" height="52" rx="9" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+        <text x="615" y="91" text-anchor="middle">Decoder Layer i+1</text>
+      </g>
+      <!-- 前向框流 -->
+      <g font-size="11" fill="#8a90a3">
+        <line x1="190" y1="86" x2="282" y2="86" stroke="#2b4acb" stroke-width="2" marker-end="url(#arr2)"/>
+        <text x="236" y="76" text-anchor="middle" fill="#2b4acb">b（detach）</text>
+        <line x1="440" y1="86" x2="532" y2="86" stroke="#2b4acb" stroke-width="2" marker-end="url(#arr2)"/>
+        <text x="486" y="76" text-anchor="middle" fill="#2b4acb">b（detach）</text>
+      </g>
+      <!-- 损失 -->
+      <g font-size="11">
+        <rect x="70" y="150" width="90" height="30" rx="6" fill="#fdf1e7" stroke="#c96a2b"/>
+        <text x="115" y="170" text-anchor="middle" fill="#c96a2b">Loss i−1</text>
+        <rect x="320" y="150" width="90" height="30" rx="6" fill="#fdf1e7" stroke="#c96a2b"/>
+        <text x="365" y="170" text-anchor="middle" fill="#c96a2b">Loss i</text>
+        <rect x="570" y="150" width="90" height="30" rx="6" fill="#fdf1e7" stroke="#c96a2b"/>
+        <text x="615" y="170" text-anchor="middle" fill="#c96a2b">Loss i+1</text>
+      </g>
+      <!-- 梯度箭头（动态） -->
+      <g id="grad-layer"></g>
+      <text x="360" y="222" text-anchor="middle" font-size="12" fill="#4a5168" id="lft-caption"></text>
+    </svg>
+    <div id="lft-note"></div>
+  </div>
+
+  <div class="callout">
+    <span class="t">一句话理解 LFT</span>
+    输入端照常 detach（前向稳定、各层解耦），但<b>监督端多接一根「未截断」的旁路</b>，
+    让更深层的损失顺手校正浅层参数。改动只有几行代码，消融收益 <b>+0.4 AP</b>（47.0→47.4），
+    且越深层的框预测越受益。
+  </div>
+</section>
+
+<!-- ================= 06 代码 ================= -->
+<section id="sec-code">
+  <div class="sec-no">SECTION 06</div>
+  <h2>PyTorch 代码级实现解析</h2>
+
+  <h3>6.1 CDN 查询生成：每个 GT 出一正一负</h3>
+  <div class="codeblock">
+    <div class="codehead">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="fname">dn_components.py — 对比去噪查询构造（简化版）</span>
+      <button class="copybtn">复制代码</button>
+    </div>
+    <pre><code class="language-python">def prepare_for_cdn(gt_boxes, gt_labels, label_enc,
+                    lambda1=0.4, lambda2=1.0, num_groups=5):
+    """为每个 GT 生成一对正/负带噪 query（仅训练期使用）"""
+    # 噪声约束: |Δx|<λw/2, |Δy|<λh/2, |Δw|<λw, |Δh|<λh
+    def add_noise(boxes, low, high):
+        rand = torch.rand_like(boxes)
+        noise_scale = torch.empty_like(boxes).uniform_(low, high)
+        noise = (rand * 2 - 1) * noise_scale          # 幅度 ∈ [low, high)
+        scale = torch.stack([boxes[..., 2] / 2, boxes[..., 3] / 2,
+                             boxes[..., 2],     boxes[..., 3]], -1)
+        return boxes + noise * scale                  # 按框尺寸加权
+
+    pos_boxes = add_noise(gt_boxes, 0.0,     lambda1)  # 内环 → 重建 GT
+    neg_boxes = add_noise(gt_boxes, lambda1, lambda2)  # 环带 → 预测 ∅
+
+    pos_q = label_enc(gt_labels)                    # 正样本嵌入真值标签
+    neg_q = label_enc(torch.full_like(gt_labels,
+                                      NUM_CLASSES)) # 负样本嵌入 "no object"
+    # 多组重复 → 拼接为 CDN 部分, 并通过 attention mask 与匹配 query 隔离
+    dn_queries = repeat_groups(pos_q, neg_q, num_groups)
+    dn_anchors = repeat_groups(pos_boxes, neg_boxes, num_groups)
+    return dn_queries, dn_anchors   # 推理时整条支路移除</code></pre>
+  </div>
+
+  <h3>6.2 混合查询选择：位置来自图像，内容来自参数</h3>
+  <div class="codeblock">
+    <div class="codehead">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="fname">deformable_transformer.py — mixed query selection</span>
+      <button class="copybtn">复制代码</button>
+    </div>
+    <pre><code class="language-python"># memory: [B, HW, d] 编码器输出（多尺度展平）
+enc_class = self.enc_out_class_embed(memory)          # 逐位置分类打分
+enc_bbox  = self.enc_out_bbox_embed(memory)           # 逐位置框预测
+
+topk = 900
+topk_score, topk_inds = torch.topk(
+    enc_class.max(-1).values, topk, dim=1)            # [B, 900]
+
+# 位置 query：top-K 特征的预测框 → 随图像而变（dynamic anchor）
+init_ref_points = enc_bbox.sigmoid().gather(
+    1, topk_inds.unsqueeze(-1).expand(-1, -1, 4))     # [B, 900, 4]
+
+# 内容 query：可学习嵌入 → 不随图像而变（static content）
+tgt = self.query_embed.weight                         # [900, d]
+tgt = tgt.unsqueeze(0).expand(memory.size(0), -1, -1) # [B, 900, d]
+
+# 与 Deformable DETR "two-stage" 的唯一区别：
+# 它用 gather 的 top-K 特征本身初始化 tgt（可能含歧义），DINO 不用</code></pre>
+  </div>
+
+  <h3>6.3 Look Forward Twice： detach 给输入，不 detach 给监督</h3>
+  <div class="codeblock">
+    <div class="codehead">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="fname">deformable_transformer.py — 解码层框更新</span>
+      <button class="copybtn">复制代码</button>
+    </div>
+    <pre><code class="language-python"># 第 i 层：ref_prev 为上一层输出的框
+delta_b = self.bbox_embed[i](query_feat)               # 预测偏移 Δb_i
+
+# ---- 供下一层使用的输入框：detach，保持训练稳定（两法相同）----
+b_prime = torch.sigmoid(inverse_sigmoid(ref_prev) + delta_b)
+ref_next = b_prime.detach()
+
+if self.look_forward_twice:          # ★ DINO
+    # 本层最终预测 = 上一层「未 detach」的框 + 本层偏移
+    # 梯度可穿过 ref_undetached 回溯到第 i-1 层参数
+    pred = torch.sigmoid(inverse_sigmoid(ref_undetached_prev)
+                         + delta_b)
+else:                                # look forward once (Deformable DETR)
+    # 上一层框已 detach → 第 i 层参数只受 Loss_i 监督
+    pred = torch.sigmoid(inverse_sigmoid(ref_prev) + delta_b)
+
+# 每个解码层都对 pred 施加辅助损失（分类 focal + 框 L1/GIoU）</code></pre>
+  </div>
+
+  <div class="callout warm">
+    <span class="t">训练配置速查</span>
+    AdamW，学习率 \(10^{-4}\)（骨干 \(10^{-5}\)）；R50 下 12 epoch（1×）即收敛；
+    编码器/解码器各 6 层、可变形注意力 4 尺度 × 4 采样点；query 数 <b>900</b>；
+    4 尺度模型 47M 参数、279 GFLOPs、约 23 FPS；
+    CDN 噪声 \(\lambda_1=0.4,\ \lambda_2=1.0\)，去噪组数 5。
+  </div>
+</section>
+<!-- ================= 07 实验 ================= -->
+<section id="sec-exp">
+  <div class="sec-no">SECTION 07</div>
+  <h2>实验结果与消融分析</h2>
+
+  <h3>7.1 主结果：12 epoch 打平别人 50 epoch</h3>
+  <div class="tblwrap">
+    <table>
+      <caption>表 1 · COCO val2017，ResNet-50 骨干（DINO 用 900 queries，其余 DETR 系多为 300）</caption>
+      <tr><th>模型</th><th class="num">训练 epoch</th><th class="num">AP</th><th class="num">AP₅₀</th><th class="num">AP<sub>S</sub></th><th class="num">AP<sub>L</sub></th><th>备注</th></tr>
+      <tr><td>DETR（DC5）</td><td class="num">500</td><td class="num">43.3</td><td class="num">63.1</td><td class="num">22.5</td><td class="num">61.1</td><td>单尺度</td></tr>
+      <tr><td>Faster R-CNN + FPN</td><td class="num">108</td><td class="num">42.0</td><td class="num">62.1</td><td class="num">26.6</td><td class="num">53.4</td><td>卷积基线</td></tr>
+      <tr><td>Deformable DETR</td><td class="num">50</td><td class="num">46.2</td><td class="num">65.2</td><td class="num">28.8</td><td class="num">—</td><td>多尺度</td></tr>
+      <tr><td>DAB-DETR（DC5）</td><td class="num">50</td><td class="num">45.7</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>动态锚框</td></tr>
+      <tr><td>Dynamic DETR</td><td class="num">50</td><td class="num">47.2</td><td class="num">65.9</td><td class="num">—</td><td class="num">—</td><td>动态注意力</td></tr>
+      <tr><td>DN-DETR（最佳设定）</td><td class="num">12 / 50</td><td class="num">43.4 / 48.6</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>此前最佳 DETR 系</td></tr>
+      <tr class="hl"><td><b>DINO-4scale</b></td><td class="num">12</td><td class="num">49.0</td><td class="num">66.6</td><td class="num">32.0</td><td class="num">—</td><td>47M · 279 GFLOPs · 23 FPS</td></tr>
+      <tr class="hl"><td><b>DINO-5scale</b></td><td class="num">12</td><td class="num">49.4</td><td class="num">66.8</td><td class="num">32.2</td><td class="num">—</td><td>比 DN-DETR +6.0 AP</td></tr>
+      <tr class="hl"><td><b>DINO-5scale</b></td><td class="num">24</td><td class="num">51.3</td><td class="num">69.0</td><td class="num">—</td><td class="num">—</td><td>比 DN-DETR +2.7 AP</td></tr>
+    </table>
+  </div>
+  <div class="callout">
+    <span class="t">SOTA 纪录：端到端 Transformer 检测器首次登顶 COCO</span>
+    Swin-L 骨干 + Objects365（1.7M 张）预训练后微调 COCO：
+    <b>val2017 63.2 AP / test-dev 63.3 AP</b>。横向对比——参数量仅为 SwinV2-G 的
+    <b>1/15</b>；骨干预训练数据仅为 Florence 的 <b>1/60</b>，检测预训练数据仅为其 <b>1/5</b>，
+    且未使用任何 TTA。此前霸榜的 HTC++、DyHead 均为带 NMS 的改进卷积检测器。
+  </div>
+
+  <h3>7.2 收敛速度对比图 <span class="tag">可交互</span></h3>
+  <div class="chartbox">
+    <canvas id="conv-chart" height="400"></canvas>
+    <div class="chart-note">横轴为训练 epoch（对数刻度），纵轴 COCO val2017 AP；数据取自论文 Fig.1(a)，悬停查看模型与设定。DINO 12 epoch 的成绩已经超过 DN-DETR 训满 50 epoch。</div>
+  </div>
+
+  <h3>7.3 逐项消融：三个组件各自值多少 AP</h3>
+  <div class="tblwrap">
+    <table>
+      <caption>表 2 · 组件消融（论文 Table 4，R50，12 epoch，4 尺度）</caption>
+      <tr><th>#</th><th>配置</th><th class="num">AP</th><th class="num">AP₅₀</th><th class="num">AP₇₅</th><th class="num">AP<sub>S</sub></th><th class="num">AP<sub>M</sub></th><th class="num">AP<sub>L</sub></th></tr>
+      <tr><td>1</td><td>DN-DETR</td><td class="num">43.4</td><td class="num">61.9</td><td class="num">47.2</td><td class="num">24.8</td><td class="num">46.8</td><td class="num">59.4</td></tr>
+      <tr><td>2</td><td>工程优化的 DN-DETR</td><td class="num">44.9</td><td class="num">62.8</td><td class="num">48.6</td><td class="num">26.9</td><td class="num">48.2</td><td class="num">60.0</td></tr>
+      <tr><td>3</td><td>+ 纯 query selection（强基线）</td><td class="num">46.5</td><td class="num">64.2</td><td class="num">50.4</td><td class="num">29.6</td><td class="num">49.8</td><td class="num">61.0</td></tr>
+      <tr><td>4</td><td>+ <b>混合</b> query selection</td><td class="num">47.0</td><td class="num">64.2</td><td class="num">51.0</td><td class="num">31.1</td><td class="num">50.1</td><td class="num">61.5</td></tr>
+      <tr><td>5</td><td>+ Look Forward Twice</td><td class="num">47.4</td><td class="num">64.8</td><td class="num">51.6</td><td class="num">29.9</td><td class="num">50.8</td><td class="num">61.9</td></tr>
+      <tr class="hl"><td>6</td><td>+ 对比去噪 CDN（= DINO）</td><td class="num"><b>47.9</b></td><td class="num"><b>65.3</b></td><td class="num"><b>52.1</b></td><td class="num"><b>31.2</b></td><td class="num"><b>50.9</b></td><td class="num"><b>61.9</b></td></tr>
+    </table>
+  </div>
+  <div class="abla">
+    <div class="card"><div class="delta up">+6.0 AP</div><div class="lbl">12 epoch 设定下 DINO 对 DN-DETR 的总提升；小目标提升更高达 +7.5 AP</div></div>
+    <div class="card"><div class="delta up">+2.8 AP</div><div class="lbl">去噪训练整体贡献：100 组 CDN query（47.9） vs 完全不用 DN（45.1）</div></div>
+    <div class="card"><div class="delta up">+0.5 AP</div><div class="lbl">混合 vs 纯 query selection；小目标 AP<sub>S</sub> +1.5（31.1 vs 29.6）</div></div>
+    <div class="card"><div class="delta up">+0.4 AP</div><div class="lbl">Look Forward Twice 对 look forward once 的提升</div></div>
+    <div class="card"><div class="delta down">−3.0 AP</div><div class="lbl">解码器 6→2 层的代价（47.4→44.4）；Dynamic DETR 同样削减会掉 13.8 AP——MQS 的好初始化降低了对深解码器的依赖</div></div>
+    <div class="card"><div class="delta up">+1.3 AP</div><div class="lbl">CDN 相对普通 DN 在小目标上的单独收益（ATD 指标佐证：CDN 为小目标找到更近锚框）</div></div>
+  </div>
+</section>
+
+<!-- ================= 08 后续进展 ================= -->
+<section id="sec-follow">
+  <div class="sec-no">SECTION 08</div>
+  <h2>后续进展：DINO 的三条演化路线</h2>
+  <p>
+    DINO 之后，「query 选择 + 对比去噪 + 逐层精修」成为 DETR 系高性能检测器的<b>默认骨架</b>。
+    后续工作沿三个方向展开——做更高（精度刷榜）、做更快（实时化）、做更开（开放词汇/开放世界）：
+  </p>
+
+  <div class="timeline" id="timeline">
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2022.06</span><span class="tl-name">Mask DINO</span>
+          <span class="tl-brief">检测 → 分割统一</span>
+        </div>
+        <div class="tl-body">
+          <p>为 DINO 加 mask 分支：query 嵌入与高分辨率像素嵌入点积生成 mask，
+          一个框架统一实例/全景/语义分割。COCO 实例分割 54.5 AP、全景 59.4 PQ、ADE20K 语义 60.8 mIoU，
+          均为十亿参数内当时最佳。</p>
+          <div class="kv"><span>三任务统一</span><span>54.5 AP (inst.)</span></div>
+          <a href="https://arxiv.org/abs/2206.02777" target="_blank">arXiv:2206.02777 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2022.11</span><span class="tl-name">Co-DETR</span>
+          <span class="tl-brief">在 DINO 头上做协同训练</span>
+        </div>
+        <div class="tl-body">
+          <p>诊断：一对一匹配下编码器监督太稀疏。用 ATSS / Faster R-CNN 等一对多分配头协同训练编码器，
+          并把辅助头的正样本坐标引入解码器。架构上直接复用 DINO 解码头，ViT-L 规模下 COCO test-dev
+          66.0 AP，长期霸榜。</p>
+          <div class="kv"><span>66.0 AP</span><span>一对多辅助</span></div>
+          <a href="https://arxiv.org/abs/2211.12860" target="_blank">arXiv:2211.12860 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2023.03</span><span class="tl-name">Grounding DINO</span>
+          <span class="tl-brief">开放词汇检测</span>
+        </div>
+        <div class="tl-body">
+          <p>DINO 与 grounded 语言-图像预训练结合：特征增强器、语言引导 query 选择、跨模态解码器
+          三阶段融合文本。任意文本描述即可检测——零样本 COCO 52.5 AP、ODinW 零样本 26.1 mean AP 创纪录。
+          与 SAM 组合成 Grounded-SAM，成为数据自动标注的事实标准。</p>
+          <div class="kv"><span>零样本 52.5 AP</span><span>文本驱动</span></div>
+          <a href="https://arxiv.org/abs/2303.05499" target="_blank">arXiv:2303.05499 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2023.04</span><span class="tl-name">RT-DETR</span>
+          <span class="tl-brief">实时化分支</span>
+        </div>
+        <div class="tl-body">
+          <p>百度。高效混合编码器解耦尺度内交互与跨尺度融合；IoU-aware query selection 可视为
+          DINO 查询选择思想的实时化改造（选「框质量高」而非仅「分类分高」的特征）。
+          R50 达 53.1 AP @ 108 FPS，精度比 DINO-DeformableDETR-R50 高 2.2 AP、速度快约 21 倍。</p>
+          <div class="kv"><span>53.1 AP @ 108 FPS</span><span>工程落地</span></div>
+          <a href="https://arxiv.org/abs/2304.08069" target="_blank">arXiv:2304.08069 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2023–2025</span><span class="tl-name">DINO 基线改进群</span>
+          <span class="tl-brief">DETA · H-DETR · Rank/Relation/Stable/Salience-DETR</span>
+        </div>
+        <div class="tl-body">
+          <p>学术圈把 DINO（R50/12ep/900q）当作标准基线持续打磨：一对多辅助分配（H-DETR、Group-DETR）、
+          排序/关系建模（Rank-DETR、Relation-DETR）、位置先验修正（Stable-DETR）、显著性分层（Salience-DETR）等，
+          同设定 AP 已从 49 逐步推高至 57~58 区间。DINO 的骨架始终未变——改动集中在监督信号与 query 交互上。</p>
+          <div class="kv"><span>基线标准化</span><span>49 → 57+ AP</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2024.03</span><span class="tl-name">Grounding DINO 1.5 / 1.6</span>
+          <span class="tl-brief">开放词汇工程化</span>
+        </div>
+        <div class="tl-body">
+          <p>IDEA 将 Grounding DINO 推向产业级：Edge 版面向端侧、Pro 版强化长尾与罕见类别，
+          成为开放集检测 API 服务的底座，并被大量 MLLM 引用为「定位工具」。</p>
+          <div class="kv"><span>Edge + Pro</span><span>长尾检测</span></div>
+          <a href="https://arxiv.org/abs/2405.10300" target="_blank">arXiv:2405.10300 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2024</span><span class="tl-name">T-Rex2</span>
+          <span class="tl-brief">视觉提示检测</span>
+        </div>
+        <div class="tl-body">
+          <p>在文本提示之外引入「框选即提示」的视觉提示路径，与文本互补，覆盖难以用语言描述的工业缺陷、
+          特定个体等场景，同样基于 DINO 式解码器。</p>
+          <div class="kv"><span>visual prompt</span><span>文本+视觉双提示</span></div>
+          <a href="https://arxiv.org/abs/2403.14610" target="_blank">arXiv:2403.14610 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2024.11</span><span class="tl-name">DINO-X</span>
+          <span class="tl-brief">统一开放世界感知</span>
+        </div>
+        <div class="tl-body">
+          <p>DINO 谱系的旗舰收口：Grounding-100M（1 亿+ 语义丰富样本）大规模 grounding 预训练，
+          文本提示 + 视觉提示 + 免提示任意目标检测统一；再加 mask / 关键点 / 区域语言头，
+          覆盖分割、姿态、区域问答。零样本 LVIS-minival 59.8 AP（罕见类 63.3 AP）、
+          COCO 零样本较 Grounding DINO 1.5 Pro +1.7 AP。</p>
+          <div class="kv"><span>统一感知</span><span>LVIS 零样本 59.8</span><span>Grounding-100M</span></div>
+          <a href="https://arxiv.org/abs/2411.14347" target="_blank">arXiv:2411.14347 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head">
+          <span class="tl-date">2025 →</span><span class="tl-name">与大模型共生</span>
+          <span class="tl-brief">LLMDet · 检测即 MLLM 组件</span>
+        </div>
+        <div class="tl-body">
+          <p>LLMDet（2025）等发现：用 DINO 式检测头与多模态大模型协同训练，检测能力可反哺 MLLM 的
+          定位与幻觉抑制。DINO 的「强定位解码器」正在从独立模型演变为视觉-语言系统的标准组件。</p>
+          <div class="kv"><span>MLLM 共生</span><span>组件化</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 09 总结 ================= -->
+<section id="sec-sum">
+  <div class="sec-no">SECTION 09</div>
+  <h2>总结与启示</h2>
+  <div class="callout green">
+    <span class="t">DINO 的三点历史定位</span>
+    ① <b>性能正名</b>：首次证明端到端 Transformer 检测器能在 COCO 榜单上击败所有手工流水线检测器，
+    DETR 系从「优雅但二流」变为「主流」；
+    ② <b>骨架定型</b>：「多尺度可变形注意力 + query 选择 + 对比去噪 + 逐层精修」成为之后所有
+    DETR 系工作（含 RT-DETR、Grounding DINO、DINO-X）的默认起点；
+    ③ <b>工程范式</b>：训练期重监督（CDN 支路、多层辅助损失）、推理期零冗余（无 NMS、无额外分支）的
+    「重训练轻推理」范式，值得所有检测系统借鉴。
+  </div>
+  <p><b>三个组件的可迁移启示：</b></p>
+  <ul>
+    <li><b>CDN</b>：任何一对一匹配的集合预测系统，都可以通过「正负成对的近邻监督」显式教模型拒绝——思想已扩散到跟踪、分割乃至点云检测；</li>
+    <li><b>混合查询选择</b>：「先验用数据的、语义用学到的」是一种普适的解耦原则——位置先验随输入、内容表示靠参数；</li>
+    <li><b>LFT</b>：迭代精修结构中，「输入截断保稳定、监督连通传梯度」是低成本的免费午餐。</li>
+  </ul>
+  <p>
+    与 <a href="detr.html" style="color:var(--accent)">DETR 篇</a>对照阅读可以看到一条清晰脉络：
+    DETR 提出范式（集合预测）→ Deformable DETR 解决效率 → DAB-DETR 形式化 query →
+    DN-DETR 稳定训练 → <b>DINO 收口登顶</b> → Grounding DINO / DINO-X 走向开放世界。
+    目标检测的「Transformer 化」至此完成闭环。
+  </p>
+</section>
+</main>
+
+<footer>
+  <ol class="refs" style="list-style:none">
+    <li><b>主要参考文献</b></li>
+    <li>[1] Zhang H., Li F., Liu S. et al. DINO: DETR with Improved DeNoising Anchor Boxes. ICLR 2023. <a href="https://arxiv.org/abs/2203.03605" target="_blank">arXiv:2203.03605</a></li>
+    <li>[2] Li F. et al. DN-DETR. CVPR 2022. <a href="https://arxiv.org/abs/2203.01305" target="_blank">arXiv:2203.01305</a></li>
+    <li>[3] Liu S. et al. DAB-DETR. ICLR 2022. <a href="https://arxiv.org/abs/2201.12329" target="_blank">arXiv:2201.12329</a></li>
+    <li>[4] Zhu X. et al. Deformable DETR. ICLR 2021. <a href="https://arxiv.org/abs/2010.04159" target="_blank">arXiv:2010.04159</a></li>
+    <li>[5] Li F. et al. Mask DINO. CVPR 2023. <a href="https://arxiv.org/abs/2206.02777" target="_blank">arXiv:2206.02777</a></li>
+    <li>[6] Zong Z. et al. Co-DETR. ICCV 2023. <a href="https://arxiv.org/abs/2211.12860" target="_blank">arXiv:2211.12860</a></li>
+    <li>[7] Liu S. et al. Grounding DINO. ECCV 2024. <a href="https://arxiv.org/abs/2303.05499" target="_blank">arXiv:2303.05499</a></li>
+    <li>[8] Zhao Y. et al. RT-DETR. CVPR 2024. <a href="https://arxiv.org/abs/2304.08069" target="_blank">arXiv:2304.08069</a></li>
+    <li>[9] Ren T. et al. Grounding DINO 1.5. 2024. <a href="https://arxiv.org/abs/2405.10300" target="_blank">arXiv:2405.10300</a></li>
+    <li>[10] Jiang Q. et al. T-Rex2. 2024. <a href="https://arxiv.org/abs/2403.14610" target="_blank">arXiv:2403.14610</a></li>
+    <li>[11] Ren T. et al. DINO-X. 2024. <a href="https://arxiv.org/abs/2411.14347" target="_blank">arXiv:2411.14347</a></li>
+  </ol>
+  DINO 深度解读 · 交互式论文精读页面 · <a href="detr.html">← 返回 DETR 篇</a>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- KaTeX & 代码高亮 ---------- */
+document.addEventListener('DOMContentLoaded', function(){
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+});
+
+/* ---------- 代码复制 ---------- */
+document.querySelectorAll('.copybtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var code = btn.closest('.codeblock').querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(function(){
+      btn.textContent = '✓ 已复制';
+      setTimeout(function(){ btn.textContent = '复制代码'; }, 1600);
+    });
+  });
+});
+
+/* ---------- 进度 & 导航 ---------- */
+var progressBar = document.getElementById('progress');
+var navAs = document.querySelectorAll('#navlinks a');
+var sections = Array.prototype.map.call(navAs, function(a){ return document.querySelector(a.getAttribute('href')); });
+window.addEventListener('scroll', function(){
+  var h = document.documentElement;
+  progressBar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  var idx = -1;
+  sections.forEach(function(s, i){ if (s && s.getBoundingClientRect().top < 120) idx = i; });
+  navAs.forEach(function(a, i){ a.classList.toggle('active', i === idx); });
+}, {passive:true});
+
+/* ---------- 架构图 tooltip ---------- */
+var archTip = document.getElementById('arch-tip');
+document.querySelectorAll('#arch-svg .arch-node').forEach(function(node){
+  node.addEventListener('mousemove', function(e){
+    archTip.textContent = node.getAttribute('data-tip');
+    archTip.style.opacity = 1;
+    var x = e.clientX + 14, y = e.clientY + 14;
+    if (x + 310 > window.innerWidth) x = e.clientX - 300;
+    archTip.style.left = x + 'px';
+    archTip.style.top = y + 'px';
+  });
+  node.addEventListener('mouseleave', function(){ archTip.style.opacity = 0; });
+});
+
+/* ---------- CDN 演示 ---------- */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var g = document.getElementById('cdn-points');
+  // 内环: (160,70)-(360,270); 外环: (110,20)-(410,320); 中心 GT: (235,145)-(285,195)
+  function sampleInner(){
+    return [160 + Math.random()*200, 70 + Math.random()*200];
+  }
+  function sampleAnnulus(){
+    while (true) {
+      var x = 110 + Math.random()*300, y = 20 + Math.random()*300;
+      if (x < 155 || x > 365 || y < 65 || y > 275) return [x, y];
+    }
+  }
+  document.getElementById('gen-cdn').addEventListener('click', function(){
+    g.innerHTML = '';
+    var nPos = 0, nNeg = 0;
+    for (var grp = 0; grp < 3; grp++){
+      // 每组：1 正 1 负（示意）
+      var p = sampleInner(), n = sampleAnnulus();
+      [['pos', p], ['neg', n]].forEach(function(pair, k){
+        var kind = pair[0], pt = pair[1];
+        var c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', pt[0]); c.setAttribute('cy', pt[1]);
+        c.setAttribute('r', 7);
+        c.setAttribute('fill', kind === 'pos' ? '#1e7f4f' : '#c0392b');
+        c.setAttribute('opacity', '0');
+        c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', '2');
+        var title = document.createElementNS(NS, 'title');
+        title.textContent = kind === 'pos'
+          ? '正样本（噪声<λ₁）→ 监督重建 GT 框'
+          : '负样本（λ₁<噪声<λ₂）→ 监督预测 ∅';
+        c.appendChild(title);
+        g.appendChild(c);
+        setTimeout(function(){ c.setAttribute('opacity','0.95'); }, (grp*2+k)*120);
+        if (kind === 'pos'){
+          // 正样本画一条指向 GT 的箭头（学习重建）
+          var ln = document.createElementNS(NS, 'line');
+          ln.setAttribute('x1', pt[0]); ln.setAttribute('y1', pt[1]);
+          ln.setAttribute('x2', 260); ln.setAttribute('y2', 170);
+          ln.setAttribute('stroke', '#1e7f4f'); ln.setAttribute('stroke-width', '1.2');
+          ln.setAttribute('stroke-dasharray', '3,3'); ln.setAttribute('opacity', '0.55');
+          g.appendChild(ln);
+          nPos++;
+        } else nNeg++;
+      });
+    }
+    setTimeout(function(){
+      document.getElementById('cdn-result').innerHTML =
+        '已生成 <b>'+nPos+' 个正样本</b>（绿色 → 重建 GT）与 <span class="neg">'+nNeg+' 个负样本</span>'+
+        '（红色 → 预测 ∅）。红绿点往往仅一步之遥——模型被逼迫分辨锚框的细微差别，近重复框由此被拒绝。';
+    }, 900);
+  });
+  document.getElementById('clear-cdn').addEventListener('click', function(){
+    g.innerHTML = '';
+    document.getElementById('cdn-result').textContent = '每组为每个 GT 生成一正一负两个 query，仅训练时使用。';
+  });
+})();
+
+/* ---------- Query Selection 标签页 ---------- */
+document.querySelectorAll('.qs-tab').forEach(function(tab){
+  tab.addEventListener('click', function(){
+    document.querySelectorAll('.qs-tab').forEach(function(t){ t.classList.remove('on'); });
+    document.querySelectorAll('.qs-panel').forEach(function(p){ p.classList.remove('on'); });
+    tab.classList.add('on');
+    document.getElementById('qs-' + tab.getAttribute('data-p')).classList.add('on');
+  });
+});
+
+/* ---------- LFO / LFT 梯度流对比 ---------- */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var gl = document.getElementById('grad-layer');
+  var caption = document.getElementById('lft-caption');
+  var note = document.getElementById('lft-note');
+  var bLfo = document.getElementById('btn-lfo');
+  var bLft = document.getElementById('btn-lft');
+  function gradArrow(x1,y1,x2,y2,strong){
+    var ln = document.createElementNS(NS,'line');
+    ln.setAttribute('x1',x1); ln.setAttribute('y1',y1);
+    ln.setAttribute('x2',x2); ln.setAttribute('y2',y2);
+    ln.setAttribute('stroke','#c0392b');
+    ln.setAttribute('stroke-width', strong ? '2.6' : '1.8');
+    ln.setAttribute('stroke-dasharray','6,4');
+    ln.setAttribute('marker-end','url(#arr2)');
+    gl.appendChild(ln);
+  }
+  function render(mode){
+    gl.innerHTML = '';
+    // 每个 Loss 到本层的梯度（两种模式都有）
+    gradArrow(115,150,115,116,false);
+    gradArrow(365,150,365,116,false);
+    gradArrow(615,150,615,116,false);
+    if (mode === 'lft'){
+      // LFT: Loss_i 回溯到 Layer i-1；Loss_{i+1} 回溯到 Layer i
+      gradArrow(330,152,185,112,true);
+      gradArrow(580,152,435,112,true);
+      caption.textContent = 'Look Forward Twice：深层损失的梯度（红色粗虚线）可回溯校正相邻浅层参数';
+      note.innerHTML = '第 i−1 层参数同时被 <b>Loss i−1</b> 与 <b>Loss i</b> 监督；第 i 层参数同时被 <b>Loss i</b> 与 <b>Loss i+1</b> 监督。输入端仍 detach（蓝色实线），训练稳定性不受影响。';
+    } else {
+      caption.textContent = 'Look Forward Once：层间框传递被 detach，梯度止步于本层';
+      note.innerHTML = '每个解码层的参数<b>只被本层损失监督</b>（红色细虚线到本层即止）。初始框 b 的质量无人优化——它依赖上一层的偏移预测，而上一层的参数又收不到这一层的反馈。';
+    }
+  }
+  bLfo.addEventListener('click', function(){ bLfo.classList.add('on'); bLft.classList.remove('on'); render('lfo'); });
+  bLft.addEventListener('click', function(){ bLft.classList.add('on'); bLfo.classList.remove('on'); render('lft'); });
+  render('lfo');
+})();
+
+/* ---------- 时间线展开 ---------- */
+document.querySelectorAll('.tl-card').forEach(function(card){
+  card.addEventListener('click', function(){
+    card.parentElement.classList.toggle('open');
+  });
+});
+
+/* ---------- 收敛对比图（对数横轴） ---------- */
+(function(){
+  var series = [
+    {name:'DINO（5scale）', color:'#c96a2b', pts:[[12,49.4],[24,51.3],[36,51.3]], star:true},
+    {name:'DN-DETR', color:'#2b4acb', pts:[[12,43.4],[50,48.6]]},
+    {name:'Dynamic DETR', color:'#7b3fb8', pts:[[12,42.8],[50,47.2]]},
+    {name:'HTC', color:'#1e7f4f', pts:[[12,42.3],[24,43.5]]},
+    {name:'Deformable DETR', color:'#8e44ad', pts:[[50,46.2]], single:true},
+    {name:'DAB-DETR (DC5)', color:'#5d6d7e', pts:[[50,45.7]], single:true},
+    {name:'Faster R-CNN', color:'#935116', pts:[[108,42.0]], single:true},
+    {name:'DETR (DC5)', color:'#117a65', pts:[[500,43.3]], single:true}
+  ];
+  var cv = document.getElementById('conv-chart');
+  var tip = document.getElementById('chart-tip');
+  var hitPts = [];
+  var padL=52, padR=170, padT=28, padB=48;
+  var xMin=Math.log10(10), xMax=Math.log10(560), yMin=41, yMax=52.5;
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var W = cv.clientWidth, H = 400;
+    cv.width = W*dpr; cv.height = H*dpr; cv.style.height = H+'px';
+    var ctx = cv.getContext('2d');
+    ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
+    function X(v){ return padL + (Math.log10(v)-xMin)/(xMax-xMin)*(W-padL-padR); }
+    function Y(v){ return H-padB - (v-yMin)/(yMax-yMin)*(H-padT-padB); }
+    ctx.strokeStyle='#e6e1d4'; ctx.fillStyle='#8a90a3'; ctx.font='11px sans-serif'; ctx.lineWidth=1;
+    ctx.textAlign='right';
+    for (var v=42; v<=52; v+=2){
+      ctx.beginPath(); ctx.moveTo(padL,Y(v)); ctx.lineTo(W-padR,Y(v)); ctx.stroke();
+      ctx.fillText(v, padL-8, Y(v)+4);
+    }
+    ctx.textAlign='center';
+    [12,24,50,100,500].forEach(function(e){
+      ctx.fillText(e+' ep', X(e), H-padB+20);
+    });
+    ctx.strokeStyle='#1c2033'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(padL,padT-6); ctx.lineTo(padL,H-padB); ctx.lineTo(W-padR,H-padB); ctx.stroke();
+    hitPts = [];
+    var legX = W-padR+18, legY = padT+10;
+    ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    series.forEach(function(s){
+      ctx.strokeStyle=s.color; ctx.fillStyle=s.color;
+      if (!s.single){
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        s.pts.forEach(function(p,i){ if(i===0) ctx.moveTo(X(p[0]),Y(p[1])); else ctx.lineTo(X(p[0]),Y(p[1])); });
+        ctx.stroke();
+      }
+      s.pts.forEach(function(p){
+        var cx=X(p[0]), cy=Y(p[1]);
+        ctx.beginPath();
+        if (s.star){
+          ctx.arc(cx,cy,7,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.strokeStyle=s.color;
+          ctx.fillStyle='#c96a2b'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+          ctx.fillText(p[1].toFixed(1), cx, cy-12);
+          ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+        } else {
+          ctx.arc(cx,cy,5,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle='#fff'; ctx.lineWidth=1.8; ctx.stroke();
+        }
+        hitPts.push({x:cx,y:cy,s:s,ep:p[0],ap:p[1]});
+      });
+      // 图例
+      ctx.fillStyle=s.color;
+      ctx.beginPath(); ctx.arc(legX+6, legY-4, 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#4a5168';
+      ctx.fillText(s.name, legX+16, legY);
+      legY += 20;
+    });
+  }
+  draw();
+  window.addEventListener('resize', draw);
+  cv.addEventListener('mousemove', function(e){
+    var r = cv.getBoundingClientRect();
+    var mx = e.clientX-r.left, my = e.clientY-r.top;
+    var hit = null;
+    hitPts.forEach(function(p){ if (Math.hypot(p.x-mx,p.y-my)<12) hit=p; });
+    if (hit){
+      tip.innerHTML = '<b>'+hit.s.name+'</b><br>'+hit.ep+' epoch · AP '+hit.ap.toFixed(1);
+      tip.style.opacity = 1;
+      tip.style.left = Math.min(e.clientX+14, window.innerWidth-240)+'px';
+      tip.style.top = (e.clientY+14)+'px';
+      cv.style.cursor='pointer';
+    } else { tip.style.opacity=0; cv.style.cursor='crosshair'; }
+  });
+  cv.addEventListener('mouseleave', function(){ tip.style.opacity=0; });
+})();
+</script>
+  
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CUDA 融合、计时与性能诊断 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="cudaworkbench">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>CUDA 融合、计时与性能诊断</h1><p><a href="topic.html?track=cuda">CUDA 专题</a></p></noscript>
+<section id="traffic">
+  <h2>把两次 Kernel 的输入输出画出来</h2>
+  <p>考虑连续 FP32 向量和逐元素 \(y=\max(0,sx+b)\)。拆成两次 kernel 时，第一段从 global memory 读 x 并写中间张量 t，第二段读 t 写 y。融合以后使用线程寄存器传递中间值。该教学对照固定输入、精度与输出检查，主要变量是中间读写和发射次数。</p>
+  <div class="layout-table table-scroll">
+    <table><caption>融合前后的逻辑访存</caption><thead><tr><th scope="col">实现</th><th scope="col">全局数组地址上的操作</th><th scope="col">逻辑字节 / 元素</th></tr></thead><tbody>
+      <tr><th scope="row">两段</th><td>读 x + 写 t + 读 t + 写 y</td><td>16 B</td></tr>
+      <tr><th scope="row">融合</th><td>读 x + 写 y</td><td>8 B</td></tr>
+    </tbody></table>
+  </div>
+  <p>字节数按数组操作计，真正到 DRAM 的流量会受缓存、对齐及编译优化影响。融合可能增加寄存器占用或缩小可用并行度。这个极短的表达式中每个元素只依赖自身，适合先建基线。</p>
+</section>
+<section id="kernel">
+  <h2>读代码 · 从中间数组改为寄存器值</h2>
+  <pre data-filename="cuda_practice.cu"><code class="language-cpp">__global__ void affine_pass(const float* input, float* tmp, int n, float scale, float bias) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        tmp[i] = input[i] * scale + bias;
+    }
+}
+
+__global__ void relu_pass(const float* tmp, float* output, int n) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        output[i] = fmaxf(tmp[i], 0.0f);
+    }
+}
+
+__global__ void fused_affine_relu(const float* input, float* output, int n,
+                                  float scale, float bias) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        output[i] = fmaxf(input[i] * scale + bias, 0.0f);
+    }
+}</code></pre>
+  <p>算例用 <code>n=2²⁰+3</code> 覆盖未满 block 的尾部，输入循环取 −8 到 8。因此 \(s=1.25,b=0.5\) 的算例结果可做精确 FP32 对照。若是真实浮点输入，需要明确 FMA 舍入、NaN、±Inf、-0 和误差容限，尤其是放进 PyTorch 算子时。</p>
+</section>
+<section id="time">
+  <h2>平均时间的起止事件放在同一 Stream</h2>
+  <pre data-filename="cuda_practice.cu"><code class="language-cpp">template &lt;typename Launch&gt;
+float average_ms(Launch launch, int repeats) {
+    for (int i = 0; i &lt; 5; ++i) {
+        launch();
+    }
+    CUDA_CHECK(cudaGetLastError());
+    cudaEvent_t start, stop;
+    CUDA_CHECK(cudaEventCreate(&amp;start));
+    CUDA_CHECK(cudaEventCreate(&amp;stop));
+    CUDA_CHECK(cudaEventRecord(start));
+    for (int i = 0; i &lt; repeats; ++i) {
+        launch();
+    }
+    CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaEventRecord(stop));
+    CUDA_CHECK(cudaEventSynchronize(stop));
+    float elapsed_ms;
+    CUDA_CHECK(cudaEventElapsedTime(&amp;elapsed_ms, start, stop));
+    CUDA_CHECK(cudaEventDestroy(start));
+    CUDA_CHECK(cudaEventDestroy(stop));
+    return elapsed_ms / repeats;
+}</code></pre>
+  <ol class="compute-steps">
+    <li>先预热 5 次，将 start 排在这些操作之后。每次 <code>launch()</code> 要使用同一个默认流，本例的两种实现均满足这个条件。</li>
+    <li>入队连续 50 次相同工作，再放 stop 并同步。以 event 的设备时间除以次数。上传和下载在测量段之外。这是重复调用的平均时间，kernel 间若有队列空隙也会计入。</li>
+    <li>检查 <code>cudaGetLastError()</code> 捕获 launch 问题，通过 event 同步或其他同步 API 检查执行错误。CPU 再逐元素比较最终结果。</li>
+  </ol>
+</section>
+<section id="tools">
+  <h2>正确性、时间线和单核指标</h2>
+  <pre><code class="language-bash">./cuda_practice fusion
+compute-sanitizer --tool memcheck ./cuda_practice fusion
+compute-sanitizer --tool racecheck ./cuda_practice transpose
+nsys profile --trace=cuda -o fusion-timeline ./cuda_practice fusion
+ncu --kernel-name regex:fused_affine_relu --launch-skip 5 --launch-count 1 ./cuda_practice fusion</code></pre>
+  <p>Compute Sanitizer 的 <code>memcheck</code> 查越界、对齐等错误，<code>racecheck</code> 查 shared memory 数据竞争，<code>synccheck</code> 检查同步误用。Nsight Systems 把 CPU 提交、stream 及 kernel 对齐到同一轴。Nsight Compute 聚焦单个 kernel 的指令、访存、寄存器与吞吐指标，profiling 时的时间和普通基准时间分开记录。</p>
+  <p>在有 NVCC 和 NVIDIA GPU 的环境中，先运行 <code>./cuda_practice all</code> 核对正确性，再为表格补 GPU、Toolkit、驱动和实际毫秒数。若用 RTX 3080，编译命令可用 <code>-arch=sm_86</code>。本篇的 16 B 和 8 B 来自逻辑计数。</p>
+  <p class="compute-actions"><a href="cudatranspose.html#verify">CUDA 编译命令</a><a href="experiments/compute/cuda_practice.cu" download>下载融合与计时算例</a><a href="ptdispatch.html">回到 PyTorch 自定义算子</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

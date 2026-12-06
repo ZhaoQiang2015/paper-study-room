@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAR 深度解读：抛弃 VQ 的自回归图像生成 · 论文精读 55</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="mar">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 64 篇 · 生成模型</div>
+<h1>MAR：连续 token + 扩散头——没有向量量化的自回归图像生成</h1>
+<div class="en">Autoregressive Image Generation without Vector Quantization（Li, Tian, Li, Deng, He · NeurIPS 2024）</div>
+<div class="meta"><span class="chip">Tianhong Li · Yonglong Tian · He Li · Mingyang Deng · Kaiming He</span><span class="chip">NeurIPS 2024</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2406.11838" target="_blank">2406.11838</a></span><span class="chip">代码 <a href="https://github.com/facebookresearch/mar" target="_blank">facebookresearch/mar</a></span><span class="chip">系列 64 / 111 篇</span></div>
+<p class="hero-meta"><span>方向：<b>生成模型</b>（自回归 × 扩散）· 2024</span><span>约 55 分钟阅读</span><span>上承 <a href="sd3.html">《Stable Diffusion 3》</a></span></p>
+<p class="abstract">自回归（AR）模型统治了语言，却在图像上欠着一笔债：AR 需要离散 token，而图像没有天然词表，只能先用 VQ tokenizer 把连续视觉特征硬量化进码本——量化误差、码本坍缩、重建损失随之而来。MAR（何恺明团队，NeurIPS 2024）的解法是把问题拆开：<b>token 之间的依赖交给自回归，每个 token 内部的连续值分布交给一个小型扩散头</b>（Diffusion Loss）。交叉熵换成 per-token 扩散损失，VQ 就可以整个扔掉。在 ImageNet 256×256 上，MAR-H（943M）取得 FID <b>1.55</b>、IS 303.7，MAR-L 以 <b>&lt;0.3 秒/图</b>的速度保持 FID&lt;2.0，扩散头只增加约 5% 参数。这篇论文重新划分了生成的分工：与 LDM/DiT 用扩散建模「整图联合分布」不同，MAR 把扩散降维成「单个 token 的条件分布建模器」——生成模型两大范式在此握手。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">1.55</div><div class="k">MAR-H（943M）ImageNet 256×256 FID（w/ CFG），IS 303.7</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">&lt;0.3 s</div><div class="k">MAR-L 单图生成耗时且 FID&lt;2.0——速度/质量折中优于 DiT</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">≈5%</div><div class="k">去噪 MLP 的额外参数占比；推理时间开销约 10%</div></div>
+<div class="hs" style="--hc:#7b3fb8"><div class="v">0 个码本</div><div class="k">连续值 token（KL-16 VAE），彻底取消向量量化环节</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：AR 做图像的「VQ 原罪」</a></li>
+<li><a href="#s2">核心思想：Diffusion Loss——per-token 扩散头</a></li>
+<li><a href="#s3">架构与训练：AR / 掩码 AR 统一框架</a></li>
+<li><a href="#s4">代码走读：Diffusion Loss 官方伪代码直译</a></li>
+<li><a href="#s5">实验一：ImageNet 系统级对比与消融</a></li>
+<li><a href="#s6">实验二：速度/质量折中与通用性</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+
+<section id="s1">
+<h2><span>01</span>背景：AR 做图像的「VQ 原罪」</h2>
+<p>语言模型的成功公式朴素得惊人：把文本切成离散 token，对下一个 token 的类别分布做 softmax，用交叉熵训练。把同一公式搬到图像上，第一步就卡住——<b>图像是连续的，没有词表</b>。于是整条「AR 图像生成」路线（Image GPT、DALL·E、VQGAN、MaskGIT、LlamaGen）都共享同一个前置妥协：先训一个 <b>VQ tokenizer</b>（VQ-VAE / VQGAN），用最近邻查找把每个图像块的连续特征向量「钉」到码本里最近的码字上，把图像变成离散索引序列，之后才能套用 LM 的全部工具。</p>
+<p>这个妥协的代价写在每一篇 VQ 论文的附录里：</p>
+<ul>
+<li><b>量化误差</b>：连续特征被四舍五入到码字，信息不可逆丢失——VQ-16 的重建 FID（rFID 5.87）远差于连续 KL-16（rFID 1.43），生成质量的天花板在 tokenizer 阶段就被钉死；</li>
+<li><b>码本难题</b>：码本利用率低、index collapse、EMA 更新技巧，VQ 训练本身是一个调参子领域；</li>
+<li><b>梯度绕道</b>：argmin 不可微，只能 straight-through 估计或辅助损失近似。</li>
+</ul>
+<div class="callout warm"><div class="t">换一个问法</div>
+LLM 需要 softmax，是因为下一个 token 是<b>类别变量</b>；图像块的特征向量是<b>连续变量</b>。真正的约束从来不是「AR 需要离散 token」，而是「AR 需要每个位置的分布 \(p(x_i\mid x_{&lt;i})\) 可建模」。连续分布怎么建模？——2020 年后的深度学习对这个问题有一个统治级答案：扩散（<a href="ddpm.html">第 55 篇</a>）。MAR 的全部思想就是把这两个观察拼起来。</div>
+<p>站点脉络上，本篇与 <a href="ldm.html">LDM（第 59 篇）</a>、DiT、<a href="sd3.html">SD3（第 63 篇）</a> 构成一组对照实验：它们都用扩散，但扩散「作用在哪一层」完全不同——LDM/DiT/SD3 用扩散建模<b>整图所有 token 的联合分布</b>（去噪网络必须是全尺寸骨干）；MAR 用 AR 建模 token 间依赖、扩散只管<b>单 token 的条件分布</b>（去噪网络可以只是一个小 MLP）。同一块积木，两种搭法。</p>
+</section>
+
+<section id="s2">
+<h2><span>02</span>核心思想：Diffusion Loss——per-token 扩散头</h2>
+<p>自回归分解 \(p(\mathbf{x})=\prod_i p(x_i\mid x_{&lt;i})\) 与 token 的取值类型无关——问题只剩如何参数化每个条件分布。传统做法：码本上的 categorical（softmax + 交叉熵）。MAR 的做法：先用 Transformer 编码已知 token 得到条件向量 \(z=f_\theta(x_{&lt;i})\)，再用一个<b>以 \(z\) 为条件的小型去噪 MLP</b> 定义连续扩散过程来建模 \(p(x_i\mid z)\)。训练目标就是标准的 DDPM 式噪声回归（<a href="ddpm.html">第 55 篇</a>）：</p>
+<div class="formula"><div class="cap">Diffusion Loss（论文式 3-4）</div>
+$$\mathcal{L}(\theta,\psi) = \mathbb{E}_{\,i,\;\epsilon\sim\mathcal{N}(0,I),\;t}\Big[\,\big\|\,\epsilon - \epsilon_\psi\big(x_t^i \,\big|\, t,\, z\big)\,\big\|^2\,\Big],\qquad x_t^i = \sqrt{\bar\alpha_t}\,x^i + \sqrt{1-\bar\alpha_t}\,\epsilon,\qquad z=f_\theta(x^{&lt;i})$$
+<div class="formula-note"><p>\(x^i\) 是第 \(i\) 个连续 token（KL-VAE 潜向量，16 维通道），\(\epsilon_\psi\) 是小型去噪 MLP。梯度同时回流到骨干 \(f_\theta\) 与扩散头 \(\epsilon_\psi\)。采样时先跑骨干得 \(z\)，再在扩散头里反向去噪出 token 值——温度、CFG 均可沿用。</p></div></div>
+<p>三个设计细节决定了这个小头的可行性：</p>
+<ul>
+<li><b>头可以很小</b>：单 token 的条件分布远比整图联合分布简单，3 个 MLP block（宽度 1024，约 21M 参数，占整体 ~5%）即足够；继续加大收益甚微——这与 DiT 必须让扩散过程穿过整个 675M Transformer 形成尖锐对比；</li>
+<li><b>每 token 采样 ~100 步</b>足够；且扩散头与骨干解耦，可批量并行评估；</li>
+<li><b>温度有对应物</b>：扩散采样器里缩放噪声项即得温度 \(\tau\)，继承交叉熵模型的多样性/保真度调节旋钮——论文证明它对最终 FID 同样关键。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · VQ 的代价：码本大小 vs 量化误差</div><div class="ds">拖动码本大小 K，观察连续特征被「钉」到最近码字的失真；MAR 绕开了整场交易</div></div>
+<div class="demo-body">
+<div class="dslider"><span>码本大小 K</span><input type="range" id="vq-k" min="3" max="9" value="5"><span class="dv" id="vq-kv">32</span></div>
+<canvas id="cv-vq" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>连续 token（VAE 潜特征）</span><span><i style="background:#c0392b"></i>码本码字（K 个）</span><span><i style="background:#7b5cd6"></i>量化映射（最近邻）</span></div>
+<div class="demo-read" id="vq-read"></div>
+<div class="demo-note">示意：2D 投影下的量化误差随 K 以 ~1/K 速率缓慢下降——VQ 论文的工程史就是把 K 撑大同时保住码本利用率的历史；连续 token（MAR）的量化误差恒为 0。</div>
+</div>
+</div>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构与训练：AR / 掩码 AR 统一框架</h2>
+<p>MAR 的系统图分两段：tokenizer 与序列模型。Tokenizer 直接沿用 LDM 代码库的 <b>KL-16 连续 VAE</b>（<a href="ldm.html">第 59 篇</a>同族）：256×256 图像 → 16×16=256 个 16 维连续 token，全程没有码本查找。序列模型侧，论文给出<b>广义自回归</b>框架，把三种变体统一进同一套接口：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">MAR：连续 token 自回归骨干 × per-token 扩散头（Diffusion Loss）</text>
+<rect x="24" y="60" width="170" height="56" rx="10" fill="#f5f2ea" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="109" y="82" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">图像 256×256</text>
+<text x="109" y="99" font-size="11" fill="#4a5168" text-anchor="middle">ImageNet 类条件</text>
+<rect x="24" y="150" width="170" height="64" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="109" y="174" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">KL-16 VAE 编码器</text>
+<text x="109" y="191" font-size="10.5" fill="#4a5168" text-anchor="middle">连续潜空间 · 16 通道</text>
+<text x="109" y="206" font-size="10.5" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">无码本 · 无量化</text>
+<rect x="24" y="248" width="170" height="56" rx="10" fill="#eef1fd" stroke="#7b5cd6" stroke-width="1.5"/>
+<text x="109" y="270" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">连续 token 序列</text>
+<text x="109" y="287" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">x¹…x²⁵⁶（16×16，stride-16）</text>
+<line x1="109" y1="116" x2="109" y2="144" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="109" y1="214" x2="109" y2="242" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="260" y="120" width="280" height="200" rx="12" fill="#f5f2ea" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="272" y="140" font-size="11" font-weight="bold" fill="#7b3fb8">AR / 掩码 AR Transformer 骨干（208M–943M）</text>
+<rect x="280" y="152" width="240" height="52" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="400" y="173" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">编码器：已知 token（+64 [cls]）</text>
+<text x="400" y="190" font-size="10.5" fill="#4a5168" text-anchor="middle">双向注意力 · 类别条件嵌入</text>
+<rect x="280" y="216" width="240" height="52" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="400" y="237" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">解码器：掩码位置 [m] 查询</text>
+<text x="400" y="254" font-size="10.5" fill="#4a5168" text-anchor="middle">随机顺序 · 逐步降低掩码率</text>
+<rect x="280" y="280" width="240" height="28" rx="8" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="400" y="299" font-size="11" fill="#1c2033" text-anchor="middle">输出条件向量 z（每个待预测 token 一个）</text>
+<line x1="194" y1="220" x2="254" y2="220" stroke="#7b5cd6" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="600" y="120" width="330" height="130" rx="12" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="612" y="140" font-size="11" font-weight="bold" fill="#7b3fb8">Diffusion Loss 扩散头（小 MLP，~5% 参数）</text>
+<rect x="620" y="152" width="140" height="46" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="690" y="172" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">加噪 token x_t</text>
+<text x="690" y="187" font-size="10.5" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">√ᾱx + √(1−ᾱ)ε</text>
+<rect x="780" y="152" width="130" height="46" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="845" y="172" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">去噪 MLP ε_ψ</text>
+<text x="845" y="187" font-size="10.5" fill="#4a5168" text-anchor="middle">条件：z, t</text>
+<line x1="760" y1="175" x2="774" y2="175" stroke="#4a5168" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M540,294 C570,294 560,210 612,196" fill="none" stroke="#7b3fb8" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ap)"/>
+<text x="765" y="226" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">L = ‖ε − ε_ψ(x_t|t,z)‖²</text>
+<rect x="600" y="280" width="330" height="50" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="765" y="301" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">采样：骨干出 z → 扩散头 ~100 步去噪</text>
+<text x="765" y="318" font-size="10.5" fill="#4a5168" text-anchor="middle">64 个 AR 步（余弦掩码调度）· 温度采样 · CFG</text>
+<line x1="765" y1="250" x2="765" y2="274" stroke="#4a5168" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="480" y="368" font-size="11" fill="#4a5168" text-anchor="middle">分工：自回归建模 token 间依赖（p(x_i | x_&lt;i) 的「条件」），扩散头建模单 token 连续分布（p(x_i | z) 的「值」）</text>
+<text x="480" y="388" font-size="11" fill="#8a90a3" text-anchor="middle">与 DiT/LDM 对照：扩散不再穿过整个骨干，只作用于 ~21M 的小 MLP——「扩散用在哪一层」的另一极答案</text></svg>
+<figcaption>图 · MAR 架构——据论文图 2-3 与算法 1 重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。另存 arch/mar.svg。</figcaption>
+</div>
+<ul>
+<li><b>标准 AR（光栅序）</b>：因果注意力，逐行逐列预测下一个 token——GPT 的直译，但顺序与图像的 2D 结构不匹配；</li>
+<li><b>随机序 AR</b>：把固定光栅序换成随机置换序，效果立升（FID 19.23→13.07，w/o CFG）；</li>
+<li><b>掩码 AR（MAR，默认）</b>：双向注意力的编码器-解码器。训练时随机按掩码率 \(r\in[0.7,1.0]\) 遮住 token，解码器用 [m] 查询预测被遮位置；推理时从全掩码出发，按余弦调度逐步降低掩码率，<b>每步同时预测一批 token</b>（默认 64 个 AR 步）。这把 MaskGIT 的并行解码纳入了 AR 的概率框架——「按随机顺序预测下一批 token」仍是严格意义上的自回归。</li>
+</ul>
+<p>两个稳定性细节：编码器序列前<b>恒补 64 个 [cls] token</b>（即使可见 token 极少时也有足够的编码容量）；编码器与解码器等深（各占一半 block）。训练端到端：骨干输出 \(z\) → 扩散头损失 → 梯度回流骨干。采样时 token 值逐批从扩散头去噪产出，无需再经码本「翻译」。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：Diffusion Loss 官方伪代码直译</h2>
+<p>论文附录算法 1 的 PyTorch 式直译（官方实现见 <a href="https://github.com/facebookresearch/mar" target="_blank">facebookresearch/mar</a>，此处为教学简化）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">diffusion_loss.py —— 训练与采样</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ========== 训练：per-token 扩散损失 ==========</span>
+<span class="kw">def</span> <span class="fn">diffusion_loss</span>(x, z, denoise_mlp, t_sampler):
+    <span class="cm"># x: [B, N, C] 连续 token（KL-16 潜向量，C=16）</span>
+    <span class="cm"># z: [B, N, D] AR/掩码AR 骨干输出的条件向量</span>
+    t     = t_sampler.sample(x.shape[:<span class="num">2</span>])           <span class="cm"># 每 token 独立采时间步</span>
+    eps   = torch.randn_like(x)
+    a_bar = cosine_alphas_bar(t)                      <span class="cm"># 余弦噪声调度</span>
+    x_t   = a_bar.sqrt()[...,<span class="kw">None</span>]*x + (<span class="num">1</span>-a_bar).sqrt()[...,<span class="kw">None</span>]*eps
+    eps_hat = denoise_mlp(x_t, t, z)                  <span class="cm"># ★ 小 MLP（~5% 参数）</span>
+    <span class="kw">return</span> ((eps - eps_hat)**<span class="num">2</span>).mean()               <span class="cm"># DDPM 式噪声回归</span>
+
+<span class="cm"># 端到端一步：骨干与扩散头联合反传</span>
+<span class="kw">def</span> <span class="fn">train_step</span>(tokens, labels, mar, denoise_mlp):
+    z    = mar(tokens, labels)                        <span class="cm"># 掩码编码 → 条件 z</span>
+    loss = diffusion_loss(tokens, z, denoise_mlp, sampler)
+    loss.backward()                                     <span class="cm"># 梯度同时更新骨干与头</span>
+
+<span class="cm"># ========== 采样：64 个 AR 步 × 每 token ~100 步去噪 ==========</span>
+<span class="kw">def</span> <span class="fn">generate</span>(label, mar, denoise_mlp, steps=<span class="num">64</span>, T=<span class="num">100</span>, temp=<span class="num">1.0</span>):
+    mask_ratio = cosine_schedule(steps)               <span class="cm"># 1.0 → 0 余弦退火</span>
+    known = []                                        <span class="cm"># 已生成 token（随机顺序）</span>
+    <span class="kw">for</span> r <span class="kw">in</span> mask_ratio:
+        z = mar.encode(known, label)                  <span class="cm"># 双向注意力编码上下文</span>
+        <span class="cm"># 对待预测位置：从纯噪声出发在扩散头内反向去噪</span>
+        x = torch.randn(batch, n_unknown, <span class="num">16</span>) * temp
+        <span class="kw">for</span> t <span class="kw">in</span> linspace(<span class="num">1</span>, <span class="num">0</span>, T):
+            eps_hat = denoise_mlp(x, t, z)            <span class="cm"># 条件去噪</span>
+            x = ddpm_update(x, eps_hat, t, temp)      <span class="cm"># 温度缩放噪声项</span>
+        known.append(x[:num_to_reveal(r)])            <span class="cm"># 揭晓一批，进入下一步</span>
+    <span class="kw">return</span> vae.decode(stack(known))                   <span class="cm"># 连续 token → 像素</span></code></pre></div>
+<p>对照 LDM/DiT 的采样循环就能看出分工的 radical 之处：DiT 的每一步去噪都要过一次 675M 的完整骨干；MAR 的骨干每个 AR 步只跑一次（还带批量并行），所有「扩散计算」被压缩进宽度 1024 的 3-block MLP。这也是为什么 MAR 能在保持 FID&lt;2.0 的同时把单图耗时压到 0.3 秒以内——<b>扩散的开销与模型的表达力解耦了</b>。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>实验一：ImageNet 系统级对比与消融</h2>
+<p>主战场是 ImageNet 256×256 类条件生成（50k 样本，ADM 评测协议）。系统级结果（800 epoch，256 AR 步，w/ CFG）：</p>
+<div class="tblwrap"><table>
+<caption>表 · ImageNet 256×256 类条件生成（w/ CFG；论文表 3）</caption>
+<tr><th>模型</th><th class="num">参数量</th><th class="num">FID ↓</th><th class="num">IS ↑</th><th>类型</th></tr>
+<tr><td>VQGAN</td><td class="num">—</td><td class="num">15.78</td><td class="num">—</td><td>AR + VQ 码本</td></tr>
+<tr><td>MaskGIT</td><td class="num">—</td><td class="num">6.18</td><td class="num">—</td><td>掩码生成 + VQ</td></tr>
+<tr><td>LlamaGen</td><td class="num">~3B</td><td class="num">3.81</td><td class="num">—</td><td>AR + VQ（LLM 系）</td></tr>
+<tr><td>DiT-XL/2</td><td class="num">675M</td><td class="num">2.27</td><td class="num">278.2</td><td>整图扩散 Transformer</td></tr>
+<tr class="hl"><td>MAR-B（本文）</td><td class="num">208M</td><td class="num">2.31</td><td class="num">281.7</td><td>掩码 AR + 扩散头</td></tr>
+<tr class="hl"><td>MAR-L（本文）</td><td class="num">479M</td><td class="num">1.78</td><td class="num">296.0</td><td>掩码 AR + 扩散头</td></tr>
+<tr class="hl"><td>MAR-H（本文）</td><td class="num">943M</td><td class="num">1.55</td><td class="num">303.7</td><td>掩码 AR + 扩散头</td></tr>
+</table></div>
+<p>三档模型（24/32/40 block，宽 768/1024/1280）展现干净的规模红利；943M 的 MAR-H 以远小于 LlamaGen 的参数量登顶。更锋利的是同设置消融（表 1）：把 Diffusion Loss + 连续 token 换回交叉熵 + VQ 离散 token，其余一切不动，MAR 的 FID 从 1.98 恶化到 3.69——<b>仅换损失函数一项就差出近一倍</b>。论文把增益拆成两半：连续 KL-16 比 VQ-16 重建更好（rFID 1.43 vs 5.87，天花板抬高），且扩散过程对分布的建模能力强于 categorical。另一组消融同样戏剧化：光栅序→随机序（FID 19.23→13.07）→双向注意力（13.07→3.43，均 w/o CFG），说明「顺序」与「可见性」是 AR 图像生成被长期低估的变量。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · per-token 扩散头：100 步去噪如何画出一个 token</div><div class="ds">点击播放：观察条件分布 p(x|z) 从纯噪声逐步结晶为双峰目标；拖滑杆可逐帧检查</div></div>
+<div class="demo-body">
+<div class="btn-row" id="md-btns">
+<button id="md-play">▶ 播放去噪</button><button id="md-reset">重置</button>
+<div class="dslider" style="margin-left:auto"><span>去噪步</span><input type="range" id="md-slider" min="0" max="100" value="0"><span class="dv" id="md-step">100→100</span></div>
+</div>
+<canvas id="cv-mardenoise" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>N(0,I) 起点</span><span><i style="background:#7b5cd6"></i>当前 x_t 分布</span><span><i style="background:#1e7f4f"></i>目标条件分布 p(x|z)</span><span><i style="background:#c0392b"></i>单条采样轨迹</span></div>
+<div class="demo-read" id="md-read"></div>
+<div class="demo-note">示意（1D 投影）：x_t = √ᾱ_t·x₀ + √(1−ᾱ_t)·ε，目标取双峰条件分布；轨迹为一次真实前向加噪的逆向回放。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：速度/质量折中与通用性</h2>
+<p>MAR 的第二个卖点是<b>实用速度</b>。掩码 AR 允许每步同时揭晓多个 token：AR 步数从 256 降到 64 甚至 32，FID 代价很小——配合批量并行的扩散头，MAR-L 在 A100 上以 <b>&lt;0.3 秒/图</b>保持 FID&lt;2.0。与 DiT-XL 画在同一张「FID-耗时」图上，MAR 的折中曲线整体更靠左下：原因正是第 03 节的分工——DiT 的每步去噪穿过整个 Transformer，MAR 的骨干每个 AR 步只跑一次。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 生成范式对比：FID 与类型一览</div><div class="ds">切换排序方式，观察「连续 token + 扩散头」在 VQ 系与整图扩散系之间的位置</div></div>
+<div class="demo-body">
+<div class="btn-row" id="mb-btns">
+<button data-mb="fid" class="on">按 FID 排序</button><button data-mb="type">按范式分组</button>
+</div>
+<canvas id="cv-marbench" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="mb-read"></div>
+<div class="demo-note">数字为各论文在 ImageNet 256×256（w/ CFG）的报告值；DiT-XL/2 为 250 步采样配置。MAR 以掩码 AR 身份进入整图扩散模型的精度区间，且保留 AR 系的速度优势。</div>
+</div>
+</div>
+<p>通用性同样经过压力测试：Diffusion Loss 不挑 tokenizer——换 VQ-16（取量化前的连续潜向量）、换 stride-8 的 KL-8（2×2 分组）、甚至换 Consistency Decoder 架构都能工作；附录还给出 ImageNet 512×512（MAR-L FID 1.73 w/ CFG）与<b>免 tokenizer 的像素空间实验</b>（ImageNet 64×64，4×4 像素分组为 token，FID 2.93）——后者把「去 VQ」推到逻辑极限：连 VAE 都可以不要。论文还诚实记录了一个反面结果：连续 token 上最朴素的 L2 回归基线完全失败（FID &gt; 100）——确定性回归学的是条件均值，多样性荡然无存，这从反面证明了「per-token 分布建模」的必要性。</p>
+</section>
+
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>最佳成绩依赖「重装配置」</b>。FID 1.55 来自 MAR-H + 800 epoch + 256 AR 步 + CFG 的组合；论文主打的 &lt;0.3s/图对应的是 64 步配置。精度上限与速度卖点不能同时兑现，读者需在折中曲线上自选位置。</li>
+<li><b>tokenizer 瓶颈只是转移，没有消失</b>。扔掉的是 VQ 码本，留下的 KL-VAE 重建误差（rFID 1.43）仍是生成质量的天花板；后续工作（如改进连续 tokenizer 的研究）证明换更好的 VAE 能把 MAR-B 直接推到 1.55 级别——骨干与 tokenizer 的功劳边界需要持续审计。</li>
+<li><b>仍是类条件，不是文生图</b>。全部主实验在 ImageNet 类条件设定；「扩散头 + AR」在 T2I 长提示、组合性场景下的表现未经本文验证，不能外推为「超越 SD3（<a href="sd3.html">第 63 篇</a>）」。</li>
+<li><b>per-token 独立的假设有代价</b>。扩散头对每个 token 的条件分布独立建模，token 间的高频联合结构完全依赖骨干的 \(z\) 传递；当序列变长、token 变「粗」，这个接口的带宽是否够用是开放问题。</li>
+<li><b>与整图扩散的比较存在评测口径差</b>。FID 同协议可比，但「扩散步数 vs AR 步数」的公平折算、以及与蒸馏加速后的扩散模型（<a href="cmfmdit.html">第 61 篇</a>）的端到端对比，论文未系统覆盖。</li>
+<li><b>语言侧外推仍是愿景</b>。标题级暗示「AR 不必离散」，但文本 token 天然离散，Diffusion Loss 对语言建模的适用性（连续化嵌入 + 扩散头）本文未做实验。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv:2406.11838（NeurIPS 2024 版）表 1/表 3、图 7 与附录为准；消融对照均在论文同设置下完成，跨论文数字（VQGAN/MaskGIT/LlamaGen/DiT）为各自论文报告值。官方代码已开源（facebookresearch/mar），结果可复现。</div>
+</section>
+
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>MAR 打开的「连续 token AR + 分布头」方向在 2024-2025 年迅速长成一条产品线：随机序 AR（RAR）把训练拉回标准因果 Transformer 并大幅提速；xAR、FlowAR 等把扩散头换成流/修正流目标；统一多模态模型（如 Transfusion 谱系）把同一思想用于「文本离散 + 图像连续」的混合序列——MAR 的「分工论」正在成为多模态生成的默认架构假设之一。站内脉络：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.11</div><div class="tl-title">VQ-VAE：离散潜变量开山</div></div><div class="tl-body"><p>van den Oord et al. 用码本 + straight-through 估计把连续表示离散化——此后七年 AR 图像生成的「必要之恶」。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2022</div><div class="tl-title">VQGAN / DALL·E / MaskGIT：VQ-AR 的黄金时代</div></div><div class="tl-body"><p>感知损失 + 对抗训练改善码本质量；MaskGIT 引入掩码并行解码——MAR 的掩码 AR 直接继承其推理调度。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.04</div><div class="tl-title">LDM：连续潜空间扩散</div></div><div class="tl-body"><p>KL-VAE 连续潜空间 + 整图扩散（<a href="ldm.html">第 59 篇</a>）——MAR 的 tokenizer 与「连续可以不要码本」的证据均来自这一支。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">DiT / LlamaGen：两条路线的规模化</div></div><div class="tl-body"><p>DiT 证明整图扩散可 scale（<a href="cmfmdit.html">第 61 篇</a>合读）；LlamaGen 证明 VQ-AR 也能 scale——但两条线仍共享 VQ 或整图去噪各自的瓶颈。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.06</div><div class="tl-title">MAR：Diffusion Loss 抛弃 VQ（本篇）</div></div><div class="tl-body"><p>AR 建模 token 间依赖，小扩散头建模 per-token 连续分布；FID 1.55 + &lt;0.3s/图；AR 与扩散两大范式在同一架构内分工协作。</p><div class="kv"><span>连续 token · 无码本</span><span>掩码 AR 随机序</span><span>~5% 参数扩散头</span><span>代码开源</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.08–2025</div><div class="tl-title">RAR / FlowAR / 连续 tokenizer 改进</div></div><div class="tl-body"><p>随机序标准 AR 提速一个数量级；扩散头替换为流目标；更强的连续 VAE 让 MAR-B 即达 1.5 级 FID——tokenizer 重新成为主战场。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：生成范式的分工时代</div></div><div class="tl-body"><p>回看 <a href="gan.html">GAN（第 62 篇）</a> 的「不建似然」、<a href="ddpm.html">DDPM（第 55 篇）</a> 的「整图回归」、<a href="sd3.html">SD3（第 63 篇）</a> 的「流 × Transformer」——MAR 补上的最后一块是「分工」：不再追问哪种范式最优，而是问每种范式放在哪一层最优。</p></div></div>
+</div>
+<p>这篇论文的气质与作者的成名作（ResNet、MAE）一脉相承：<b>拆掉一个被默认为必需的组件，证明系统反而更好</b>。VQ 码本之于 AR 图像生成，正如平均池化前的全连接层之于卷积网络——一旦有人证明它可有可无，整个领域都会奇怪当初为什么觉得它不可少。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Li, T., Tian, Y., Li, H., Deng, M., He, K. <i>Autoregressive Image Generation without Vector Quantization</i>. NeurIPS 2024. <a href="https://arxiv.org/abs/2406.11838" target="_blank">arXiv:2406.11838</a> · <a href="https://github.com/facebookresearch/mar" target="_blank">官方代码</a>（本页主角）</li>
+<li>van den Oord, A., Vinyals, O., Kavukcuoglu, K. <i>Neural Discrete Representation Learning (VQ-VAE)</i>. NeurIPS 2017. <a href="https://arxiv.org/abs/1711.00937" target="_blank">arXiv:1711.00937</a>（离散化的起点）</li>
+<li>Esser, P., Rombach, R., Ommer, B. <i>Taming Transformers for High-Resolution Image Synthesis (VQGAN)</i>. CVPR 2021.（VQ-AR 主力基线）</li>
+<li>Chang, H., Zhang, H., Jiang, L., Liu, C., Freeman, W.T. <i>MaskGIT: Masked Generative Image Transformer</i>. CVPR 2022.（掩码解码与余弦调度来源）</li>
+<li>Rombach, R., Blattmann, A., Lorenz, D., Esser, P., Ommer, B. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022.（KL-16 连续 tokenizer 来源，<a href="ldm.html">第 59 篇</a>）</li>
+<li>Ho, J., Jain, A., Abbeel, P. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.（扩散损失的理论底座，<a href="ddpm.html">第 55 篇</a>）· Nichol, A., Dhariwal, P. <i>Improved DDPM</i>. ICML 2021.（<a href="iddpm.html">第 58 篇</a>）</li>
+<li>Peebles, W., Xie, S. <i>Scalable Diffusion Models with Transformers (DiT)</i>. ICCV 2023.（整图扩散对照组，<a href="cmfmdit.html">第 61 篇</a>）</li>
+<li>Sun, P. et al. <i>Autoregressive Models Beat Diffusion: LlamaGen</i>. 2024. · Tian, K. et al. <i>Visual Autoregressive Modeling (VAR)</i>. NeurIPS 2024 Best Paper.（同期 AR 路线）</li>
+<li>Esser, P. et al. <i>Scaling Rectified Flow Transformers (Stable Diffusion 3)</i>. ICML 2024.（「扩散用在哪一层」的对照答案，<a href="sd3.html">第 63 篇</a>）</li>
+<li>He, K., Chen, X., Xie, S., Li, Y., Dollár, P., Girshick, R. <i>Masked Autoencoders Are Scalable Vision Learners (MAE)</i>. CVPR 2022.（掩码建模思想的同团队前身）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：VQ 量化代价 ---------- */
+(function(){
+  const cv=document.getElementById('cv-vq'); if(!cv) return;
+  const kS=document.getElementById('vq-k'), kV=document.getElementById('vq-kv'), read=document.getElementById('vq-read');
+  /* 固定 250 个连续 token（2D 三峰混合） */
+  const rng=mulberry32(2024), TOK=[];
+  for(let i=0;i<250;i++){ const c=i%3;
+    const mu=c===0?[0.28,0.34]:c===1?[0.70,0.30]:[0.52,0.72];
+    TOK.push([mu[0]+gauss(rng)*0.09, mu[1]+gauss(rng)*0.08]); }
+  function draw(){
+    const K=1<<(+kS.value); kV.textContent=K;
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.06, gy=H*0.06, gw=W*0.60, gh=H*0.86;
+    /* 码本：从 token 中均匀抽取 K 个（近似收敛后的码本） */
+    const crng=mulberry32(7+K), CB=[];
+    const perm=TOK.map(function(t,i){return i;});
+    for(let i=perm.length-1;i>0;i--){ const j=Math.floor(crng()*(i+1)); const tmp=perm[i];perm[i]=perm[j];perm[j]=tmp; }
+    for(let k=0;k<K;k++){ CB.push(TOK[perm[k]]); }
+    function near(t){ let bi=0,bd=1e9;
+      for(let k=0;k<K;k++){ const dx=t[0]-CB[k][0], dy=t[1]-CB[k][1], d=dx*dx+dy*dy;
+        if(d<bd){bd=d;bi=k;} } return [bi,bd]; }
+    /* 量化连线（前 70 个 token 示意） */
+    let mse=0;
+    TOK.forEach(function(t,i){ const r=near(t); mse+=r[1];
+      if(i<70){ ctx.strokeStyle='rgba(123,92,214,.20)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(gx+t[0]*gw,gy+t[1]*gh);
+        ctx.lineTo(gx+CB[r[0]][0]*gw,gy+CB[r[0]][1]*gh); ctx.stroke(); } });
+    mse/=TOK.length;
+    /* token 散点 */
+    TOK.forEach(function(t){ ctx.fillStyle='rgba(138,144,163,.75)';
+      ctx.beginPath(); ctx.arc(gx+t[0]*gw,gy+t[1]*gh,3,0,7); ctx.fill(); });
+    /* 码字 */
+    CB.forEach(function(c){ ctx.strokeStyle=RED; ctx.lineWidth=2.2;
+      const x=gx+c[0]*gw, y=gy+c[1]*gh;
+      ctx.beginPath(); ctx.moveTo(x-6,y-6); ctx.lineTo(x+6,y+6);
+      ctx.moveTo(x+6,y-6); ctx.lineTo(x-6,y+6); ctx.stroke(); });
+    ctx.strokeStyle=LINE; ctx.strokeRect(gx,gy,gw,gh);
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('VAE 潜空间（2D 投影）', gx+gw/2, gy+gh+6+14);
+    /* 右侧读出 */
+    const rx=W*0.72;
+    ctx.fillStyle=INK; ctx.font='700 15px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('码本 K = '+K, rx, H*0.16);
+    ctx.font='700 13px ui-monospace,monospace'; ctx.fillStyle=ACC;
+    ctx.fillText('量化 MSE ≈ '+mse.toFixed(4), rx, H*0.22);
+    /* 误差条 */
+    const bw=W*0.20, bh=H*0.05, bx=rx, by=H*0.26;
+    ctx.fillStyle='#f0ebdd'; ctx.fillRect(bx,by,bw,bh);
+    const frac=Math.min(1, mse/0.012);
+    ctx.fillStyle=RED; ctx.fillRect(bx,by,bw*frac,bh);
+    ctx.strokeStyle=LINE; ctx.strokeRect(bx,by,bw,bh);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    wrapText(ctx,'K 增大 8 倍，误差只缩小约一半——量化失真随 K 按 ~1/K 缓慢收敛。MAR 用连续 token：此项恒为 0，且省掉码本训练、EMA 更新与 straight-through 梯度。', rx, H*0.40, W*0.24, 18);
+    read.innerHTML='K=<b>'+K+'</b>：量化 MSE≈<b>'+mse.toFixed(4)+'</b>。'
+      +(K<=32?' 小码本：大量 token 被「钉」到远处的码字，结构严重失真。'
+        :K>=256?' 大码本：失真下降但码本利用率恶化——大部分码字闲置（index collapse 的温床）。'
+        :' 中等码本：VQGAN/LlamaGen 的典型工作点，失真与利用率之间的永恒折中。');
+  }
+  function wrapText(ctx,text,x,y,maxW,lh){ const words=text.split(''); let line='',yy=y;
+    for(let i=0;i<words.length;i++){ const test=line+words[i];
+      if(ctx.measureText(test).width>maxW&&line){ ctx.fillText(line,x,yy); line=words[i]; yy+=lh; }
+      else line=test; } ctx.fillText(line,x,yy); }
+  kS.addEventListener('input',draw); draw();
+})();
+/* ---------- 演示 2：per-token 扩散头去噪 ---------- */
+(function(){
+  const cv=document.getElementById('cv-mardenoise'); if(!cv) return;
+  const read=document.getElementById('md-read');
+  const slider=document.getElementById('md-slider'), slab=document.getElementById('md-step');
+  function tpdf(x,mu,s){ const z=(x-mu)/s; return Math.exp(-0.5*z*z)/(s*2.5066282746310002); }
+  function target(x){ return 0.5*tpdf(x,-1.6,0.5)+0.5*tpdf(x,1.7,0.6); }
+  /* 固定 120 个 (x0, eps) 对 */
+  const rng=mulberry32(99), PAIRS=[];
+  for(let i=0;i<120;i++){ const x0=(i%2?1.7:-1.6)+gauss(rng)*(i%2?0.6:0.5);
+    PAIRS.push([x0, gauss(rng)]); }
+  let playing=false;
+  function abar(p){ const s=Math.sin(Math.PI/2*p); return s*s; }
+  function draw(){
+    const prog=+slider.value/100;            /* 0=纯噪声, 1=完成 */
+    const ab=abar(prog);
+    slab.textContent='剩余 '+(100-+slider.value)+' 步';
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.07, gy=H*0.10, gw=W*0.55, gh=H*0.62, ymax=0.85;
+    /* 目标分布（绿） */
+    ctx.beginPath();
+    for(let i=0;i<=200;i++){ const x=-4+8*i/200, y=target(x);
+      const px=gx+gw*i/200, py=gy+gh*(1-Math.min(y,ymax)/ymax);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.strokeStyle=GRN; ctx.lineWidth=2; ctx.stroke();
+    /* 当前 x_t 分布（紫）：mixture 方差 ab*σ² + (1-ab) */
+    ctx.beginPath();
+    for(let i=0;i<=200;i++){ const x=-4+8*i/200;
+      const s1=Math.sqrt(ab*0.25+(1-ab)), s2=Math.sqrt(ab*0.36+(1-ab));
+      const y=0.5*tpdf(x,-1.6*Math.sqrt(ab),s1)+0.5*tpdf(x,1.7*Math.sqrt(ab),s2);
+      const px=gx+gw*i/200, py=gy+gh*(1-Math.min(y,ymax)/ymax);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.lineTo(gx+gw,gy+gh); ctx.lineTo(gx,gy+gh); ctx.closePath();
+    ctx.fillStyle='rgba(123,92,214,.15)'; ctx.fill();
+    ctx.beginPath();
+    for(let i=0;i<=200;i++){ const x=-4+8*i/200;
+      const s1=Math.sqrt(ab*0.25+(1-ab)), s2=Math.sqrt(ab*0.36+(1-ab));
+      const y=0.5*tpdf(x,-1.6*Math.sqrt(ab),s1)+0.5*tpdf(x,1.7*Math.sqrt(ab),s2);
+      const px=gx+gw*i/200, py=gy+gh*(1-Math.min(y,ymax)/ymax);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.stroke();
+    /* 采样点地毯 */
+    ctx.fillStyle=INK;
+    PAIRS.forEach(function(pr,i){ const xv=Math.sqrt(ab)*pr[0]+Math.sqrt(1-ab)*pr[1];
+      const px=gx+gw*(xv+4)/8, py=gy+gh+14+(i%3)*6;
+      ctx.globalAlpha=0.5; ctx.beginPath(); ctx.arc(px,py,2.2,0,7); ctx.fill(); ctx.globalAlpha=1; });
+    ctx.strokeStyle='#c9c3b4';
+    ctx.beginPath(); ctx.moveTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('token 值（1D 投影）', gx+gw/2, gy+gh+44);
+    ctx.fillStyle=GRN; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('目标 p(x|z)', gx+8, gy+14);
+    ctx.fillStyle=ACC; ctx.fillText('当前 x_t', gx+100, gy+14);
+    /* 右侧：单粒子轨迹 */
+    const rx=W*0.70, ry=H*0.10, rw=W*0.24, rh=H*0.62;
+    ctx.strokeStyle='#c9c3b4'; ctx.strokeRect(rx,ry,rw,rh);
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif';
+    ctx.fillText('单条采样轨迹', rx, ry-8);
+    const pr=PAIRS[7];
+    ctx.strokeStyle=RED; ctx.lineWidth=2; ctx.beginPath();
+    let cx0=0,cy0=0;
+    for(let k=0;k<=100;k++){ const p2=k/100, a2=abar(p2);
+      const xv=Math.sqrt(a2)*pr[0]+Math.sqrt(1-a2)*pr[1];
+      const px=rx+rw*k/100, py=ry+rh*(1-(xv+4)/8);
+      k?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.stroke();
+    const xv=Math.sqrt(ab)*pr[0]+Math.sqrt(1-ab)*pr[1];
+    cx0=rx+rw*prog; cy0=ry+rh*(1-(xv+4)/8);
+    ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(cx0,cy0,5,0,7); ctx.fill();
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('去噪进度 →', rx+rw/2, ry+rh+16);
+    read.innerHTML='去噪进度 <b>'+Math.round(prog*100)+'%</b>（剩余 '+(100-+slider.value)+' 步）：'
+      +(prog<0.15?'x_t 几乎还是纯噪声 N(0,I)——扩散头此刻只学「粗轮廓往哪走」。'
+        :prog<0.6?'条件分布的双峰开始显现——z（骨干上下文）决定粒子「选峰」，噪声决定峰内位置。'
+        :prog>=0.98?'去噪完成：样本落入目标条件分布 p(x|z)——一个连续 token 就此生成，全程没有码本。'
+        :'尾部精修：方差收缩到目标 σ，细节定位完成。');
+  }
+  const playBtn=document.getElementById('md-play');
+  function step(){ if(!playing) return;
+    let v=+slider.value+1; if(v>100){ playing=false; playBtn.textContent='▶ 播放去噪'; return; }
+    slider.value=v; draw(); setTimeout(step,45); }
+  playBtn.addEventListener('click', function(){
+    if(playing){ playing=false; playBtn.textContent='▶ 播放去噪'; return; }
+    if(+slider.value>=100) slider.value=0;
+    playing=true; playBtn.textContent='⏸ 暂停'; step(); });
+  document.getElementById('md-reset').addEventListener('click', function(){
+    playing=false; playBtn.textContent='▶ 播放去噪'; slider.value=0; draw(); });
+  slider.addEventListener('input',draw); draw();
+})();
+/* ---------- 演示 3：范式对比条形图 ---------- */
+(function(){
+  const cv=document.getElementById('cv-marbench'); if(!cv) return;
+  const read=document.getElementById('mb-read');
+  let mode='fid';
+  const MODELS=[
+    {n:'VQGAN', f:15.78, t:'vq'}, {n:'MaskGIT', f:6.18, t:'vq'},
+    {n:'LlamaGen', f:3.81, t:'vq'}, {n:'DiT-XL/2', f:2.27, t:'dit'},
+    {n:'MAR-B', f:2.31, t:'mar'}, {n:'MAR-L', f:1.78, t:'mar'}, {n:'MAR-H', f:1.55, t:'mar'}];
+  const COL={vq:'#8a90a3', dit:'#2b4acb', mar:ACC};
+  const LAB={vq:'VQ + 交叉熵', dit:'整图扩散', mar:'连续 token + 扩散头'};
+  const MSG={fid:'按 FID 排序：MAR-H（1.55）以 943M 参数登顶；MAR-B（208M）已与 675M 的 DiT-XL 同档——连续 token + 扩散头同时赢下精度与参数效率。',
+             type:'按范式分组：VQ 系（灰）十年进化的终点约 FID 3.8；整图扩散（蓝）以全骨干去噪换精度；MAR（紫）用 AR+扩散头分工达到同档精度且保留 AR 速度。'};
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    let items;
+    if(mode==='fid'){ items=MODELS.slice().sort(function(a,b){return b.f-a.f;}); }
+    else { items=MODELS.slice(); }
+    const gx=W*0.12, gy=H*0.10, gw=W*0.80, gh=H*0.62, vmax=16;
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let i=0;i<=4;i++){ const v=vmax*i/4, y=gy+gh*(1-i/4);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillText(v.toFixed(0), gx-8, y+4); }
+    const bw=gw/items.length;
+    items.forEach(function(m,i){
+      const x=gx+bw*i+bw*0.16, h=gh*m.f/vmax;
+      ctx.fillStyle=COL[m.t];
+      ctx.beginPath(); ctx.roundRect(x,gy+gh-h,bw*0.68,h,[6,6,0,0]); ctx.fill();
+      ctx.fillStyle=m.t==='mar'?ACC:INKSOFT; ctx.font=(m.t==='mar'?'700 ':'')+'12px ui-monospace,monospace';
+      ctx.textAlign='center'; ctx.fillText(m.f.toFixed(2), x+bw*0.34, gy+gh-h-6);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(m.n, gx+bw*(i+0.5), gy+gh+18);
+      if(mode==='type'){ ctx.fillStyle=COL[m.t]; ctx.font='10.5px sans-serif';
+        ctx.fillText(LAB[m.t], gx+bw*(i+0.5), gy+gh+34); }
+    });
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('ImageNet 256×256 FID（w/ CFG，越低越好）', gx, gy-12);
+  }
+  function upd(){ read.innerHTML=MSG[mode]; draw(); }
+  document.querySelectorAll('[data-mb]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-mb]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.mb; upd(); });
+  });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

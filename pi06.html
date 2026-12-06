@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>π0.6 深度解读 · 从经验中强化学习的 VLA（RECAP）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="pi06">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 80 篇 · 机器人基础模型</div>
+<h1>π0.6：会练习的 VLA</h1>
+<div class="en">π0.6 & RECAP: a VLA That Learns from Autonomous Experience</div>
+<div class="meta"><span class="chip">Physical Intelligence · 2025.11</span><span class="chip">RECAP arXiv 2511.14759</span><span class="chip">RL · 优势条件化 · 分布式价值函数</span><span class="chip">系列 80 / 111 篇</span></div>
+<p class="abstract">π0.5 把 VLA 推进了开放世界，但开箱的成功率与速度仍不够"实用"：模仿学习的天花板在于——演示里没有的状态，模型永远学不会如何收场。π0.6 给出的答案是 <b>RECAP</b>（RL with Experience and Corrections via Advantage-conditioned Policies）：让机器人在真实环境自主练习，把每一次 rollout（无论成败）连同人类的事后纠正一起喂回训练，用分布式价值函数为每个动作打上优势标签，再用一个"正则化 RL 的闭式解"把条件化策略蒸馏回网络。结果：最难任务吞吐翻倍以上、失败率减半，连续 13 小时做咖啡、在新家折叠 50 种没见过的衣物、工厂里组装 59 个巧克力包装盒。这是 VLA 从"离线模仿"走向"在线成长"的标志性一步。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">2×+</div><div class="k">最难任务吞吐提升</div></div>
+<div class="hs"><div class="v">≈50%</div><div class="k">失败率下降幅度</div></div>
+<div class="hs"><div class="v">13h</div><div class="k">连续制作浓缩咖啡</div></div>
+<div class="hs"><div class="v">97%</div><div class="k">严格折叠成功率（两轮练习后）</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">为什么模仿学习不够：复利误差</a></li>
+      <li><a href="#s2">π0.6 基座：更大的骨干与元数据条件化</a></li>
+      <li><a href="#s3">RECAP 总览：示范 → 纠错 → 练习</a></li>
+      <li><a href="#s4">价值函数：用 201 个桶预测"离成功还有多远"</a></li>
+      <li><a href="#s5">策略提取：不用 PPO 的正则化 RL 闭式解</a></li>
+      <li><a href="#s6">实验：五个任务、五组基线、一条上升曲线</a></li>
+      <li><a href="#s7">局限：离"全自动自我提升"还有几步</a></li>
+      <li><a href="#s8">后续进展：从"会练习"到"会听指挥、会记事情"</a></li>
+      <li><a href="#s9">总结：VLA 的下半场是"经验"</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>为什么模仿学习不够：复利误差</h2>
+<p>行为克隆（behavior cloning）在分布内表现很好，但真实部署是<b>序贯决策</b>：每一步的微小偏差把机器人推向演示数据从未覆盖的状态，下一步的偏差在此基础上继续放大——这就是<b>复利误差（compounding errors）</b>。若每步以概率 \(p\) 进入"无法收场"的状态，长程任务的整体成功率随步数指数衰减：</p>
+$$P(\text{成功}) = (1-p)^{T} \xrightarrow{T\gg 1} 0$$
+<div class="cap">即使每步失误率仅 0.5%，1500 步任务（约 30 秒 @50Hz）的成功率也只剩千分之一量级。长程灵巧任务的瓶颈不在"单步精度"，而在"失误之后能否回来"。</div>
+<p>演示数据天然缺失"从失误中恢复"的样本：专家操作时几乎不犯错。π0.6 的博客用一个直观例子说明——机器人把 T 恤放歪了，如果训练数据里没有"放歪之后再调整"的片段，模型会顺势进入彻底的分布外状态。要打破这个循环，只有两条路：要么无限扩大演示覆盖（代价不可承受），要么<b>让机器人自己练习，把失败与恢复也变成训练数据</b>。RECAP 选择了后者。</p>
+<div class="demo"><div class="demo-t">演示 1 · 复利误差与"练习"的对冲效应</div><div class="demo-s">拖动滑杆改变每步失误率 p，观察三条成功率曲线：纯模仿（无恢复）、加入纠错监督（失误 90% 可被挽回）、再叠加 RECAP 式练习（练习使有效失误率再降约 4×，呼应论文"失败率减半再减半"的观察）。</div>
+<canvas id="cv-compound" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">每步失误率 p <input type="range" id="sl-p" min="10" max="200" value="50"><span class="dv" id="dv-p">0.50%</span></span>
+<button class="btn on" data-comp="t1500">T=1500 步</button><button class="btn" data-comp="t500">T=500 步</button>
+</div>
+<div class="demo-read" id="read-compound"></div>
+<div class="demo-note">示意模型：假设各步独立、纠错以固定概率挽回失误。论文真实系统更复杂（价值函数建模的就是"剩余步数期望"），但指数衰减的定性结论一致。</div></div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">π0.6（RECAP）：优势条件重训练 —— 部署经验回流，越用越好</text>
+<rect x="60" y="100" width="170" height="75" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="145" y="128" font-size="13" text-anchor="middle" fill="#1c2033">VLA 策略 π_θ</text>
+<text x="145" y="150" font-size="11" text-anchor="middle" fill="#4a5168">视觉-语言-动作</text>
+<text x="145" y="167" font-size="11" text-anchor="middle" fill="#4a5168">π0 骨干微调</text>
+<rect x="60" y="230" width="170" height="65" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="145" y="256" font-size="13" text-anchor="middle" fill="#1c2033">价值函数 V(s)</text>
+<text x="145" y="276" font-size="11" text-anchor="middle" fill="#4a5168">评估成败前景</text>
+<rect x="300" y="115" width="180" height="85" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="390" y="145" font-size="13" text-anchor="middle" fill="#1c2033">真实环境部署</text>
+<text x="390" y="167" font-size="11" text-anchor="middle" fill="#4a5168">执行真实任务</text>
+<text x="390" y="185" font-size="11" text-anchor="middle" fill="#4a5168">人工干预按需介入</text>
+<rect x="540" y="115" width="200" height="95" rx="10" fill="#f5f2ea" stroke="#4a5168" stroke-width="1.5"/>
+<text x="640" y="143" font-size="13" text-anchor="middle" fill="#1c2033">经验缓存</text>
+<text x="640" y="165" font-size="11" text-anchor="middle" fill="#4a5168">成功 / 失败 / 干预轨迹</text>
+<text x="640" y="185" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">优势估计 A = r + V' − V</text>
+<line x1="232" y1="140" x2="294" y2="148" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="482" y1="158" x2="534" y2="160" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M232,262 C300,262 340,230 360,204" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M640,212 C640,240 500,255 236,262" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="420" y="250" font-size="11" fill="#7b3fb8">轨迹数据训练价值函数</text>
+<rect x="290" y="300" width="260" height="75" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="420" y="330" font-size="13" text-anchor="middle" fill="#1c2033">优势条件重训练</text>
+<text x="420" y="352" font-size="11" text-anchor="middle" fill="#4a5168">按优势加权蒸馏经验回策略</text>
+<text x="420" y="368" font-size="11" text-anchor="middle" fill="#4a5168">好的模仿 · 差的回避</text>
+<path d="M640,212 C620,260 560,285 556,300" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<path d="M288,337 C200,320 150,250 144,181" stroke="#7b3fb8" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="780" y="130" width="150" height="70" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="855" y="158" font-size="13" text-anchor="middle" fill="#1c2033">迭代改进</text>
+<text x="855" y="180" font-size="11" text-anchor="middle" fill="#4a5168">成功率逐轮提升</text>
+<path d="M742,165 L774,165" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="60" y="390" font-size="11" fill="#7b3fb8">紫虚线回流环：部署 → 经验 → 价值/优势 → 重训练 → 更强策略 → 再部署（RECAP 闭环）</text>
+</svg>
+
+<figcaption>图 · π0.6 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>π0.6 基座：更大的骨干与元数据条件化</h2>
+<p>π0.6 的模型本体延续 π0/π0.5 的 VLA+流匹配框架，但换装了更大的视觉-语言骨干，并引入若干面向真实部署的工程改进（2025.11.17 模型卡）：</p>
+<table>
+<tr><th style="width:22%">组件</th><th style="width:40%">π0.6</th><th>π0.5（对照）</th></tr>
+<tr><td>骨干 VLM</td><td><b>Gemma3 4B</b>（SigLIP 400M 视觉编码器）；官方博客称"5B VLM + 动作专家"</td><td>Gemma 3B 级（π0.5 KI 版）</td></tr>
+<tr><td>动作专家</td><td>860M 参数，<b>层数与骨干相同</b>，流匹配输出动作块</td><td>300M 级</td></tr>
+<tr><td>视觉输入</td><td>最多 <b>4 路 448×448</b>：基座相机 + 双腕部相机 + 可选后视相机</td><td>3 路相机</td></tr>
+<tr><td>注意力掩码</td><td>图像 token 双向、文本 token 因果、动作 token 双向（块内）</td><td>同左（沿袭 π0）</td></tr>
+<tr><td>预训练</td><td><b>知识绝缘（KI）</b>：VLM 预测 FAST 离散动作 token + 网络数据共训练；动作专家走流匹配、<b>梯度不回传 VLM</b>，保护语义先验</td><td>同（KI 版 π0.5）</td></tr>
+<tr><td>新增条件</td><td>prompt 中可注入<b>条件化元数据</b>（任务/子任务/情形标签）</td><td>—</td></tr>
+<tr><td>推理时延</td><td>5 步去噪 + 3 相机：<b>H100 上 63ms / 动作块</b></td><td>量级相当（骨干更小更快）</td></tr>
+</table>
+<h3><span class="no">2.1</span>开箱（无微调）对比：π0.6 vs π0.5</h3>
+<p>模型卡在静态、移动与泛化三组任务上做了开箱评估（π0.5 取 KI 训练、openpi 开源权重版本）：静态任务速度全面提升，<b>洗衣折叠可靠地开箱完成、盒子组装取得 20% 成功率</b>——这两个任务在 π0.5 上必须微调才有非零成功率；移动任务吞吐提升；语言跟随与新技能等泛化任务也有"健康的改进"。但开箱性能距离实用仍有差距，这正是 RECAP 登场的舞台。</p>
+</section>
+<section id="s3"><h2><span>03</span>RECAP 总览：示范 → 纠错 → 练习</h2>
+<p>RECAP（<b>R</b>l with <b>E</b>xperience <b>a</b>nd <b>C</b>orrections via <b>A</b>dvantage-conditioned <b>P</b>olicies）把机器人学习组织成一个可持续运转的迭代闭环。它消化三类数据：<b>人类示范</b>（冷启动）、<b>机器人自主 rollout</b>（无论成败全部入库）、<b>专家遥操作干预</b>（机器人卡住或即将犯错时的人类接管，论文称之为 coaching）。整个 pipeline 如 Algorithm 1：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">Algorithm 1 · RECAP 迭代主循环</span><button class="copybtn">复制</button></div><pre><code class="language-python"># ---------- 离线预训练阶段 ----------
+V_pre = train_value_function(D_demo)        # 分布式价值函数(式 1), 仅用示范数据
+pi_pre = pretrain_policy(D_demo)            # π0.6 基座: KI 共训练 + 流匹配
+pi_0  = finetune(pi_pre, D_task, I=True)    # 任务 SFT: 所有动作打上"好"标签
+
+# ---------- K 轮在线迭代 ----------
+for k in 1 ... K:
+    D_k = collect(pi_{k-1})                 # 自主 rollout + 专家干预(coaching)
+    V_k = finetune(V_pre, D_all)            # 从预训练检查点重训价值函数(防漂移)
+    D_all = relabel_advantage(D_all, V_k)   # 优势重标注: I_t = 1[A > ε_l]
+    pi_k = finetune(pi_pre, D_all)          # 从预训练检查点重训策略(式 3)
+# 关键设计: 每轮都从预训练 checkpoint 出发微调, 而非在上一轮的权重上继续训</code></pre></div>
+<p>三个值得停顿的设计决策：其一，<b>每轮从预训练检查点重新微调</b>而不是在上轮权重上继续训练——作者发现这能显著减轻多轮迭代中的分布漂移与遗忘；其二，<b>干预轨迹整段入库</b>，包括接管前后的自主片段，且人为纠正段被强制打上正优势标签（\(I_t=\texttt{True}\)），因为"纠正本身"就是最有价值的恢复示范；其三，<b>一轮迭代即可见显著提升</b>——论文多数任务只跑了 1–2 轮。</p>
+<div class="demo"><div class="demo-t">演示 2 · RECAP 迭代循环与真实提升轨迹</div><div class="demo-s">播放循环动画：部署收集 → 重训价值函数 → 优势重标注 → 重训策略。右侧柱状给出两个真实任务随迭代轮次的成功率与吞吐变化（论文文本锚点：T 恤两轮吞吐 +50%、成功率首轮即 >90%；箱子组装第二轮吞吐 2×）。</div>
+<canvas id="cv-loop" width="960" height="430"></canvas>
+<div class="demo-btns"><button class="btn on" data-loop="laundry">T 恤折叠（200s）</button><button class="btn" data-loop="box">箱子组装（600s）</button><button class="btn" id="btn-loop-play">▶ 播放循环</button></div>
+<div class="demo-read" id="read-loop"></div>
+<div class="demo-note">柱状数值为按论文文本锚点（>90%、+50%、2×、≈90%）插值的示意刻度；倍数关系真实。T 恤任务每轮 300 条轨迹 × 4 台机器人纯自主收集；箱子任务每轮 600 条自主 + 360 条干预轨迹。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>价值函数：用 201 个桶预测"离成功还有多远"</h2>
+<p>RECAP 的第一块基石是一个<b>分布式价值函数</b>：独立的小型 Gemma3 网络（670M 参数，与策略同架构、骨干更窄），把"未来回报"建模为 \(B=201\) 个离散桶上的分布，以交叉熵训练：</p>
+$$\min_{\phi}\; \mathbb{E}_{\tau}\Big[\sum_{o_t\in\tau} H\big(R^{B}_{t}(\tau),\; p_{\phi}(V\mid o_t,\ell)\big)\Big] \tag{1}$$
+<p>价值取分布期望：\(V^{\pi_{\mathrm{ref}}}(o_t,\ell)=\sum_{b\in[0,B]} p_{\phi}(V{=}b\mid o_t)\,v(b)\)。奖励设计极简：</p>
+$$r_T = \begin{cases} 0 & \text{成功} \\ -C_{\text{fail}} & \text{失败} \\ -1 & \text{其他每一步} \end{cases} \tag{5}$$
+<div class="cap">在该奖励下，价值函数等价于"归一化到 (−1,0) 的负剩余步数"——越接近 0 越接近成功。回报用 Monte Carlo 估计，并共训练少量网络数据防止小数据过拟合。值函数可在数据标注流水线上"on-the-fly"推理，成本低廉。</div>
+<p>有了价值函数，每个动作的优势可用 n-step 估计：\(A^{\pi}(o_t,a_t)=\mathbb{E}[\sum_{i \lt N} r_{t+i}+V(o_{t+N})]-V(o_t)\)。RECAP 不做连续优势回归，而是<b>二值化</b>：</p>
+$$I_t = \mathbb{1}\big(A^{\pi}(o_t,a_t) > \varepsilon_{\ell}\big),\qquad \varepsilon_{\ell}=\text{该任务价值预测值的 30 分位数}$$
+<div class="cap">按任务自适应取阈值，使每个任务大约 30% 的动作被标为负优势——避免"好任务全正、难任务全负"的标签失衡。标签以文本形式注入 prompt："Advantage: positive / negative"，位于任务描述 \(\hat{\ell}\) 之后、动作 token 之前。</div>
+<div class="demo"><div class="demo-t">演示 3 · 价值曲线与优势标签的诞生</div><div class="demo-s">播放一条 episode 的价值曲线：V 随任务进展攀升（接近成功）或下跌（出现失误），逐段 ΔV 决定该段动作的优势标签（绿=positive，红=negative）。切换"成功/失败"两条真实风格的轨迹对比。</div>
+<canvas id="cv-value" width="960" height="400"></canvas>
+<div class="demo-btns"><button class="btn on" data-val="ok">成功 episode</button><button class="btn" data-val="fail">失败 episode（中途纠正）</button><button class="btn" id="btn-val-play">▶ 播放</button></div>
+<div class="demo-read" id="read-value"></div>
+<div class="demo-note">示意曲线。论文中价值为负剩余步数 ∈(−1,0)，此处按官方博客的可视化惯例翻转为 0→1 的"完成度"显示。失败 episode 中段的回升对应一次专家干预接管——这段会被强制标为正优势。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>策略提取：不用 PPO 的正则化 RL 闭式解</h2>
+<p>有了优势标签，如何把它变成更好的策略？经典答案是 PPO/AWR 等在线 RL 算法，但它们在 VLA 上水土不服（见 5.1）。RECAP 走了一条更优雅的路：从<b>正则化 RL 的闭式解</b>出发。KL 正则下的最优策略有解析形式：</p>
+$$\hat{\pi}(a\mid o) \propto \pi_{\mathrm{ref}}(a\mid o)\exp\big(A^{\pi}(o,a)/\beta\big)$$
+<p>直接按 \(\exp(A/\beta)\) 加权连续优势会放大估计噪声。RECAP 改用二值指示函数，得到一个"条件化变体"：\(\hat{\pi}(a\mid o)\propto\pi_{\mathrm{ref}}(a\mid o)\,p(I\mid A)^{\beta}\)。对二值 \(I\) 做贝叶斯展开 \(p(I\mid A)=\pi(a\mid I,o)/\pi(a\mid o)\)，代回即得论文式 (2)：</p>
+$$\hat{\pi}(a\mid o,\ell) \propto \pi_{\mathrm{ref}}(a\mid o,\ell)\left(\frac{\pi_{\mathrm{ref}}(a\mid I,o,\ell)}{\pi_{\mathrm{ref}}(a\mid o,\ell)}\right)^{\beta} \tag{2}$$
+<div class="cap">解读：把策略向"在给定优势标签下的条件分布"方向推 β 次方。特别地，β=1 时 \(\hat{\pi}(a\mid o,\ell)=\pi_{\mathrm{ref}}(a\mid I{=}\texttt{True},o,\ell)\)——最优策略恰好就是"只喂正优势标签的条件化策略"！这意味着训练一个同时见过正负标签的策略，推理时永远输入 positive，就实现了策略提升。</div>
+<p>训练目标即式 (3)：模仿损失 + 优势条件化损失的加权和，随机丢弃 \(I_t\) 让模型同时学会两种条件：</p>
+$$\min_{\theta}\; \mathbb{E}\big[-\log \pi_{\theta}(a_t\mid o_t,\ell) -\alpha\log \pi_{\theta}(a_t\mid I_t,o_t,\ell)\big] \tag{3}$$
+<p>对流匹配动作专家，对数似然不可解，论文给出变分下界（式 4），直接回归速度场：</p>
+$$\log \pi(a^{\ell}\mid I_t,\cdot) \;\ge\; \mathbb{E}\Big[\log p(a^{\ell}\mid I_t,\cdot) -\alpha_{\eta}\big\|\omega - a - f_{\theta}(a^{\eta,\omega}, I_t, \cdot)\big\|^{2}\Big] \tag{4}$$
+<div class="cap">其中 \(a^{\eta,\omega}=\eta a+(1-\eta)\omega\) 是噪声-动作的线性插值。整个训练只是"在 prompt 里多塞一个文本标签"——架构零改动，这正是 RECAP 的工程魅力。推理时还可选 CFG 式引导（β>1）进一步增强。</div>
+<h3><span class="no">5.1</span>为什么不用 PPO / AWR？</h3>
+<table>
+<tr><th style="width:16%">方法</th><th style="width:42%">机制</th><th>在 VLA 上的问题（论文实验结论）</th></tr>
+<tr><td>PPO 系</td><td>需要动作的 log-likelihood 与信任域裁剪；对 flow/diffusion 策略须用 DPPO/FPO 等变体近似，再加 SPO 约束（η=0.01）防崩</td><td>似然近似偏差大、信任域极保守 → 改进幅度远不及 RECAP</td></tr>
+<tr><td>AWR</td><td>按 exp(A/β) 加权回归，等价于只用高优势数据</td><td>成功率尚可但<b>明显更慢</b>——丢弃负样本意味着学不到"什么不能做"</td></tr>
+<tr><td><b>RECAP</b></td><td>全量数据 + 二值优势标签 + 闭式条件化提取</td><td>数据利用率最高，吞吐与成功率双优</td></tr>
+</table>
+<div class="demo"><div class="demo-t">演示 4 · 三种提取方式的数据利用与效果对比</div><div class="demo-s">左侧点阵是一批 rollout 数据（绿=正优势，红=负优势）；切换三种方法观察它们各自"吃下"哪些数据。右侧给出相对吞吐对比（论文定性结论的示意量化）。</div>
+<canvas id="cv-extract" width="960" height="400"></canvas>
+<div class="demo-btns"><button class="btn on" data-ext="recap">RECAP（全量+标签）</button><button class="btn" data-ext="awr">AWR（只用正优势）</button><button class="btn" data-ext="ppo">PPO（全量但需似然）</button></div>
+<div class="demo-read" id="read-extract"></div>
+<div class="demo-note">右图为示意量化：论文报告 AWR 成功率接近但速度明显更慢，PPO 变体改进微弱；RECAP 在所有任务上同时取得最高成功率与吞吐。</div></div>
+</section>
+<section id="s6"><h2><span>06</span>实验：五个任务、五组基线、一条上升曲线</h2>
+<p>实验平台为静态双臂系统：两条 6 自由度机械臂 + 平行夹爪，50Hz 控制，3 路相机。五个评估任务覆盖折叠、灵巧操作与工业组装：</p>
+<table>
+<tr><th style="width:24%">任务</th><th style="width:14%">时长上限</th><th>难点</th></tr>
+<tr><td>T 恤 / 短裤折叠</td><td>200s</td><td>基础变形体操作，多轮迭代主战场</td></tr>
+<tr><td>多样衣物折叠（11 类）</td><td>500s</td><td>以纽扣衬衫计分，品类泛化</td></tr>
+<tr><td>严格橙 T 恤折叠（领口朝上）</td><td>200s</td><td>失败模式移除专项</td></tr>
+<tr><td>双份浓缩咖啡</td><td>200s</td><td>长程多阶段、与物体精确交互</td></tr>
+<tr><td>箱子组装（折叠+贴标）</td><td>600s</td><td>最长程，工厂场景</td></tr>
+</table>
+<p>基线覆盖完整消融链：π0.5 预训练、π0.6 监督微调、π*0.6（RL 预训练）、π*0.6 offline RL+SFT，以及完整 RECAP；方法对比则加入 AWR 与 PPO 变体。核心结论：</p>
+<ul>
+<li><b>最难任务吞吐翻倍以上、失败率约减半</b>；除多样衣物折叠外，所有任务最终成功率超过 90%；</li>
+<li><b>T 恤任务</b>：第一轮迭代（300 轨迹 × 4 台机器人，纯自主）成功率即超 90%，两轮后吞吐提升 50%；</li>
+<li><b>箱子组装</b>：每轮 600 条自主 + 360 条干预轨迹，第二轮后吞吐达 2×，折叠与贴标阶段成功率约 90%；</li>
+<li><b>失败模式移除</b>：严格折叠任务经 2 轮 × 600 轨迹练习，成功率推至 <b>97%</b>；</li>
+<li><b>方法对比</b>：AWR 成功率尚可但速度明显偏慢；PPO 系（DPPO/FPO + SPO 约束）改进幅度远不及 RECAP。</li>
+</ul>
+<p>官方博客补充了三个更具传播力的实景数字：浓缩咖啡从清晨 5:30 连续做到深夜 11:30（论文口径为连续 13 小时）；把机器人带进没去过的新家，折叠 50 种从未见过的衣物超过 2 小时；在真实工厂流水线上组装了 59 个巧克力包装盒。这些演示的共同点不是"成功了一次"，而是<b>长时间、不间断、可复盘</b>——这正是 RECAP 追求的能力形态。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：离"全自动自我提升"还有几步</h2>
+<ul>
+<li><b>仍非全自动</b>：奖励需要人工标注成功/失败，干预需要专家值守，episode 之间需要人工复位——"人在环"只是变少了，没有消失；</li>
+<li><b>探索是贪心的</b>：优势标签引导的改进本质上是围绕当前策略的局部爬坡，对需要全新策略的任务（而非"把现有任务做稳"）帮助有限；</li>
+<li><b>迭代是离线式的</b>：每轮"收集→重训→部署"仍是批量循环，而非真正的在线持续学习；价值函数与策略的重训成本随轮次累积。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展：从"会练习"到"会听指挥、会记事情"</h2>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.05 · KI（Knowledge Insulation）</div>
+      <div class="tl-title">π0.6 训练范式的地基</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2505.23705" target="_blank">arXiv 2505.23705</a>：VLM 侧预测离散 FAST token + 网络数据共训练，动作专家梯度不回传——保住语义先验的同时学会动作。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.06 · RTC（Real-Time Chunking）</div>
+      <div class="tl-title">动作块推理实时化</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2506.07339" target="_blank">arXiv 2506.07339</a>：与本篇 63ms/块的时延一起构成高频部署前提。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.11 · 本篇：π0.6 + RECAP</div>
+      <div class="tl-title">从经验中强化学习</div></div>
+      <div class="tl-body">同期 <a href="https://arxiv.org/abs/2511.00091" target="_blank">Residual RL（arXiv 2511.00091）</a>等也在探索 VLA 自改进，路线多为"冻结 VLA + 学习残差策略"，与 RECAP 的"全量重训 + 标签条件化"形成对照。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.12 · 人机迁移涌现 · GR00T N1.6</div>
+      <div class="tl-title">两条路线并进</div></div>
+      <div class="tl-body">PI 博客（12.16）报告人类视频到机器人技能的迁移涌现迹象；NVIDIA 发布 GR00T N1.6（12.15），开源 VLA 阵营继续扩军。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2026.03 · MEM · PI 高效在线 RL</div>
+      <div class="tl-title">补记忆、上在线</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2603.03596" target="_blank">MEM（arXiv 2603.03596）</a>给 VLA 装上双分支记忆（短期稠密视觉帧 + 长期 LLM 文本摘要）；PI 博客（03.19）把 RECAP 思路推向更高效、更接近在线的 RL。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2026.04 · π0.7 · GR00T N1.7 早期访问</div>
+      <div class="tl-title">可控泛化的新基座</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2604.15483" target="_blank">π0.7（arXiv 2604.15483，04.16）</a>"Steerable Generalist"：多样上下文条件化（含子目标图像），开箱即在浓缩机任务上匹配 RL 专家表现，展示零样本跨本体与组合泛化（权重未开源）；N1.7（04.17）换用 Cosmos-Reason2-2B 骨干、吸收约 2 万小时 EgoScale 人类视频、开放商用授权。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2026.07 · Xiaomi-Robotics-1</div>
+      <div class="tl-title">数据规模轴继续推进</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2607.15330" target="_blank">arXiv 2607.15330</a>：10 万+ 小时真机轨迹训练的 VLA。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">生态 · openpi 与社区复现</div>
+      <div class="tl-title">openpie-0.6</div></div>
+      <div class="tl-body">openpi 官方权重止于 π0.5（2025.09 开源），π0.6/π0.7 未开源；社区 EXLA 的 openpie-0.6 复现（7.2B = 5.9B 策略 + 1.3B 价值，Apache 2.0，报告价值相关性 0.986、动作 MSE 0.010）侧面验证了 RECAP 配方的可复现性。</div>
+    </div>
+  </div>
+</section>
+<section id="s9"><h2><span>09</span>总结：VLA 的下半场是"经验"</h2>
+<p>从 π0 到 π0.5 再到 π0.6，Physical Intelligence 三步走的线索清晰：第一步解决"能做"（流匹配 VLA），第二步解决"在哪儿都能做"（开放世界共训练），第三步解决<b>"越做越好"（从经验中强化学习）</b>。RECAP 的技术贡献可以浓缩为三句话：用分布式价值函数给每个动作打分；把连续优势二值化成文本标签，让"RL 信号"搭"语言条件化"的便车；从正则化 RL 的闭式解出发，证明 β=1 时最优策略就是"只看正标签的条件策略"——于是整个在线改进过程退化为"收集数据 → 重训 → 永远喂 positive 标签"，工程上几乎无侵入。局限同样明显：人工标注与复位仍未移除、探索依旧贪心、迭代仍是离线批式。π0.7 的可控泛化与 PI 后续的在线 RL 工作表明，这条"经验驱动"的路线正在成为 VLA 的主线——模仿学习定义了 VLA 的上半场，强化学习正在定义下半场。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Physical Intelligence et al. <a href="https://arxiv.org/abs/2511.14759" target="_blank">RECAP: Training a Generalist Robot Policy with Experience and Corrections（π0.6 / π*0.6）</a>. arXiv:2511.14759, 2025.11.</li>
+      <li>Physical Intelligence. <a href="https://www.pi.website/blog/pistar06" target="_blank">π0.6 官方博客</a>（实景演示与叙事数据）.</li>
+      <li>Physical Intelligence. <a href="https://www.physicalintelligence.company/download/pi06.pdf" target="_blank">π0.6 模型卡</a>. 2025.11.17.</li>
+      <li><a href="https://arxiv.org/abs/2505.23705" target="_blank">Knowledge Insulation（KI）</a>. 2025.05 · <a href="https://arxiv.org/abs/2506.07339" target="_blank">Real-Time Chunking（RTC）</a>. 2025.06.</li>
+      <li><a href="https://arxiv.org/abs/2604.15483" target="_blank">π0.7: a Steerable Generalist Policy</a>. 2026.04 · <a href="https://arxiv.org/abs/2603.03596" target="_blank">MEM: Memory-Augmented VLA</a>. 2026.03.</li>
+      <li><a href="https://arxiv.org/abs/2511.00091" target="_blank">Residual RL for Self-Improving VLA</a>. 2025.11 · <a href="https://arxiv.org/abs/2607.15330" target="_blank">Xiaomi-Robotics-1</a>. 2026.07.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 复利误差 ================= */
+(function(){
+  const cv=document.getElementById('cv-compound'); if(!cv) return;
+  const sl=document.getElementById('sl-p'), dv=document.getElementById('dv-p'), read=document.getElementById('read-compound');
+  let p=0.005, T=1500;
+  const surv=function(k){ return Math.pow(1-p*k, T); };
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(t){ return M.l+iw*t/T; }, Y=function(v){ return M.t+ih*(1-v); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let i=0;i<=5;i++){ const t=T*i/5; ctx.fillText(String(Math.round(t)), X(t), M.t+ih+17); }
+    ctx.textAlign='right';
+    for(let v=0;v<=1.001;v+=0.25){
+      ctx.fillText((v*100).toFixed(0)+'%', M.l-9, Y(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillStyle=FAINT; ctx.fillText('任务步数 t →', M.l+iw-78, M.t+ih+36);
+    const curves=[
+      {k:1,    c:RED,  lb:'纯模仿  (1−p)^T'},
+      {k:0.1,  c:WARM, lb:'+ 纠错监督（90% 失误被挽回）'},
+      {k:0.025,c:GRN,  lb:'+ RECAP 练习（失误率再降 4×）'}
+    ];
+    curves.forEach(function(cu){
+      ctx.strokeStyle=cu.c; ctx.lineWidth=2.4; ctx.beginPath();
+      const step=Math.max(1, Math.floor(T/240));
+      for(let t=0;t<=T;t+=step){
+        const v=Math.pow(1-p*cu.k,t);
+        if(t===0) ctx.moveTo(X(t),Y(v)); else ctx.lineTo(X(t),Y(v));
+      }
+      ctx.stroke();
+    });
+    ctx.font='12px sans-serif';
+    curves.forEach(function(cu,i){
+      const x=M.l+14, y=M.t+18+i*21;
+      ctx.strokeStyle=cu.c; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,y-4); ctx.lineTo(x+22,y-4); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.fillText(cu.lb, x+28, y);
+    });
+  }
+  function upd(){
+    dv.textContent=(p*100).toFixed(2)+'%';
+    const f=function(v){ return v>=0.001 ? (v*100).toFixed(1)+'%' : '<0.1%'; };
+    read.innerHTML='T = '+T+' 步，p = '+(p*100).toFixed(2)+'% 时：纯模仿 <b style="color:'+RED+'">'+f(surv(1))+'</b> · 加纠错 <b style="color:'+WARM+'">'+f(surv(0.1))+'</b> · 加练习 <b style="color:'+GRN+'">'+f(surv(0.025))+'</b> —— 误差可以被"练"掉';
+    draw();
+  }
+  sl.addEventListener('input', function(){ p=+sl.value/10000; upd(); });
+  document.querySelectorAll('[data-comp]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-comp]').forEach(function(x){ x.classList.toggle('act', x===b); });
+      T=(b.dataset.comp==='t500')?500:1500; upd();
+    });
+  });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · 价值曲线与优势标签 ================= */
+(function(){
+  const cv=document.getElementById('cv-value'); if(!cv) return;
+  const read=document.getElementById('read-value');
+  const TR={
+    ok:  {pts:[[0,.12],[.08,.18],[.16,.26],[.24,.38],[.32,.44],[.40,.52],[.48,.63],[.56,.70],[.64,.78],[.72,.82],[.80,.88],[.88,.93],[.94,.97],[1,1]],
+          ev:[[.24,'抓起织物'],[.56,'对折完成'],[.88,'对齐领口']]},
+    fail:{pts:[[0,.12],[.08,.20],[.16,.28],[.24,.30],[.32,.26],[.40,.22],[.46,.18],[.54,.34],[.62,.52],[.70,.66],[.78,.80],[.86,.90],[.93,.96],[1,1]],
+          ev:[[.40,'衣物滑脱'],[.54,'专家接管 → 强制 I=True'],[.86,'恢复折叠']]}
+  };
+  let mode='ok', t=0.35, playing=false, raf=null;
+  function interp(pts,tt){
+    for(let i=1;i<pts.length;i++){
+      if(tt<=pts[i][0]){ const a=pts[i-1], b=pts[i]; return a[1]+(b[1]-a[1])*(tt-a[0])/(b[0]-a[0]); }
+    }
+    return pts[pts.length-1][1];
+  }
+  function slopeAt(pts,tt){
+    const d=0.02; return interp(pts,Math.min(1,tt+d))-interp(pts,Math.max(0,tt-d));
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:52,r:20,t:22,b:42}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(u){ return M.l+iw*u; }, Y=function(v){ return M.t+ih*(1-v); };
+    const pts=TR[mode].pts;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let v=0;v<=1.001;v+=0.25){ ctx.fillText(v.toFixed(2), M.l-8, Y(v)+4); ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke(); }
+    ctx.textAlign='center';
+    for(let u=0;u<=1.001;u+=0.2){ ctx.fillText(u.toFixed(1), X(u), M.t+ih+17); }
+    ctx.textAlign='left'; ctx.fillText('episode 进度 →', M.l+iw-88, M.t+ih+34);
+    ctx.fillText('价值 V（完成度，示意）', M.l+2, M.t-8);
+    /* 已走过部分：按 ΔV 着色 */
+    const N=160;
+    for(let i=0;i<N;i++){
+      const u0=t*i/N, u1=t*(i+1)/N;
+      if(u1>t+1e-9) break;
+      const v0=interp(pts,u0), v1=interp(pts,u1);
+      ctx.strokeStyle=(v1>=v0)?GRN:RED; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(X(u0),Y(v0)); ctx.lineTo(X(u1),Y(v1)); ctx.stroke();
+    }
+    /* 未走部分：灰虚线 */
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.4; ctx.setLineDash([4,4]); ctx.beginPath();
+    for(let i=0;i<=N;i++){ const u=t+(1-t)*i/N; const v=interp(pts,u); if(i===0) ctx.moveTo(X(u),Y(v)); else ctx.lineTo(X(u),Y(v)); }
+    ctx.stroke(); ctx.setLineDash([]);
+    /* 事件标记 */
+    ctx.font='11.5px sans-serif'; ctx.textAlign='center';
+    TR[mode].ev.forEach(function(e){
+      const u=e[0], v=interp(pts,u);
+      ctx.strokeStyle=INKSOFT; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(X(u),Y(v)); ctx.lineTo(X(u),Y(v)-14); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.fillText(e[1], X(u), Y(v)-20);
+    });
+    /* 播放头 */
+    const vt=interp(pts,t), up=slopeAt(pts,t)>=0;
+    ctx.fillStyle=up?GRN:RED; ctx.beginPath(); ctx.arc(X(t),Y(vt),5.5,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    /* 标签文本（左上空白区，避开轨迹事件标注） */
+    ctx.textAlign='left'; ctx.font='700 13px monospace';
+    ctx.fillStyle=up?GRN:RED;
+    ctx.fillText('Advantage: '+(up?'positive':'negative'), M.l+6, M.t+16);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText('（注入 prompt，位于任务描述之后、动作之前）', M.l+6, M.t+33);
+  }
+  function updRead(){
+    const pts=TR[mode].pts, vt=interp(pts,t), up=slopeAt(pts,t)>=0;
+    read.innerHTML='进度 <b>'+(t*100).toFixed(0)+'%</b> · V = <b>'+vt.toFixed(2)+'</b> · ΔV '+(up?'<b style="color:'+GRN+'">正 → I=True</b>':'<b style="color:'+RED+'">负 → I=False</b>')+' · 该段动作将以「Advantage: '+(up?'positive':'negative')+'」重标注入库';
+  }
+  function tick(){
+    t+=0.0035; if(t>=1){ t=1; stop(); }
+    draw(); updRead();
+    if(playing) raf=requestAnimationFrame(tick);
+  }
+  function stop(){ playing=false; if(raf) cancelAnimationFrame(raf), raf=null; document.getElementById('btn-val-play').textContent='▶ 播放'; }
+  document.getElementById('btn-val-play').addEventListener('click', function(){
+    if(playing){ stop(); return; }
+    if(t>=1) t=0;
+    playing=true; this.textContent='⏸ 暂停'; raf=requestAnimationFrame(tick);
+  });
+  document.querySelectorAll('[data-val]').forEach(function(b){
+    b.addEventListener('click', function(){
+      stop();
+      document.querySelectorAll('[data-val]').forEach(function(x){ x.classList.toggle('act', x===b); });
+      mode=b.dataset.val; t=0.35; draw(); updRead();
+    });
+  });
+  draw(); updRead();
+})();
+</script>
+<script>
+/* ================= 演示 3 · RECAP 迭代循环 ================= */
+(function(){
+  const cv=document.getElementById('cv-loop'); if(!cv) return;
+  const read=document.getElementById('read-loop');
+  const DATA={
+    laundry:{name:'T 恤折叠', succ:[80,92,95], thr:[1.00,1.25,1.50], note:'首轮练习后成功率即 >90%，两轮吞吐 +50%（每轮 300 条轨迹 × 4 台机器人，纯自主收集）'},
+    box:    {name:'箱子组装', succ:[45,68,90], thr:[1.00,0.85,2.00], note:'第二轮后吞吐 2×，折叠与贴标阶段成功率 ≈90%（每轮 600 条自主 + 360 条干预轨迹）'}
+  };
+  const STEPS=['部署收集','重训价值 V','优势重标注','重训策略 π'];
+  let task='laundry', stage=0, playing=false, timer=null;
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const d=DATA[task];
+    /* ---- 左：循环图 ---- */
+    const cx=W*0.235, cy=H*0.55, R=Math.min(W,H)*0.30;
+    ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    /* 环形箭头 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.stroke();
+    for(let i=0;i<4;i++){
+      const a0=-Math.PI/2+i*Math.PI/2+0.32;
+      const a1=-Math.PI/2+(i+1)*Math.PI/2-0.32;
+      /* 箭头头部 */
+      const ax=cx+R*Math.cos(a1), ay=cy+R*Math.sin(a1);
+      const tang=a1+Math.PI/2;
+      ctx.fillStyle=(i===stage)?WARM:FAINT;
+      ctx.beginPath();
+      ctx.moveTo(ax,ay);
+      ctx.lineTo(ax-9*Math.cos(tang-0.42), ay-9*Math.sin(tang-0.42));
+      ctx.lineTo(ax-9*Math.cos(tang+0.42), ay-9*Math.sin(tang+0.42));
+      ctx.closePath(); ctx.fill();
+    }
+    /* 节点 */
+    for(let i=0;i<4;i++){
+      const a=-Math.PI/2+i*Math.PI/2;
+      const nx=cx+R*Math.cos(a), ny=cy+R*Math.sin(a);
+      const on=(i===stage);
+      ctx.fillStyle=on?WARM:'#fff'; ctx.strokeStyle=on?WARM:LINE; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(nx,ny,on?27:23,0,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=on?'#fff':INK; ctx.font='700 13px sans-serif';
+      ctx.fillText(String(i+1), nx, ny+4.5);
+      ctx.fillStyle=on?INK:INKSOFT; ctx.font=(on?'700 ':'')+'12.5px sans-serif';
+      const ly=ny+((i===0)?-36:((i===2)?44:5));
+      if(i===1){ ctx.textAlign='left';   ctx.fillText(STEPS[i], nx+36, ly); }
+      else if(i===3){ ctx.textAlign='right'; ctx.fillText(STEPS[i], nx-36, ly); }
+      else { ctx.textAlign='center'; ctx.fillText(STEPS[i], nx, ly); }
+      ctx.textAlign='center';
+    }
+    /* 中心标签 */
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+    ctx.fillText('RECAP', cx, cy-4);
+    ctx.fillText('迭代闭环', cx, cy+13);
+    /* ---- 右：柱状 ---- */
+    const bx=W*0.50, bw=W*0.455, bt=H*0.14, bh=H*0.62;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(bx,bt); ctx.lineTo(bx,bt+bh); ctx.lineTo(bx+bw,bt+bh); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let v=0;v<=2.001;v+=0.5){
+      const y=bt+bh*(1-v/2);
+      ctx.fillText(v===1?'1.0× / 100%':v.toFixed(1), bx-8, y+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(bx,y); ctx.lineTo(bx+bw,y); ctx.stroke();
+    }
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(d.name+' · 随迭代轮次的变化', bx, bt-10);
+    const gw=bw/3;
+    for(let i=0;i<3;i++){
+      const gx=bx+gw*i+gw*0.18, bwid=gw*0.26;
+      const hs=d.succ[i]/100*0.5, ht=d.thr[i]/2;
+      /* 成功率（绿） */
+      ctx.fillStyle=GRN; ctx.fillRect(gx, bt+bh-bh*hs, bwid, bh*hs);
+      /* 吞吐（蓝） */
+      ctx.fillStyle=ACC; ctx.fillRect(gx+bwid+4, bt+bh-bh*ht, bwid, bh*ht);
+      ctx.fillStyle=INK; ctx.font='11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(d.succ[i]+'%', gx+bwid/2, bt+bh-bh*hs-6);
+      ctx.fillText(d.thr[i].toFixed(2)+'×', gx+bwid+4+bwid/2, bt+bh-bh*ht-6);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText('第 '+i+' 轮', gx+bwid+2, bt+bh+18);
+      if(i===stage){ ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.strokeRect(gx-8, bt+bh*0.0-6, bwid*2+20, bh+30); }
+    }
+    /* 图例 */
+    ctx.textAlign='left'; ctx.font='12px sans-serif';
+    ctx.fillStyle=GRN; ctx.fillRect(bx+6, bt+bh+30, 12, 12);
+    ctx.fillStyle=INKSOFT; ctx.fillText('成功率（示意刻度）', bx+24, bt+bh+41);
+    ctx.fillStyle=ACC; ctx.fillRect(bx+150, bt+bh+30, 12, 12);
+    ctx.fillStyle=INKSOFT; ctx.fillText('相对吞吐', bx+168, bt+bh+41);
+  }
+  function updRead(){
+    const d=DATA[task];
+    read.innerHTML='当前高亮阶段：<b>'+STEPS[stage]+'</b>（第 '+stage+' 步）· '+d.name+'：'+d.note+'。论文锚点：成功率 '+d.succ.join('% → ')+'%，吞吐 '+d.thr.map(function(v){return v.toFixed(2);}).join('× → ')+'×';
+  }
+  function step(){ stage=(stage+1)%4; draw(); updRead(); }
+  document.getElementById('btn-loop-play').addEventListener('click', function(){
+    if(playing){ playing=false; clearInterval(timer); this.textContent='▶ 播放循环'; return; }
+    playing=true; this.textContent='⏸ 暂停'; timer=setInterval(step, 1100);
+  });
+  document.querySelectorAll('[data-loop]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-loop]').forEach(function(x){ x.classList.toggle('act', x===b); });
+      task=b.dataset.loop; stage=0; draw(); updRead();
+    });
+  });
+  cv.addEventListener('click', function(e){
+    const r=cv.getBoundingClientRect(); const mx=e.clientX-r.left;
+    const W=r.width;
+    if(mx<W*0.45){ step(); }
+  });
+  draw(); updRead();
+})();
+</script>
+<script>
+/* ================= 演示 4 · 策略提取对比 ================= */
+(function(){
+  const cv=document.getElementById('cv-extract'); if(!cv) return;
+  const read=document.getElementById('read-extract');
+  const rng=mulberry32(20251118);
+  const PTS=[];
+  for(let r=0;r<5;r++) for(let c=0;c<12;c++){
+    const u=rng(); const kind=u<0.35?'pos':(u<0.80?'neg':'mid');
+    PTS.push({c:c,r:r,kind:kind});
+  }
+  const BARS=[['PPO 变体',0.90,RED],['AWR',1.05,WARM],['RECAP',1.50,GRN]];
+  const MSG={
+    recap:'RECAP：全部 60 个动作都参与训练——正优势段告诉模型"就该这么做"，负优势段通过标签告诉模型"这种情形下别这么做"。数据利用率 100%，β=1 时推理只喂 positive 标签即完成提取。',
+    awr:'AWR：只用绿点亮起的高优势数据做加权回归，红/灰段被丢弃——数据利用率约 35%。论文结果：成功率尚可，但吞吐明显更慢。',
+    ppo:'PPO：想用全部数据，但流匹配策略的 log-likelihood 不可解，只能走 DPPO/FPO 近似 + SPO 信任域（η=0.01）——近似偏差大、步子极保守，论文中改进幅度远不及 RECAP。'
+  };
+  let mode='recap';
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    /* ---- 左：数据点阵 ---- */
+    const gx0=W*0.05, gy0=H*0.16, gw=W*0.42, gh=H*0.62;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('一批 rollout 数据（每点 = 一个动作块）', gx0, gy0-16);
+    PTS.forEach(function(p){
+      const x=gx0+gw*(p.c+0.5)/12, y=gy0+gh*(p.r+0.5)/5;
+      const base=p.kind==='pos'?GRN:(p.kind==='neg'?RED:FAINT);
+      let alpha=1, rad=7, hollow=false;
+      if(mode==='awr'&&p.kind!=='pos'){ alpha=0.16; rad=5.5; }
+      if(mode==='ppo'){ alpha=0.55; hollow=true; }
+      ctx.globalAlpha=alpha;
+      if(hollow){ ctx.strokeStyle=base; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.stroke(); }
+      else { ctx.fillStyle=base; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill(); }
+      ctx.globalAlpha=1;
+      if(mode==='recap'){
+        ctx.fillStyle=p.kind==='pos'?GRN:(p.kind==='neg'?RED:INKSOFT);
+        ctx.font='8.5px monospace'; ctx.textAlign='center';
+        ctx.fillText(p.kind==='pos'?'+':(p.kind==='neg'?'−':'·'), x, y+3);
+      }
+    });
+    /* 图例 */
+    ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    const ly=gy0+gh+26;
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(gx0+6,ly-4,5,0,7); ctx.fill(); ctx.fillStyle=INKSOFT; ctx.fillText('正优势', gx0+16, ly);
+    ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(gx0+76,ly-4,5,0,7); ctx.fill(); ctx.fillStyle=INKSOFT; ctx.fillText('负优势', gx0+86, ly);
+    ctx.fillStyle=FAINT; ctx.beginPath(); ctx.arc(gx0+146,ly-4,5,0,7); ctx.fill(); ctx.fillStyle=INKSOFT; ctx.fillText('中性', gx0+156, ly);
+    if(mode==='ppo'){
+      ctx.fillStyle=RED; ctx.font='11.5px sans-serif';
+      ctx.fillText('⚠ 空心 = 需要 log-likelihood，flow 策略不可解', gx0, ly+22);
+    }
+    if(mode==='awr'){
+      ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+      ctx.fillText('淡出 = 被丢弃，不参与训练', gx0, ly+22);
+    }
+    /* ---- 右：相对吞吐条 ---- */
+    const bx=W*0.56, bw=W*0.38, bt=H*0.16, bh=H*0.56;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    ctx.fillText('相对吞吐（对 SFT 基线，示意）', bx, bt-16);
+    /* SFT 参考线 */
+    const Y=function(v){ return bt+bh*(1-v/2); };
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(bx,bt); ctx.lineTo(bx,bt+bh); ctx.lineTo(bx+bw,bt+bh); ctx.stroke();
+    ctx.strokeStyle=FAINT; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(bx,Y(1)); ctx.lineTo(bx+bw,Y(1)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right'; ctx.fillText('SFT = 1.0×', bx-6, Y(1)+4);
+    const bwid=bw/3.6;
+    BARS.forEach(function(b,i){
+      const x=bx+bw*(i+0.5)/3-bwid/2, y=Y(b[1]);
+      const on=(mode===b[0].toLowerCase().split(' ')[0])||(mode==='ppo'&&b[0].indexOf('PPO')===0)||(mode==='recap'&&b[0]==='RECAP');
+      ctx.globalAlpha=on?1:0.35;
+      ctx.fillStyle=b[2]; ctx.fillRect(x,y,bwid,bt+bh-y);
+      ctx.globalAlpha=1;
+      ctx.fillStyle=INK; ctx.font=(on?'700 ':'')+'12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(b[1].toFixed(2)+'×', x+bwid/2, y-6);
+      ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+      ctx.fillText(b[0], x+bwid/2, bt+bh+17);
+    });
+  }
+  function upd(){ read.innerHTML=MSG[mode]; draw(); }
+  document.querySelectorAll('[data-ext]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-ext]').forEach(function(x){ x.classList.toggle('act', x===b); });
+      mode=b.dataset.ext; upd();
+    });
+  });
+  upd();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

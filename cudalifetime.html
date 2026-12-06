@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>双流、CUDA Event 与缓冲生命周期 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="cudalifetime">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>双流、CUDA Event 与缓冲生命周期</h1><p><a href="topic.html?track=cuda">CUDA 专题</a></p></noscript>
+<section id="ordering">
+  <h2>分别标出 GPU 完成点和主机可读点</h2>
+  <p>同一 stream 的操作按入队顺序建立依赖。跨 stream 时，用事件把生产者的完成点和消费者的开始点接起来。CPU 读取 pinned host buffer 前，还须等 D2H copy 完成。设备内存直到消费者用完都要有效。</p>
+  <div class="layout-table table-scroll">
+    <table><caption>双流复制的时序</caption><thead><tr><th scope="col">提交者</th><th scope="col">操作</th><th scope="col">何时可继续</th></tr></thead><tbody>
+      <tr><th scope="row">producer stream</th><td>kernel 写 device，记录 ready</td><td>ready 前面的队列操作完成</td></tr>
+      <tr><th scope="row">consumer stream</th><td>等 ready，D2H，再记录 done</td><td>copy 完成后 done 达成</td></tr>
+      <tr><th scope="row">Host</th><td>等 done，再读取、释放对应缓冲</td><td>主机看到完整结果</td></tr>
+    </tbody></table>
+  </div>
+  <p><code>cudaEventRecord</code> 将完成标记插进队列。<code>cudaStreamWaitEvent</code> 仅约束目标流中的后续操作，CPU 可继续提交。<code>cudaEventSynchronize</code> 则让调用它的主机线程等到事件完成。</p>
+</section>
+<section id="code">
+  <h2>读代码 · 双流传递 65537 个元素</h2>
+  <pre data-filename="cuda_practice.cu"><code class="language-cpp">void run_stream() {
+    constexpr int n = 65537;
+    int *device, *host;
+    cudaStream_t producer, consumer;
+    cudaEvent_t ready, done;
+    CUDA_CHECK(cudaMalloc(&amp;device, n * sizeof(int)));
+    CUDA_CHECK(cudaMallocHost(&amp;host, n * sizeof(int)));
+    CUDA_CHECK(cudaStreamCreateWithFlags(&amp;producer, cudaStreamNonBlocking));
+    CUDA_CHECK(cudaStreamCreateWithFlags(&amp;consumer, cudaStreamNonBlocking));
+    CUDA_CHECK(cudaEventCreateWithFlags(&amp;ready, cudaEventDisableTiming));
+    CUDA_CHECK(cudaEventCreateWithFlags(&amp;done, cudaEventDisableTiming));
+
+    fill_indices&lt;&lt;&lt;ceil_div(n, POINTWISE_THREADS), POINTWISE_THREADS, 0, producer&gt;&gt;&gt;(device, n);
+    CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaEventRecord(ready, producer));
+    CUDA_CHECK(cudaStreamWaitEvent(consumer, ready, 0));
+    CUDA_CHECK(cudaMemcpyAsync(host, device, n * sizeof(int), cudaMemcpyDeviceToHost, consumer));
+    CUDA_CHECK(cudaEventRecord(done, consumer));
+    CUDA_CHECK(cudaEventSynchronize(done));
+
+    for (int i = 0; i &lt; n; ++i) {
+        require(host[i] == i + 1, "stream copy mismatch");
+    }
+    std::cout &lt;&lt; "stream copy first " &lt;&lt; host[0] &lt;&lt; ", last " &lt;&lt; host[n - 1] &lt;&lt; '\n';
+    CUDA_CHECK(cudaEventDestroy(done));
+    CUDA_CHECK(cudaEventDestroy(ready));
+    CUDA_CHECK(cudaStreamDestroy(consumer));
+    CUDA_CHECK(cudaStreamDestroy(producer));
+    CUDA_CHECK(cudaFreeHost(host));
+    CUDA_CHECK(cudaFree(device));
+}</code></pre>
+  <p>生产者把第 i 个元素写成 <code>i+1</code>，CPU 应读到 <code>1</code> 到 <code>65537</code>。<code>cudaMallocHost</code> 分配页锁定内存，使设备可异步搬运。这个算例中消费必须晚于生产。异步入队让其他独立工作有机会重叠，实际是否重叠仍要看 copy engine、算力、带宽与竞争。</p>
+</section>
+<section id="allocator">
+  <h2>把释放也放进依赖图</h2>
+  <p>使用 stream-ordered allocator 时，<code>cudaMallocAsync</code> 与 <code>cudaFreeAsync</code> 都有流顺序。另一个流在首用前必须等已分配，最后一个使用必须排在释放之前。可以在使用者的 stream 上记录完成事件，让释放所在的流等待后再入队释放。用事件以前后顺序约束跨流访问，即使指针变量早已返回到 CPU。</p>
+  <p>PyTorch 复制相同模式时，有两条规则。<code>wait_stream</code> 建立计算依赖，<code>record_stream</code> 让 caching allocator 知道别的流仍可能使用此 storage。以下片段假定在 current stream 中创建或写入 <code>x</code>，并用使用该设备的 <code>side</code> 流读取。</p>
+  <pre data-filename="side_stream.py"><code class="language-python">main = torch.cuda.current_stream(x.device)
+side = torch.cuda.Stream(device=x.device)
+side.wait_stream(main)
+with torch.cuda.stream(side):
+    y = x.square()
+    x.record_stream(side)
+
+main.wait_stream(side)  # main 后续读 y
+z = y + 1
+y.record_stream(main)   # main 使用 side 创建的 storage</code></pre>
+  <p>如果把结果搬到 CPU，选择适合的同步边界并确保 CPU 缓冲仍有效。<code>record_stream</code> 可以由等价的显式生命周期管理替代，尤其是已经清楚定义队列交接和释放位置的循环缓冲。</p>
+</section>
+<section id="trace">
+  <h2>把事件和内存拷贝放到同一条时间线上</h2>
+  <pre><code class="language-bash">./cuda_practice stream
+nsys profile --trace=cuda -o stream-trace ./cuda_practice stream</code></pre>
+  <p>先观察两个 stream 中 kernel 和拷贝各自的时间，再确认 CPU 等待结束后方可访问结果。若改成双缓冲，每个缓冲复用前都要有对应的完成依赖体现在时间线上。</p>
+  <p class="compute-actions"><a href="cudatranspose.html#verify">CUDA 编译命令</a><a href="experiments/compute/cuda_practice.cu" download>下载双流算例</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

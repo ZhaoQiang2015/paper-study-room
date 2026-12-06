@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · 线程层次与硬件</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudathreads">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 2 篇 · 基础篇</div>
+<h1>线程层次——一万个线程涌进 GPU，靠 warp 与 SM 各就各位</h1>
+<div class="en">CUDA 执行模型：grid/block/thread 到 SM/warp/CUDA core 的硬件映射、索引公式与 occupancy 直觉</div>
+<div class="meta"><span class="chip">CUDA 执行模型 · 硬件映射</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html" target="_blank">官方文档</a></span><span class="chip">难度 ★★☆☆☆</span><span class="chip">CUDA 2 / 13 篇</span></div>
+<p class="abstract">同一个 kernel，block 开 32 还是 256，性能差数倍——差别不在代码，在<b>硬件映射</b>。发射时写下的是软件编制，执行的是 SM 与 warp：<b>block 登上 SM 就驻留到完成，warp 以 32 线程锁步调度，occupancy 决定多少线程藏身 SM 掩盖延迟</b>。本篇讲透软件到硬件的映射与索引，上承 <a href="cudaintro.html">第 1 篇</a>，下启合并访存与 tile 分块。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">32</div><div class="k">一个 warp 的线程数：G80 到 Hopper 从未变</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">⌈N/B⌉</div><div class="k">grid 尺寸上取整公式 = (N + B − 1) / B</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">128/256</div><div class="k">常用 blockDim：32 的倍数、4–8 个 warp</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">0</div><div class="k">block 间的执行顺序保证——没有任何保证</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：block 一换，性能差数倍</a></li>
+<li><a href="#s2">核心概念：SM、warp 与 occupancy</a></li>
+<li><a href="#s3">机制全景：软件 ↔ 硬件三层</a></li>
+<li><a href="#s4">代码实战：打印坐标与 2D 灰度化</a></li>
+<li><a href="#s5">交互演示：找出这个线程的全局 id</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与前后篇及 PyTorch 的协作</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：block 一换，性能差数倍</h2>
+<p>回顾第 1 篇的 saxpy：我们随手写下 <code>block = 256</code>，程序就对了。但把 256 改成 32 或 1024，结果仍然正确，<b>速度却可能相差数倍</b>。这不是玄学——<code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> 里的两个数字是软件世界的「编制命令」，执行编制的是具体硬件：多少 SM、每 SM 能常驻几个 block、调度器以多大粒度派发线程。编制与硬件匹配，万核齐发；不匹配，算力就在队列里空等。</p>
+<p>第 1 篇演示里我们已经见过缩影：4 个 SM 同时只能接待 4 个 block，第 5 个 block 要排第二轮 wave。真实 GPU 的图景更立体——一块 H100 有 132 个 SM，每个 SM 可以同时常驻<b>多个</b> block，block 内部又以 32 线程为一组被切成 warp 轮番上阵。本篇的任务，就是把这张「软件编制 → 硬件执行」的映射图完整画出来。读懂它，后面每一篇的性能现象都有了解释器：</p>
+<ul>
+<li>为什么访存要「连续线程读连续地址」？——warp 的访存按事务合并（第 3 篇）；</li>
+<li>为什么 GEMM 用 16×16 的 tile？——256 线程恰好 8 个 warp，且贴合 shared 内存（第 4 篇）；</li>
+<li>为什么 <code>__syncthreads()</code> 只能同步 block 内？——block 是唯一驻留同一 SM、共享 shared 内存的编制（第 5 篇）。</li>
+</ul>
+<div class="callout"><div class="t">心智模型：工单、车间与施工队</div>
+把 kernel 发射想象成<b>建筑工地派工</b>：grid 是全部工单，block 是一张工单，SM 是车间——一张工单交给一个车间，干完才走（block 常驻 SM 至完成）；车间里可同时推进多张工单（一 SM 常驻多 block）；施工不按人头派活，而按 <b>32 人一组的施工队（warp）</b> 整队调度。想让工程快，就得让工单大小适配车间容量——这就是本篇要算的账。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：SM、warp 与 occupancy</h2>
+<p>先认识硬件三级：<b>GPU ⊃ SM ⊃ CUDA core</b>。SM（Streaming Multiprocessor，流式多处理器）是 GPU 的「车间」，拥有独立的寄存器堆、shared 内存与多个 warp 调度器；CUDA core 是车间里的「工位」。SM 数量与每 SM 的 core 数<b>取决于架构</b>（H100：132 SM、每 SM 128 个 FP32 core），所以 CUDA 程序从不写死这些数字，而靠「海量线程 + 上取整发射」自动适配任意 SM 数。</p>
+<div class="arch-fig"><div class="af-t">图 1 · 硬件三级：GPU ⊃ SM ⊃ warp 调度器 + CUDA core</div>
+<svg viewBox="0 0 1040 280" role="img" aria-label="GPU SM warp 层次">
+  <rect x="20" y="20" width="1000" height="240" rx="16" fill="#f4efe4" stroke="#d8d2c0"/>
+  <text x="520" y="48" text-anchor="middle" font-size="15" font-weight="700" fill="#1c2033">GPU（H100 示意：132 个 SM，图中画 3 个 + 省略号）</text>
+  <g>
+    <rect x="50" y="70" width="270" height="170" rx="12" fill="#edf5ec" stroke="#166534" stroke-width="1.6"/>
+    <text x="185" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">SM 0</text>
+    <rect x="70" y="106" width="106" height="52" rx="8" fill="#c96a2b" opacity="0.85"/>
+    <text x="123" y="128" text-anchor="middle" font-size="11" fill="#fff">warp 调度器</text>
+    <text x="123" y="145" text-anchor="middle" font-size="11" fill="#fff">×4（取决于架构）</text>
+    <rect x="186" y="106" width="114" height="52" rx="8" fill="#7b3fb8" opacity="0.8"/>
+    <text x="243" y="128" text-anchor="middle" font-size="11" fill="#fff">寄存器堆</text>
+    <text x="243" y="145" text-anchor="middle" font-size="11" fill="#fff">64K × 32-bit</text>
+    <g fill="#166534" opacity="0.85">
+      <rect x="70" y="170" width="30" height="22" rx="4"/><rect x="104" y="170" width="30" height="22" rx="4"/><rect x="138" y="170" width="30" height="22" rx="4"/><rect x="172" y="170" width="30" height="22" rx="4"/><rect x="206" y="170" width="30" height="22" rx="4"/><rect x="240" y="170" width="30" height="22" rx="4"/><rect x="70" y="200" width="30" height="22" rx="4"/><rect x="104" y="200" width="30" height="22" rx="4"/><rect x="138" y="200" width="30" height="22" rx="4"/><rect x="172" y="200" width="30" height="22" rx="4"/><rect x="206" y="200" width="30" height="22" rx="4"/><rect x="240" y="200" width="30" height="22" rx="4"/>
+    </g>
+    <text x="283" y="192" text-anchor="middle" font-size="10.5" fill="#4a5168">CUDA</text>
+    <text x="283" y="206" text-anchor="middle" font-size="10.5" fill="#4a5168">core…</text>
+    <rect x="385" y="70" width="270" height="170" rx="12" fill="#edf5ec" stroke="#166534" stroke-width="1.6"/>
+    <text x="520" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">SM 1</text>
+    <rect x="405" y="106" width="106" height="52" rx="8" fill="#c96a2b" opacity="0.85"/>
+    <text x="458" y="128" text-anchor="middle" font-size="11" fill="#fff">warp 调度器</text>
+    <text x="458" y="145" text-anchor="middle" font-size="11" fill="#fff">×4</text>
+    <rect x="521" y="106" width="114" height="52" rx="8" fill="#7b3fb8" opacity="0.8"/>
+    <text x="578" y="128" text-anchor="middle" font-size="11" fill="#fff">shared 内存</text>
+    <text x="578" y="145" text-anchor="middle" font-size="11" fill="#fff">16–228 KB/SM</text>
+    <g fill="#166534" opacity="0.85">
+      <rect x="405" y="170" width="30" height="22" rx="4"/><rect x="439" y="170" width="30" height="22" rx="4"/><rect x="473" y="170" width="30" height="22" rx="4"/><rect x="507" y="170" width="30" height="22" rx="4"/><rect x="541" y="170" width="30" height="22" rx="4"/><rect x="575" y="170" width="30" height="22" rx="4"/><rect x="405" y="200" width="30" height="22" rx="4"/><rect x="439" y="200" width="30" height="22" rx="4"/><rect x="473" y="200" width="30" height="22" rx="4"/><rect x="507" y="200" width="30" height="22" rx="4"/><rect x="541" y="200" width="30" height="22" rx="4"/><rect x="575" y="200" width="30" height="22" rx="4"/>
+    </g>
+    <rect x="720" y="70" width="270" height="170" rx="12" fill="#edf5ec" stroke="#166534" stroke-width="1.6"/>
+    <text x="855" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">SM 2</text>
+    <g fill="#166534" opacity="0.85">
+      <rect x="740" y="106" width="30" height="22" rx="4"/><rect x="774" y="106" width="30" height="22" rx="4"/><rect x="808" y="106" width="30" height="22" rx="4"/><rect x="842" y="106" width="30" height="22" rx="4"/><rect x="876" y="106" width="30" height="22" rx="4"/><rect x="910" y="106" width="30" height="22" rx="4"/><rect x="740" y="136" width="30" height="22" rx="4"/><rect x="774" y="136" width="30" height="22" rx="4"/><rect x="808" y="136" width="30" height="22" rx="4"/><rect x="842" y="136" width="30" height="22" rx="4"/><rect x="876" y="136" width="30" height="22" rx="4"/><rect x="910" y="136" width="30" height="22" rx="4"/><rect x="740" y="170" width="30" height="22" rx="4"/><rect x="774" y="170" width="30" height="22" rx="4"/><rect x="808" y="170" width="30" height="22" rx="4"/><rect x="842" y="170" width="30" height="22" rx="4"/><rect x="876" y="170" width="30" height="22" rx="4"/><rect x="910" y="170" width="30" height="22" rx="4"/><rect x="740" y="200" width="30" height="22" rx="4"/><rect x="774" y="200" width="30" height="22" rx="4"/><rect x="808" y="200" width="30" height="22" rx="4"/><rect x="842" y="200" width="30" height="22" rx="4"/><rect x="876" y="200" width="30" height="22" rx="4"/><rect x="910" y="200" width="30" height="22" rx="4"/>
+    </g>
+    <text x="670" y="160" text-anchor="middle" font-size="22" fill="#8a90a3">⋯</text>
+  </g>
+</svg>
+<figcaption>每个 SM 有多个 warp 调度器（近几代通常 4 个分区）、64K 个 32-bit 寄存器堆与一块 shared 内存（16–228 KB，档位取决于架构）。CUDA core 数量取决于架构，程序不应假设。</figcaption>
+</div>
+<h3><span class="no">概念 1</span>warp：32 线程锁步的调度单位</h3>
+<p>block 里的线程不是逐个调度的——硬件按 <code>threadIdx</code> 顺序<b>每连续 32 个切成一个 warp</b>，整组锁步执行同一条指令（SIMT 的物理实现）。warp = 32 从 2006 年 G80 到 Hopper<b>从未改变</b>，是 CUDA 里少数能写进肌肉记忆的常数。推论：blockDim 不是 32 的倍数，最后一个 warp 就有「空座位」（坑 1）；warp 内线程走不同分支，两支只能<b>轮流执行</b>（warp 分歧，第 3 节）。</p>
+<h3><span class="no">概念 2</span>block 常驻 SM，直到完成</h3>
+<p>block 是<b>资源分配的单位</b>：一旦调度到某个 SM，就领取一份寄存器与 shared 内存配额，驻留到所有线程执行完毕，中途不迁移、不拆分。一个 SM 可同时常驻多个 block（上限取决于架构，常见 32 个）；block 之间因此无法直接通信——它们可能在不同时刻、不同 SM 上运行，唯一可靠的同步手段是 kernel 边界（坑 2）。</p>
+<h3><span class="no">概念 3</span>occupancy：藏住延迟的线程储备</h3>
+<p>GPU 隐藏内存延迟靠「换人等活」：一个 warp 等显存，调度器立刻切到另一个就绪 warp。SM 上能居住的 warp 越多，延迟越易被掩盖——这个比例叫 <b>occupancy（占用率）</b> = 常驻 warp 数 ÷ SM 最大 warp 数。每 SM 最大常驻线程数取决于架构（常见 1536/2048），实际常驻多少 block 受三重资源中最紧者限制：</p>
+<div class="formula"><div class="cap">每 SM 常驻 block 数（取三者最小）</div>
+$$\mathrm{blocks}_{\mathrm{SM}} = \min\Big( \Big\lfloor\frac{T_{\max}}{B}\Big\rfloor,\; \Big\lfloor\frac{R_{\mathrm{SM}}}{r \cdot B}\Big\rfloor,\; \Big\lfloor\frac{S_{\mathrm{SM}}}{s_{\mathrm{block}}}\Big\rfloor \Big)$$
+<div class="formula-note"><p>\(T_{\max}\) 是 SM 最大常驻线程数，\(B\) 是 blockDim；\(R_{\mathrm{SM}}\) 是寄存器堆总量（各代普遍 64K × 32-bit），\(r\) 是每线程寄存器用量（<code>--ptxas-options=-v</code> 可见）；\(S_{\mathrm{SM}}\)、\(s_{\mathrm{block}}\) 是 SM 与单 block 的 shared 量。三项数值<b>都取决于架构与编译结果</b>——「block 开多大」没有万能答案，只能经验值起步再实测。</p></div></div>
+<p>最后把第 1 篇的编号公式推广到二维，并补上「发射多少个 block」的标准答案：</p>
+<div class="formula"><div class="cap">二维网格的全局坐标与 grid 上取整</div>
+$$x=\mathrm{blockIdx.x}\cdot\mathrm{blockDim.x}+\mathrm{threadIdx.x}, \qquad y=\mathrm{blockIdx.y}\cdot\mathrm{blockDim.y}+\mathrm{threadIdx.y}$$
+$$\mathrm{gridDim} = \left\lceil \frac{N}{B} \right\rceil = \frac{N + B - 1}{B}$$
+<div class="formula-note"><p>例：宽 \(W=1920\)、block.x = 16，grid.x \(=\lceil1920/16\rceil=120\) 恰好整除；高 \(H=1080\)、block.y = 16，grid.y \(=68\)，最后一行 block 的线程越出下界，须配 \(y&lt;H\) 守卫。整数写法 \((N+B-1)/B\) 避免浮点向上取整，是固定句式。</p></div></div>
+</section>
+<section id="s3">
+<h2><span>03</span>机制全景：软件三层 ↔ 硬件三层</h2>
+<p>现在把两条三层链条对齐——这是本篇最值钱的一张表。以后每看到一个 CUDA 术语，先问它在哪一层：</p>
+<div class="tblwrap"><table>
+<caption>软件编制（你写的）↔ 硬件执行（GPU 做的）映射表</caption>
+<thead><tr><th>软件层</th><th>硬件层</th><th>对应关系</th><th>程序员要关心的事</th></tr></thead>
+<tbody>
+<tr><td><b>grid</b></td><td>整块 GPU</td><td>一次发射的 block 被分发到所有有空位的 SM</td><td>grid 足够大（≥ SM 数数倍）才能喂饱 SM</td></tr>
+<tr class="hl"><td><b>block</b></td><td>一个 SM</td><td>block 登上 SM 后驻留到完成；一个 SM 可常驻多个 block</td><td>block 太大浪费弹性，太小打满 block 数上限</td></tr>
+<tr class="hl"><td><b>warp</b>（连续 32 线程）</td><td>warp 调度器</td><td>调度器每周期从就绪 warp 中挑一个发射下一条指令</td><td>blockDim 取 32 倍数；避免 warp 内分歧</td></tr>
+<tr><td><b>thread</b></td><td>CUDA core 的一条 lane</td><td>warp 中 32 线程同拍执行同一指令的 32 份数据</td><td>相邻线程访问相邻地址（第 3 篇）</td></tr>
+</tbody>
+</table></div>
+<div class="callout"><div class="t">一句话分层</div>
+<b>block 是资源分配的单位，warp 是执行调度的单位，thread 是编程思考的单位。</b>写 kernel 时只想 thread；配 blockDim 时换成 warp；算 occupancy 与 shared 时换成 block。</div>
+<h3><span class="no">机制</span>warp 分歧：同一 warp，两支排队</h3>
+<p>warp 锁步意味着同一时刻只能执行<b>一条</b>指令。当 32 个线程遇到 <code>if/else</code> 且结果不一致，硬件的做法是：<b>先执行 if 支（走 else 的线程被屏蔽闲置），再执行 else 支</b>——两支耗时<b>相加</b>而非取大，这就是 warp 分歧（warp divergence）。不同 warp 互不影响，分歧只发生在 warp 内部：</p>
+<div class="tblwrap"><table>
+<caption>warp 分歧的时间账（同一 warp 内 16 线程走 A、16 线程走 B）</caption>
+<thead><tr><th>时间段</th><th>执行的分支</th><th>A 组线程（16）</th><th>B 组线程（16）</th></tr></thead>
+<tbody>
+<tr><td>t₀ → t₁</td><td>分支 A</td><td>运行中</td><td>屏蔽闲置</td></tr>
+<tr><td>t₁ → t₂</td><td>分支 B</td><td>屏蔽闲置</td><td>运行中</td></tr>
+<tr class="hl"><td>合计</td><td>—</td><td colspan="2">t<sub>A</sub> + t<sub>B</sub>（无分歧时本可 max(t<sub>A</sub>, t<sub>B</sub>)）</td></tr>
+</tbody>
+</table></div>
+<p>工程含义：<b>让分支边界尽量对齐 warp 边界</b>——按「threadIdx.x &lt; 32」划分任务，整 warp 同进同退，代价为零；按奇偶划分（threadIdx.x % 2），每个 warp 都被撕成两半、两支全串行。第 5 节演示可直观看到。</p>
+<h3><span class="no">经验</span>blockDim 的取值法则</h3>
+<ul>
+<li><b>必须是 32 的倍数</b>：否则最后一个 warp 有空座，白占配额；</li>
+<li><b>128/256 起步</b>：每 block 4–8 个 warp，SM 易常驻多个 block，occupancy 与弹性兼顾；</li>
+<li><b>上限 1024</b>：每 block 线程数硬件上限（Fermi 起）；</li>
+<li><b>二维 block 常用 16×16（=256）</b>：图像与矩阵 tile 的经典配置（第 4 篇）。</li>
+</ul>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：打印坐标与 2D 灰度化</h2>
+<p>第一段程序不写任何算法，只让每个线程<b>报出自己的坐标</b>——把本篇所有公式用 <code>printf</code> 验证一遍。grid(2,3)、block(4,2)，共 6 个 block × 8 线程 = 48 个线程：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">where_am_i.cu</span><button class="copybtn">复制</button></div><pre><code class="language-cuda">#include &lt;cstdio&gt;
+#include &lt;cuda_runtime.h&gt;
+
+__global__ void whereAmI() {
+  int tx = threadIdx.x, ty = threadIdx.y;   /* block 内坐标 */
+  int bx = blockIdx.x,  by = blockIdx.y;    /* grid 内坐标 */
+  /* 全局二维坐标：第 2 节公式 */
+  int gx = bx * blockDim.x + tx;            /* 0..7（行宽 2*4=8） */
+  int gy = by * blockDim.y + ty;            /* 0..5（列高 3*2=6） */
+  int gid = gy * (gridDim.x * blockDim.x) + gx;   /* 行主序展开：0..47 */
+  printf("block(%d,%d) thread(%d,%d) -&gt; global(%d,%d) gid=%d\n",
+         bx, by, tx, ty, gx, gy, gid);
+}
+
+int main(void) {
+  dim3 grid(2, 3);     /* gridDim.x=2, gridDim.y=3 → 6 个 block */
+  dim3 block(4, 2);    /* blockDim.x=4, blockDim.y=2 → 8 线程/block */
+  whereAmI&lt;&lt;&lt;grid, block&gt;&gt;&gt;();
+  cudaDeviceSynchronize();   /* device printf 的缓冲在同步时刷回 host */
+  return 0;
+}
+/* 输出共 48 行，两个极端：
+   block(0,0) thread(0,0) -&gt; global(0,0) gid=0
+   block(1,2) thread(3,1) -&gt; global(7,5) gid=47
+   注意：行的先后顺序每次运行都可能不同——block 间无任何顺序保证（坑 2） */</code></pre></div>
+<p>手算验证最后一行：block(1,2) 的 thread(3,1)，\(g_x=1\times4+3=7\)，\(g_y=2\times2+1=5\)，行宽 \(=2\times4=8\)，故 \(gid=5\times8+7=47\)——恰是 48 线程的最后一个。kernel 里可用 <code>printf</code>，但它只是调试工具（刷新时机不定、拖慢 kernel），生产代码勿用。</p>
+<p>第二段是二维索引的真实战场：<b>图像灰度化</b>。每个线程负责一个像素，x/y 两个方向都要上取整、都要守卫：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">rgb2gray.cu（kernel 节选）</span><button class="copybtn">复制</button></div><pre><code class="language-cuda">/* RGB 图像灰度化：每个线程处理一个像素 */
+__global__ void rgb2gray(const unsigned char *rgb, unsigned char *gray,
+                         int w, int h) {
+  int x = blockIdx.x * blockDim.x + threadIdx.x;   /* 列坐标 */
+  int y = blockIdx.y * blockDim.y + threadIdx.y;   /* 行坐标 */
+  if (x &lt; w &amp;&amp; y &lt; h) {                          /* 边界守卫：x、y 都要查 */
+    int i = y * w + x;
+    unsigned char r = rgb[3*i], g = rgb[3*i+1], b = rgb[3*i+2];
+    gray[i] = (unsigned char)(0.299f*r + 0.587f*g + 0.114f*b);
+  }
+}
+
+/* host 侧发射：16×16 是图像 kernel 的经典 block 配置 */
+dim3 block(16, 16);                      /* 256 线程 = 8 个 warp */
+dim3 grid((w + 15) / 16, (h + 15) / 16); /* 两个方向都上取整 */
+rgb2gray&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_rgb, d_gray, w, h);</code></pre></div>
+<p>注意一个刻意为之的细节：<b><code>threadIdx.x</code> 映射到图像的 x（列）</b>。这样同一 warp 的 32 个线程访问的是同一行上连续的 32 个像素，地址连续、一次访存事务就能服务全 warp——这叫<b>合并访存</b>，是第 3 篇的主角；如果把 x/y 写反，warp 里的线程将跨行跳跃访问，带宽直接腰斩（坑 5）。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：找出这个线程的全局 id</h2>
+<p>左侧是 4×3 的 block 阵列，右侧是选中 block 的 8×8 线程格。<b>点击任意 block 或线程格</b>（或播放自动轮换），右侧会把坐标实时代入公式 \(g_x=\mathrm{blockIdx.x}\cdot\mathrm{blockDim.x}+\mathrm{threadIdx.x}\) 算出全局坐标与一维 gid；同 warp 的线程浅色同亮——注意 warp 沿「行」划分。下方滑杆做另一个实验：blockDim 取 32/64/128/256 时 warp 数与每 SM 常驻 block 数（示意）的变化；打开<b>分歧开关</b>，右侧换成 warp 分歧时间轴。</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 坐标 → 公式 → 全局 id：以及 blockDim 对 occupancy 的影响</div><div class="ds">grid(4,3) × block(8,8) 共 768 线程；同 warp 线程浅色同亮。blockDim 滑杆与常驻 block 数为示意模型（SM 上限 2048 线程 / 32 block）</div></div></div>
+<div class="demo-body">
+<canvas id="cv-tid" width="1040" height="480" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="td-play" class="on">⏸ 暂停</button><button id="td-replay">↺ 重播</button><button id="td-div">⑂ warp 分歧：关</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">blockDim（1D 实验）</span><input type="range" id="td-bd" min="0" max="3" value="2" step="1"><span class="sl-val" id="td-bdv">128</span></div>
+<div class="legend"><span><i style="background:#166534"></i>选中的线程 / block</span><span><i style="background:#bcd9c2"></i>同一 warp 的线程</span><span><i style="background:#4a5168"></i>其他线程</span></div>
+<div class="demo-read msg" id="td-msg"></div>
+<div class="demo-note">数字自洽（源码注释有手算）：行宽 = 4×8 = 32，gid = gy×32 + gx ∈ [0, 767]。常驻 block 数示意 min(⌊2048/blockDim⌋, 32)，未计寄存器与 shared——真实值用 ncu 测，「取决于架构」。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · blockDim 不是 32 的倍数：花钱买空座</div>
+<b>现象</b>：blockDim = 100，逻辑上没毛病，性能却白白损失。<b>根因</b>：100 线程 = 3 个满 warp + 1 个只有 4 线程的 warp——最后一个 warp 的 28 个 lane 全程空转，但调度槽位、寄存器配额照占不误。<b>最佳实践</b>：blockDim 一律取 32 的倍数；N 不是倍数没关系，越界由 <code>if (i &lt; n)</code> 守卫挡，空 warp 才是真正的浪费。</div>
+<div class="callout red"><div class="t">坑 2 · 假设 block 之间的执行顺序</div>
+<b>现象</b>：用全局内存当「信箱」让 block 0 写、block 1 读，偶发死锁或错乱，换张卡就复现不了。<b>根因</b>：block 的调度顺序与并发数量<b>完全无保证</b>——block 1 可能先跑完；苦等 block 0 的 block 1 可能永远登不上 SM（死锁）。<b>最佳实践</b>：跨 block 同步用 kernel 边界；归约用原子操作或 cooperative groups 的 grid.sync()（第 5 篇）；永不基于执行顺序写逻辑。</div>
+<div class="callout warm"><div class="t">坑 3 · 忽视 warp 分歧</div>
+<b>现象</b>：kernel 里一个看似无害的 <code>if/else</code>，让耗时接近翻倍。<b>根因</b>：同一 warp 内两支串行，耗时是 t<sub>A</sub>+t<sub>B</sub> 而非 max。<b>最佳实践</b>：让分支条件尽量按 warp 对齐（如 <code>threadIdx.x &lt; 32</code> 整 warp 同支）；数据驱动的分支先对数据做分区/排序再进 kernel；不可避免的分歧接受它——分歧只影响本 warp，不影响其他 warp。</div>
+<div class="callout warm"><div class="t">坑 4 · 过小 block 或单 block 吃光资源：occupancy 塌方</div>
+<b>现象</b>：blockDim = 32 时 kernel 明显变慢；或一加大 shared 用量就骤降。<b>根因</b>：SM 常驻 block 数有上限（常见 32）——blockDim = 32 最多常驻 32×32 = 1024 线程，而 SM 可容纳 2048，occupancy 上限砍到 50%；单 block 若吃掉大半 shared/寄存器，SM 也只能驻这一个。<b>最佳实践</b>：blockDim 从 128/256 起步；用 <code>--ptxas-options=-v</code> 看寄存器、用 ncu 看实测 occupancy，再回头调尺寸。</div>
+<div class="callout"><div class="t">坑 5 · 二维索引把 x/y 写反：非合并访存</div>
+<b>现象</b>：图像/矩阵 kernel 结果完全正确，带宽却只有预期的一半甚至更低。<b>根因</b>：把 <code>threadIdx.x</code> 映射到了行坐标 y——同一 warp 的 32 个线程沿列方向跳跃访问，地址跨度是整行长度，每个线程各需一个访存事务。<b>最佳实践</b>：牢记「<b>x 配 threadIdx.x</b>」——连续线程访问连续地址（行主序下即同行相邻元素）；这条是第 3 篇合并访存的前置知识，写 kernel 时先画一行线程与一行数据的对应图。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① blockDim 取 32 的倍数，128/256 起步；② grid 用上取整 <code>(N + B - 1) / B</code>，守卫 <code>if</code> 永远带上；③ 逻辑只依赖 block 内协作，跨 block 靠 kernel 边界；④ 分支按 warp 对齐；⑤ 二维映射「x ↔ threadIdx.x」；⑥ 调参靠 ncu 实测，不靠感觉。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与前后篇及 PyTorch 的协作</h2>
+<p>本篇的执行模型不是孤立知识，它同时向三个方向输送解释力：</p>
+<ul>
+<li><b>回看第 1 篇</b>：saxpy 的 <code>block = 256</code> 现在有了完整理由——256 = 8 个 warp，SM 可常驻多个这样的 block，grid = 4096 远大于 SM 数，每个 SM 都有后备工单排队；这就是它「随手一写就不慢」的原因。</li>
+<li><b>指向 PyTorch</b>：elementwise kernel（加减乘除、激活函数）与本篇灰度化同构——block 通常 128–512 线程，配 grid-stride loop 覆盖任意大的张量；profile 里那些 <code>elementwise_kernel</code> 的名字背后就是这套映射。</li>
+<li><b>埋伏笔</b>：第 3 篇要讲的合并访存，物理基础正是「warp 内 32 个线程同一拍发出 32 个地址」（<a href="cudamemory.html">内存体系与访存</a>）；第 4 篇 GEMM 的 16×16 tile，恰好就是 <code>dim3 block(16,16)</code> = 256 线程 = 8 个 warp，每线程算输出矩阵的一个元素（<a href="cudagemm.html">Shared 内存与 GEMM</a>）。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+第 1 篇教你「把 kernel 发射出去」，本篇教你「发射出去的编制如何落到硬件上」。从下一篇开始，所有性能话题——访存、tile、同步、并发——都只是这张映射表上的推论。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>要点回顾：GPU = SM 阵列，SM 内有 warp 调度器与 CUDA core；warp 恒为 32 线程、锁步执行、分歧两支串行；block 常驻 SM 至完成、occupancy 受线程/寄存器/shared 三重限制（具体值取决于架构）；二维索引 \(x=\mathrm{blockIdx.x}\cdot\mathrm{blockDim.x}+\mathrm{threadIdx.x}\)、grid 上取整 \((N+B-1)/B\)；blockDim 取 32 的倍数、128/256 起步；block 间顺序保证为零。下面用时间线回顾执行模型的几次关键演进：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2006</div><div class="tl-title">G80：warp = 32 的 SIMT 定型</div></div><div class="tl-body"><p>统一着色器架构首次把图形管线变成通用 SM 阵列，32 线程 warp 与 block/grid 编制从此成为 CUDA 的底盘，至今未变。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2010</div><div class="tl-title">Fermi：每 block 1024 线程上限</div></div><div class="tl-body"><p>每 block 线程上限从 512 提至 1024，并引入并发 kernel 执行——多个小 kernel 可同驻一块 GPU，grid 维度的调度弹性大增。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017</div><div class="tl-title">Volta：独立线程调度（ITS）</div></div><div class="tl-body"><p>warp 内每个线程拥有独立的程序计数器与调用栈，分歧后的两支可<b>交错推进</b>而非严格串行——极端情形不再死锁，也为 warp 协作原语铺路（第 5 篇）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">Hopper：Thread Block Clusters</div></div><div class="tl-body"><p>多个 block 可组成 cluster 驻留相邻 SM 并互访彼此的 shared 内存——「block 间不可通信」第一次有了官方例外（进阶话题）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → 内存体系与访存</div></div><div class="tl-body"><p>动手清单：① 编译运行第 4 节 where_am_i.cu，多跑几次观察输出顺序的变化；② 把 block 改成 (3,3)、grid 改成 (3,2)，手算 gid 范围再与输出对照；③ 用 <code>nvcc --ptxas-options=-v</code> 看每个 kernel 的寄存器用量；④ 进入 <a href="cudamemory.html">第 3 篇 · 内存体系与访存</a>，看 warp 的 32 个地址如何合并成一次访存事务。</p><div class="kv"><span>CUDA 编程模型</span><span>→ 线程层次与硬件（本篇）</span><span>→ 内存体系与访存</span><span>→ Shared 内存与 GEMM</span></div></div></div>
+</div>
+<p>动手建议：把第 5 节的演示「手动化」——纸上画 grid(3,2) × block(16,16)，随机点一个线程，写出它的 (g<sub>x</sub>, g<sub>y</sub>) 与 gid，再心算它属于第几个 warp（gid ÷ 32）。「坐标 → 编号 → warp」的反射弧练成之日，就是本篇毕业之时。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html" target="_blank">CUDA C++ Programming Guide</a>——Hardware Multithreading 与 SIMT 章节（本篇映射表的权威出处）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank">CUDA C++ Best Practices Guide</a>——blockDim 经验值与 occupancy 的官方建议。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-occupancy-calculator/index.html" target="_blank">CUDA Occupancy Calculator</a>——官方 occupancy 计算工具的使用说明。</li>
+<li>NVIDIA Technical Blog：<a href="https://developer.nvidia.com/blog/cuda-refresher-cuda-programming-model/" target="_blank">CUDA Refresher: The CUDA Programming Model</a>——执行模型官方复习材料。</li>
+<li>NVIDIA Technical Blog：<a href="https://devblogs.nvidia.com/inside-volta/" target="_blank">Inside Volta: The World's Most Advanced Data Center GPU</a>——独立线程调度（ITS）的原始解读。</li>
+<li>Kirk &amp; Hwu：<a href="https://www.sciencedirect.com/book/9780323912310/programming-massively-parallel-processors" target="_blank">Programming Massively Parallel Processors（第 4 版）</a>——第 3–4 章：线程组织与硬件执行的对应关系。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：找出这个线程的全局 id ================= */
+(function(){
+  const cv=document.getElementById('cv-tid'); if(!cv) return;
+  const msg=document.getElementById('td-msg');
+  const SOFT='#4a5168', FAINT='#8a90a3', INK='#1c2033';
+  /* ---------- 场景常数（手算验证） ----------
+     grid(4,3) × block(8,8)：12 block × 64 线程 = 768 线程。
+     行宽 = gridDim.x·blockDim.x = 4×8 = 32；gx∈[0,31]，gy∈[0,23]。
+     gid = gy·32 + gx ∈ [0,767]；warp = ⌊gid/32⌋（8×8 block 内：行 0-3=warp0，行 4-7=warp1）。
+     例 block(2,1) thread(5,2)：gx=2·8+5=21，gy=1·8+2=10，gid=10·32+21=341，warp=10，lane=21。✓
+     blockDim 滑杆（1D 实验，示意 SM 上限 2048 线程 / 32 block）：
+       32→warp1, 常驻 min(64,32)=32, occ 1024/2048=50%
+       64→warp2, 常驻 min(32,32)=32, occ 100%
+       128→warp4, 常驻 16, occ 100%   256→warp8, 常驻 8, occ 100%
+     分歧时间轴：tA=1.2s, tB=0.8s，分歧合计 2.0s vs 无分歧 max=1.2s → 慢 1.67×。✓ */
+  const GX=4, GY=3, BX=8, BY=8, TOTAL=GX*GY*BX*BY;
+  const BDS=[32,64,128,256];
+  let bx=2, by=1, tx=5, ty=2;          /* 选中 block 与线程 */
+  let playing=true, divMode=false, bdIdx=2, t=0, lastTs=null;
+  let LAY=null;                         /* 供点击命中测试的布局 */
+
+  const warpOf=()=>Math.floor((ty*BX+tx)/32);
+  const gidOf=()=>{ const gx=bx*BX+tx, gy=by*BY+ty; return {gx, gy, gid:gy*(GX*BX)+gx}; };
+
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const g=gidOf(), wSel=warpOf();
+    /* ---------- 左：grid 4×3 block 阵列 ---------- */
+    const lx=W*0.04, ly=H*0.16, lw=W*0.30, lh=H*0.58;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.fillText('grid · gridDim = (4, 3)，共 12 个 block', lx, ly-10);
+    const bw=lw/GX, bh=lh/GY;
+    LAY={lx,ly,bw,bh, rx:0,ry:0,cell:0};   /* rx/ry/cell 下面填 */
+    for(let j=0;j<GY;j++) for(let i=0;i<GX;i++){
+      const x=lx+i*bw+4, y=ly+j*bh+4, w=bw-8, h=bh-8;
+      const sel=(i===bx&&j===by);
+      ctx.fillStyle= sel? 'rgba(22,101,52,.20)' : 'rgba(22,101,52,.05)';
+      ctx.strokeStyle= sel? ACC : '#c9c2ae'; ctx.lineWidth= sel?2.6:1.2;
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle= sel? ACC : SOFT; ctx.font=(sel?'700 ':'')+'11.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('block('+i+','+j+')', x+w/2, y+h/2-4);
+      ctx.fillStyle=FAINT; ctx.font='10px sans-serif';
+      ctx.fillText('8×8 线程', x+w/2, y+h/2+13);
+    }
+    /* ---------- 右：线程格 or 分歧时间轴 ---------- */
+    const rx=W*0.40, ry=H*0.16, rw=W*0.56, rh=H*0.50;
+    if(!divMode){
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('block('+bx+','+by+') 内部 · blockDim = (8, 8) = 64 线程 = 2 warp', rx, ry-10);
+      const cell=Math.min(rw*0.52/BX, rh/BY);
+      LAY.rx=rx; LAY.ry=ry; LAY.cell=cell;
+      for(let r=0;r<BY;r++) for(let c=0;c<BX;c++){
+        const w=Math.floor((r*BX+c)/32);
+        const sel=(c===tx&&r===ty), sameW=(w===wSel);
+        const x=rx+c*cell, y=ry+r*cell;
+        ctx.fillStyle= sel? 'rgba(22,101,52,.92)' : sameW? 'rgba(22,101,52,.18)' : 'rgba(74,81,104,.06)';
+        ctx.strokeStyle= sel? ACC : sameW? '#7fb28c' : '#d8d2c0'; ctx.lineWidth= sel?2.4:1;
+        ctx.beginPath(); ctx.roundRect(x+1.5,y+1.5,cell-3,cell-3,4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle= sel? '#fff' : SOFT; ctx.font='10px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(c+','+r, x+cell/2, y+cell/2+3.5);
+      }
+      /* warp 括号 */
+      for(let w=0;w<2;w++){
+        const y0=ry+w*4*cell, y1=y0+4*cell;
+        ctx.strokeStyle= w===wSel? ACC:'#b7b1a0'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(rx-8,y0+3); ctx.lineTo(rx-14,y0+3); ctx.lineTo(rx-14,y1-3); ctx.lineTo(rx-8,y1-3); ctx.stroke();
+        ctx.fillStyle= w===wSel? ACC:FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+        ctx.fillText('warp '+w, rx-18, (y0+y1)/2+3.5);
+      }
+      /* 公式代入面板 */
+      const fx=rx+BX*cell+26, fy=ry+8;
+      const lines=[
+        ['block('+bx+','+by+') · thread('+tx+','+ty+')', INK, '700 13px'],
+        ['', null, null],
+        ['gx = blockIdx.x·blockDim.x + threadIdx.x', SOFT, '12px'],
+        ['   = '+bx+'·8 + '+tx+' = '+g.gx, ACC, '700 13px'],
+        ['gy = blockIdx.y·blockDim.y + threadIdx.y', SOFT, '12px'],
+        ['   = '+by+'·8 + '+ty+' = '+g.gy, ACC, '700 13px'],
+        ['', null, null],
+        ['行宽 = gridDim.x·blockDim.x = 4·8 = 32', SOFT, '12px'],
+        ['gid = gy·行宽 + gx = '+g.gy+'·32 + '+g.gx, SOFT, '12px'],
+        ['    = '+g.gid+'  （总线程 768）', ACC, '700 14px'],
+        ['', null, null],
+        ['warp = ⌊gid/32⌋ = '+Math.floor(g.gid/32)+' · lane = '+g.gid%32, WARM, '700 12px'],
+      ];
+      let yy=fy;
+      lines.forEach(function(L){
+        if(L[0]){ ctx.fillStyle=L[1]; ctx.font=L[2]+' var(--mono), monospace'; ctx.textAlign='left'; ctx.fillText(L[0], fx, yy); }
+        yy+=21;
+      });
+    } else {
+      /* ---------- 分歧时间轴：tA=1.2 / tB=0.8 / 停顿 0.6，循环 2.6s ---------- */
+      const tA=1.2, tB=0.8, hold=0.6, per=tA+tB+hold, tt=t%per;
+      const ph= tt<tA? 0 : tt<tA+tB? 1 : 2;     /* 0=A 执行, 1=B 执行, 2=结束展示 */
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('warp 分歧：同一 warp 内 16 线程走 A（红）、16 线程走 B（蓝）', rx, ry-10);
+      /* 32 lanes */
+      const laneW=rw*0.9/32, ly0=ry+16;
+      for(let i=0;i<32;i++){
+        const A=i<16;
+        const active=(ph===0&&A)||(ph===1&&!A);
+        const done=(ph===1&&A)||(ph===2);
+        ctx.fillStyle= active? (A?'#c0392b':'#2b4acb') : done? (A?'rgba(192,57,43,.35)':'rgba(43,74,203,.35)') : 'rgba(74,81,104,.12)';
+        ctx.strokeStyle='#d8d2c0'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.roundRect(rx+i*laneW, ly0, laneW-3, 26, 4); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle='#c0392b'; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('A 组 lane 0–15', rx, ly0+44);
+      ctx.fillStyle='#2b4acb'; ctx.fillText('B 组 lane 16–31', rx+16*laneW, ly0+44);
+      /* 时间轴两条带 */
+      const tx0=rx, tw=rw*0.9, ty0=ly0+78, unit=tw/(tA+tB);
+      /* A 带 */
+      ctx.fillStyle= ph>=0? 'rgba(192,57,43,'+(ph===0?'.85':'.30')+')' : '#eee';
+      ctx.beginPath(); ctx.roundRect(tx0,ty0,tA*unit,30,6); ctx.fill();
+      ctx.fillStyle= ph===0?'#fff':'#8a4a42'; ctx.font='700 11.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('t₀→t₁ 执行 A（B 屏蔽闲置）· tA=1.2', tx0+tA*unit/2, ty0+19);
+      /* B 带 */
+      ctx.fillStyle= ph>=1? 'rgba(43,74,203,'+(ph===1?'.85':'.30')+')' : '#eee';
+      ctx.beginPath(); ctx.roundRect(tx0+tA*unit,ty0,tB*unit,30,6); ctx.fill();
+      ctx.fillStyle= ph===1?'#fff':'#4a5168';
+      ctx.fillText('t₁→t₂ 执行 B · tB=0.8', tx0+tA*unit+tB*unit/2, ty0+19);
+      ctx.fillStyle=SOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('分歧合计 tA + tB = 2.0 s；若无分歧本可 max(tA, tB) = 1.2 s → 慢 1.67×', tx0, ty0+58);
+      ctx.fillText('（不同 warp 之间互不影响；分歧只发生在同一 warp 内）', tx0, ty0+80);
+    }
+    /* ---------- 底部：blockDim 实验条形 ---------- */
+    const Bd=BDS[bdIdx], warps=Bd/32, res=Math.min(Math.floor(2048/Bd),32);
+    const occ=Math.round(res*Bd/2048*100);
+    const byy=H*0.85, bh2=Math.max(10,H*0.034), gap2=bh2+H*0.024, bx0=W*0.04, bw2=W*0.92;
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('blockDim = '+Bd+'（1D 实验，示意 SM 上限 2048 线程 / 32 block）', bx0, byy-H*0.03);
+    const bar=function(y,label,val,maxV,txt,col){
+      ctx.fillStyle=SOFT; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(label, bx0, y+bh2*0.82);
+      const x0=bx0+150, w=bw2-150;
+      ctx.fillStyle='rgba(74,81,104,.08)'; ctx.beginPath(); ctx.roundRect(x0,y,w,bh2,bh2/2); ctx.fill();
+      ctx.fillStyle=col; ctx.beginPath(); ctx.roundRect(x0,y,w*Math.min(val/maxV,1),bh2,bh2/2); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='700 11.5px sans-serif';
+      ctx.fillText(txt, x0+8, y+bh2*0.80);
+    };
+    bar(byy,       'warp 数 / block', warps, 8, warps+' 个 warp', 'rgba(22,101,52,.75)');
+    bar(byy+gap2,  '每 SM 常驻 block', res, 32, res+' 个（示意）→ occupancy ≈ '+occ+'%', 'rgba(201,106,43,.8)');
+    /* ---------- 读数 ---------- */
+    if(!divMode){
+      msg.innerHTML='选中 <b>block('+bx+','+by+') · thread('+tx+','+ty+')</b>：gx = '+bx+'·8 + '+tx+' = <b>'+g.gx+'</b>，gy = '+by+'·8 + '+ty+' = <b>'+g.gy+'</b>，'+
+        'gid = '+g.gy+'·32 + '+g.gx+' = <b>'+g.gid+'</b>；属于 <b>warp '+Math.floor(g.gid/32)+'</b>（lane '+g.gid%32+'）。'+
+        '点击任意 block 或线程格可换选；播放时按 gid 顺序轮换。';
+    }else{
+      msg.innerHTML='warp 分歧演示：A 支（16 lane）与 B 支（16 lane）<b>轮流执行</b>，总耗时 <b>tA+tB = 2.0 s</b>；'+
+        '若 32 个线程同走一支则只需 <b>1.2 s</b>——分歧让同一 warp 的两支<b>串行</b>，耗时相加。';
+    }
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){
+      t+=dt;
+      if(!divMode){   /* 每 0.3s 按 gid 顺序推进一个线程 */
+        const L=Math.floor(t/0.3)%TOTAL, gx=L%(GX*BX), gy=Math.floor(L/(GX*BX));
+        bx=Math.floor(gx/BX); tx=gx%BX; by=Math.floor(gy/BY); ty=gy%BY;
+      }
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  cv.addEventListener('click', function(e){
+    if(!LAY) return;
+    const r=cv.getBoundingClientRect();
+    const px=e.clientX-r.left, py=e.clientY-r.top;
+    if(!divMode && LAY.cell>0 && px>=LAY.rx && px<LAY.rx+8*LAY.cell && py>=LAY.ry && py<LAY.ry+8*LAY.cell){
+      tx=Math.floor((px-LAY.rx)/LAY.cell); ty=Math.floor((py-LAY.ry)/LAY.cell);
+    } else if(px>=LAY.lx && px<LAY.lx+4*LAY.bw && py>=LAY.ly && py<LAY.ly+3*LAY.bh){
+      bx=Math.min(3,Math.floor((px-LAY.lx)/LAY.bw)); by=Math.min(2,Math.floor((py-LAY.ly)/LAY.bh));
+    } else return;
+    playing=false;
+    const b=document.getElementById('td-play'); b.textContent='▶ 播放'; b.classList.remove('on');
+    draw();
+  });
+  document.getElementById('td-play').addEventListener('click',function(){
+    playing=!playing; this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing); });
+  document.getElementById('td-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('td-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  const bDiv=document.getElementById('td-div');
+  bDiv.addEventListener('click',function(){
+    divMode=!divMode; t=0;
+    this.textContent= divMode?'⑂ warp 分歧：开':'⑂ warp 分歧：关';
+    this.classList.toggle('on',divMode); draw(); });
+  const slB=document.getElementById('td-bd');
+  slB.addEventListener('input',function(){ bdIdx=+slB.value; document.getElementById('td-bdv').textContent=BDS[bdIdx]; draw(); });
+  window.addEventListener('resize',draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

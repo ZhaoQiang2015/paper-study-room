@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP · 协议版本与 Python SDK · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/agent.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" class="agent-article" data-entry="agentmcp">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>MCP · 协议版本与 Python SDK</h1><p><a href="topic.html?track=harness">Agent 工程专题</a></p></noscript>
+<section id="layers">
+  <h2>先画清宿主、客户端和服务端的边界</h2>
+  <p>宿主负责本次任务的模型、工具选择和用户交互。MCP 客户端把请求发到相应服务端，读取工具定义与执行结果。服务端实现它公开的能力。读调试日志时可并排记录两种标识。外层模型的 <code>call_id</code> 配对模型条目，内层 JSON-RPC 的 <code>id</code> 配对一次客户端请求与响应。</p>
+  <div class="agent-note"><strong>把阅读时长例子接过去</strong><p>模型发出 <code>call_01</code> 请求。宿主可用 MCP 请求 <code>id: 7</code> 调用同一工具，收到结果后再用 <code>call_01</code> 回填。若一个模型调用触发重试，就可能对应多个 MCP 请求编号。</p></div>
+</section>
+<section id="versions">
+  <h2>读文档时先确认协议修订版</h2>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>两份规范里的版本协商</caption>
+    <thead><tr><th scope="col">协议修订版</th><th scope="col">客户端从哪里开始</th><th scope="col">验证入口</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">2025-11-25</th><td>initialize 商定版本和能力，客户端发 notifications/initialized，再进入常规请求</td><td><a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle">固定版 Lifecycle</a></td></tr>
+      <tr><th scope="row">2026-07-28</th><td>现代请求携带逐请求版本信息。服务端提供 server/discover，客户端可先发现，也可在 RPC 中处理版本不支持错误</td><td><a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning">固定版 Versioning</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>现代规范在 <code>_meta</code> 携带逐请求版本，HTTP 传输还用 <code>MCP-Protocol-Version</code>。连接混合代际的客户端和服务端时，查看固定版本的兼容性矩阵，以及客户端对 stdio 和 HTTP 各自采用的探测方式。</p>
+  <p>下面的源码跟读固定在 MCP Python SDK <code>v1.26.0</code>。它的 <code>LATEST_PROTOCOL_VERSION</code> 为 <code>2025-11-25</code>，所以会走会话初始化流程。<a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/src/mcp/types.py#L27">类型常量</a></p>
+</section>
+<section id="messages">
+  <h2>从 tools/list 接到 tools/call 的结果</h2>
+  <p><code>tools/list</code> 给出工具名、说明和 <code>inputSchema</code>，可用返回的 <code>nextCursor</code> 继续读取下一页。客户端按相应版本组装请求并传给宿主确认使用条件。下面展示支持结构化输出的成功路径。<a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">Tools 规范</a></p>
+  <pre><code class="language-json">[
+  {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "tools/call",
+    "params": {"name": "sum_minutes", "arguments": {"minutes": [20, 35]}}
+  },
+  {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "result": {
+      "content": [{"type": "text", "text": "55"}],
+      "structuredContent": {"minutes": 55},
+      "isError": false
+    }
+  }
+]</code></pre>
+  <p>协议层拒绝用 JSON-RPC 的 <code>error</code> 字段。工具执行层的错误可在 <code>result</code> 里带 <code>isError: true</code>。调试时分别记连接或请求层的失败、工具业务层的失败和最终任务结果。工具若声明 <code>outputSchema</code>，成功的结构化结果也需要校验。</p>
+</section>
+<section id="source">
+  <h2>沿 Python SDK 的四个入口跟一次请求</h2>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>协议字段落在源码的哪一层</caption>
+    <thead><tr><th scope="col">函数</th><th scope="col">观察点</th><th scope="col">固定源码</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">ClientSession.initialize</th><td>发送版本与能力，检查返回版本后发初始化通知</td><td><a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/src/mcp/client/session.py#L148">client/session.py</a></td></tr>
+      <tr><th scope="row">BaseSession.send_request</th><td>给请求分配编号并等待对应响应</td><td><a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/src/mcp/shared/session.py#L240">shared/session.py</a></td></tr>
+      <tr><th scope="row">ClientSession.call_tool</th><td>解析 CallToolResult，在成功路径检查结构化输出</td><td><a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/src/mcp/client/session.py#L368">client/session.py</a></td></tr>
+      <tr><th scope="row">Server.call_tool</th><td>低层服务端装饰器按配置校验输入，并调用工具处理函数</td><td><a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/src/mcp/server/lowlevel/server.py#L492">server/lowlevel/server.py</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>本地接新工具可先用无副作用的函数检查能力声明、请求 ID、schema 和超时。接入真实工具时，再明确工具权限和用户确认流程。<a href="topic.html?track=harness">回到 Agent 工程专题</a></p>
+  <details class="agent-review"><summary>tools/call 返回了 result，就能判定工具执行成功吗？</summary><p>进一步读 <code>result.isError</code> 和成功输出的结构。传输能正常往返、工具完成工作、助手正确使用结果，是三项独立检查。</p></details>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

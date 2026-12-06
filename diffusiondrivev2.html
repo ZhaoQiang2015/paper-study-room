@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiffusionDriveV2 深度解读：GRPO 约束的截断扩散规划 · 论文精读 45</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="diffusiondrivev2">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 51 篇 · 端到端自动驾驶</div>
+<h1>DiffusionDriveV2——给截断扩散上 GRPO：NAVSIM 双榜纪录的 RL 锻造</h1>
+<div class="en">DiffusionDriveV2: Reinforcement Learning-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving（arXiv 2512.07745）</div>
+<div class="meta"><span class="chip">华中科技大学 · 地平线机器人 · 武汉大学 · 2025-12</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2512.07745" target="_blank">2512.07745</a></span><span class="chip">开源 · hustvl/DiffusionDriveV2 ★379</span><span class="chip">系列 51 / 111 篇</span></div>
+<p class="abstract">DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）用「20 条锚点 + 2 步去噪」把扩散规划做到了实时，但它留了一个结构性缺陷：<b>模仿学习只监督「离真值最近的锚点」——其余锚点对应的负模态轨迹从未被惩罚</b>，于是多模态集合里混着大量低质甚至碰撞的轨迹，最终靠得分头「蒙眼选一」。DiffusionDriveV2 的答案是<b>把 GRPO 搬上截断扩散</b>，而且搬得相当讲究：<b>锚内 GRPO</b> 只在同一锚点（同一驾驶意图）采样的 G 条轨迹内做组相对优势，防止「直行 vs 转弯」互比导致模态坍缩；<b>锚间截断 GRPO</b> 把负优势截断为 0、对碰撞轨迹强制优势 -1——「只奖相对进步、只罚绝对失败」，在不压垮多样性的前提下引入全局可比性；再配上<b>乘性探索噪声</b>（每条轨迹仅纵/横两个高斯标量）保持轨迹平滑。结果：<b>NAVSIM v1 navtest PDMS 91.2</b>（比 V1 +3.1，其中 EP 单项 +5.3），<b>NAVSIM v2 EPDMS 85.5</b> 双榜新纪录；仅用 ResNet-34（21.8M 参数）就超过 V2-99 骨干（96.9M）的 Hydra-MDP / GoalFlow（均 90.3）；推理仍是 2 步去噪，RL 训练仅 10 epoch。这是「扩散规划 + 强化学习」交汇点上目前最干净的工程范本。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#c96a2b"><div class="v">91.2</div><div class="k">NAVSIM v1 navtest PDMS 新纪录（NC 98.3 / DAC 97.9 / TTC 94.8 / EP 87.5）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">85.5</div><div class="k">NAVSIM v2 navtest EPDMS 新纪录（伪闭环扩展指标）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">+3.1</div><div class="k">PDMS 较 DiffusionDrive（88.1）提升；EP 子项 82.2 → 87.5（+5.3）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">10 epoch</div><div class="k">RL 后训练成本（batch 512 · 8×L20 · lr 2e-4），推理仍 2 步去噪</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：模仿学习管不住的「负模态」</a></li>
+<li><a href="#s2">核心思想：锚内 GRPO × 锚间截断 GRPO × 乘性噪声</a></li>
+<li><a href="#s3">架构：从 V1 权重冷启动的 RL 管线</a></li>
+<li><a href="#s4">代码走读：两段式 GRPO 优势计算</a></li>
+<li><a href="#s5">实验一：NAVSIM v1/v2 双榜主结果</a></li>
+<li><a href="#s6">实验二：消融——增益到底来自 RL 还是选择器</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线：扩散规划的 RL 化元年</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：模仿学习管不住的「负模态」</h2>
+<p>先回顾前作（<a href="diffusiondrive.html">第 47 篇</a>，必读背景）：DiffusionDrive 用 K-Means 从训练集人类轨迹聚出 20 条锚点，把扩散链截短到 2 步去噪，以 45 FPS 拿下 NAVSIM navtest PDMS 88.1。其训练目标是「重建 + 模式分类」：与真值轨迹最接近的锚点标为正样本，其余为负——注意，<b>负样本只是「被压低得分」，它们的轨迹形状从未被监督</b>。</p>
+<p>这就埋下了本作的切入点。在分叉路口，「直行锚点」会被真值监督修好；但「左转锚点」「变道锚点」这些<b>非匹配模态</b>去噪出来的轨迹完全是自由发挥——它们可能冲出路面、可能切向对向车道。模仿学习框架内没有任何信号告诉它们「这样开是错的」，因为 IL 只能示范「什么是对的」。作者把这个问题概括为：<b>正样本被精修，负模态在裸奔</b>。实测中这表现为 Top-K 指标显著低于 Top-1——多模态集合的「下限」很差，一旦得分头排序失误（分布外场景尤为常见），执行端就可能拿到一条危险轨迹。</p>
+<p>强化学习天然是补这一块的药：仿真器可以给每条采样轨迹打分（NAVSIM 的 PDMS 恰好就是现成的奖励函数），坏轨迹被惩罚、好轨迹被奖励，无需人工标注「负样本应该怎样」。但把 RL 搬到扩散规划上有两个已知的坑：</p>
+<ul>
+<li><b>模态坍缩</b>：标准 GRPO/PPO 对所有采样轨迹做全局组相对优势，「直行组」和「转弯组」被放进同一个标准化池子互比——直行在多数场景奖励更高，于是左转/变道模态被系统性压制，多样性迅速蒸发；</li>
+<li><b>探索噪声破坏轨迹平滑</b>：RL 需要探索，但对轨迹直接加逐点加性噪声会产生锯齿状折线，既不舒适也不物理，奖励信号学到的可能是「如何在噪声里苟活」而非「如何开好车」。</li>
+</ul>
+<div class="callout warm"><div class="t">同期的 RL 军团</div>
+2025 年「E2E 后训练 RL 化」已是一个浪潮：DIVER（RL 方法，PDMS 88.3）、RAD（<a href="rad.html">第 48 篇</a>，3DGS 数字孪生里做 PPO）、ReCogDrive（<a href="recogdrive.html">第 49 篇</a>，DiffGRPO 于 NAVSIM 奖励，PDMS 90.8）各走一路。DiffusionDriveV2 的差异化在于：它专门为<b>截断扩散 + 锚点先验</b>这一结构设计了优势估计的粒度——锚内/锚间分离，是「RL 算法迁就模型结构」而非反过来。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：锚内 GRPO × 锚间截断 GRPO × 乘性噪声</h2>
+<p>三个组件各治一种病，合起来构成论文标题里的「RL-Constrained Truncated Diffusion」。</p>
+<p><b>第一刀：探索噪声的形状。</b> 训练时把 DDPM 随机采样（\(\eta=1\)）打开做探索、推理时回到 DDIM 确定性采样（\(\eta=0\)）；但探索噪声不是逐点加的，而是<b>尺自适应的乘性噪声</b>——每条轨迹只采两个高斯标量（纵向、横向各一），整体缩放轨迹：</p>
+<div class="formula"><div class="cap">乘性探索噪声（每轨迹 2 个标量，min σ = 0.04）</div>
+$$\tau' = (1 + \varepsilon_{\mathrm{mul}})\,\tau, \qquad \varepsilon_{\mathrm{mul}} = (\varepsilon_{\mathrm{lon}}, \varepsilon_{\mathrm{lat}}) \sim \mathcal N(0, \sigma^2 I_2)$$</div>
+<p>乘性缩放保持轨迹的整体形状（直行被拉长/压短，弯道被放大/收拢），不会产生加性噪声那种锯齿折线——探索发生在「语义层面」而非「像素层面」。去噪步上的折扣因子 \(\gamma=0.8\) 则让靠近终点的去噪步获得更高的优势权重。</p>
+<p><b>第二刀：优势估计的粒度。</b> 对每个锚点 \(i\)，从其锚定高斯采样 \(G\) 条轨迹 \(\{\tau_{i,j}\}_{j=1}^G\)，用 NAVSIM 仿真器算奖励 \(R_{i,j}\)（PDMS 及其子项）。<b>锚内 GRPO</b> 的组相对优势只在这 \(G\) 条「同意图」轨迹内标准化：</p>
+<div class="formula"><div class="cap">Intra-Anchor GRPO：组内标准化优势</div>
+$$\hat A_{i,j} = \frac{R_{i,j} - \mu_i}{\sigma_i + \delta}, \qquad \mu_i = \frac{1}{G}\sum_{j=1}^{G} R_{i,j},\quad \sigma_i^2 = \frac{1}{G}\sum_{j=1}^{G}(R_{i,j}-\mu_i)^2$$</div>
+<p>「直行组」内部比、「转弯组」内部比——不同意图之间不做直接比较，模态多样性由此被结构性保住。但纯锚内比较有副作用：它丢失了「哪个意图在当前场景更好」的全局信息。于是 <b>锚间截断 GRPO</b> 引入跨锚点比较，但加了两道截断：</p>
+<div class="formula"><div class="cap">Inter-Anchor Truncated GRPO：负优势截断 + 碰撞强罚</div>
+$$\tilde A_{i,j} = \max\big(\hat A^{\mathrm{inter}}_{i,j},\; 0\big); \qquad \tilde A_{i,j} \leftarrow -1 \;\; \text{若 } \tau_{i,j} \text{ 发生碰撞}$$</div>
+<p>即<b>「只奖相对进步、只罚绝对失败」</b>：跨锚点比较只传播正向信号（这个意图此时更好），负向信号一律归零——除非轨迹碰撞，那是无可辩驳的绝对失败，直接钉死在 -1。这个设计避免了全局 GRPO 对少数派模态的系统性碾压，同时把「安全」从相对概念变成了绝对约束。</p>
+<p><b>第三刀：训练目标。</b> RL 目标之外保留 IL 损失作正则，防止 RL 过拟合 NAVSIM 奖励而破坏通用驾驶能力：</p>
+<div class="formula"><div class="cap">总目标：截断 GRPO + IL 正则（示意）</div>
+$$\mathcal L = \mathcal L_{\mathrm{intra}} + \mathcal L_{\mathrm{inter}} + \lambda_{\mathrm{IL}}\,\mathcal L_{\mathrm{IL}}$$</div>
+<div class="callout"><div class="t">一句话直觉</div>
+把 20 个锚点想成 20 个驾驶「流派」：锚内 GRPO 是每个流派内部比武（同门师兄弟比高低，不跨门派），保住流派多样性；锚间截断 GRPO 是武林大会只发「进步奖」和「红牌」——你可以因为别人更强而拿不到奖，但不会因为别人更强而被罚下场，除非你真的撞了人。多样性靠前者，安全性靠后者。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构：从 V1 权重冷启动的 RL 管线</h2>
+<p>网络本体几乎完全沿用 DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）：感知编码器（本作主实验用 ResNet-34，仅 21.8M 参数）产出 BEV / agent / map 特征，K-Means 锚点词表提供 GMM 先验，级联 Transformer 扩散解码器做 2 步去噪——而且直接以 <b>DiffusionDrive 预训练权重冷启动</b>，RL 阶段只是「后训练」而非重训。新增的模块只有两个：采样侧的乘性噪声机制，和输出侧的两阶段 <b>mode selector</b>（BEV 可变形交叉注意力 + agent/map query，以 Margin-Rank 损失训练，另训 20 epoch），负责从 RL 打磨过的多模态集合里挑最终轨迹。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<img src="arch/diffusiondrivev2.svg" alt="DiffusionDriveV2 架构图" loading="lazy">
+<figcaption>图 · DiffusionDriveV2 方法总览——据论文 §3（RL-Constrained Truncated Diffusion / Intra-Inter-Anchor GRPO / Mode Selector）重绘的示意图（arch/diffusiondrivev2.svg），非官方复刻。</figcaption>
+</div>
+<p>训练管线的关键数字值得单列：RL 阶段仅 <b>10 epoch</b>、batch 512、8×NVIDIA L20、lr 2e-4；mode selector 另训 20 epoch。这个成本量级（相比 IL 预训练）非常轻——因为冷启动自 V1 权重，RL 只需在已对齐的策略上做「微整形」。训练与推理的采样器刻意不对称：训练 \(\eta=1\)（DDPM 随机采样）保证探索多样性，推理 \(\eta=0\)（DDIM 确定性）保证可复现与安全——「训练时大胆试错，部署时绝不掷骰」。</p>
+<p>与同为 RL 路线的平行工作对照，管线设计的差异清晰可见：RAD（<a href="rad.html">第 48 篇</a>）把 RL 搬进 3DGS 数字孪生做 PPO，奖励来自高保真闭环环境的碰撞/偏移信号；ReCogDrive（<a href="recogdrive.html">第 49 篇</a>）的 DiffGRPO 在认知 token 条件的 DiT 规划器上做组相对优化；DiffusionDriveV2 则是最「贴身」的一条——奖励直接就是目标基准的评分函数（NAVSIM PDMS），优势估计的粒度精确对齐锚点结构。三者共同构成 2025 年「E2E 后训练 RL 化」的三种范式样本。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：两段式 GRPO 优势计算</h2>
+<p>按论文描述重构 RL 后训练核心（示意代码，官方实现见 hustvl/DiffusionDriveV2）。整段的灵魂在 <code>inter_trunc_adv</code>：两行截断逻辑把「全局可比性」与「多样性保护」这对矛盾拆开处理：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">diffusiondrivev2_grpo.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ---------- RL 后训练：GRPO on Truncated Diffusion（示意重构） ----------</span>
+model = DiffusionDrive.from_pretrained(<span class="str">"v1_ckpt"</span>)  <span class="cm"># V1 权重冷启动</span>
+
+<span class="kw">def</span> <span class="fn">sample_group</span>(model, anchors, ctx, G=<span class="num">8</span>):
+    <span class="cm"># 每个锚点采 G 条：乘性噪声（纵/横两标量，min σ=0.04）+ DDPM η=1</span>
+    eps = randn(len(anchors), <span class="num">2</span>).clamp_min_std(<span class="num">0.04</span>)
+    taus = model.denoise((<span class="num">1</span> + eps[..., None]) * anchors, ctx,
+                         steps=<span class="num">2</span>, eta=<span class="num">1.0</span>, gamma=<span class="num">0.8</span>)
+    <span class="kw">return</span> taus                                     <span class="cm"># [K anchors, G, T, 2]</span>
+
+<span class="kw">def</span> <span class="fn">intra_anchor_adv</span>(R):                          <span class="cm"># R: [K, G] NAVSIM PDMS 奖励</span>
+    <span class="cm"># 锚内：同一锚点（同一驾驶意图）内组相对标准化 —— 保住模态多样性</span>
+    <span class="kw">return</span> (R - R.mean(dim=<span class="num">1</span>, keepdim=<span class="kw">True</span>)) / (R.std(dim=<span class="num">1</span>, keepdim=<span class="kw">True</span>) + <span class="num">1e-6</span>)
+
+<span class="kw">def</span> <span class="fn">inter_trunc_adv</span>(R, collide):                  <span class="cm"># collide: [K, G] bool</span>
+    A = (R - R.mean()) / (R.std() + <span class="num">1e-6</span>)           <span class="cm"># 跨锚点全局比较</span>
+    A = A.clamp_min(<span class="num">0.0</span>)                            <span class="cm"># 截断①：负优势归零——只奖进步</span>
+    A[collide] = -<span class="num">1.0</span>                               <span class="cm"># 截断②：碰撞强罚——只罚绝对失败</span>
+    <span class="kw">return</span> A
+
+<span class="cm"># ---------- 训练循环（10 epoch · batch 512 · 8×L20 · lr 2e-4） ----------</span>
+<span class="kw">for</span> batch <span class="kw">in</span> loader:
+    taus  = sample_group(model, batch.anchors, batch.ctx)
+    R, collide = navsim_score(taus, batch.scene)    <span class="cm"># 仿真器打分（PDMS 子项）</span>
+    A = intra_anchor_adv(R) + inter_trunc_adv(R, collide)
+    loss_rl = -(logprob(taus, batch.ctx) * A.detach()).mean()
+    loss = loss_rl + lam_il * imitation_loss(model, batch)  <span class="cm"># IL 正则防过拟合</span>
+    loss.backward(); opt.step()
+
+<span class="cm"># ---------- mode selector：另训 20 epoch（coarse-to-fine + Margin-Rank） ----------</span>
+selector = TwoStageSelector(deform_attn=<span class="kw">True</span>)       <span class="cm"># BEV 可变形交叉注意力</span>
+sel_loss = margin_rank(selector.score(taus, ctx), R.argmax(-<span class="num">1</span>))</code></pre></div>
+<p>三个细节决定成败：其一，<code>clamp_min_std(0.04)</code> 的下限保护——探索噪声过小则组内无差异、优势估计退化，0.04 是论文实测的下界；其二，<code>inter_trunc_adv</code> 里碰撞标记 <b>覆盖</b>而非叠加正优势——一条「总体高分但碰撞」的轨迹不能被 PDMS 里 EP/Comf 的高分洗白，这是「只罚绝对失败」的代码化；其三，IL 正则项 <code>lam_il * imitation_loss</code> 全程在线——RL 只被允许在人类示范的邻域内优化，防止策略为了 NAVSIM 奖励钻出分布外的「邪道开法」。</p>
+<p>对照 <a href="diffusiondrive.html">第 47 篇</a>的训练代码看，V2 的侵入面极小：去噪器、锚点、级联解码器一行未动，新增的是「采样一组 → 仿真打分 → 两段优势 → 裁剪更新」这一外层循环。这印证了一个工程判断：<b>生成式规划器一旦训好，RL 后训练可以是轻量的外科手术</b>——10 epoch 换来 +3.1 PDMS，性价比远超增大骨干。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：NAVSIM v1/v2 双榜主结果</h2>
+<p>主战场是 NAVSIM——v1（PDMS）与 v2（EPDMS，扩展指标）双榜齐刷。v1 navtest 上，DiffusionDriveV2 把 PDMS 推到 <b>91.2</b>，这是该基准首次有方法站上 91：</p>
+<div class="tblwrap"><table>
+<caption>NAVSIM v1 navtest 主结果（PDMS，越高越好）</caption>
+<thead><tr><th>方法</th><th>骨干 / 范式</th><th class="num">NC</th><th class="num">DAC</th><th class="num">TTC</th><th class="num">Comf</th><th class="num">EP</th><th class="num">PDMS</th></tr></thead>
+<tbody>
+<tr><td>DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）</td><td>ResNet-34 · 截断扩散 IL</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">82.2</td><td class="num">88.1</td></tr>
+<tr><td>DIVER（RL 方法）</td><td>RL 后训练</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">88.3</td></tr>
+<tr><td>DriveSuprim</td><td>—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">89.9</td></tr>
+<tr><td>Hydra-MDP / GoalFlow</td><td>V2-99（96.9M）</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">90.3</td></tr>
+<tr class="hl"><td>DiffusionDriveV2（本文）</td><td>ResNet-34（21.8M）· RL 截断扩散</td><td class="num">98.3</td><td class="num">97.9</td><td class="num">94.8</td><td class="num">99.9</td><td class="num">87.5</td><td class="num">91.2</td></tr>
+</tbody>
+</table></div>
+<p>三个读表要点：其一，<b>+3.1 PDMS 里 EP（自车进度）单项贡献 +5.3</b>（82.2→87.5）——EP 是 PDMS 中最「激进」的子项，它的大涨说明 RL 不只是让车更安全，而是学会了在安全约束内更果断地推进，这正是 IL「保守平均」顽疾的对症药；其二，<b>小骨干反杀大骨干</b>——ResNet-34（21.8M）超过 V2-99（96.9M，参数 4.4×）的 Hydra-MDP / GoalFlow（均 90.3），差距来源明确落在规划头与 RL 后训练，而非感知容量；其三，对同为 RL 路线的 DIVER（88.3）领先 +2.9，说明「GRPO 迁移到截断扩散」的结构对齐设计（锚内/锚间分离）比通用 RL 适配更有效。</p>
+<p>v2 侧，<b>EPDMS 85.5</b> 创 navtest 新纪录（EPDMS 为 v2 扩展指标，加入行驶方向合规、红绿灯合规、车道保持等乘性/加权子项）。需注意论文 HTML 版的 v2 子项分数表为图片格式，逐子项数值文本未公开——本页仅能引用总分。推理侧毫无加价：<b>仍是 2 步去噪</b>，实时性与 V1 相同。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 锚内 / 锚间截断 GRPO：优势估计的两种粒度</div><div class="ds">点击「重新采样」生成一组轨迹奖励；切换视角观察锚内标准化与锚间截断如何分别给出优势信号（数据为示意模拟）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-gv="intra" class="on">锚内 GRPO（组内标准化）</button><button data-gv="inter">锚间截断 GRPO（负截断 + 碰撞 -1）</button><button id="grpo-resample">⟳ 重新采样</button>
+</div>
+<canvas id="cv-grpo" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>正优势（奖励高于锚内均值）</span><span><i style="background:#c0392b"></i>负优势</span><span><i style="background:#8a90a3"></i>截断为 0</span><span><i style="background:#c96a2b"></i>碰撞 → 强制 -1</span></div>
+<div class="demo-read" id="grpo-read"></div>
+<div class="demo-note">示意模拟：3 个锚点（直行/左转/变道）各采 G=6 条轨迹，奖励为带噪声的示意 PDMS；碰撞样本以固定概率注入。锚内视角下各组均值独立归零（组间不可比）；锚间视角下负优势被截断、碰撞被钉到 -1。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融——增益到底来自 RL 还是选择器</h2>
+<p>这篇论文的消融设计很讲「对照实验的诚意」，因为 V2 相比 V1 同时变了两个东西（RL 后训练 + 更大的 mode selector），必须把二者的贡献剥开：</p>
+<ul>
+<li><b>selector 自身值多少？</b> 更精细的两段式 selector 仅 <b>+0.2 PDMS</b>，叠加排序损失再 <b>+0.2</b>——选择器的贡献是零头；</li>
+<li><b>关键反事实</b>：把原版 DiffusionDrive 换上同款 selector，只提升 <b>1 PDMS</b>、仍远远落后于 V2——<b>证明 +3.1 的大头来自 RL 而非选择器</b>。这个对照实验堵住了「是不是换了个更好的打分器而已」的质疑；</li>
+<li><b>锚内/锚间缺一不可</b>：去掉锚内分离（全局 GRPO）则模态多样性显著坍缩——「直行 vs 转弯」互比会系统性压制少数意图；去掉锚间截断则跨锚点负信号压垮小众模态，Top-K 质量下限回落；</li>
+<li><b>乘性 vs 加性噪声</b>：逐点加性噪声的探索产生折线轨迹，舒适性子项恶化；乘性两标量噪声保持平滑，是探索可用的前提。</li>
+</ul>
+<p>多样性与质量的联合指标（作者自定义的 Div. / Top-K PDMS）显示：V2 在保持多模态集合多样性的同时，把集合的「最差轨迹」质量显著抬高——RL 的作用不是让集合更集中，而是<b>把每条模态的下限都修到可执行</b>。这正好回答了对前作的批评：多模态的价值不在于「有 20 条」，而在于「20 条里随便选一条都不撞」。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 截断扩散：采样步数 – PDMS 曲线的甜点</div><div class="ds">拖动去噪步数，对比「锚点截断扩散」（V1/V2 路线）与「朴素扩散」的 PDMS 饱和速度差异（曲线为示意插值，锚点取论文实测）</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">去噪步数</span><input type="range" id="sl-dsteps" min="1" max="20" value="2"><span class="sl-val" id="sv-dsteps">2 步</span></div>
+<canvas id="cv-pdms" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>截断扩散（锚点出发）：2 步即饱和</span><span><i style="background:#8a90a3"></i>朴素扩散（纯噪声出发）：20 步仍落后</span></div>
+<div class="demo-read" id="pdms-read"></div>
+<div class="demo-note">示意曲线：锚定实测点——截断扩散 IL 版 2 步 PDMS 88.1（V1）、RL 版 91.2（V2，本文）；朴素扩散 20 步约 84.6（V1 roadmap 实验）。中间值为平滑插值。结论：截断使「步数-质量」曲线在 2 步处即饱和，更多步数只增延迟。</div>
+</div>
+</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>奖励 = 非反应式仿真的 PDMS</b>。RL 的全部信号来自 NAVSIM 的非反应式仿真——背景交通不响应自车行为；对反应式交通与真实闭环的泛化未经验证。当奖励函数与评测函数是同一个东西时，「刷新纪录」与「过拟合评测」之间的界限需要额外证据（论文用 v2 交叉验证缓解但未根除）。</li>
+<li><b>管线变重</b>。相比 V1 的纯 IL，V2 多出 RL 阶段（10 epoch）与更大的 selector（另训 20 epoch）——「DiffusionDrive 全家桶」从一段训练变成三段（IL → RL → selector），复现门槛与工程复杂度都上了一个台阶。</li>
+<li><b>Div./Top-K PDMS 是自定义指标</b>。多样性-质量联合评测目前只有本文使用，尚无公认基准，跨论文比较需谨慎。</li>
+<li><b>v2 子项分数不可核验</b>。HTML 版 Table 2 为图片，EPDMS 各子项的文本数值未公开，外界只能引用总分 85.5。</li>
+<li><b>碰撞强罚依赖仿真判定的准确性</b>。「碰撞 → 优势 -1」是全局唯一不受截断保护的硬信号，若仿真的碰撞检测在边界情形（轻触、近距离掠过）上不准，这一最强信号会把噪声放大成系统性偏差。</li>
+<li><b>与规则兜底的兼容性未探索</b>。IL 正则保住通用驾驶能力，但 RL 后的策略仍无显式安全层；与 Hydra-MDP 系规则蒸馏或控制屏障函数的组合空间未被触及。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+DiffusionDriveV2 的范式意义大于分数意义：它示范了<b>「RL 算法向模型结构对齐」</b>的正确姿势——不是把 GRPO 原样套上去（会坍缩多样性），而是按锚点先验重构优势估计的粒度。这个思路（约束的粒度 = 先验的粒度）可以迁移到任何带离散模态结构的生成式策略。同时它把 2025 年 E2E 的竞争焦点正式从「骨干与感知」推向「后训练与奖励工程」——91.2 的 PDMS 是 ResNet-34 拿到的，这本身就是对「堆容量」路线的回应。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线：扩散规划的 RL 化元年</h2>
+<p>DiffusionDriveV2 位于两条线索的交汇点：生成式规划的工程化（V1 已解决实时性），与 E2E 后训练的 RL 化（2025 年的领域浪潮）。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2023</div><div class="tl-title">扩散模型 → 扩散策略</div></div><div class="tl-body"><p>DDPM（<a href="ddpm.html">第 55 篇</a>）与 DDIM（<a href="ddim.html">第 56 篇</a>）建立迭代去噪范式；Diffusion Policy（<a href="diffusionpolicy.html">第 82 篇</a>）把动作序列变成扩散对象——多模态动作生成的方法库就位。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">UniAD / VAD / PARA-Drive：端到端范式确立</div></div><div class="tl-body"><p>规划导向统一栈（<a href="uniad.html">第 39 篇</a>）、向量化提速（<a href="vad.html">第 40 篇</a>）、并行化再思考（<a href="paradrive.html">第 43 篇</a>）——稀疏查询感知栈成为 NAVSIM 时代的事实底座，V2 的感知前端正继承自这一脉。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.11</div><div class="tl-title">DiffusionDrive：截断扩散（前作）</div></div><div class="tl-body"><p>20 锚点锚定高斯 + 2 步去噪，PDMS 88.1 / 45 FPS（<a href="diffusiondrive.html">第 47 篇</a>）——多模态与实时兼得，但负模态无人管教。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">E2E 后训练 RL 化浪潮</div></div><div class="tl-body"><p>RAD 在 3DGS 数字孪生做 PPO（<a href="rad.html">第 48 篇</a>）；ReCogDrive 的 DiffGRPO 于 NAVSIM 奖励（<a href="recogdrive.html">第 49 篇</a>）；Alpamayo-R1 用 RL 强化推理-动作一致性（<a href="alpamayo.html">第 50 篇</a>）——IL 天花板下，RL 成为共同的第二引擎。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.12</div><div class="tl-title">DiffusionDriveV2：锚内/锚间截断 GRPO（本篇）</div></div><div class="tl-body"><p>GRPO 按锚点结构重构优势粒度，乘性噪声保持探索平滑；NAVSIM v1 PDMS 91.2（EP +5.3）、v2 EPDMS 85.5 双榜纪录；ResNet-34 反杀 4.4× 参数骨干；RL 仅 10 epoch。</p><div class="kv"><span>PDMS 91.2 @ NAVSIM v1</span><span>EPDMS 85.5 @ NAVSIM v2</span><span>锚内 + 锚间截断 GRPO</span><span>2 步去噪不变</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026→</div><div class="tl-title">展望：反应式奖励、与世界模型合流</div></div><div class="tl-body"><p>下一步显然在奖励侧：反应式闭环仿真（NAVSIM v2 的两阶段伪闭环只是开始）、神经渲染数字孪生（呼应 <a href="unisim.html">第 97 篇</a> UniSim 与 RAD 路线）、以及从「仿真打分」走向「世界模型想象打分」（<a href="drivewm.html">第 100 篇</a>、<a href="vista.html">第 101 篇</a>）——RL 的上限由奖励的保真度决定。</p></div></div>
+</div>
+<p>对本系列的呼应：DiffusionDriveV2 与 Alpamayo-R1（<a href="alpamayo.html">第 50 篇</a>）像一枚硬币的两面——一个用 RL 打磨<b>轨迹的质量下限</b>，一个用 RL 对齐<b>推理与动作的一致性</b>；而它们共同宣告：模仿学习负责「学会开车」的时代已经封顶，强化学习负责「开好、开对、开得可解释」的时代刚刚开始。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Zou, J., Chen, S., Liao, B., Wang, X., et al. <i>DiffusionDriveV2: Reinforcement Learning-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving</i>. arXiv:2512.07745（v1 2025-12-08）.（本页主角；代码 github.com/hustvl/DiffusionDriveV2，★379）</li>
+<li>Liao, B., Chen, S., et al. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025 Highlight / arXiv:2411.15139.（直系前作与权重冷启动来源，<a href="diffusiondrive.html">第 47 篇</a>）</li>
+<li>Shao, Z., et al. <i>GRPO（Group Relative Policy Optimization）系组相对优势估计</i>——本文锚内/锚间优势设计的算法原型（DeepSeekMath, arXiv:2402.03300）。</li>
+<li>Dauner, D., Hallgarten, M., Geiger, A., Chitta, K. <i>Parting with Misconceptions about Learning-based Vehicle Motion Planning</i>（NAVSIM v1 / PDMS）. CoRL 2023.（RL 奖励函数的来源基准）</li>
+<li>Cao, W., Hallgarten, M., Dauner, D., Chitta, K., et al. <i>Pseudo-Simulation for Autonomous Driving</i>（NAVSIM v2 / EPDMS）. CoRL 2025 / arXiv:2506.04218.（v2 榜 85.5 所在的新基座）</li>
+<li>Gao, H., Chen, S., et al. <i>RAD: Training an End-to-End Driving Policy via Large-Scale 3DGS-based Reinforcement Learning</i>. NeurIPS 2025.（平行 RL 路线：PPO @ 3DGS 奖励，<a href="rad.html">第 48 篇</a>）</li>
+<li>Li, Y., Xiong, K., et al. <i>ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving</i>. ICLR 2026.（平行 RL 路线：DiffGRPO @ NAVSIM 奖励，<a href="recogdrive.html">第 49 篇</a>）</li>
+<li>Li, Z., Yu, Z., et al. <i>Hydra-MDP: End-to-end Multimodal Planning via Multi-target Hydra-Distillation</i>. arXiv:2406.06978.（V2-99 骨干对照，90.3 PDMS）</li>
+<li>Jiang, B., Chen, S., et al. <i>VAD: Vectorized Scene Representation for Efficient Autonomous Driving</i>. ICCV 2023.（同团队感知栈源头，<a href="vad.html">第 40 篇</a>）· Hu, Y., et al. <i>UniAD</i>. CVPR 2023.（<a href="uniad.html">第 39 篇</a>）</li>
+<li>Wang, Y., Luo, W., Ivanovic, B., Pavone, M., et al. <i>Alpamayo-R1: Bridging Reasoning and Action Prediction for Generalizable Autonomous Driving in the Long Tail</i>. arXiv:2511.00088.（同期推理 VLA 的 RL 后训练对照，<a href="alpamayo.html">第 50 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：锚内 / 锚间截断 GRPO 优势可视化 ---------- */
+(function(){
+  const cv=document.getElementById('cv-grpo'); if(!cv) return;
+  const read=document.getElementById('grpo-read');
+  const GROUPS=[{name:'直行锚点',mean:88},{name:'左转锚点',mean:84},{name:'变道锚点',mean:80}];
+  const G=6; let view='intra', data=null, seed=42;
+  function sample(){
+    const rng=mulberry32(seed++);
+    data=GROUPS.map(function(g){
+      const rs=[], col=[];
+      for(let j=0;j<G;j++){
+        const c = rng()<0.10;              /* ~10% 碰撞 */
+        const r = c ? 20+rng()*15 : g.mean + gauss(rng)*3.2;
+        rs.push(r); col.push(c);
+      }
+      return {r:rs, col:col};
+    });
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    const gx=W*0.07, gy=H*0.16, gw=W*0.86, gh=H*0.60;
+    const rMin=60, rMax=100;
+    const Y=function(v){ return gy+gh*(1-(Math.max(v,rMin)-rMin)/(rMax-rMin)); };
+    /* 轴 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    [60,70,80,90,100].forEach(function(v){ const y=Y(v);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(v+'',gx-8,y+4); });
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('奖励（示意 PDMS）→ 优势着色：'+(view==='intra'?'锚内组相对标准化':'锚间截断（负→0，碰撞→-1）'), gx, gy-14);
+    const gW=gw/3, bw=Math.min(34,(gW-60)/G);
+    const allR=data.reduce(function(a,g){return a.concat(g.r);},[]);
+    const gMean=allR.reduce(function(a,b){return a+b;})/allR.length;
+    /* 全局均值线（锚间视角） */
+    if(view==='inter'){
+      ctx.strokeStyle=PUR; ctx.setLineDash([6,5]); ctx.lineWidth=1.8;
+      ctx.beginPath(); ctx.moveTo(gx,Y(gMean)); ctx.lineTo(gx+gw,Y(gMean)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=PUR; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('全局均值 '+gMean.toFixed(1), gx+gw-130, Y(gMean)-6);
+    }
+    data.forEach(function(g,gi){
+      const x0=gx+gi*gW+30;
+      const m=g.r.reduce(function(a,b){return a+b;})/G;
+      if(view==='intra'){
+        ctx.strokeStyle=GRN; ctx.setLineDash([6,5]); ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.moveTo(x0-8,Y(m)); ctx.lineTo(x0+G*(bw+8)+8-8,Y(m)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle=GRN; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+        ctx.fillText('组均值 '+m.toFixed(1), x0-10, Y(m)+4);
+      }
+      g.r.forEach(function(r,j){
+        const x=x0+j*(bw+8), h=gy+gh-Y(r);
+        let color;
+        if(view==='intra'){ color = g.col[j] ? RED : (r>=m?GRN:RED); }
+        else { color = g.col[j] ? WARM : (r>=gMean?GRN:FAINT); }
+        ctx.fillStyle=color; ctx.globalAlpha=.9;
+        ctx.beginPath(); ctx.roundRect(x,Y(r),bw,h,4); ctx.fill(); ctx.globalAlpha=1;
+        ctx.strokeStyle=INK; ctx.lineWidth=1; ctx.stroke();
+        ctx.fillStyle=INKSOFT; ctx.font='10px ui-monospace,monospace'; ctx.textAlign='center';
+        ctx.fillText(r.toFixed(0), x+bw/2, Y(r)-5);
+        if(g.col[j]){ ctx.fillStyle=WARM; ctx.font='700 10px sans-serif'; ctx.fillText('碰撞', x+bw/2, gy+gh+14); }
+      });
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(GROUPS[gi].name, x0+(G*(bw+8))/2-4, gy+gh+32);
+    });
+    /* 右侧说明面板 */
+    const px=W*0.07, py=H*0.83;
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const msg = view==='intra'
+      ? '锚内视角：每组独立归零——「变道组」里最好的轨迹照样得正优势，不会被「直行组」的高分压垮 → 模态多样性结构性保住。'
+      : '锚间视角：全局比较只传播正信号（灰条=负优势已截断为 0）；碰撞轨迹（橙）无条件钉到 -1 → 「只奖相对进步、只罚绝对失败」。';
+    ctx.fillText(msg, px, py+10);
+    read.innerHTML = view==='intra'
+      ? '<b>Intra-Anchor GRPO</b>：优势在同锚点 G=6 条轨迹内标准化（绿/红 = 高于/低于组均值）。三个锚点三种意图互不干扰——这是把 GRPO 搬上多模态扩散规划而不坍缩的关键。'
+      : '<b>Inter-Anchor Truncated GRPO</b>：跨锚点全局标准化后，<b>负优势一律截断为 0</b>（灰），<b>碰撞轨迹强制 -1</b>（橙）。全局可比性引入「哪个意图更好」的信息，但截断保证它只奖励、不碾压。';
+  }
+  function setView(v){ view=v;
+    document.querySelectorAll('[data-gv]').forEach(function(x){ x.classList.toggle('on', x.dataset.gv===v); });
+    draw(); }
+  document.querySelectorAll('[data-gv]').forEach(function(b){ b.addEventListener('click',function(){ setView(b.dataset.gv); }); });
+  document.getElementById('grpo-resample').addEventListener('click',function(){ sample(); draw(); });
+  sample(); setView('intra');
+})();
+/* ---------- 演示 2：截断扩散 步数–PDMS 曲线 ---------- */
+(function(){
+  const cv=document.getElementById('cv-pdms'); if(!cv) return;
+  const read=document.getElementById('pdms-read');
+  const sl=document.getElementById('sl-dsteps'), sv=document.getElementById('sv-dsteps');
+  /* 示意插值，锚定实测：truncated 2 步=91.2（V2 RL）/ 88.1（V1 IL）；vanilla 20 步≈84.6 */
+  function pTrunc(s){ if(s<=1) return 90.4; return 91.2 - Math.max(0,(s-2))*0.015; }
+  function pTruncIL(s){ if(s<=1) return 87.8; return 88.1 - Math.max(0,(s-2))*0.02; }
+  function pVanilla(s){ return 84.6 - Math.max(0,(20-s))*0.55; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const s=+sl.value;
+    const gx=W*0.08, gy=H*0.18, gw=W*0.60, gh=H*0.60;
+    const pMin=72, pMax=92;
+    const X=function(v){ return gx+gw*(v-1)/19; };
+    const Y=function(p){ return gy+gh*(1-(p-pMin)/(pMax-pMin)); };
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    [75,80,85,90].forEach(function(p){ const y=Y(p);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(p+'',gx-8,y+4); });
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('去噪步数 → PDMS（NAVSIM v1 navtest，示意）', gx, gy-12);
+    ctx.textAlign='center'; ctx.fillStyle=INKSOFT; ctx.font='11px ui-monospace,monospace';
+    [1,5,10,15,20].forEach(function(v){ ctx.fillText(v+'',X(v),gy+gh+18); });
+    ctx.fillText('去噪步数', gx+gw/2, gy+gh+36);
+    function curve(fn,col,lw){
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.beginPath();
+      for(let v=1;v<=20;v+=0.25){ const y=Y(fn(v)); v===1?ctx.moveTo(X(v),y):ctx.lineTo(X(v),y); }
+      ctx.stroke();
+    }
+    curve(pVanilla,FAINT,2);
+    curve(pTruncIL,'#d99a63',2);
+    curve(pTrunc,WARM,3.2);
+    /* 标签 */
+    ctx.textAlign='left'; ctx.font='700 11.5px sans-serif';
+    ctx.fillStyle=WARM; ctx.fillText('截断扩散 + RL（V2，本文）', X(8), Y(91.0));
+    ctx.fillStyle='#d99a63'; ctx.fillText('截断扩散 IL（V1）', X(8), Y(88.3));
+    ctx.fillStyle=FAINT; ctx.fillText('朴素扩散（纯噪声，20 步 ≈84.6）', X(8), Y(80.5));
+    /* 当前步数点 */
+    [[pTrunc(s),WARM],[pTruncIL(s),'#d99a63'],[pVanilla(s),FAINT]].forEach(function(c){
+      ctx.fillStyle='#fff'; ctx.strokeStyle=c[1]; ctx.lineWidth=2.6;
+      ctx.beginPath(); ctx.arc(X(s),Y(c[0]),6,0,7); ctx.fill(); ctx.stroke();
+    });
+    /* 甜点线 */
+    ctx.strokeStyle=GRN; ctx.setLineDash([5,4]); ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.moveTo(X(2),gy); ctx.lineTo(X(2),gy+gh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('甜点：2 步', X(2)+6, gy+14);
+    /* 右侧面板 */
+    const bx=W*0.74, bw=W*0.23, by=gy;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(bx,by,bw,gh,12); ctx.fill(); ctx.stroke();
+    ctx.textAlign='center';
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.fillText(s+' 步去噪', bx+bw/2, by+26);
+    ctx.fillStyle=WARM; ctx.font='800 28px serif'; ctx.fillText(pTrunc(s).toFixed(1), bx+bw/2, by+62);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText('V2（RL）PDMS', bx+bw/2, by+80);
+    ctx.fillStyle=INKSOFT; ctx.font='700 17px serif'; ctx.fillText(pTruncIL(s).toFixed(1)+' / '+pVanilla(s).toFixed(1), bx+bw/2, by+112);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText('V1（IL）/ 朴素扩散', bx+bw/2, by+130);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText(s<=2?'✓ V2 推理配置（实时）':'更多步数只增延迟', bx+bw/2, by+158);
+    read.innerHTML='步数 <b>'+s+'</b>：V2 <b>'+pTrunc(s).toFixed(1)+'</b> · V1 '+pTruncIL(s).toFixed(1)+' · 朴素扩散 '+pVanilla(s).toFixed(1)+'。锚点截断让质量曲线在 2 步即饱和——V2 在完全不改推理配置的前提下把甜点从 88.1 抬到 <b>91.2</b>：RL 增益与「2 步实时」正交共存。';
+  }
+  sl.addEventListener('input',function(){ sv.textContent=sl.value+' 步'; draw(); });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

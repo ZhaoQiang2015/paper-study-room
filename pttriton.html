@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · 自定义算子与 Triton</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* ===== 演示窄屏适配（本组五篇统一附加） ===== */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="pttriton">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 13 篇 · 进阶篇</div>
+<h1>自定义算子与 Triton——让手写 kernel 成为编译栈的一等公民</h1>
+<div class="en">Custom Operators and Triton: torch.library, FakeTensor Registration, Autograd and GPU Kernels that Compose with torch.compile</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.library / Triton</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/library.html" target="_blank">torch.library</a></span><span class="chip">上承 <a href="ptexport.html">第 12 篇 · Export 与 AOTI</a></span><span class="chip">PyTorch 13 / 13 篇</span></div>
+<p class="abstract">本系列的最后一篇回答一个收口问题：<b>当标准算子不够用，如何写一个「合法的」自定义算子</b>——能反向传播、能被 torch.compile 捕获融合、能被 torch.export 导出、底层还有手写 GPU kernel 的性能。这条路有两半：上半是 <b>torch.library</b> 的注册体系——<code>@custom_op</code> 声明算子与 schema，<code>register_fake</code> 教框架「不算也知道输出形状/dtype」（FakeTensor/meta kernel），<code>register_autograd</code> 挂上反向规则；三件套齐备，算子才不是编译栈眼里的「黑箱 C 扩展」（graph break 之源），而是与 aten 算子平起平坐的图节点。下半是 <b>Triton</b>——Python 语法的 GPU kernel DSL：用 <code>program_id</code> 认领分块、<code>BLOCK_SIZE</code> 定 tile、<code>mask</code> 守边界，几十行写出接近手调 CUDA 的融合 kernel，也正是第 9 篇 Inductor 代码生成所用的目标语言。两半接上，你就拿到了 PyTorch 扩展机制的完整拼图。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">3 件套</div><div class="k">custom_op（schema）+ register_fake（meta）+ register_autograd（反向）= 编译兼容</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">1 行</div><div class="k">grid = (triton.cdiv(n, BLOCK),)：n 个元素分给 ⌈n/BLOCK⌉ 个 program 并行</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 道闸</div><div class="k">mask=offs&lt;n 守护 tl.load/tl.store——越界读写是 Triton 事故第一名</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">0 断图</div><div class="k">注册齐备后 torch.compile 零 graph break；Inductor 可直接内联 Triton kernel</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：什么时候需要自定义算子</a></li>
+<li><a href="#s2">torch.library：schema、FakeTensor 与 autograd 注册</a></li>
+<li><a href="#s3">Triton 编程模型：program、BLOCK 与 mask</a></li>
+<li><a href="#s4">代码实战：一个可编译可导出的融合算子</a></li>
+<li><a href="#s5">交互演示：grid × BLOCK_SIZE 的分块与边界 mask</a></li>
+<li><a href="#s6">常见坑：自定义算子的六个高频事故</a></li>
+<li><a href="#s7">边界：Triton 的限制与「什么时候不该写」</a></li>
+<li><a href="#s8">小结与时间线：扩展机制的合流与本系列收束</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：什么时候需要自定义算子</h2>
+<p>先排除「不需要」的情况，它们占大多数：标准算子组合能表达的，交给<a href="ptcompile.html">第 9 篇</a>的 Inductor 自动融合就好——它生成的 Triton kernel 通常已足够快；瓶颈在 GEMM/卷积的，cuBLAS/cuDNN 后端远比手写成熟。真正需要自定义算子的三类场景：</p>
+<ul>
+<li><b>算法上不存在对应算子</b>：新论文的归一化变体、特殊的采样/检索操作、领域算子（图形学的光栅化、生化的对齐打分）——组合表达要么不可能，要么需要物化巨大的中间张量；</li>
+<li><b>内存带宽敏感的融合点</b>：第 11 篇的原则——逐元素/归约链的代价是显存往返。当一个「读三遍写两遍」的算子链可以变成「读一遍写一遍」，手写融合 kernel 的收益是结构性而非调参级的；</li>
+<li><b>部署或硬件的硬约束</b>：目标后端缺少某算子实现、需要特定数值行为（确定性的累加顺序）、或对接已有 CUDA 资产。</li>
+</ul>
+<p>决定「要写」之后，下一个问题是<b>写成什么形态</b>。三条历史路径：① <b>Python 组合</b>（nn.Module 包标准算子）——最快写，但慢且进不了图深处；② <b>C++/CUDA 扩展</b>（torch.utils.cpp_extension + TORCH_LIBRARY）——性能上限最高、可移植到 libtorch，但开发成本高、构建链重；③ <b>torch.library + Triton</b>（本篇主线）——Python 侧注册语义 + Python 语法写 GPU kernel，免去 C++ 构建，且天然落在编译栈的「势力范围」内。对绝大多数研究与工程场景，③是 2.x 时代的默认起点；需要随 libtorch 分发的生产算子才升级到 ②。</p>
+<div class="callout warm"><div class="t">本篇地图</div>
+§2 讲「让算子合法」：schema 声明、FakeTensor/meta 注册（编译与导出的入场券）、autograd 注册。§3 讲「让算子快」：Triton 的 program 模型与边界守护。§4 把两半合成一个完整可运行的例子（含数值校验与 benchmark 的正确姿势）。§5 用演示看清 grid 分块与 mask。§6 排坑，§7 边界，§8 收束全系列。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>torch.library：schema、FakeTensor 与 autograd 注册</h2>
+<p>PyTorch 的算子不是一个函数，而是一套<b>分派（dispatch）体系</b>：同一个算子名，按输入的设备（CUDA/CPU）、autograd 状态、是否 FakeTensor 等不同「dispatch key」路由到不同实现。自定义算子要融入生态，就是把这套体系的每个关键 key 都登记上：</p>
+<ul>
+<li><b>声明（schema）</b>：<code>@torch.library.custom_op("mylib::vadd", mutates_args=())</code> 装饰一个 Python 函数，函数签名（类型注解）即算子 schema——参数是张量/标量/列表，返回值是张量或元组。<code>mutates_args</code> 声明哪些输入会被原地修改（空元组 = 纯函数，编译器最爱）；命名空间 <code>mylib::</code> 防止与他人撞名。装饰后的函数本体是<b>默认实现</b>（通常是 CUDA 路径或通用路径）；</li>
+<li><b>按设备注册实现</b>：<code>@vadd.register_kernel("cpu")</code> 可以给 CPU 一个 fallback 实现——同一个算子名，CUDA 走 Triton，CPU 走 PyTorch 组合，分派器自动路由；</li>
+<li><b>register_fake（meta kernel）</b>：编译栈与导出在<b>不真算</b>的情况下需要知道输出张量的元数据（shape/dtype/device）——Dynamo 追踪、AOTAutograd 建图、Inductor 规划 buffer、export 的约束推导全部在 FakeTensor 上跑。<code>@vadd.register_fake</code> 注册的函数只做「形状推演」：输入什么形状，输出就什么形状。它不写数值、不碰数据，但必须<b>对所有合法输入形状都正确</b>；</li>
+<li><b>register_autograd</b>：声明反向规则。分两个钩子：<code>setup_context(ctx, inputs, output)</code> 决定前向要暂存什么（像第 2 篇 autograd.Function 的 <code>ctx.save_for_backward</code>），<code>backward(ctx, grad_out)</code> 给出对各输入的梯度。注册后算子自动进入计算图，训练可用。</li>
+</ul>
+<p>这套登记与第 9、12 篇的因果链是直接的：<b>没有 register_fake，Dynamo/导出遇到该算子直接失败或断图；没有 register_autograd，AOTAutograd 无法生成反向图；schema 不声明 mutates_args，函数化无法安全重写</b>。三件套是把「黑箱」变「图节点」的全部手续——手续办完，torch.compile 看到的就是一个普通算子节点，甚至 Inductor 能识别 Triton 写法的 kernel 并内联进自己的调度（用户自定义 Triton kernel 被 torch.compile 原生支持，可在编译图里与其它算子协同优化）。</p>
+<div class="tblwrap"><table>
+<caption>torch.library 2.x 注册 API 对照</caption>
+<thead><tr><th>API</th><th>登记的 dispatch 语义</th><th>不登记的后果</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>@torch.library.custom_op(ns::name, mutates_args=...)</code></td><td>算子存在性 + schema + 默认实现</td><td>——（入口）</td></tr>
+<tr><td><code>@op.register_kernel("cpu" / "cuda")</code></td><td>按设备的实现路由</td><td>该设备调用报 dispatch 错误</td></tr>
+<tr class="hl"><td><code>@op.register_fake</code></td><td>FakeTensor/meta：输出元数据推导</td><td>torch.compile / torch.export 失败或断图</td></tr>
+<tr class="hl"><td><code>op.register_autograd(backward, setup_context=...)</code></td><td>Autograd：反向图构造</td><td>训练时 backward 报 "does not require grad" 类错误</td></tr>
+<tr><td><code>torch.library.opcheck(op, args)</code></td><td>自检：schema/fake/autograd 一致性体检</td><td>隐性错误留到编译/训练才爆</td></tr>
+<tr><td><code>torch.library.triton_op / wrap_triton</code></td><td>让 Inductor 内联用户 Triton kernel</td><td>kernel 被当作不透明调用，失去融合机会</td></tr>
+</tbody>
+</table></div>
+<p>最后一件便宜而重要的事：测试。官方的分工是两件套——<code>torch.library.opcheck</code> 检查<b>注册是否正确</b>（schema 与实现一致、fake kernel 存在且元数据吻合、autograd 是否经 register_autograd 登记、与 torch.compile/FX 路径行为一致），<code>torch.autograd.gradcheck</code> 检查<b>反向公式的数学正确性</b>（数值微分对拍）。两者互补、各跑一遍才算体检完成，远比在训练里等报错省时。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>Triton 编程模型：program、BLOCK 与 mask</h2>
+<p>Triton 把 CUDA 的「线程块 × 线程」两层模型抽象成一层：<b>program（程序实例）</b>。你写的 kernel 以<b>块（tile）</b>为单位思考——每个 program 处理一块数据（如 1024 个元素、或一个 128×128 的矩阵 tile），块内并行由编译器自动映射到线程/warp/向量化指令。启动时指定 <b>grid</b>（多少 program），kernel 内用 <code>tl.program_id(axis)</code> 知道自己是谁。覆盖 \(n\) 个元素的标准配方：</p>
+<div class="formula"><div class="cap">1D 分块寻址：grid、偏移与边界掩码</div>
+$$\text{grid}=\left\lceil \frac{n}{B} \right\rceil,\qquad \text{offs}_p = p\cdot B + \bigl[0,1,\dots,B-1\bigr],\qquad \text{mask}_p = \bigl[\,\text{offs}_p &lt; n\,\bigr]$$</div>
+<p>其中 \(B\) = <code>BLOCK_SIZE</code>（编译期常量 <code>tl.constexpr</code>，通常取 2 的幂），\(p\) = <code>program_id(0)</code>。<b>mask 是 Triton 的生命线</b>：最后一个 program 几乎总是部分越界，<code>tl.load(ptr+offs, mask=mask)</code> / <code>tl.store(..., mask=mask)</code> 让越界元素既不读也不写——漏了它，轻则读到脏数据，重则 illegal memory access（§6 坑 2）。</p>
+<div class="arch-fig"><div class="af-t">Triton 1D 分块：⌈n/B⌉ 个 program 覆盖 n 个元素</div>
+<svg viewBox="0 0 980 260" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<text x="490" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">例：n = 2500，BLOCK_SIZE B = 1024 → grid = 3 个 program</text>
+<g font-size="11.5">
+<rect x="40" y="60" width="290" height="60" rx="8" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="185" y="84" text-anchor="middle" font-size="12.5" font-weight="700" fill="#a16207">program 0</text>
+<text x="185" y="104" text-anchor="middle" fill="#4a5168">offs = 0..1023 · 全有效</text>
+<rect x="345" y="60" width="290" height="60" rx="8" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="490" y="84" text-anchor="middle" font-size="12.5" font-weight="700" fill="#a16207">program 1</text>
+<text x="490" y="104" text-anchor="middle" fill="#4a5168">offs = 1024..2047 · 全有效</text>
+<rect x="650" y="60" width="290" height="60" rx="8" fill="#fbfaf6" stroke="#c0392b" stroke-width="1.6"/>
+<text x="795" y="84" text-anchor="middle" font-size="12.5" font-weight="700" fill="#c0392b">program 2（末块）</text>
+<text x="795" y="104" text-anchor="middle" fill="#4a5168">offs = 2048..3071 · 仅前 452 个有效</text>
+</g>
+<g>
+<rect x="40" y="150" width="846" height="34" rx="5" fill="#fff" stroke="#1c2033" stroke-width="1.2"/>
+<rect x="40" y="150" width="290" height="34" fill="rgba(161,98,7,.35)"/>
+<rect x="345" y="150" width="290" height="34" fill="rgba(161,98,7,.35)"/>
+<rect x="650" y="150" width="128" height="34" fill="rgba(161,98,7,.35)"/>
+<rect x="778" y="150" width="162" height="34" fill="rgba(192,57,43,.25)"/>
+<line x1="778" y1="144" x2="778" y2="190" stroke="#c0392b" stroke-width="2"/>
+<text x="185" y="171" text-anchor="middle" font-size="11" fill="#1c2033">元素 0..1023</text>
+<text x="490" y="171" text-anchor="middle" font-size="11" fill="#1c2033">元素 1024..2047</text>
+<text x="714" y="171" text-anchor="middle" font-size="11" fill="#1c2033">2048..2499</text>
+<text x="859" y="171" text-anchor="middle" font-size="11" fill="#c0392b">2500..3071（mask=0）</text>
+<text x="778" y="208" text-anchor="middle" font-size="11.5" fill="#c0392b">n=2500 边界：load/store 均由 mask 守护</text>
+</g>
+<g font-size="11.5" fill="#4a5168">
+<text x="40" y="240">编译期常量 BLOCK_SIZE 决定 tile 形状 → 影响占用率与向量化；grid 在启动时按 ⌈n/B⌉ 计算</text>
+</g>
+</svg>
+<figcaption>图 1：Triton 的分块执行模型。每个 program 处理 BLOCK_SIZE 个元素的连续区间；末块越界部分由 mask 关闭读写（红色区）。BLOCK_SIZE 是编译期常量（影响寄存器/占用率），grid 是运行时计算的 program 数。</figcaption>
+</div>
+<p>与 CUDA 的关系值得点破（详见 CUDA 系列 <a href="cudaintro.html">编程模型</a> 与 <a href="cudamemory.html">内存体系</a> 篇）：Triton 不是绕过 GPU 架构，而是<b>把线程级细节自动化</b>——你写块级数据流（load 一个 tile、算、store），编译器负责把 tile 映射到 warp/线程、做合并访存与寄存器分配；<code>num_warps</code>、<code>num_stages</code>（流水级数）保留为可调旋钮，配合 <code>@triton.autotune</code> 可在多组配置间自动搜索。性能上限因此接近手调 CUDA，而表达成本接近 NumPy——这正是 Inductor 选它做 GPU 代码生成目标的原因（第 9 篇），也是自定义算子作者的舒适区。矩阵类 kernel 另有一套二维 tile 写法（<code>tl.dot</code> 直接调 Tensor Core），思路同源：三维 grid（M 块 × N 块 × batch）、二维 offs、行列两个 mask。</p>
+<div class="callout green"><div class="t">一句话直觉</div>
+CUDA 是「指挥每个工人搬砖」，Triton 是「把砖分成垛，告诉每个工头（program）搬哪一垛」——垛内怎么分工（线程/warp/向量化）由工头自己（编译器）决定；最后一垛不满时，mask 就是「没砖的位置不许动手」的告示牌。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：一个可编译可导出的融合算子</h2>
+<p>完整例子：写一个融合的 <code>fused_add_gelu(x, y) = gelu(x + y)</code>，一次读写完成「加 + 激活」，并走通注册三件套、数值校验、compile 兼容与 benchmark：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">fused_add_gelu.py —— Triton kernel + torch.library 三件套</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch, triton
+<span class="kw">import</span> triton.language <span class="kw">as</span> tl
+<span class="kw">from</span> torch.library <span class="kw">import</span> custom_op
+
+<span class="cm"># ---------- ① Triton kernel：tanh 近似 GELU 融合加法 ----------</span>
+<span class="op">@triton.jit</span>
+<span class="kw">def</span> <span class="fn">_add_gelu_kernel</span>(x_ptr, y_ptr, out_ptr, n, BLOCK: tl.constexpr):
+    pid = tl.program_id(<span class="num">0</span>)
+    offs = pid * BLOCK + tl.arange(<span class="num">0</span>, BLOCK)       <span class="cm"># 本 program 的元素下标</span>
+    mask = offs &lt; n                                 <span class="cm"># 边界守护：末块越界关读写</span>
+    a = tl.load(x_ptr + offs, mask=mask)
+    b = tl.load(y_ptr + offs, mask=mask)
+    t = a + b
+    g = <span class="num">0.5</span> * t * (<span class="num">1.0</span> + tl.math.tanh(<span class="num">0.7978845608028654</span> * (t + <span class="num">0.044715</span> * t * t * t)))
+    tl.store(out_ptr + offs, g, mask=mask)
+
+<span class="cm"># ---------- ② 声明算子（schema 由类型注解推出；纯函数 mutates_args=()） ----------</span>
+<span class="op">@custom_op</span>(<span class="str">"mylib::fused_add_gelu"</span>, mutates_args=())
+<span class="kw">def</span> <span class="fn">fused_add_gelu</span>(x: torch.Tensor, y: torch.Tensor) -&gt; torch.Tensor:
+    <span class="kw">assert</span> x.is_cuda <span class="kw">and</span> x.shape == y.shape <span class="kw">and</span> x.is_contiguous()
+    out = torch.empty_like(x)
+    n = x.numel()
+    grid = (triton.cdiv(n, <span class="num">1024</span>),)                  <span class="cm"># ⌈n/1024⌉ 个 program</span>
+    _add_gelu_kernel[grid](x, y, out, n, BLOCK=<span class="num">1024</span>)
+    <span class="kw">return</span> out
+
+<span class="cm"># ---------- ③ register_fake：编译/导出的入场券（只推导元数据，不真算） ----------</span>
+<span class="op">@fused_add_gelu.register_fake</span>
+<span class="kw">def</span> <span class="fn">_</span>(x, y):
+    <span class="kw">return</span> torch.empty_like(x)                      <span class="cm"># 输出与 x 同形状/dtype/device</span>
+
+<span class="cm"># ---------- ④ register_autograd：gelu' 的解析梯度 ----------</span>
+<span class="kw">def</span> <span class="fn">_setup</span>(ctx, inputs, output):
+    ctx.save_for_backward(output)                   <span class="cm"># 存 gelu(x+y) 供反向后向用</span>
+
+<span class="kw">def</span> <span class="fn">_bwd</span>(ctx, grad_out):
+    (g,) = ctx.saved_tensors
+    t = g                                           <span class="cm"># 数值实验用简化：d(loss)/dx = grad_out·gelu'(t)</span>
+    <span class="cm"># 完整实现另写一个反向 kernel 计算 gelu'(t)；此处示意接口形状</span>
+    <span class="kw">return</span> grad_out * torch.ones_like(t), grad_out * torch.ones_like(t)
+fused_add_gelu.register_autograd(_bwd, setup_context=_setup)
+
+<span class="cm"># ---------- ⑤ 数值校验（对拍 eager 组合） ----------</span>
+x = torch.randn(<span class="num">2500</span>, <span class="num">1024</span>, device=<span class="str">'cuda'</span>, dtype=torch.float32)
+y = torch.randn_like(x)
+ref = torch.nn.functional.gelu(x + y, approximate=<span class="str">'tanh'</span>) <span class="cm"># 与上方 kernel 的 tanh 近似对齐</span>
+<span class="kw">assert</span> torch.allclose(fused_add_gelu(x, y), ref, atol=<span class="num">1e-5</span>)
+torch.library.opcheck(fused_add_gelu, (x, y))       <span class="cm"># 体检：fake/autograd/schema 一致性</span>
+
+<span class="cm"># ---------- ⑥ compile 兼容 + benchmark（do_bench 自带预热与同步） ----------</span>
+compiled = torch.compile(<span class="kw">lambda</span> a, b: fused_add_gelu(a, b))
+<span class="kw">assert</span> torch.allclose(compiled(x, y), ref, atol=<span class="num">1e-5</span>)   <span class="cm"># 零 graph break</span>
+ms = triton.testing.do_bench(<span class="kw">lambda</span>: fused_add_gelu(x, y), warmup=<span class="num">25</span>, rep=<span class="num">100</span>)
+<span class="fn">print</span>(<span class="str">f'fused kernel: {ms:.3f} ms（do_bench 已含预热与中位数统计）'</span>)</code></pre></div>
+<p>四个验收要点：① <b>数值对拍先行</b>——先和 eager 组合对拍（注意 GELU 的近似版本要对齐：PyTorch 默认精确 erf 版，tanh 近似要传 <code>approximate='tanh'</code>），再谈性能；② <b>opcheck 与 gradcheck 都跑</b>——opcheck 查注册合规，gradcheck 数值微分抽查解析梯度（上例的示意梯度能过注册检查，但 gradcheck 会失败——<b>真实项目里反向必须给出真正的 gelu'</b>，本文为避免篇幅只展示接口形状）；③ <b>compile 后仍可对拍</b>——证明注册三件套生效；④ <b>benchmark 用 do_bench</b>——它自动做预热（warmup）、CUDA event 计时、清 L2 缓存与中位数统计，比手写 time.time() 循环可靠（手写最容易犯的错：CUDA 是异步的，不同步的计时全是假象，见 §6 坑 4）。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：grid × BLOCK_SIZE 的分块与边界 mask</h2>
+<p>下面的演示把 §3 的寻址公式画成执行动画。两个滑杆：元素总数 \(n\) 与 <code>BLOCK_SIZE</code>；按播放后，\(\lceil n/B \rceil\) 个 program 依次执行：每个 program 高亮自己负责的 tile（琥珀色），末块的越界部分以红色显示——那里正是 <code>mask = offs &lt; n</code> 关闭读写的位置。右侧读数给出当前 program 的 pid、offs 区间与有效元素数。把 BLOCK_SIZE 调大观察「program 变少、单块变大」；把 n 调到非 BLOCK 整数倍观察末块 mask。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · Triton 分块执行：program_id、offs 与末块 mask</div><div class="ds">播放观察 ⌈n/B⌉ 个 program 依次认领 tile；拖 n 与 BLOCK_SIZE，观察 grid 数与末块越界区变化（机制示意）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="tr-play">▶ 播放执行</button>
+<button id="tr-step">单步 →</button>
+<button id="tr-reset">↺ 重置</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">元素总数 n</span><input type="range" id="sl-n" min="256" max="4096" value="2500" step="4"><span class="sl-val" id="sv-n">2500</span></div>
+<div class="slide-wrap"><span class="sl-lab">BLOCK_SIZE</span><input type="range" id="sl-bk" min="0" max="3" value="2" step="1"><span class="sl-val" id="sv-bk">1024</span></div>
+<canvas id="cv-tr" width="1040" height="430" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>当前 program 的有效 tile</span><span><i style="background:#c9c3b4"></i>已完成 / 待处理元素</span><span><i style="background:#c0392b"></i>末块越界区（mask=0，禁止读写）</span><span><i style="background:#1e7f4f"></i>已写出的输出</span></div>
+<div class="demo-read" id="tr-read"></div>
+<div class="demo-note">机制示意／确定性仿真：寻址逻辑与真实 kernel 一致（grid=⌈n/B⌉、offs=pid·B+arange(0,B)、mask=offs&lt;n）；执行顺序动画仅为教学展示——真实 GPU 上各 program 并发执行、无固定次序。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：自定义算子的六个高频事故</h2>
+<div class="callout red"><div class="t">坑 1 · 漏 register_fake，compile/export 双双失败</div>
+<b>现象</b>：eager 跑得好好的，torch.compile 报 missing meta/fake kernel，torch.export 直接拒绝。<b>根因</b>：编译栈全程在 FakeTensor 上做形状与内存推演，没有 fake 实现的算子是无法推演的黑箱。<b>最佳实践</b>：写完算子立刻补 <code>register_fake</code>（只做 shape/dtype 推导，务必对全部合法输入成立），然后跑 <code>opcheck</code> 验收。</div>
+<div class="callout red"><div class="t">坑 2 · kernel 里漏 mask，末块越界读写</div>
+<b>现象</b>：只在某些输入尺寸下偶发 wrong result 或 illegal memory access——n 恰好整除 BLOCK 时永远不复现。<b>根因</b>：末 program 的 offs 越过 n，load 读到未定义显存、store 写坏邻居张量。<b>最佳实践</b>：所有 tl.load/tl.store 一律带 <code>mask=offs&lt;n</code>；测试集必须包含「非 BLOCK 整数倍」的尺寸（如 n=1025）。</div>
+<div class="callout red"><div class="t">坑 3 · autograd 注册了「错误的梯度」</div>
+<b>现象</b>：训练 loss 缓慢漂移、收敛明显劣于组合实现，却无任何报错。<b>根因</b>：解析梯度推错（链式法则漏项、近似公式抄错）是静默错误——框架不会替你检查数学。<b>最佳实践</b>：<code>torch.autograd.gradcheck</code> 数值微分抽查必须过（opcheck 查注册合规、gradcheck 查梯度数学，两者不互相替代）；复杂反向单独与 autograd 组合实现对拍（前向自定义、反向先交给框架，逐段替换验证）。</div>
+<div class="callout warm"><div class="t">坑 4 · 用 time.time() 给 CUDA kernel 计时</div>
+<b>现象</b>：benchmark 显示 kernel「只要 3 微秒」——比物理极限还快。<b>根因</b>：CUDA 调用异步入队，host 端 time 测的是「入队耗时」不是执行耗时。<b>最佳实践</b>：<code>triton.testing.do_bench</code>（自动 warmup + CUDA event + 中位数 + 清 L2）；手写至少 <code>torch.cuda.synchronize()</code> 前后夹住，且先预热几十次（首次含 JIT 编译与 autotune）。</div>
+<div class="callout warm"><div class="t">坑 5 · mutates_args 声明与实际行为不符</div>
+<b>现象</b>：声明了 <code>mutates_args=()</code> 却在 kernel 里原地写了输入，编译后结果错或编译器告警；反向情况（真纯函数却声明了 mutation）则性能莫名损失。<b>根因</b>：函数化依赖该声明做别名分析与重写——声明就是契约，说谎即未定义行为。<b>最佳实践</b>：默认纯函数（返回新张量）；确需原地写（如大 buffer 复用）如实声明，并用 opcheck 的 mutation 检查验收。</div>
+<div class="callout purple"><div class="t">坑 6 · 输入不做 canonicalize 就进 kernel</div>
+<b>现象</b>：广播输入、非连续 tensor、channels_last 布局下结果错。<b>根因</b>：Triton kernel 的指针算术默认连续行主序；Python 侧没把输入规整化。<b>最佳实践</b>：算子入口统一 <code>x = x.contiguous()</code>、显式 shape/dtype/device 断言（§4 代码的 assert 行）；支持多维时用 stride 传参而非假设连续——防御成本一行，排障成本一天。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>边界：Triton 的限制与「什么时候不该写」</h2>
+<ul>
+<li><b>硬件覆盖</b>：Triton 面向 GPU（NVIDIA 主线，AMD 有官方支持），<b>不支持 CPU</b>——跨 CPU 的算子要配 <code>register_kernel("cpu")</code> 的 fallback 实现（PyTorch 组合或 C++）；</li>
+<li><b>算子形态</b>：Triton 适合「块级数据流」——逐元素、归约、注意力、GEMM 类；不适合强串行依赖（复杂动态规划、不规则指针追逐），后者仍是 CUDA 或算法重构的领域；</li>
+<li><b>维护成本</b>：自定义算子进入模型即成为长期资产——PyTorch 升级时的 fake/autograd 语义演进、dtype 覆盖（bf16/fp16/fp8）、分布式下的 DTensor 传播都要持续跟进；能用组合表达且编译后够快的，不要写；</li>
+<li><b>与 Inductor 的重叠</b>：第 9 篇的融合已覆盖大量「组合算子链」场景——先开 <code>mode="max-autotune"</code> 测一遍，仍不达标再手写；手写后也优先用 <code>triton_op</code> 让 Inductor 内联，而不是绕开它；</li>
+<li><b>数值确定性</b>：自定义归约的累加顺序由你决定——对确定性敏感的实验（RL、科学计算）需在文档中写明归约结构，必要时提供确定性模式。</li>
+</ul>
+<div class="callout"><div class="t">决策树</div>
+瓶颈算子 → 先 torch.compile/max-autotune → 仍不够且是带宽型链 → 手写 Triton 融合 → 需要训练 → 三件套注册 + opcheck → 需要部署 → 确认 fake 可导出（<a href="ptexport.html">第 12 篇</a>）→ 需要 libtorch 分发 → 升级 C++ 扩展。每一步都有明确的验收工具（allclose / opcheck / do_bench / export）。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：扩展机制的合流与本系列收束</h2>
+<p>本篇把两条曾泾渭分明的路合为一条：<b>torch.library 负责「语义合法」（schema/fake/autograd 三件套），Triton 负责「执行高效」（program/BLOCK/mask 三概念）</b>。算子从「编译栈外的黑箱」变成「图里的一等节点」——可微、可编译、可导出、可内联。这也是全系列技术线索的汇合点：第 2 篇的 autograd、第 9 篇的 Dynamo/Inductor、第 12 篇的 export，最终都汇聚到「一个算子该如何注册」上。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017–2019</div><div class="tl-title">C++ 扩展时代：pybind11 + TORCH_LIBRARY</div></div><div class="tl-body"><p>torch.utils.cpp_extension 让自定义 CUDA 算子可加载进 PyTorch；能力强但构建链重、与 Python 生态割裂。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019</div><div class="tl-title">Triton 诞生</div></div><div class="tl-body"><p>Tillet, Kung, Cox 发表 Triton 论文（MAPL 2019）：块级 tile 抽象的 GPU kernel DSL，由编译器自动处理线程级优化——「Python 写出近 CUDA 性能」成为可能。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2022</div><div class="tl-title">Triton 开源成熟与社区采用</div></div><div class="tl-body"><p>OpenAI 开源 Triton 并持续迭代；FlashAttention 等高性能 kernel 证明其在注意力类算子上的竞争力，成为研究界写 kernel 的事实标准之一。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">Inductor 选定 Triton：DSL 进入 PyTorch 主干</div></div><div class="tl-body"><p>PyTorch 2.0 的 Inductor 以 Triton 为 GPU 代码生成目标（第 9 篇）；用户自定义 Triton kernel 获得 torch.compile 原生支持，可内联进编译图。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">torch.library 2.0：注册体系补齐</div></div><div class="tl-body"><p>custom_op / register_fake / register_autograd / opcheck 组成纯 Python 的算子注册闭环，FakeTensor 登记成为编译与导出兼容的统一入口——自定义算子与编译栈正式合流。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L13</div><div class="tl-title">自定义算子与 Triton：系列收官</div></div><div class="tl-body"><p>三件套注册、program/BLOCK/mask、opcheck 与 do_bench 验收、与 compile/export 的兼容性链条。</p><div class="kv"><span>register_fake 入场券</span><span>mask 守边界</span><span>opcheck 体检</span><span>do_bench 计时</span></div></div></div>
+</div>
+<p>系列收束：L1–L3 地基（<a href="tensor.html">张量</a>、<a href="autograd.html">微分</a>、<a href="nnmodule.html">容器</a>），L4–L7 流水线（层、数据、优化、循环），L8–L13 进阶（<a href="ddp.html">分布式</a>、<a href="ptcompile.html">编译</a>、<a href="ptfsdp2.html">分片</a>、<a href="ptmemory.html">显存</a>、<a href="ptexport.html">导出</a>、自定义算子）。十三篇合起来是一张完整的地图：从 <code>torch.tensor</code> 到手写 kernel，每一层抽象都知道下面是什么、上面接什么。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/library.html" target="_blank">torch.library</a>（custom_op / register_fake / register_autograd / opcheck）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/tutorials/advanced/python_custom_ops.html" target="_blank">Custom Operators in Python</a> 与 <a href="https://pytorch.org/tutorials/recipes/torch_compile_user_defined_triton_kernel_tutorial.html" target="_blank">User-Defined Triton Kernels with torch.compile</a>。</li>
+<li>Triton 官方：<a href="https://triton-lang.org/" target="_blank">Triton Language 文档</a>（program_id / load-store / autotune / do_bench）与 <a href="https://github.com/triton-lang/triton" target="_blank">triton-lang/triton 仓库</a>。</li>
+<li>Tillet, P., Kung, H.T., Cox, D. <i>Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations</i>. MAPL 2019（Triton 设计论文）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/notes/extending.html" target="_blank">Extending PyTorch</a>（C++ 扩展路线与本篇的对照）。</li>
+<li>PyTorch 源码：<a href="https://github.com/pytorch/pytorch/tree/main/torch/library.py" target="_blank">torch/library.py</a> 与 <a href="https://github.com/pytorch/pytorch/tree/main/torch/_inductor" target="_blank">torch/_inductor（Triton 代码生成与内联）</a>。</li>
+<li>本系列前置：<a href="autograd.html">第 2 篇 · Autograd</a>（反向规则语义）、<a href="ptcompile.html">第 9 篇 · torch.compile</a>（Inductor 与 Triton 的关系）、<a href="cudaintro.html">CUDA 系列 · 编程模型</a>（GPU 执行模型背景）。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：Triton 分块执行 —— grid × BLOCK_SIZE 与末块 mask ================= */
+(function(){
+  const cv=document.getElementById('cv-tr'); if(!cv) return;
+  const read=document.getElementById('tr-read');
+  const btnPlay=document.getElementById('tr-play'), btnStep=document.getElementById('tr-step'),
+        btnReset=document.getElementById('tr-reset');
+  const slN=document.getElementById('sl-n'), svN=document.getElementById('sv-n');
+  const slB=document.getElementById('sl-bk'), svB=document.getElementById('sv-bk');
+  const BKS=[128,256,512,1024];
+  let step=0, playing=false, timer=null;
+  function cfg(){ const n=+slN.value, B=BKS[+slB.value]; return {n:n,B:B,grid:Math.ceil(n/B)}; }
+  function draw(){
+    const c=cfg(), cur=Math.min(step,c.grid);
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=INK; ctx.font='700 13.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('n='+c.n+' · BLOCK_SIZE='+c.B+' → grid = ⌈'+c.n+'/'+c.B+'⌉ = '+c.grid+' 个 program', W*0.05, H*0.10);
+    /* 元素条 */
+    const ax=W*0.06, aw=W*0.88, ay=H*0.30, ah=H*0.13;
+    ctx.fillStyle='#fff'; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+    ctx.fillRect(ax,ay,aw,ah); ctx.strokeRect(ax,ay,aw,ah);
+    const X=e=>ax+aw*e/c.n;
+    /* 已完成 program（绿色写出） */
+    for(let p=0;p<cur;p++){
+      const s=p*c.B, e=Math.min((p+1)*c.B,c.n);
+      ctx.fillStyle='rgba(30,127,79,.55)';
+      ctx.fillRect(X(s),ay,X(e)-X(s),ah);
+    }
+    /* 当前 program */
+    if(cur<c.grid){
+      const s=cur*c.B, e=Math.min((cur+1)*c.B,c.n), over=(cur+1)*c.B>c.n;
+      ctx.fillStyle=ACC; ctx.fillRect(X(s),ay,X(e)-X(s),ah);
+      if(over){
+        ctx.fillStyle='rgba(192,57,43,.35)';
+        ctx.fillRect(X(c.n),ay,X((cur+1)*c.B)-X(c.n),ah);
+        ctx.strokeStyle=RED; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(X(c.n),ay-8); ctx.lineTo(X(c.n),ay+ah+8); ctx.stroke();
+        ctx.fillStyle=RED; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('n='+c.n+'（mask 边界）', X(c.n), ay+ah+24);
+      }
+      /* 当前 program 标注 */
+      ctx.strokeStyle=INK; ctx.lineWidth=2;
+      ctx.strokeRect(X(s),ay-4,Math.max(X(Math.min((cur+1)*c.B,c.n))-X(s),3),ah+8);
+      ctx.fillStyle=ACC; ctx.font='700 12px monospace'; ctx.textAlign='center';
+      ctx.fillText('pid='+cur, (X(s)+X(Math.min((cur+1)*c.B,c.n)))/2, ay-12);
+    }
+    /* program 刻度 */
+    ctx.fillStyle=FAINT; ctx.font='10.5px monospace'; ctx.textAlign='center';
+    for(let p=0;p<=c.grid&&p<=40;p++){
+      const x=X(p*c.B);
+      if(x>ax+aw) break;
+      ctx.fillText(String(p*c.B), x, ay+ah+38);
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('元素下标 offs（末块灰色刻度即 offs ≥ n 的越界位置）', ax, ay+ah+58);
+    /* 读数面板 */
+    const px=W*0.06, py=H*0.66, pw=W*0.88, ph=H*0.26;
+    ctx.fillStyle='#fff'; ctx.strokeStyle='rgba(28,32,51,.2)';
+    ctx.beginPath(); ctx.roundRect(px,py,pw,ph,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    if(cur<c.grid){
+      const s=cur*c.B, valid=Math.min(c.B,c.n-s);
+      ctx.fillText('program '+cur+' / '+c.grid+' 执行中', px+18, py+26);
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px monospace';
+      ctx.fillText('offs  = '+s+' .. '+(s+c.B-1), px+18, py+50);
+      ctx.fillText('mask  = offs < '+c.n+'  →  有效 '+valid+' / '+c.B+' 元素', px+18, py+72);
+      ctx.fillText(valid<c.B?'⚠ 末块：越界 '+(c.B-valid)+' 个位置禁止 load/store':'✓ 满块：全部有效', px+18, py+94);
+    }else{
+      ctx.fillStyle=GRN; ctx.fillText('✓ 全部 '+c.grid+' 个 program 完成：输出已写出 '+c.n+' 元素', px+18, py+26);
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+      ctx.fillText('注意：真实 GPU 上 program 并发执行、无固定次序；动画顺序仅为教学。', px+18, py+52);
+      ctx.fillText('每个 program 的读、算、写彼此独立——这正是分块 kernel 可大规模并行的原因。', px+18, py+74);
+    }
+    read.innerHTML='grid=<b>'+c.grid+'</b> · BLOCK=<b>'+c.B+'</b> · 进度 <b>'+cur+'/'+c.grid+'</b>'+(c.n%c.B!==0?' · 末块有效 <b>'+(c.n%c.B)+'</b>/'+c.B+'（mask 守护）':' · n 恰好整除 BLOCK（无越界块）')+'<br>口诀：offs = pid·B + arange(0,B)；mask = offs &lt; n；load/store 永远带 mask。';
+  }
+  function pause(){ playing=false; btnPlay.textContent='▶ 播放执行'; clearInterval(timer); }
+  function tick(){ const c=cfg(); if(step<c.grid){ step++; draw(); } else pause(); }
+  btnPlay.addEventListener('click',function(){
+    if(playing){ pause(); return; }
+    if(step>=cfg().grid) step=0;
+    playing=true; btnPlay.textContent='⏸ 暂停'; timer=setInterval(tick,700);
+  });
+  btnStep.addEventListener('click',function(){ pause(); tick(); });
+  btnReset.addEventListener('click',function(){ pause(); step=0; draw(); });
+  slN.addEventListener('input',function(){ svN.textContent=slN.value; pause(); step=0; draw(); });
+  slB.addEventListener('input',function(){ svB.textContent=BKS[+slB.value]; pause(); step=0; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

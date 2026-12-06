@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MonoGS · 单目位姿跟踪与高斯地图 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="gsmonogs">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>MonoGS · 单目位姿跟踪与高斯地图</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="task">
+  <h2>用照片直接估计相机位姿</h2>
+  <p>MonoGS 从一张 3D 高斯图渲染图像，沿光度误差更新相机位姿，再用关键帧优化地图。这类直接法将渲染的稠密像素作为观测预测，优化当前位姿下的图像差异。单目运行时深度、尺度需要由运动与内部地图的先验共同约束，缺乏真实 RGB-D 深度时不能直接沿用度量尺度评估。</p>
+  <p>同一个刚性场景可受曝光、阴影、动态物体影响。给曝光增加变量能吸收部分亮度变化，也可能和地图颜色相互补偿。在低纹理或纯转动序列里，平移与深度难被辨识，优化一旦追不上，后续建图就会继承这个偏差。</p>
+</section>
+<section id="frontend">
+  <h2>源码 · FrontEnd 持有哪些状态</h2>
+  <ol class="gs-steps">
+    <li><code>utils/slam_frontend.py · tracking()</code> 用上帧或当前初始化视点开局，在视点上维护旋转、平移的增量和曝光参数。渲染图、深度和不透明度交给 <code>get_loss_tracking()</code>，反传更新位姿相关变量，再用 <code>update_pose()</code> 吸收增量。</li>
+    <li><code>is_keyframe()</code> 同时考虑位移相对中值深度的比例与可见高斯重叠。<code>add_to_window()</code> 管理窗口中的帧。位移经过深度归一化后，对全局尺度变换较稳定。</li>
+    <li>读单目 <code>add_new_keyframe()</code> 的初始化与有效深度分支。初始可用近似深度，后续以渲染深度及有效性做新高斯的深度参考。代码也包含使用实测深度的模式。</li>
+  </ol>
+  <pre data-filename="monogs_flow.py"><code class="language-python"># 教学骨架，展示 tracking 与窗口更新之间传递的数据。
+view = predict_view(previous_view)
+for _ in range(tracking_iterations):
+    image, depth, alpha, visibility = render(map_snapshot, view)
+    loss = photometric_loss(image, observed_rgb, view.exposure, alpha)
+    update_pose_and_exposure(view, loss)
+
+if should_insert(view, visibility, last_keyframe):
+    send_to_mapper(view, depth_hint=depth, visible=visibility)</code></pre>
+</section>
+<section id="backend">
+  <h2>源码 · BackEnd 如何用窗口约束形状</h2>
+  <p><code>utils/slam_backend.py · map()</code> 对滑窗与补充视角渲染，累加建图损失，更新高斯和部分关键帧位姿。它按渲染中被触及的高斯保持可见性信息，配合删点与关键帧管理。窗口内的重叠视角帮助区分颜色变化与空间位置。</p>
+  <p>代码加了尺度各向同性正则，惩罚每轴尺度与该高斯平均尺度的绝对差。教学例中三个轴为 [0.4,0.2,0.3]，相对均值 0.3 的平均绝对差为 \(0.2/3\)。它限制过度细长的椭球，权重过高也会压制某些合理的各向异性结构。注意这项惩罚施加在正尺度上。</p>
+  <div class="table-scroll"><table><caption>同类系统可以从三个接口对照</caption>
+    <thead><tr><th scope="col">接口</th><th scope="col">MonoGS 单目路径</th><th scope="col">SplaTAM RGB-D 路径</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">跟踪</th><td>渲染光度残差与曝光、位姿增量</td><td>已有地图覆盖下的颜色与深度残差</td></tr>
+      <tr><th scope="row">新高斯</th><td>初始化深度或渲染深度参考与窗口管理</td><td>有效实测深度反投影</td></tr>
+      <tr><th scope="row">尺度与全局一致性</th><td>单目 gauge 和长程漂移需单独评估</td><td>深度提供度量参考，仍需检查长程漂移</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="practice">
+  <h2>工程练习 · 分离定位漂移与新视角重影</h2>
+  <p>对同一小序列先用固定真值轨迹建图，再用系统自己的估计轨迹建图，保持相机参数与关键帧预算一致。比较轨迹、覆盖、显存和新视角图像差异。若真值轨迹下重影已出现，先查标定、曝光与地图更新。若重影主要出现在估计轨迹，回看失锁前后相机和关键帧状态。</p>
+  <p>部署到长序列时还要问回环约束如何传播到高斯地图。可继续读 Splat-SLAM 的全局优化和地图变形路线，比较 pose graph 重优化如何影响已经渲染出来的几何。</p>
+  <p class="slam-actions"><a href="gssplatam.html">对照 RGB-D 路径</a><a href="slameval.html">读评估与复现协议</a><a href="slamorb.html">对照 Atlas 与子图合并</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEVDepth 深度解读 · 把深度监督「做对」</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="bevdepth">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 24 篇 · 3D 感知与 BEV 表示</div>
+<h1>BEVDepth：把深度监督「做对」</h1>
+<div class="en">BEVDepth: Acquisition of Reliable Depth for Multi-View 3D Object Detection</div>
+<div class="meta"><span class="chip">旷视科技 · AAAI 2023</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2206.10092" target="_blank">2206.10092</a></span><span class="chip">显式深度监督 · 深度修正 · 高效体素池化</span><span class="chip">系列 24 / 111 篇</span></div>
+<p class="abstract">LSS 系检测器的深度是「隐式」学的——深度分布只被检测损失间接监督，模型倾向输出弥散的<b>伪深度</b>：一个能拿 30 mAP 的检测器，把学到的深度换成<b>冻结的随机张量</b>，mAP 竟只掉 3.7 个点。BEVDepth 把这件事「做对」：用 <b>LiDAR 点云投影</b>直接监督深度网络（最小池化去稀疏 + one-hot 深度分类），把相机内外参编码进 DepthNet 让其「相机感知」，再用<b>深度修正模块</b>补偿外参抖动带来的特征错位，最后以<b>高效体素池化</b>把池化算子提速 80 倍。结果：深度 AbsRel 从 3.03 降至 0.23，nuScenes test 上相机方案 NDS <b>首次突破 60%</b>（60.9）。深度质量与检测精度的强相关第一次被系统地摆上台面，显式深度监督自此成为 LSS 系方法的标配。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">60.9 NDS</div><div class="k">nuScenes test 榜首 · ConvNeXt-B 骨干</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">+4.0 NDS</div><div class="k">vs 无深度监督基线（val 消融）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">1 个</div><div class="k">LiDAR 点投影即深度真值（仅训练期）</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">80×</div><div class="k">体素池化算子加速（vs cumsum trick）</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：隐式深度的「伪深度」病灶</a></li>
+      <li><a href="#s2">深度真值构建：LiDAR 投影与最小池化</a></li>
+      <li><a href="#s3">相机感知深度预测与深度修正模块</a></li>
+      <li><a href="#s4">高效体素池化与整体框架</a></li>
+      <li><a href="#s5">代码实现：DepthNet、真值投影与修正</a></li>
+      <li><a href="#s6">实验：主表、消融与深度-检测相关性</a></li>
+      <li><a href="#s7">局限：LiDAR 真值依赖与单帧天花板</a></li>
+      <li><a href="#s8">后续进展与总结</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：隐式深度的「伪深度」病灶</h2>
+<p>LSS（Lift-Splat-Shoot）奠定的多目 3D 检测范式分四步：图像骨干抽特征 \(F^{2d}\)，DepthNet 为每个像素预测一个<b>离散深度分布</b> \(D^{pred}\in\mathbb{R}^{C_D\times H\times W}\)（\(C_D\) 个深度 bin），然后按外积把 2D 特征「抬升」成视锥特征，最后拍扁（splat）到 BEV 平面交给 CenterPoint 检测头。核心运算是论文式 (1)：</p>
+<div class="formula"><div class="cap">LSS 的外积抬升（式 1）</div>
+$$F^{3d}_i = F^{2d}_i \otimes D^{pred}_i, \qquad F^{3d}_i \in \mathbb{R}^{C_F \times C_D \times H \times W} \tag{1}$$
+<div class="formula-note"><p>每个像素的特征被复制到 \(C_D\) 个深度平面上、各乘以该像素预测的深度概率——深度分布决定了「这份语义该放在 3D 空间的哪里」。它是整个视图变换里唯一的几何来源。</p></div>
+</div>
+<p><a href="bevdet.html">BEVDet</a>（第 23 篇）已经证明这条管线能跑到 30 mAP 量级。但旷视的作者问了一个此前没人认真回答的问题：<b>管线里学出来的深度，质量到底够不够格支撑精确 3D 检测？</b>他们做了三组诊断性实验，结论相当刺眼：</p>
+<ul>
+<li><b>深度可视化惨不忍睹</b>：隐式学习的深度图几乎看不到物体结构，只有物体与地面的交界区域（attaching regions）给出了相对合理的深度——检测器其实是靠「地面附着点」这一局部几何线索凑合工作的；</li>
+<li><b>随机深度实验</b>：把 \(D^{pred}\) 换成<b>随机初始化并全程冻结</b>的张量，soft 随机（高斯扰动）下 mAP 仅从 28.2 掉到 24.5（−3.7）；one-hot 硬随机掉 6.9。只要正确深度位置上有激活，检测头就能工作——说明检测损失对深度的约束弱到近乎无监督；</li>
+<li><b>真值替换实验（oracle）</b>：反过来，把学到的深度替换成 LiDAR 点云生成的真值深度，<b>mAP 与 NDS 双双暴涨近 20 个点</b>，平移误差 mATE 从 0.768 骤降到 0.393。</li>
+</ul>
+<div class="callout red"><span class="t">三大病灶（论文 Sec. 3.3 的正式归纳）</span>
+<b>① 深度不准（Inaccurate Depth）</b>：深度模块只被检测损失间接监督，全区域 AbsRel 高达 3.03，比正经单目深度估计方法差一个数量级；<b>② 深度模块过拟合（Depth Module Over-fitting）</b>：大部分像素从未被有效训练，换个输入分辨率 mAP 就崩（192×640 下基线掉到 0.189，显式监督版仍有 0.256）；<b>③ BEV 语义不精确（Imprecise BEV Semantics）</b>：伪深度把大量特征投到错误的 3D 位置，池化后的 BEV 特征只保留了部分语义，直接拉低分类召回（TP/(TP+FN)）。</div>
+<p>两相对照，结论无可回避：<b>隐式深度是 LSS 系检测器性能天花板的头号瓶颈</b>。随机深度实验说明「检测头对深度错得离谱也能忍」，oracle 实验说明「深度对了能好 20 个点」——中间这片巨大的空档，就是 BEVDepth 要收回来的失地。下面的演示把「隐式 vs 显式」的深度分布形态与连带指标联动起来：</p>
+<div class="demo"><div class="demo-t">演示 1 · 隐式 vs 显式：一条视线上的深度分布</div><div class="demo-s">取某个像素（真值深度 33m，虚线）。红色是隐式学习典型的深度分布：宽而平、多峰弥散，argmax 落在 48m 的错峰上。拖动滑杆增大显式监督强度 λ，观察蓝色分布如何从弥散收缩为锁定真值的尖锐单峰，并注意下方深度 AbsRel 与检测 NDS/mAP 的联动（端点锚定论文真实数值）。</div>
+<canvas id="cv-depth" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">显式监督强度 λ <input type="range" id="sl-lam" min="0" max="100" value="35"><span class="dv" id="dv-lam">0.35</span></span>
+<button class="btn ghost" id="btn-lam0">λ=0（纯隐式）</button><button class="btn ghost" id="btn-lam1">λ=1（完全显式）</button>
+</div>
+<div class="demo-read" id="read-depth"></div>
+<div class="demo-note">示意曲线：隐式分布由三个高斯混合构造（峰值 14/33/48m），显式分布随 λ 向真值单峰（σ：6m→0.9m）插值。读数端点锚定论文：AbsRel 3.03→0.23（Table 2，全区域协议）；mAP 28.2→32.2、NDS 32.7→36.7（Table 4 消融链）。中间过渡为非线性插值，仅示意趋势。</div></div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">BEVDepth：相机感知深度网络的显式深度监督</text><rect x="30" y="80" width="132" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="96.0" y="107.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">多目图像</text><text x="96.0" y="124.0" font-size="11" fill="#4a5168" text-anchor="middle">N 路环视</text><rect x="188" y="80" width="132" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="254.0" y="107.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">图像编码器</text><text x="254.0" y="124.0" font-size="11" fill="#4a5168" text-anchor="middle">ResNet + FPN</text><rect x="346" y="80" width="132" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="412.0" y="107.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">视角转换</text><text x="412.0" y="124.0" font-size="11" fill="#4a5168" text-anchor="middle">深度加权抬升+池化</text><rect x="504" y="80" width="132" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="570.0" y="107.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">BEV 编码器</text><text x="570.0" y="124.0" font-size="11" fill="#4a5168" text-anchor="middle">ResNet + FPN</text><rect x="662" y="80" width="132" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="728.0" y="107.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">检测头</text><text x="728.0" y="124.0" font-size="11" fill="#4a5168" text-anchor="middle">CenterPoint 式</text><line x1="164" y1="110.0" x2="186" y2="110.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="322" y1="110.0" x2="344" y2="110.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="480" y1="110.0" x2="502" y2="110.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="638" y1="110.0" x2="660" y2="110.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><rect x="24" y="168" width="460" height="170" rx="12" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.2" stroke-dasharray="6,4"/><text x="36" y="188" font-size="11" font-weight="bold" fill="#7b3fb8">相机感知深度网络（Camera-aware Depth Net）</text><rect x="46" y="210" width="140" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="116.0" y="235.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">深度网络</text><text x="116.0" y="252.0" font-size="11" fill="#4a5168" text-anchor="middle">逐像素深度分布</text><rect x="226" y="210" width="150" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="301.0" y="235.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">内外参编码</text><text x="301.0" y="252.0" font-size="11" fill="#4a5168" text-anchor="middle">K、R、t 拼接进特征</text><rect x="416" y="210" width="150" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="491.0" y="235.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">深度修正</text><text x="491.0" y="252.0" font-size="11" fill="#4a5168" text-anchor="middle">Depth Refinement</text><line x1="96" y1="142" x2="96" y2="208" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><line x1="186" y1="238" x2="224" y2="238" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="376" y1="238" x2="414" y2="238" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="491" y1="208" x2="412.0" y2="142" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><text x="451.5" y="192" font-size="11" fill="#7b3fb8" text-anchor="middle">更准的显式深度 → 抬升</text><rect x="666" y="210" width="170" height="56" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="751.0" y="235.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">LiDAR 点云投影</text><text x="751.0" y="252.0" font-size="11" fill="#4a5168" text-anchor="middle">生成稀疏深度真值</text><line x1="751" y1="210" x2="116" y2="266" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><text x="463.5" y="296" font-size="11" fill="#c96a2b" text-anchor="middle">显式深度监督 L_depth</text></svg>
+<figcaption>图 · BEVDepth 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>深度真值构建：LiDAR 投影与最小池化</h2>
+<p>要显式监督，先得回答「真值从哪来」。BEVDepth 的答案朴素而有效：<b>训练时白送的 LiDAR 点云就是深度真值</b>——把点云投到图像平面，每个投影点的深度即为该像素的监督信号。推理阶段完全不需要 LiDAR，因此部署成本与纯视觉方案无异。形式化地，记第 \(i\) 个相机的外参 \(R_i\in\mathbb{R}^{3\times 3}\)、\(t_i\in\mathbb{R}^{3}\)（LiDAR→相机）与内参 \(K_i\in\mathbb{R}^{3\times 3}\)，点云 \(P\) 的投影为论文式 (2)：</p>
+<div class="formula"><div class="cap">点云 → 2.5D 图像坐标（式 2）</div>
+$$\hat{P}^{img}_i(ud,\,vd,\,d) = K_i\left(R_i P + t_i\right) \tag{2}$$
+<div class="formula-note"><p>除以深度 \(d\) 后得到 2.5D 图像坐标 \(P^{img}_i(u,v,d)\)；投影落在第 \(i\) 个视锥之外的点直接丢弃。所谓 2.5D，即「像素坐标 + 深度」的半稠密表示——它既是监督信号，也天然带着遮挡排序信息。</p></div>
+</div>
+<p>直接投影有两个工程问题。其一，<b>稀疏</b>：32 线 LiDAR 投影到 256×704 的图像上覆盖率极低，再对齐到 stride=16 的深度特征图（约 16×44 网格）后大部分格子没有监督；其二，<b>一对多</b>：同一个特征格内可能落进多个点。BEVDepth 用一对算子 \(\phi\) 解决（式 3）：</p>
+<div class="formula"><div class="cap">最小池化去稀疏 + one-hot 深度分类（式 3）</div>
+$$D^{gt}_i = \phi\!\left(P^{img}_i\right), \qquad \phi \;=\; \text{one-hot} \,\circ\, \text{min-pool} \tag{3}$$
+<div class="formula-note"><p><b>最小池化（min pooling）</b>：沿深度维在局部窗口内取最小深度——同一格内多个点时保留<b>最近</b>的点（前景），避免远处背景点污染前景监督；同时把稀疏点「摊」到邻域，等效于一次保守的稠密化。<b>one-hot</b>：把连续深度量化为 \(C_D\) 个 bin 的类别标签，与 <a href="caddn.html">CaDDN</a>（第 18 篇）一脉相承的「深度即分类」思想——分类式深度让网络天然输出分布而非点估计，为外积抬升保留了「软」性质。</p></div>
+</div>
+<p>监督损失就是一个逐像素的深度分类损失：</p>
+<div class="formula"><div class="cap">深度损失与总目标（式 4、式 5）</div>
+$$\mathcal{L}_{depth} = \mathrm{CE}\!\left(D^{pred},\, D^{gt}\right) \tag{4}$$
+$$\mathcal{L} = \mathcal{L}_{det} + \lambda\,\mathcal{L}_{depth} \tag{5}$$
+<div class="formula-note"><p>论文实现采用 Binary Cross Entropy（对 one-hot 逐 bin 做 BCE，与多类交叉熵等价形式）；消融显示换用 L1 回归损失对最终检测性能几乎没有影响——<b>真正重要的是「有监督」本身，而非损失的具体形态</b>。深度损失只回传到 DepthNet，与检测头解耦。</p></div>
+</div>
+<div class="callout"><span class="t">为什么是「训练期白送」？</span>nuScenes 每个 keyframe 本就配有 LiDAR 点云，生成深度真值是纯离线几何运算，无标注成本。这与「蒸馏一个单目深度教师」或「离线重建稠密深度图」的路线相比，既不需要额外模型，也没有教师误差传递；代价是真值覆盖稀疏、且受标定与时间同步误差影响——后者正是下一节深度修正模块要处理的问题。</div>
+</section>
+<section id="s3"><h2><span>03</span>相机感知深度预测与深度修正模块</h2>
+<p>有了真值还不够——DepthNet 本身也得「懂相机」。经典针孔模型下，深度估计与内参强耦合：同尺寸的物体在不同焦距、不同 FOV 的相机里，深度线索完全不同。nuScenes 六个相机的内参各异，把相机参数当作 DepthNet 的输入就顺理成章。BEVDepth 的做法（式 6）是把内参 \(K_i\)、外参 \(R_i, t_i\) 拉平后经 MLP 升维，以 Squeeze-and-Excitation（SE）方式对图像特征做<b>通道级重加权</b>：</p>
+<div class="formula"><div class="cap">相机感知 DepthNet（式 6）</div>
+$$D^{pred}_i = \psi\!\left( SE\!\left( F^{2d}_i \,\middle|\, MLP\big(\xi(R_i)\oplus \xi(t_i)\oplus \xi(K_i)\big) \right) \right) \tag{6}$$
+<div class="formula-note"><p>\(\xi\) 为拉平操作，\(\oplus\) 为拼接，\(\psi\) 为原 DepthNet。外参与内参一并输入，让 DepthNet 同时知晓「这个像素特征位于自车坐标系的哪个方位」。消融中这一项使 mATE 再降 0.41，是定位精度提升的最大单项来源——深度准不准，首先体现在「测得准不准距离」。</p></div>
+</div>
+<p>与此前把工作（如按内参缩放回归目标）相比，这种「把相机参数建模在网络内部」的设计保持了 LSS 的解耦本性：<b>检测头与回归目标零改动</b>，对任意复杂相机配置即插即用。</p>
+<h3><span class="no">3.1</span>深度修正：给视图变换一个「悔棋」的机会</h3>
+<p>显式监督假设外参精确，但真实采集车上外参受<b>自车运动与机械抖动</b>影响并不精确——投影真值与图像特征之间存在系统性错位，硬监督反而可能把误差烙进网络。BEVDepth 的应对是 <b>Depth Refinement Module</b>：在抬升之后、池化之前，把视锥特征 \(F^{3d}\) 从 \([C_F, C_D, H, W]\) reshape 为 \([C_F{\times}H,\; C_D,\; W]\)，在 \(C_D{\times}W\) 平面上堆叠若干 3×3 卷积，再 reshape 回去。</p>
+<p>这个设计的妙处在于它的<b>几何语义</b>：reshape 后 \(C_D\) 维变成了卷积的「高」，即<b>卷积核沿深度轴滑动</b>——当某个位置的深度置信度低、特征被外积摊到相邻深度 bin 上时，沿深度轴的卷积可以把弥散的特征重新聚合、修正到正确位置。论文的核型消融（Table 6）把这个机理讲得明明白白：</p>
+<div class="tblwrap"><table>
+<caption>Depth Refinement 核型消融（nuScenes val，定性归纳自论文 Table 6）</caption>
+<tr><th style="width:18%">卷积核</th><th style="width:34%">是否沿深度轴交换信息</th><th>效果</th></tr>
+<tr><td>1×3（仅 W 向）</td><td>否——深度轴信息不流通</td><td>检测性能几乎不变，修正失效</td></tr>
+<tr><td>3×1（仅 \(C_D\) 向）</td><td>是——纯深度轴交互</td><td>mAP / NDS 明显提升</td></tr>
+<tr class="hl"><td>3×3（默认）</td><td>是——深度轴 + 横向联合</td><td>提升与 3×1 相当，揭示模块本质是「沿深度轴的修正」</td></tr>
+</table></div>
+<p>换言之，Depth Refinement 等价于给视图变换加了一个<b>可学习的后验校正项</b>：外积抬升负责「放特征」，修正模块负责「放错的挪回来」。消融中它带来 +0.8 mAP，并降低误检响应。</p>
+</section>
+<section id="s4"><h2><span>04</span>高效体素池化与整体框架</h2>
+<p>LSS 原版的体素池化（voxel pooling）用「cumsum trick」：把所有视锥点按 BEV 格子排序、做前缀和、再按区间差分求和。排序与前缀和都难以并行，成了整个管线的吞吐瓶颈。BEVDepth 的 <b>Efficient Voxel Pooling</b> 换了个并行视角：<b>给每个视锥点分配一个 CUDA 线程</b>，线程根据预先算好的 BEV 格子索引，把自己的特征直接（原子）累加到目标格子上——排序与前缀和被彻底移除，池化算子单项提速 <b>80 倍</b>，SOTA 模型的整体训练时间从 <b>5 天缩到 1.5 天</b>。这一实现思路（预计算索引 + 一线程一点）后来成为 BEVFusion、BEVPoolv2 等一系列工程优化的起点。</p>
+<p>此外，BEVDepth 沿用并简化了多帧机制（Multi-frame Fusion）：把历史帧的视锥特征按自车位姿<b>对齐到当前自车坐标系</b>后再做池化，不同帧的 BEV 特征直接拼接送入检测头——时序信息主要改善速度估计（mAVE），且只对齐一次、不引入循环结构，工程开销极小。整体框架一览：</p>
+<div class="diagram">
+<svg viewBox="0 0 980 330" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a90a3"/></marker></defs>
+  <rect x="10" y="40" width="120" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb"/>
+  <text x="70" y="66" text-anchor="middle" font-size="13" fill="#1c2033">多目图像 ×6</text>
+  <text x="70" y="86" text-anchor="middle" font-size="11" fill="#8a90a3">256×704</text>
+  <rect x="170" y="40" width="120" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb"/>
+  <text x="230" y="66" text-anchor="middle" font-size="13" fill="#1c2033">图像骨干</text>
+  <text x="230" y="86" text-anchor="middle" font-size="11" fill="#8a90a3">ResNet / ConvNeXt</text>
+  <rect x="330" y="15" width="150" height="110" rx="10" fill="#fdf1e7" stroke="#c96a2b"/>
+  <text x="405" y="42" text-anchor="middle" font-size="13" font-weight="bold" fill="#1c2033">DepthNet</text>
+  <text x="405" y="64" text-anchor="middle" font-size="11" fill="#4a5168">上下文分支 F²ᐟ</text>
+  <text x="405" y="84" text-anchor="middle" font-size="11" fill="#4a5168">深度分支 Dᵖʳᵉᵈ</text>
+  <text x="405" y="104" text-anchor="middle" font-size="11" fill="#c96a2b">+ 相机内外参 (SE)</text>
+  <rect x="330" y="160" width="150" height="52" rx="10" fill="#f4edfb" stroke="#7b3fb8"/>
+  <text x="405" y="181" text-anchor="middle" font-size="12" fill="#1c2033">外积抬升 F³ᐟ</text>
+  <text x="405" y="201" text-anchor="middle" font-size="11" fill="#8a90a3">式 (1)：F²ᐟ ⊗ D</text>
+  <rect x="520" y="160" width="150" height="52" rx="10" fill="#f4edfb" stroke="#7b3fb8"/>
+  <text x="595" y="181" text-anchor="middle" font-size="12" fill="#1c2033">Depth Refinement</text>
+  <text x="595" y="201" text-anchor="middle" font-size="11" fill="#8a90a3">沿深度轴 3×3 卷积</text>
+  <rect x="710" y="160" width="140" height="52" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/>
+  <text x="780" y="181" text-anchor="middle" font-size="12" fill="#1c2033">高效体素池化</text>
+  <text x="780" y="201" text-anchor="middle" font-size="11" fill="#8a90a3">一线程一点 · 80×</text>
+  <rect x="880" y="160" width="90" height="52" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/>
+  <text x="925" y="181" text-anchor="middle" font-size="12" fill="#1c2033">BEV 特征</text>
+  <text x="925" y="201" text-anchor="middle" font-size="11" fill="#8a90a3">多帧拼接</text>
+  <rect x="880" y="250" width="90" height="52" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/>
+  <text x="925" y="272" text-anchor="middle" font-size="12" fill="#1c2033">CenterPoint</text>
+  <text x="925" y="292" text-anchor="middle" font-size="11" fill="#8a90a3">3D 检测头</text>
+  <rect x="10" y="250" width="130" height="52" rx="10" fill="#fdecea" stroke="#c0392b"/>
+  <text x="75" y="272" text-anchor="middle" font-size="12" fill="#1c2033">LiDAR 点云</text>
+  <text x="75" y="292" text-anchor="middle" font-size="11" fill="#8a90a3">仅训练期</text>
+  <rect x="180" y="250" width="150" height="52" rx="10" fill="#fdecea" stroke="#c0392b"/>
+  <text x="255" y="272" text-anchor="middle" font-size="12" fill="#1c2033">投影 + 最小池化</text>
+  <text x="255" y="292" text-anchor="middle" font-size="11" fill="#8a90a3">式 (2)(3) → Dᵍᵗ</text>
+  <path d="M130,70 L170,70" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M290,70 L330,70" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M405,125 L405,160" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M480,186 L520,186" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M670,186 L710,186" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M850,186 L880,186" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M925,212 L925,250" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M140,276 L180,276" stroke="#8a90a3" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M255,250 L255,150 L370,150 L370,125" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#ar)"/>
+  <text x="300" y="144" text-anchor="middle" font-size="11" fill="#c0392b">深度监督（虚线，仅训练）</text>
+</svg>
+<div class="figcap">BEVDepth 整体框架：红/虚线部分只在训练期存在；推理时就是一个标准的 LSS 管线 + 相机感知 DepthNet + 深度修正。</div>
+</div>
+<div class="callout green"><span class="t">效率账</span>Efficient Voxel Pooling 不引入任何精度损失（数学上与 cumsum trick 等价，只是并行化改写），属于纯赚的系统贡献。配合 2 帧多帧融合，BEVDepth 在 R50/256×704 的轻量配置下即可实时运行；这也是为什么它后来成为工业界落地最常用的 LSS 系基线之一。</div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：DepthNet、真值投影与修正</h2>
+<p>下面用一段精炼的 PyTorch 伪代码串起 BEVDepth 的三个核心部件：相机感知 DepthNet、LiDAR 投影生成深度真值（含最小池化）、以及 Depth Refinement。整体遵循「外积抬升 → 深度轴卷积修正 → 体素池化」的数据流。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">bevdepth_core.py · 显式深度三件套</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class DepthRefinement(nn.Module):
+    """深度修正: 在 (C_D, W) 平面上做 3x3 卷积, 沿深度轴聚合/校正特征"""
+    def __init__(self, in_ch):
+        super().__init__()
+        self.conv = nn.Sequential(
+            nn.Conv2d(in_ch, in_ch, 3, padding=1, bias=False),
+            nn.BatchNorm2d(in_ch), nn.ReLU(inplace=True),
+            nn.Conv2d(in_ch, in_ch, 3, padding=1, bias=False),
+            nn.BatchNorm2d(in_ch), nn.ReLU(inplace=True))
+
+    def forward(self, x):            # x: (B, C_F, C_D, H, W) 视锥特征
+        B, C, D, H, W = x.shape
+        # 论文做法: reshape 为 (B, C_F*H, C_D, W), 在 C_D x W 平面卷积
+        x = x.permute(0, 1, 3, 2, 4).reshape(B, C * H, D, W)
+        x = self.conv(x)             # 深度轴变为"高", 卷积核沿深度滑动
+        return x.reshape(B, C, H, D, W).permute(0, 1, 3, 2, 4)
+
+class DepthNet(nn.Module):
+    """相机感知深度网络: SE 注入内外参, 双头输出上下文 + 深度分布"""
+    def __init__(self, in_ch, mid_ch, ctx_ch, d_bins):
+        super().__init__()
+        self.d_bins = d_bins
+        self.reduce = nn.Conv2d(in_ch, mid_ch, 3, padding=1)
+        # 相机参数 (K 9 + R 9 + t 3 = 21 维) -> 通道注意力权重
+        self.cam_mlp = nn.Sequential(
+            nn.Linear(21, mid_ch), nn.ReLU(inplace=True),
+            nn.Linear(mid_ch, mid_ch), nn.Sigmoid())   # SE 门控
+        self.ctx_head   = nn.Conv2d(mid_ch, ctx_ch, 1)  # 上下文分支
+        self.depth_head = nn.Conv2d(mid_ch, d_bins, 1)  # 深度分支
+
+    def forward(self, feat, K, R, t):
+        # feat: (B, C, H, W)  K: (B,3,3)  R: (B,3,3)  t: (B,3)
+        cam = torch.cat([K.flatten(1), R.flatten(1), t], dim=1)  # (B,21)
+        x = self.reduce(feat)
+        x = x * self.cam_mlp(cam)[:, :, None, None]     # 相机感知重加权
+        ctx   = self.ctx_head(x)                        # (B, C_F, H, W)
+        depth = F.softmax(self.depth_head(x), dim=1)    # (B, C_D, H, W)
+        # 式(1): 外积抬升 (B,C_F,H,W) x (B,C_D,H,W) -> (B,C_F,C_D,H,W)
+        frustum = ctx.unsqueeze(2) * depth.unsqueeze(1)
+        return frustum, depth
+
+@torch.no_grad()
+def build_depth_gt(points, K, R, t, feat_hw, d_bins=112, d_min=1.0, d_max=59.0):
+    """LiDAR 点云 -> 深度真值 (式2 + 式3). points: (N,3) LiDAR 系"""
+    pts_cam = points @ R.T + t                # 变换到相机系
+    depth   = pts_cam[:, 2]                   # 相机系 z 即深度
+    uv      = (pts_cam @ K.T)[:, :2] / depth[:, None].clamp(min=1e-5)
+    H, W = feat_hw                            # 深度特征图分辨率(stride=16)
+    grid = torch.full((H, W), float('inf'), device=points.device)
+    u = (uv[:, 0] / 16).long().clamp(0, W - 1)  # 对齐特征格
+    v = (uv[:, 1] / 16).long().clamp(0, H - 1)
+    keep = (depth > d_min) & (depth < d_max)
+    grid.index_put_((v[keep], u[keep]), depth[keep])  # 同格保留最近点
+    # 最小池化去稀疏: 对 +inf 取负变 max-pool, 邻域传播最近深度
+    dense = -F.max_pool2d(-grid[None, None], kernel_size=5,
+                          stride=1, padding=2)[0, 0]
+    valid = torch.isfinite(dense)
+    bins  = ((dense - d_min) / (d_max - d_min) * d_bins).long()
+    gt    = F.one_hot(bins.clamp(0, d_bins - 1), d_bins).float()
+    return (gt * valid[..., None]).permute(2, 0, 1)   # (C_D,H,W)
+
+# 训练损失: 式(4)(5)
+# loss = loss_det + lam * F.binary_cross_entropy(depth_pred, depth_gt)</code></pre></div>
+<p>几个实现细节值得对照原文咀嚼：<b>①</b> 最小池化用「取负转 max-pool」的技巧实现，空格子（+inf）天然被排除在邻域传播之外；<b>②</b> Depth Refinement 的 reshape/permute 把 \(C_D\) 搬到卷积的「高」维，是实现「沿深度轴卷积」的关键一步；<b>③</b> 深度真值只在训练期构建（<code>no_grad</code>），推理路径上没有任何 LiDAR 依赖。官方开源实现（Megvii-BaseDetection/BEVDepth）中体素池化为定制 CUDA kernel，逻辑上与上面的 Python 流程一一对应。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：主表、消融与深度-检测相关性</h2>
+<p>实验在 nuScenes（1000 场景，6 相机 + 1 LiDAR）上进行，消融用 R50/256×704、24 epoch、无 CBGS；对比实验训 20 epoch 带 CBGS。先看三件套逐步叠加的消融链（Table 4）：</p>
+<div class="abla">
+<div class="card"><div class="delta">28.2 / 32.7</div><div class="lbl"><b>vanilla 基线</b>（mAP / NDS）：纯 LSS + CenterPoint 头，深度仅被检测损失间接监督</div></div>
+<div class="card"><div class="delta up">+2.2 mAP</div><div class="lbl"><b>+ 显式深度损失</b>：NDS 同步 +1.7，收益主要来自分类改善——BEV 语义不再被伪深度稀释</div></div>
+<div class="card"><div class="delta up">mATE −0.41</div><div class="lbl"><b>+ 相机感知（CA）</b>：定位误差的最大单项降幅，印证「深度准 ⇔ 测距准」</div></div>
+<div class="card"><div class="delta up">+0.8 mAP</div><div class="lbl"><b>+ 深度修正（DR）</b>：深度轴特征更紧致，误检响应减少；三件套合计 +4.0 mAP / +4.0 NDS</div></div>
+</div>
+<p>更硬核的证据是<b>深度指标与检测指标的联合对比</b>（Table 2）：Base Detector 在全前景区域协议下 AbsRel 高达 <b>3.03</b>，加显式监督的 Enhanced Detector 骤降到 <b>0.23</b>——提升超 13 倍；尤其耐人寻味的是，Base 在「每个物体只取预测最好的那个像素」的宽松协议下，成绩才勉强追平 Enhanced 的全区域成绩：<b>隐式深度不是全错，而是只对每个物体的一小撮像素负责</b>，这与可视化中「只有地面附着区深度合理」互为印证。鲁棒性上（Fig. 2），换测试分辨率时 Enhanced 的掉点远小于 Base（192×640：0.256 vs 0.189），说明显式监督让深度模块学到了可迁移的几何而非数据集偏置。</p>
+<p>基准成绩方面（论文 Sec. 5.3）：val 集上 R50/256×704 配置的 BEVDepth <b>NDS 超 BEVDet-R50 约 10 个点</b>，也越过 BEVDet4D-Tiny 与 BEVFormer-S 约 2 个点；test 集上 VovNet 骨干 + 640×1600 输入 + TTA 取得 <b>50.3 mAP / 60.0 NDS</b> 登顶相机榜，换 ConvNeXt-B 骨干后达 <b>60.9 NDS</b>——相机方案 NDS 首次突破 60%，其中 mATE 比第二名 PETRv2 低 11.6%，深度优势直接兑现为定位优势。</p>
+<div class="demo"><div class="demo-t">演示 2 · 深度替换实验：检测器到底有多依赖深度质量？</div><div class="demo-s">四根柱子对应论文的四组对照：学习深度（28.2 mAP）、冻结的 soft 随机深度（24.5，−3.7）、冻结的 one-hot 随机深度（21.3，−6.9）、LiDAR 真值深度替换（≈48，近 +20）。切换按钮聚焦「随机化」或「真值替换」两组证据。</div>
+<canvas id="cv-swap" width="960" height="400"></canvas>
+<div class="demo-btns"><button class="btn ghost on" data-swap="all">全部对照</button><button class="btn ghost" data-swap="rand">随机化证据</button><button class="btn ghost" data-swap="gt">真值替换证据</button></div>
+<div class="demo-read" id="read-swap"></div>
+<div class="demo-note">数值锚定论文：随机深度 mAP 相对变化（−3.7 / −6.9）与真值替换「mAP/NDS 提升近 20、mATE 0.768→0.393」均为原文报告；真值柱的绝对高度按 +20 示意。结论：检测器对深度「烂」的容忍度远超预期，但深度「对」的回报更是巨大——这正是显式监督的价值空间。</div></div>
+</section>
+<section id="s7"><h2><span>07</span>局限：LiDAR 真值依赖与单帧天花板</h2>
+<ul>
+<li><b>训练仍依赖 LiDAR</b>：深度真值来自点云投影，没有 LiDAR 的数据集（或标注车与量产车传感器不一致的场景）无法直接受益；真值覆盖还受 32 线 LiDAR 稀疏度与遮挡限制，远处、物体边缘的监督天然稀薄——这也解释了为什么后续工作转向「从图像/时序自监督出深度」；</li>
+<li><b>标定与同步误差敏感</b>：外参抖动造成的投影错位只能靠 Depth Refinement 在小感受野内补偿，系统性标定漂移依然会污染监督信号；</li>
+<li><b>单帧为主、时序浅</b>：多帧融合只拼接相邻 2 帧 BEV 特征，既无长期记忆也无循环状态，速度估计与遮挡推理的上限受制于此；</li>
+<li><b>深度表示的分辨率上限</b>：深度被量化到固定 bin（默认 1.0–59.4m 区间），更远或更精细的几何超出表示能力；外积抬升的显存开销随 bin 数与图像分辨率线性增长。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结</h2>
+<p>BEVDepth 之后，「深度要显式地学」成为 BEV 社区的共识，但「真值从哪来、时序怎么用」分出了几条清晰的演进线：</p>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.09 · BEVStereo</div>
+      <div class="tl-title">用双目几何替代 LiDAR 真值</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2209.10248" target="_blank">arXiv 2209.10248</a>（同团队续作，AAAI 2023）：把多目图像相邻帧/相邻相机当成立体对，构建代价体做<b>立体深度估计</b>，再辅以动态立体与深度修正——深度监督不再依赖 LiDAR，检测精度反超 BEVDepth。这条「自监督深度」线直接回应了本篇的 LiDAR 依赖局限。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.01 · SOLOFusion</div>
+      <div class="tl-title">时序深度：高分辨短期 + 低分辨长期</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2301.07443" target="_blank">arXiv 2301.07443</a>（CVPR 2023）：指出 BEVDepth 式 2 帧融合浪费了时序——把「高分辨率短期历史」与「低分辨率长期历史」分开融合，长时序显著改善深度与速度估计，单目方案首次追平当时双目方案。时序从此成为深度质量的新杠杆。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · StreamPETR</div>
+      <div class="tl-title">查询式时序：另一条不依赖显式深度的路线</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2303.11926" target="_blank">arXiv 2303.11926</a>（ICCV 2023）：用 object query 逐帧传递历史信息，绕开显式深度与稠密 BEV 对齐。与 BEVDepth 系形成「稠密抬升 + 显式深度」vs「稀疏查询 + 隐式几何」的路线对照——本系列另有专篇解读。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023–2024 · 几何 BEV 与蒸馏家族（GD 系）</div>
+      <div class="tl-title">深度信号的「精细化运营」</div></div>
+      <div class="tl-body">BEVDistill（arXiv 2211.09386）、GeoBEV（AAAI 2024）等把 LiDAR 几何监督从「深度真值」扩展到 <b>BEV 特征蒸馏、点级内几何关系</b>等更细粒度的信号；GeoBEV 进一步分析并抑制了几何错位对 BEV 表示的伤害，可视作对 Depth Refinement 思想的体系化。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.06 · BEVNeXt</div>
+      <div class="tl-title">稠密 BEV 框架的「现代化复兴」</div></div>
+      <div class="tl-body"><a href="https://openaccess.thecvf.com/content/CVPR2024/html/Li_BEVNeXt_Reviving_Dense_BEV_Frameworks_for_3D_Object_Detection_CVPR_2024_paper.html" target="_blank">CVPR 2024</a>：以 CRF 调制深度估计 + 长时序 Res2Fusion + 带透视修正的两阶段解码器，重振 BEVDepth 式稠密框架，nuScenes test 达 64.2 NDS。深度质量仍是其核心叙事——本篇提出的问题，两年后依然是稠密 BEV 的主线。</div>
+    </div>
+  </div>
+<h3><span class="no">8.1</span>总结</h3>
+<p>BEVDepth 的贡献可以浓缩为一句话：<b>它用一组无可辩驳的诊断实验，把「深度质量」从 LSS 管线的黑箱里拽了出来，并给出了简单、有效、工程友好的显式监督配方</b>。随机深度只掉 3.7 个点、真值深度换来近 20 个点——这两组数字一起，为整个领域标定了「深度」这个变量的价值量程；LiDAR 投影 + 最小池化 + one-hot 分类的真值构建、相机感知 DepthNet、沿深度轴的 Depth Refinement、80× 提速的体素池化，则构成了一套几乎零部署成本的完整方案。从 BEVStereo 的双目深度到 SOLOFusion 的时序深度再到 BEVNeXt 的 CRF 深度，后续工作改进的都是「深度信号的来源与形态」，而「显式地监督深度」这一原则本身再未被撼动——这正是方法学贡献与工程贡献兼备的论文所能达到的最好结局：成为一个领域的默认设置。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Li Y, Ge Z, Yu G, et al. <a href="https://arxiv.org/abs/2206.10092" target="_blank">BEVDepth: Acquisition of Reliable Depth for Multi-View 3D Object Detection</a>. AAAI 2023 / arXiv:2206.10092（本篇）. 代码：<a href="https://github.com/Megvii-BaseDetection/BEVDepth" target="_blank">Megvii-BaseDetection/BEVDepth</a>.</li>
+      <li>Philion J, Fidler S. <a href="https://arxiv.org/abs/2008.05711" target="_blank">Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D</a>. ECCV 2020 / arXiv:2008.05711.</li>
+      <li>Huang J, Huang G, Zhu Z, Du D. <a href="https://arxiv.org/abs/2112.11790" target="_blank">BEVDet: High-Performance Multi-Camera 3D Object Detection in Bird-Eye-View</a>. arXiv:2112.11790. · <a href="bevdet.html">本系列第 23 篇</a></li>
+      <li>Reading C, Harakeh A, Chae J, Waslander S L. <a href="https://arxiv.org/abs/2103.01100" target="_blank">Categorical Depth Distribution Network for Monocular 3D Object Detection（CaDDN）</a>. CVPR 2021 / arXiv:2103.01100.</li>
+      <li>Li Y, Bao H, Ge Z, et al. <a href="https://arxiv.org/abs/2209.10248" target="_blank">BEVStereo: Enhancing Depth Estimation in Multi-View 3D Object Detection with Temporal Stereo</a>. AAAI 2023 / arXiv:2209.10248.</li>
+      <li>Park J, Xu C, Yang S, et al. <a href="https://arxiv.org/abs/2301.07443" target="_blank">Time Will Tell: New Outlooks and A Baseline for Temporal Multi-View 3D Object Detection（SOLOFusion）</a>. ICLR 2023 / arXiv:2301.07443.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 隐式 vs 显式深度分布 ================= */
+(function(){
+  const cv=document.getElementById('cv-depth'); if(!cv) return;
+  const sl=document.getElementById('sl-lam'), dv=document.getElementById('dv-lam'),
+        read=document.getElementById('read-depth');
+  const GT=33;
+  const X=[];
+  for(let d=1; d<=60; d+=0.25) X.push(d);
+  const G=function(mu,sig){ return X.map(function(d){ return Math.exp(-0.5*Math.pow((d-mu)/sig,2)); }); };
+  const norm=function(a){ const s=a.reduce(function(p,c){return p+c;},0); return a.map(function(v){return v/s;}); };
+  /* 隐式分布: 三峰混合(14/33/48m), 宽而弥散 —— argmax 落在 48m 错峰 */
+  const IMPL=norm((function(){
+    const a=G(14,8), b=G(33,6.5), c=G(49,7.5);
+    return a.map(function(v,i){ return 0.35*v+0.30*b[i]+0.35*c[i]; });
+  })());
+  function explicit(lam){
+    const sig=6.0*(1-lam)+0.9*lam;
+    const peak=norm(G(GT,sig));
+    return norm(IMPL.map(function(v,i){ return (1-lam)*v+lam*peak[i]; }));
+  }
+  function argmax(a){ let bi=0; for(let i=1;i<a.length;i++) if(a[i]>a[bi]) bi=i; return X[bi]; }
+  function draw(lam){
+    const c2=fitCanvas(cv), ctx=c2[0], W=c2[1], H=c2[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:26,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const EXP=explicit(lam);
+    const vmax=Math.max.apply(null, IMPL.concat(EXP))*1.15;
+    const Xs=function(d){ return M.l+iw*(d-1)/59; }, Ys=function(v){ return M.t+ih*(1-v/vmax); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let d=0;d<=60;d+=10){ ctx.fillText(d+'m', Xs(Math.max(d,1)), M.t+ih+17); }
+    ctx.textAlign='left'; ctx.fillText('深度 d →（离散 bin，1m 分辨率）', M.l+iw-190, M.t+ih+36);
+    ctx.fillText('概率质量', M.l+2, M.t-8);
+    /* 真值线 */
+    ctx.strokeStyle=INKSOFT; ctx.setLineDash([6,4]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(Xs(GT),M.t); ctx.lineTo(Xs(GT),M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.textAlign='left'; ctx.fillText('真值 33m', Xs(GT)+6, M.t+13);
+    /* 隐式曲线(红) */
+    ctx.strokeStyle=RED; ctx.lineWidth=2.2; ctx.beginPath();
+    X.forEach(function(d,i){ const v=IMPL[i]; if(i===0) ctx.moveTo(Xs(d),Ys(v)); else ctx.lineTo(Xs(d),Ys(v)); });
+    ctx.stroke();
+    ctx.fillStyle='rgba(192,57,43,.10)'; ctx.beginPath();
+    ctx.moveTo(Xs(1),Ys(0));
+    X.forEach(function(d,i){ ctx.lineTo(Xs(d),Ys(IMPL[i])); });
+    ctx.lineTo(Xs(60),Ys(0)); ctx.closePath(); ctx.fill();
+    /* 显式曲线(蓝) */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.beginPath();
+    X.forEach(function(d,i){ const v=EXP[i]; if(i===0) ctx.moveTo(Xs(d),Ys(v)); else ctx.lineTo(Xs(d),Ys(v)); });
+    ctx.stroke();
+    ctx.fillStyle='rgba(43,74,203,.10)'; ctx.beginPath();
+    ctx.moveTo(Xs(1),Ys(0));
+    X.forEach(function(d,i){ ctx.lineTo(Xs(d),Ys(EXP[i])); });
+    ctx.lineTo(Xs(60),Ys(0)); ctx.closePath(); ctx.fill();
+    /* argmax 标记 */
+    const am=argmax(EXP);
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(Xs(am),Ys(EXP[Math.round((am-1)/0.25)]),5,0,7); ctx.fill();
+    ctx.font='11.5px sans-serif'; ctx.textAlign='center'; ctx.fillStyle=ACC;
+    ctx.fillText('argmax '+am.toFixed(1)+'m', Xs(am), Ys(EXP[Math.round((am-1)/0.25)])-12);
+    /* 图例 */
+    ctx.textAlign='left'; ctx.font='12px sans-serif';
+    const lx=M.l+14, ly=M.t+18;
+    ctx.strokeStyle=RED; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(lx,ly-4); ctx.lineTo(lx+22,ly-4); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('隐式深度（仅检测损失监督）', lx+28, ly);
+    ctx.strokeStyle=ACC; ctx.beginPath(); ctx.moveTo(lx,ly+17); ctx.lineTo(lx+22,ly+17); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('显式监督（λ = '+lam.toFixed(2)+'）', lx+28, ly+21);
+  }
+  function upd(lam){
+    dv.textContent=lam.toFixed(2);
+    const a=3.03*Math.pow(1-lam,1.5)+0.23*(1-Math.pow(1-lam,1.5));
+    const mAP=28.2+4.0*Math.pow(lam,0.8), NDS=32.7+4.0*Math.pow(lam,0.8);
+    const am=argmax(explicit(lam));
+    read.innerHTML='λ = '+lam.toFixed(2)+'：深度 argmax = <b>'+am.toFixed(1)+'m</b>（真值 33m） · '
+      +'深度 AbsRel = <b style="color:'+RED+'">'+a.toFixed(2)+'</b> · '
+      +'mAP = <b>'+mAP.toFixed(1)+'</b> · NDS = <b style="color:'+GRN+'">'+NDS.toFixed(1)+'</b>'
+      +' —— λ↑ → 深度分布收敛 → 检测指标单调改善';
+    draw(lam);
+  }
+  let lam=0.35;
+  sl.addEventListener('input', function(){ lam=+sl.value/100; upd(lam); });
+  document.getElementById('btn-lam0').addEventListener('click', function(){ lam=0; sl.value=0; upd(lam); });
+  document.getElementById('btn-lam1').addEventListener('click', function(){ lam=1; sl.value=100; upd(lam); });
+  upd(lam);
+})();
+</script>
+<script>
+/* ================= 演示 2 · 深度替换实验 ================= */
+(function(){
+  const cv=document.getElementById('cv-swap'); if(!cv) return;
+  const read=document.getElementById('read-swap');
+  const BARS=[
+    {lb:'学习深度\n(隐式基线)',   v:28.2, c:ACC,  grp:['all','rand']},
+    {lb:'soft 随机\n(冻结)',      v:24.5, c:RED,  grp:['all','rand']},
+    {lb:'one-hot 随机\n(冻结)',   v:21.3, c:'#e08a7d', grp:['all','rand']},
+    {lb:'真值深度\n(oracle 替换)', v:48.2, c:GRN,  grp:['all','gt']}
+  ];
+  const BASE=28.2, VMAX=52;
+  let mode='all';
+  function draw(){
+    const c2=fitCanvas(cv), ctx=c2[0], W=c2[1], H=c2[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:26,b:64}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const Ys=function(v){ return M.t+ih*(1-v/VMAX); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let v=0;v<=50;v+=10){
+      ctx.fillText(String(v), M.l-9, Ys(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Ys(v)); ctx.lineTo(M.l+iw,Ys(v)); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillText('mAP (%)', M.l+2, M.t-8);
+    /* 基线虚线 */
+    ctx.strokeStyle=INKSOFT; ctx.setLineDash([6,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(M.l,Ys(BASE)); ctx.lineTo(M.l+iw,Ys(BASE)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.textAlign='right'; ctx.fillText('隐式基线 28.2', M.l+iw-4, Ys(BASE)-6);
+    /* 柱子 */
+    const n=BARS.length, slot=iw/n, bw=Math.min(120, slot*0.52);
+    ctx.textAlign='center';
+    BARS.forEach(function(b,i){
+      const cx=M.l+slot*(i+0.5);
+      const dim=(mode!=='all' && b.grp.indexOf(mode)<0);
+      ctx.globalAlpha=dim?0.18:1;
+      ctx.fillStyle=b.c;
+      ctx.beginPath();
+      ctx.rect(cx-bw/2, Ys(b.v), bw, Ys(0)-Ys(b.v));
+      ctx.fill();
+      ctx.fillStyle=INK; ctx.font='700 14px sans-serif';
+      ctx.fillText(b.v.toFixed(1), cx, Ys(b.v)-8);
+      const dl=b.v-BASE;
+      if(Math.abs(dl)>0.05){
+        ctx.fillStyle=dl>0?GRN:RED; ctx.font='11.5px sans-serif';
+        ctx.fillText((dl>0?'+':'')+dl.toFixed(1), cx, Ys(b.v)-24);
+      }
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      const parts=b.lb.split('\n');
+      ctx.fillText(parts[0], cx, M.t+ih+20);
+      ctx.fillText(parts[1], cx, M.t+ih+37);
+      ctx.globalAlpha=1;
+    });
+  }
+  const TXT={
+    all:'四组对照全貌：随机化深度只掉 3.7~6.9 点（检测头对坏深度异常宽容），而真值深度换来近 <b>+20 点</b>——坏深度的代价被严重低估，好深度的回报被严重压抑。',
+    rand:'随机化证据：把学习深度换成<b>冻结随机张量</b>，soft 随机 −3.7、one-hot 随机 −6.9。只要正确位置上有激活检测头就能工作——隐式深度实际只被「弱监督」到刚够用的程度。',
+    gt:'真值替换证据：oracle 实验将预测深度替换为 LiDAR 真值，mAP/NDS <b>双升近 20 点</b>，mATE <b>0.768 → 0.393</b>。深度质量就是这台检测器最大的未开发性能储备。'
+  };
+  function upd(){ read.innerHTML=TXT[mode]; draw(); }
+  document.querySelectorAll('[data-swap]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-swap]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.swap; upd();
+    });
+  });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

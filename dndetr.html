@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DN-DETR 深度解读 · 给训练加一个「去噪任务」（查询去噪加速 DETR 收敛）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dndetr">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 4 篇 · 目标检测 · DETR 家族</div>
+<h1>DN-DETR：给训练加一个「去噪任务」</h1>
+<div class="en">DN-DETR: Accelerate DETR Training by Introducing Query DeNoising</div>
+<div class="meta"><span class="chip">IDEA × 港中文 · CVPR 2022（Oral）</span><span class="chip"><a href="https://arxiv.org/abs/2203.01305" target="_blank">arXiv 2203.01305</a></span><span class="chip">去噪训练 · 匹配稳定化 · 收敛加速</span><span class="chip">系列 4 / 111 篇</span></div>
+<p class="abstract">DAB-DETR 回答了「查询是什么」，但 DETR 收敛慢的另一半病因藏在监督信号里：<b>匈牙利二分匹配在训练早期极不稳定</b>——同一张图、相邻 epoch，同一查询被匹配到不同真值，优化方向来回撕扯。本篇药方出奇简单：把<b>加了噪声的真值框与标签</b>作为「去噪查询组」喂进解码器，学习「从扰动重建真值」——一条<b>绕开二分匹配、监督恒定</b>的旁路；配合注意力掩码防泄漏，训练显著稳定，收敛再提速约一倍，50 epoch 比 DAB-DETR 高 +1.9 AP；推理时丢弃去噪部分，<b>额外开销为零</b>。这套「去噪训练」后来成为 DINO、RT-DETR 的标配。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">46.3 AP</div><div class="k">DAB+DN · R50-DC5 · 50 epoch</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">+1.9 AP</div><div class="k">同设置相对 DAB-DETR 的提升（12ep 下 +3.7）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">≈2×</div><div class="k">收敛再加速：一半 epoch 追平基线</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">0</div><div class="k">额外推理开销：纯训练期技巧</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：收敛慢的另一半原因</a></li>
+      <li><a href="#s2">证据：用 ISM 度量匹配不稳定度</a></li>
+      <li><a href="#s3">方法：去噪查询组与三类噪声</a></li>
+      <li><a href="#s4">防泄漏：解码器注意力掩码设计</a></li>
+      <li><a href="#s5">代码实现：加噪与掩码的几十行核心</a></li>
+      <li><a href="#s6">实验：收敛曲线、主表与消融</a></li>
+      <li><a href="#s7">局限：一个封闭集的训练技巧</a></li>
+      <li><a href="#s8">后续进展与总结：从 DN 到 DINO 时代</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：收敛慢的另一半原因</h2>
+<p>DETR 用「集合预测 + 匈牙利二分匹配」干掉了 NMS 与锚框手工设计，代价是臭名昭著的慢收敛：<b>500 个 epoch</b> 才能追平训练 12–36 epoch 的 Faster R-CNN。此后两年，学界对「为什么慢」的回答经历了一个清晰的递进：</p>
+<ul>
+<li><b>Deformable DETR</b>（ICLR 2021）：慢在注意力——全局注意力需要很久才能学会「只看物体附近」，于是用可变形稀疏采样把收敛压到 50 epoch；</li>
+<li><b>DAB-DETR</b>（ICLR 2022）：慢在查询——可学习查询是无意义的黑盒向量，于是把查询显式建模为<b>动态锚框（Dynamic Anchor Box）</b>，解码器逐层修正锚框坐标；</li>
+<li><b>本篇 DN-DETR</b>（CVPR 2022 Oral）：即便查询有了锚框的明确语义，训练早期仍然慢——因为<b>监督信号本身在抖</b>。</li>
+</ul>
+<p>问题出在 DETR 训练的唯一监督入口：匈牙利匹配。每个 epoch，模型先对 300 个查询的预测与真值做二分匹配，被匹配上的查询才收到「去预测这个物体」的梯度。理想情况下，随着训练进行，查询应该逐渐「认领」固定的物体；但作者的观察恰恰相反——训练早期，同一张图在相邻 epoch 的匹配结果剧烈变化：一个查询这个 epoch 被指派去预测左边的猫，下个 epoch 又被指派去预测右边的狗。<b>每个查询都被反复拉扯到不同的优化目标上</b>，谁也学不精，宏观表现就是损失平台期长、收敛慢。</p>
+<div class="callout"><span class="t">一句话概括本篇的诊断与处方</span>慢收敛 = 查询语义不明（DAB 已解决）× 匹配监督不稳（本篇解决）。处方不是去「改进匹配算法」，而是<b>在解码器里开一条不需要匹配的监督旁路</b>：把带噪真值当查询送进去，让模型练习「去噪重建」，用确定性监督对冲匹配抖动。</div>
+<p>这个视角也解释了一个此前难以解释的现象：为什么 DETR 类方法收敛曲线前段几乎平躺、后段才陡降——前段模型在匹配抖动的噪声监督里「原地打转」，只有当匹配逐渐稳定下来，有效学习才真正开始。DN-DETR 的思路是：<b>与其等匹配稳定，不如直接注入一份永远稳定的监督。</b></p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 430" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">DN-DETR：DAB 之上的去噪训练（双组查询）</text><rect x="20" y="150" width="95" height="52" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="67.5" y="180.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">输入图像</text><rect x="140" y="150" width="105" height="52" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="192.5" y="180.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">CNN 骨干</text><rect x="270" y="150" width="140" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="340.0" y="180.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Transformer 编码器</text><rect x="440" y="60" width="360" height="200" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/><text x="454" y="82" text-anchor="start" font-size="12" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">解码器（双组查询）</text><rect x="480" y="100" width="280" height="50" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="620.0" y="121.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">匹配组查询（DAB 锚框）</text><text x="620.0" y="136.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">正常匈牙利学习</text><rect x="480" y="170" width="280" height="60" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="620.0" y="190.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">去噪组查询</text><text x="620.0" y="205.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">GT 框加噪作为锚框</text><text x="620.0" y="220.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">单噪 / 多噪两种</text><rect x="830" y="150" width="110" height="52" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="885.0" y="180.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">检测头</text><rect x="120" y="320" width="110" height="48" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/><text x="175.0" y="348.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">GT 框</text><rect x="300" y="320" width="140" height="48" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="370.0" y="340.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">加噪（偏移/缩放）</text><text x="370.0" y="355.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">单噪·多噪</text><rect x="560" y="320" width="170" height="48" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="645.0" y="348.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">重建损失（直学 GT）</text><rect x="770" y="320" width="170" height="48" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="855.0" y="348.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">匈牙利匹配损失</text><polyline points="115,176 140,176" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="245,176 270,176" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="410,176 445,176 445,125 480,125" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="760,125 800,125 800,170 830,170" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="760,200 795,200 795,188 830,188" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="230,344 300,344" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="370,320 370,200 480,200" fill="none" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="620,230 620,320" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="855,202 855,320" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="175,368 175,400 855,400 855,368" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><polyline points="645,400 645,368" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><text x="378" y="250" text-anchor="start" font-size="11" fill="#7b3fb8" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">加噪后作查询</text><text x="630" y="280" text-anchor="start" font-size="11" fill="#c96a2b" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">直接重建，不走匹配</text><text x="862" y="270" text-anchor="start" font-size="11" fill="#c96a2b" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">一对一匹配</text></svg>
+<figcaption>图 · DN-DETR 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>证据：用 ISM 度量匹配不稳定度</h2>
+<p>「匹配不稳定」不能停在直觉层面，作者把它量化成一个指标——<b>ISM（Instability Measure，匹配不稳定度）</b>。做法是：取验证集图像，分别用相邻两个 epoch 的检查点做前向推理，并重新执行匈牙利匹配，统计匹配结果发生改变的查询数量，在全部图像上取平均：</p>
+$$\mathrm{ISM}(E)=\frac{1}{|\mathcal{I}|}\sum_{I\in\mathcal{I}}\;\sum_{q=1}^{N_{q}}\mathbb{1}\Big[\sigma_{E}^{I}(q)\neq \sigma_{E-1}^{I}(q)\Big] \tag{1}$$
+<div class="cap">式 (1)：\(\sigma_{E}^{I}(q)\) 表示第 \(E\) 个 epoch 的检查点在图像 \(I\) 上把查询 \(q\) 匹配到的真值目标（或「无目标」）。ISM 越高，说明查询的「认领对象」换得越频繁。300 个查询中若有 20+ 个在相邻 epoch 间改换门庭，梯度方向的冲突可想而知。</div>
+<p>作者用 DAB-DETR 实测发现：训练早期 ISM 长期处于高位且下降缓慢——匹配结果要等几十个 epoch 才逐渐「安定」。这直接验证了「不一致的优化目标导致慢收敛」的假设。而加入去噪训练后，同一条 ISM 曲线<b>在前几个 epoch 就快速降到低位</b>：去噪任务给了每个解码器位置一份恒定的「从扰动框回归真值」的练习，模型表征迅速变好，匹配随之提前稳定。下面的演示按论文图 3 的形态合成了这两条曲线：</p>
+<div class="demo"><div class="demo-t">演示 1 · 匹配不稳定度 ISM 曲线：DAB vs DAB+DN</div><div class="demo-s">横轴为训练 epoch（0–50），纵轴为 ISM（相邻 epoch 匹配结果改变的平均查询数）。红色为 DAB-DETR：高位抖动、缓慢下降；蓝色为 DAB+DN：前几个 epoch 即快速跌落。拖动滑杆改变去噪噪声尺度 η（0.1–0.5，论文默认 0.4），观察噪声过小（任务太简单、学不到东西）或过大（扰动失真）都会拖慢 ISM 的下降。</div>
+<canvas id="cv-ism" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">噪声尺度 η <input type="range" id="sl-eta" min="10" max="50" value="40"><span class="dv" id="dv-eta">0.40</span></span>
+</div>
+<div class="demo-read" id="read-ism"></div>
+<div class="demo-note">示意性合成数据（指数衰减 + 固定种子高斯抖动），曲线形态对齐论文图 3 的定性结论：DN 曲线早期陡降、低位收敛；η=0.4 附近最优。ISM 的绝对数值以论文实测为准。</div></div>
+</section>
+<section id="s3"><h2><span>03</span>方法：去噪查询组与三类噪声</h2>
+<p>DN-DETR 的解码器输入被一分为二：<b>匹配部分（matching part）</b>——与 DAB-DETR 完全相同的 300 个动态锚框查询，走匈牙利匹配监督；<b>去噪部分（denoising part）</b>——新增的去噪查询，每个都由<b>真值框 + 真值标签加噪</b>构造而成，任务是<b>重建未被扰动的原始真值</b>。由于答案（真值）已知，去噪部分<b>完全不需要二分匹配</b>——这正是它能对冲匹配抖动的原因。</p>
+<h3><span class="no">3.1</span>三类噪声：把真值「弄脏」再复原</h3>
+<p>设真值框 \(b=(x,y,w,h)\)（归一化中心坐标与宽高），类别为 \(c\)。每个去噪查询以如下方式扰动：</p>
+$$\tilde{b}=b+\epsilon,\qquad \epsilon\sim U(-\eta,\eta)\cdot(w,h) \tag{2}$$
+<div class="cap">式 (2) 对应两类框噪声：<b>中心偏移</b>——\(\Delta x\sim U(-\eta,\eta)\cdot w,\ \Delta y\sim U(-\eta,\eta)\cdot h\)，偏移量以自身框宽/高为尺，大框允许挪得远些；<b>框缩放</b>——\((w,h)\) 乘以 \(1+U(-\eta,\eta)\) 的随机因子。第三类是<b>标签翻转</b>：以概率 \(p\) 把真值类别随机替换成其他类别，模型必须学会「纠正错误标签」。默认 \(\eta=0.4\)、\(p=0.2\)。</div>
+<p>于是解码器看到的去噪查询是「一个大致在目标附近、大小差不多、类别可能标错」的锚框，而监督信号永远是干净的原始真值——模型学到的是一个<b>局部精修算子</b>：给定粗糙先验，输出精确框与正确类别。这与扩散模型「从噪声重建数据」在精神上同构，「DN」也因此得名。</p>
+<h3><span class="no">3.2</span>多组去噪：一张图当五张用</h3>
+<p>只加一份噪声，一张图只能提供一种扰动版本。DN-DETR 把同一份真值复制成 <b>5 个去噪组（denoising groups）</b>，每组独立采样噪声——相当于同一张图同时出了 5 套「课后习题」，去噪监督的数据效率乘 5。实验表明组数从 0→1→5，R50-DC5 下 AP 从 44.5→45.6→46.3 单调上升。为防止模型「看穿」去噪查询与匹配查询的身份差异，所有去噪查询的标签嵌入会拼接一个<b>指示位（indicator）</b>：去噪查询为 1，匹配查询为 0。</p>
+<div class="demo"><div class="demo-t">演示 2 · 三类噪声长什么样</div><div class="demo-s">画面中是 3 个真值框（绿色实线）及其在某个去噪组中的扰动版本（橙色虚线）：中心偏移、宽高缩放，以及以 20% 概率发生的标签翻转（翻转后标签名变红）。拖动滑杆改变噪声尺度 η，点击「换一组重新采样」查看另一组独立噪声（共 5 组，组间采样互不影响）。</div>
+<canvas id="cv-noise" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">噪声尺度 η <input type="range" id="sl-eta2" min="10" max="50" value="40"><span class="dv" id="dv-eta2">0.40</span></span>
+<button class="btn" id="btn-resample">换一组重新采样</button>
+</div>
+<div class="demo-read" id="read-noise"></div>
+<div class="demo-note">示意。论文中中心偏移与缩放因子均按 \(U(-\eta,\eta)\) 采样并以框自身宽/高为尺（式 2），扰动框裁剪到图像范围内；标签翻转概率 \(p=0.2\)。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>防泄漏：解码器注意力掩码设计</h2>
+<p>去噪查询携带着真值信息，直接把它们和匹配查询一起送进解码器自注意力，会造成两种<b>信息泄漏（information leakage）</b>：</p>
+<ul>
+<li><b>匹配部分偷看答案</b>：若匹配查询能 attend 到去噪查询，就等于直接读取真值——训练时抄答案，推理时答案消失，训练-推理不一致导致崩溃（消融中去掉掩码 AP 从 43.4 跌到 24.0）；</li>
+<li><b>去噪组之间互抄</b>：若组 A 能看到组 B 的重建结果，去噪任务退化为「抄隔壁的复原结果」，失去练习意义，也浪费了多组设计带来的独立性。</li>
+</ul>
+<p>解法是一张块结构的<b>注意力掩码（attention mask）</b>，只加在解码器自注意力上，规则三条：</p>
+<ol>
+<li><b>匹配部分不可见去噪部分</b>（防泄漏，刚性约束）；</li>
+<li><b>不同去噪组互不可见</b>（防互抄，等效于把 5 组当作 5 个独立样本）；</li>
+<li><b>去噪部分可见匹配部分</b>（无害——匹配查询不含真值；且让去噪查询共享场景上下文）。</li>
+</ol>
+<div class="demo"><div class="demo-t">演示 3 · 注意力掩码的三条规则</div><div class="demo-s">下图为解码器自注意力掩码的缩微示意（5 个去噪组 × 4 查询 + 12 个匹配查询，共 32×32；行为 attending 查询，列为被 attend 的键）。黑色 = 禁止注意力，白色 = 允许。点击按钮逐条高亮三条规则对应的区块。</div>
+<canvas id="cv-mask" width="960" height="430"></canvas>
+<div class="demo-btns">
+<button class="btn ghost" data-rule="r1">① 匹配 ✗ 去噪（防泄漏）</button>
+<button class="btn ghost" data-rule="r2">② 去噪组间互不可见</button>
+<button class="btn ghost" data-rule="r3">③ 去噪 ✓ 匹配（允许）</button>
+</div>
+<div class="demo-read" id="read-mask">点击上方按钮查看每条规则覆盖的区块。</div>
+<div class="demo-note">示意矩阵：真实模型中去噪部分大小为「组数 × 每图最大真值数」（如 5 × 100），匹配部分为 300 个锚框查询。掩码只存在于训练期。</div></div>
+<p>掩码保证了去噪部分对匹配部分「单向透明」，因此两条监督通路可以安全并联。总损失就是匹配损失与去噪重建损失的加权和：</p>
+$$\mathcal{L}=\mathcal{L}_{\text{match}}+\lambda\,\mathcal{L}_{\text{dn}},\qquad \mathcal{L}_{\text{dn}}=\lambda_{\text{cls}}\mathcal{L}_{\text{focal}}+\lambda_{L1}\mathcal{L}_{L1}+\lambda_{\text{giou}}\mathcal{L}_{\text{GIoU}} \tag{3}$$
+<div class="cap">式 (3)：\(\mathcal{L}_{\text{match}}\) 是匈牙利匹配之后的标准 DETR 损失（focal 分类 + L1 + GIoU）；\(\mathcal{L}_{\text{dn}}\) 作用在去噪部分上，形式相同但<b>配对已知、无需匹配</b>——每个去噪查询直接对齐它被扰动前的那个真值。标签被翻转的查询，监督目标是<b>重建正确类别</b>。</div>
+<p>训练结束后，<b>去噪部分连同掩码一起被整个丢弃</b>，推理图与 DAB-DETR 逐比特相同——这就是「0 额外推理开销」的含义：所有收益都来自训练期塑造出的更好权重。</p>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：加噪与掩码的几十行核心</h2>
+<p>作者反复强调「只需几十行代码即可插入任何 DETR 类模型」。核心确实只有两个函数：<b>生成去噪查询</b>（对 GT 加三类噪声、拼指示位）与<b>构造注意力掩码</b>。以下为对齐官方实现（IDEA-Research/DN-DETR）逻辑的节选改写：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">dn_components.py · 去噪查询生成与注意力掩码构造（核心节选，PyTorch）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+def prepare_for_dn(batch_targets, num_groups=5, label_noise=0.2,
+                   box_noise=0.4, num_classes=80, max_gt=100, device="cuda"):
+    """把每张图的 GT 复制成 num_groups 份并分别加噪，构造去噪查询。
+    返回: 带噪标签/框、注意力掩码、去噪部分总长度"""
+    # ---- 1. GT 补齐到固定长度 max_gt(不足部分复制已有 GT)----
+    gt_boxes  = pad_gt(batch_targets["boxes"],  max_gt)   # (B, max_gt, 4) 归一化 cxcywh
+    gt_labels = pad_gt(batch_targets["labels"], max_gt)   # (B, max_gt)
+
+    # ---- 2. 复制成 num_groups 组, 每组独立加噪 ----
+    boxes  = gt_boxes.repeat(1, num_groups, 1)            # (B, G*max_gt, 4)
+    labels = gt_labels.repeat(1, num_groups)              # (B, G*max_gt)
+
+    # 标签噪声: 以概率 p=0.2 随机翻转成其他类别
+    flip = torch.rand_like(labels, dtype=torch.float) < label_noise
+    rand = torch.randint_like(labels, 0, num_classes)
+    noised_labels = torch.where(flip, rand, labels)
+
+    # 框噪声: 中心偏移 + 宽高缩放, 幅度以自身 (w, h) 为尺(式 2)
+    eps = (torch.rand_like(boxes) * 2 - 1) * box_noise    # ~ U(-eta, eta)
+    noised_boxes = boxes.clone()
+    noised_boxes[..., :2] += eps[..., :2] * boxes[..., 2:]  # 中心偏移 Δx∝w, Δy∝h
+    noised_boxes[..., 2:] *= (1 + eps[..., 2:]).clamp(min=0.01)  # 缩放 (1+u)
+    noised_boxes = noised_boxes.clamp(0.0, 1.0)             # 裁剪回图像内
+
+    # ---- 3. 标签嵌入拼接指示位: 去噪=1, 匹配=0 ----
+    label_emb = nn.Embedding(num_classes + 1, 255)(noised_labels)
+    indicator = torch.ones_like(label_emb[..., :1])       # 去噪部分恒为 1
+    dn_queries = torch.cat([label_emb, indicator], dim=-1)  # (B, G*max_gt, 256)
+
+    return dn_queries, noised_boxes, gt_boxes, gt_labels
+
+def build_dn_mask(num_dn, num_match, num_groups, device="cuda"):
+    """解码器自注意力掩码: True = 禁止 attend。
+    行 = attending 查询 [去噪(G组) | 匹配], 列 = 被 attend 的键"""
+    total = num_dn + num_match
+    mask = torch.zeros(total, total, dtype=torch.bool, device=device)
+    per_group = num_dn // num_groups
+    for g in range(num_groups):                            # 规则②: 组间互不可见
+        s, e = g * per_group, (g + 1) * per_group
+        mask[s:e, :s] = True                               # 本组看不到左侧各组
+        mask[s:e, e:num_dn] = True                         # 也看不到右侧各组
+    mask[num_dn:, :num_dn] = True                          # 规则①: 匹配不可见去噪
+    # 规则③: 去噪可见匹配 -> mask[:num_dn, num_dn:] 保持 False
+    return mask
+
+# 训练后处理: 解码器输出前 num_dn 个位置走"已知配对"的去噪重建损失(式 3),
+# 其余 300 个位置照常做匈牙利匹配; 推理时整个去噪分支直接删除。</code></pre></div>
+<p>三个实现细节值得注意：其一，<b>GT 补齐（padding）</b>——每张图物体数不同，统一补到每图最大真值数（实现中取 100），多余位置复制已有 GT，保证张量形状固定、组划分规整；其二，<b>指示位</b>让模型能区分两类查询，避免「去噪查询自带（可能是真值的）标签」与「匹配查询用占位标签」之间的分布混淆；其三，去噪查询的框同样以 DAB 的<b>动态锚框</b>形式参与逐层修正——噪声锚框是起点，解码器逐层把它拉回真值，恰好练习了匹配查询在推理时要做的事。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：收敛曲线、主表与消融</h2>
+<p>实验在 COCO 上进行，基座为 DAB-DETR（3 个 pattern 嵌入，与 Anchor DETR 一致），所有对比严格同设置。核心数字一览：</p>
+<div class="abla">
+<div class="card"><div class="delta up">+1.9 AP</div><div class="lbl">50 epoch 标准设置：DN-DETR 46.3 vs DAB-DETR 44.4（R50-DC5）</div></div>
+<div class="card"><div class="delta up">+3.7 AP</div><div class="lbl">12 epoch 短训设置：43.4 vs 39.7——训练越短，去噪红利越大</div></div>
+<div class="card"><div class="delta up">≈2×</div><div class="lbl">收敛加速：DN-DETR 20 epoch 达 40 AP，DAB-DETR 需要 40 epoch；总体一半 epoch 追平基线</div></div>
+<div class="card"><div class="delta down">24.0 AP</div><div class="lbl">去掉注意力掩码后的崩溃（43.4 → 24.0）：防泄漏不是可选项</div></div>
+</div>
+<h3><span class="no">6.1</span>主表：单尺度与多尺度全面占优</h3>
+<table>
+<tr><th style="width:34%">模型（R50 / R50-DC5 骨干）</th><th class="num">epoch</th><th class="num">AP</th><th>备注</th></tr>
+<tr><td>DAB-DETR（基线）</td><td class="num">12</td><td class="num">39.7</td><td>短训设置</td></tr>
+<tr class="hl"><td>DN-DETR（DAB + 去噪）</td><td class="num">12</td><td class="num">43.4</td><td>+3.7，短训提升最大</td></tr>
+<tr><td>DAB-DETR（基线）</td><td class="num">50</td><td class="num">44.4</td><td>标准设置（DC5）</td></tr>
+<tr class="hl"><td>DN-DETR（DAB + 去噪）</td><td class="num">50</td><td class="num">46.3</td><td>+1.9</td></tr>
+<tr><td>DAB-Deformable-DETR</td><td class="num">50</td><td class="num">46.9</td><td>多尺度强基线</td></tr>
+<tr class="hl"><td>DN-Deformable-DETR</td><td class="num">50</td><td class="num">48.6</td><td>+1.7；优化版进一步达 49.5</td></tr>
+</table>
+<p>多尺度设定下，DN-Deformable-DETR 以 R50 骨干、50 epoch 取得 <b>48.6 AP</b>，是当时 R50 量级 DETR 类方法的最佳成绩；学习率衰减后 30 epoch 即达 47.8 AP，仍比收敛完全的 DAB-Deformable-DETR（46.9）高 0.9。作者还把去噪训练移植到 DETR、Anchor DETR、Deformable DETR 乃至 CNN 检测器（Faster R-CNN）与分割模型（Mask2Former）上，全部带来增益——佐证「匹配/监督不稳定」不是某个模型的个例，而是一类模型的通病。</p>
+<h3><span class="no">6.2</span>消融一：组件与注意力掩码</h3>
+<table>
+<tr><th>框去噪</th><th>标签去噪</th><th>注意力掩码</th><th class="num">AP（R50 · 1 组 · 50ep）</th></tr>
+<tr class="hl"><td>✓</td><td>✓</td><td>✓</td><td class="num">43.4</td></tr>
+<tr><td>✓</td><td>✗</td><td>✓</td><td class="num">43.0</td></tr>
+<tr><td>✗</td><td>✓</td><td>✓</td><td class="num">42.2</td></tr>
+<tr><td>✓</td><td>✓</td><td>✗</td><td class="num">24.0</td></tr>
+</table>
+<p>框去噪的贡献大于标签去噪（−0.4 vs −1.2），因为检测的瓶颈在定位；而没有掩码时模型在训练里「抄答案」、推理时现原形，AP 直接崩到 24.0——这组消融是全文最有说服力的对照实验。</p>
+<h3><span class="no">6.3</span>消融二：去噪组数与噪声尺度</h3>
+<table>
+<tr><th>骨干</th><th class="num">0 组（=DAB）</th><th class="num">1 组</th><th class="num">5 组</th></tr>
+<tr><td>R50</td><td class="num">42.2</td><td class="num">43.4</td><td class="num">44.1</td></tr>
+<tr class="hl"><td>R50-DC5</td><td class="num">44.5</td><td class="num">45.6</td><td class="num">46.3</td></tr>
+<tr><td>R101</td><td class="num">43.5</td><td class="num">45.0</td><td class="num">45.2</td></tr>
+<tr><td>R101-DC5</td><td class="num">45.8</td><td class="num">46.5</td><td class="num">47.3</td></tr>
+</table>
+<p>组数收益单调但递减（1→5 组只再涨约 0.5–0.7），默认取 5。噪声尺度方面（期刊扩展版的系统扫参）：固定一项、扫另一项，框噪声 \(\eta=0.4\) 附近最优——噪声太小，重建任务太易、学不到精修能力；噪声太大，扰动框脱离目标上下文、任务失真，与演示 1 中滑杆两端的曲线退化相互印证。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：一个封闭集的训练技巧</h2>
+<ul>
+<li><b>只加速训练，不直接增强推理</b>：推理图与基线完全相同，精度上限仍由基座架构决定；去噪训练的收益随训练预算拉长而收窄（12ep +3.7 → 50ep +1.9），它治的是「慢」，不是「差」；</li>
+<li><b>超参需要重调</b>：噪声尺度、翻转概率、组数、每图最大真值数都影响收益，迁移到新基座/新数据集时不能无脑照搬（DINO 就把标签噪声比例调到 0.5）；</li>
+<li><b>封闭集假设</b>：标签去噪依赖固定的类别集合与每图完整 GT 标注；在开放词汇、长尾或弱标注场景，「随机翻转成另一个封闭类别」这一操作本身就不成立，需要重新设计（Grounding DINO 一脉改用文本对齐而非标签翻转）；</li>
+<li><b>绕开问题而非解决问题</b>：DN 用旁路监督「对冲」匹配抖动，匈牙利匹配本身的不稳定机制仍在——后续工作从匹配重设计（一对一→一对多、稳定匹配、去 NMS 的一致性约束）给出了互补答案；</li>
+<li><b>训练显存与步时增加</b>：解码器查询数从 300 涨到 300+组数×100，自注意力长度近乎翻倍，训练吞吐有可感知的下降（换来的是总 epoch 数减半）。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：从 DN 到 DINO 时代</h2>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.01 · DAB-DETR</div>
+      <div class="tl-title">查询即动态锚框：本篇的直接基座</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2201.12329" target="_blank">arXiv 2201.12329</a>（ICLR 2022）：把解码器查询显式建模为 4 维动态锚框，逐层修正坐标。DN-DETR 的去噪查询正是「带噪锚框」，直接长在 DAB 的查询语义之上。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.03 · 本篇 DN-DETR</div>
+      <div class="tl-title">去噪训练：一半 epoch 追平基线</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2203.01305" target="_blank">arXiv 2203.01305</a>（CVPR 2022 Oral；TPAMI 2024 扩展版）：提出 ISM 诊断匹配不稳定，用「噪声 GT → 重建」的旁路监督加速收敛，+1.9 AP（50ep）/ +3.7 AP（12ep）。代码见 <a href="https://github.com/IDEA-Research/DN-DETR" target="_blank">IDEA-Research/DN-DETR</a>。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.03 · DINO</div>
+      <div class="tl-title">CDN 对比去噪：去噪任务的完全体</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2203.03605" target="_blank">arXiv 2203.03605</a>（ICLR 2023，仅晚本篇 3 周）：把 DN 升级为<b>对比去噪（CDN）</b>——同一真值生成两种尺度（0.4 / 1.0）的噪声版本，小噪声重建真值、大噪声判为「无物体」，强迫模型学会区分近处重复框，顺带压制 DETR 的重复预测；配合混合查询选择与 look forward twice，R50 12 epoch 达 49.0+ AP，成为此后检测器的默认训练配方。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · Mask DINO</div>
+      <div class="tl-title">去噪思想外溢到分割</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2206.02777" target="_blank">arXiv 2206.02777</a>（CVPR 2023）：在 DINO 之上加掩码分支，统一实例/语义/全景分割——去噪训练从检测框推广到掩码查询，同一套「加噪-重建」继续加速收敛。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.07 起 · Group DETR 与去噪的扩散</div>
+      <div class="tl-title">一条互补路线与全面标配化</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2207.13085" target="_blank">Group DETR（arXiv 2207.13085）</a>用「分组一对多分配」从匹配机制本身入手加速收敛，与 DN 的旁路监督互补。此后 DN/CDN 成为事实标准：RT-DETR 等实时检测器沿用去噪训练；本篇期刊扩展版更把 DN 移植到 Faster R-CNN 与 Mask2Former，证明「稳定化监督」的收益不局限于 Transformer 检测器。</div>
+    </div>
+  </div>
+<h3><span class="no">8.1</span>总结</h3>
+<p>DN-DETR 的贡献可以浓缩为一个视角转换：它把「DETR 收敛慢」从<b>架构问题</b>重新表述为<b>监督信号的稳定性问题</b>。ISM 指标第一次把「匈牙利匹配在训练早期乱抖」从坊间感受变成可测量的事实；去噪查询组则用近乎直觉简单的方式——把真值弄脏、让模型复原——给每个解码器位置提供了一份与匹配无关、永远稳定的局部监督。它的工程美学同样出众：几十行代码、一张注意力掩码、推理时整体丢弃、零额外开销，却换来约 2 倍收敛加速与实打实的 AP 提升。从 DINO 的对比去噪到 Mask DINO、RT-DETR 的全面沿用，「训练时加一套去噪任务」已成为 DETR 家族的默认动作——本篇正是这个传统的起点。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Feng Li, Hao Zhang, Shilong Liu, Jian Guo, Lionel M. Ni, Lei Zhang. <a href="https://arxiv.org/abs/2203.01305" target="_blank">DN-DETR: Accelerate DETR Training by Introducing Query DeNoising</a>. CVPR 2022 (Oral) / TPAMI 2024, arXiv:2203.01305.</li>
+      <li>Shilong Liu, Feng Li, Hao Zhang, et al. <a href="https://arxiv.org/abs/2201.12329" target="_blank">DAB-DETR: Dynamic Anchor Boxes are Better Queries for DETR</a>. ICLR 2022, arXiv:2201.12329.</li>
+      <li>Hao Zhang, Feng Li, Shilong Liu, et al. <a href="https://arxiv.org/abs/2203.03605" target="_blank">DINO: DETR with Improved DeNoising Anchor Boxes for End-to-End Object Detection</a>. ICLR 2023, arXiv:2203.03605.</li>
+      <li>Nicolas Carion, et al. <a href="https://arxiv.org/abs/2005.12872" target="_blank">End-to-End Object Detection with Transformers (DETR)</a>. ECCV 2020, arXiv:2005.12872.</li>
+      <li>Feng Li, Hao Zhang, et al. <a href="https://arxiv.org/abs/2206.02777" target="_blank">Mask DINO: Towards A Unified Transformer-based Framework for Object Detection and Segmentation</a>. CVPR 2023, arXiv:2206.02777.</li>
+      <li>Qiang Chen, et al. <a href="https://arxiv.org/abs/2207.13085" target="_blank">Group DETR: Fast DETR Training with Group-Wise One-to-Many Assignment</a>. arXiv:2207.13085 · 官方实现 <a href="https://github.com/IDEA-Research/DN-DETR" target="_blank">IDEA-Research/DN-DETR</a>.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · ISM 匹配不稳定度曲线 ================= */
+(function(){
+  const cv=document.getElementById('cv-ism'); if(!cv) return;
+  const sl=document.getElementById('sl-eta'), dv=document.getElementById('dv-eta'), read=document.getElementById('read-ism');
+  let eta=0.40;
+  /* 固定种子抖动：DAB 与 DN 用两条独立随机流，保证调 η 时抖动不变 */
+  const dabJit=[], dnJit=[];
+  (function(){
+    const r1=mulberry32(20220305), r2=mulberry32(777);
+    for(let e=0;e<=50;e++){ dabJit.push(gauss(r1)*1.1); dnJit.push(gauss(r2)*0.6); }
+  })();
+  function dabV(e){ return 2.0+26*Math.exp(-e/22)+dabJit[e]; }
+  function dnTau(){ return 5+16*Math.abs(0.4-eta); }
+  function dnFloor(){ return 1.2+5*Math.abs(0.4-eta); }
+  function dnV(e){ return dnFloor()+26*Math.exp(-e/dnTau())+dnJit[e]; }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(e){ return M.l+iw*e/50; }, Y=function(v){ return M.t+ih*(1-v/30); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let e=0;e<=50;e+=10){ ctx.fillText(String(e), X(e), M.t+ih+17); }
+    ctx.textAlign='right';
+    for(let v=0;v<=30;v+=5){
+      ctx.fillText(String(v), M.l-9, Y(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillStyle=FAINT;
+    ctx.fillText('训练 epoch →', M.l+iw-82, M.t+ih+36);
+    ctx.save(); ctx.translate(14, M.t+ih/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center';
+    ctx.fillText('ISM（匹配改变的查询数）', 0, 0); ctx.restore();
+    /* 两条曲线 */
+    const curves=[
+      {f:dabV, c:RED,  lb:'DAB-DETR（无去噪）'},
+      {f:dnV,  c:ACC,  lb:'DAB + DN（η='+eta.toFixed(2)+'）'}
+    ];
+    curves.forEach(function(cu){
+      ctx.strokeStyle=cu.c; ctx.lineWidth=2.4; ctx.beginPath();
+      for(let e=0;e<=50;e++){
+        const v=Math.max(0,cu.f(e));
+        if(e===0) ctx.moveTo(X(e),Y(v)); else ctx.lineTo(X(e),Y(v));
+      }
+      ctx.stroke();
+    });
+    /* epoch 25 参考线与读数点 */
+    ctx.strokeStyle=FAINT; ctx.setLineDash([5,4]); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(X(25),M.t); ctx.lineTo(X(25),M.t+ih); ctx.stroke();
+    ctx.setLineDash([]);
+    curves.forEach(function(cu){
+      const v=Math.max(0,cu.f(25));
+      ctx.fillStyle=cu.c; ctx.beginPath(); ctx.arc(X(25),Y(v),4.5,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(X(25),Y(v),2,0,7); ctx.fill();
+    });
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    curves.forEach(function(cu,i){
+      const x=M.l+16, y=M.t+20+i*21;
+      ctx.strokeStyle=cu.c; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,y-4); ctx.lineTo(x+22,y-4); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.fillText(cu.lb, x+28, y);
+    });
+  }
+  function upd(){
+    dv.textContent=eta.toFixed(2);
+    const a=Math.max(0,dabV(25)), b=Math.max(0,dnV(25));
+    read.innerHTML='epoch 25 处：DAB <b style="color:'+RED+'">ISM ≈ '+a.toFixed(1)+'</b> · DAB+DN <b style="color:'+ACC+'">ISM ≈ '+b.toFixed(1)+'</b>（↓ '+(a/b).toFixed(1)+'×）—— 去噪旁路让匹配提前约 20 个 epoch 稳定下来';
+    draw();
+  }
+  sl.addEventListener('input', function(){ eta=+sl.value/100; upd(); });
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · 三类去噪噪声可视化 ================= */
+(function(){
+  const cv=document.getElementById('cv-noise'); if(!cv) return;
+  const sl=document.getElementById('sl-eta2'), dv=document.getElementById('dv-eta2'), read=document.getElementById('read-noise');
+  const btn=document.getElementById('btn-resample');
+  let eta=0.40, group=1, sample=null;
+  const GT=[
+    {x:0.14, y:0.30, w:0.24, h:0.36, c:'人'},
+    {x:0.52, y:0.48, w:0.30, h:0.26, c:'狗'},
+    {x:0.80, y:0.24, w:0.16, h:0.20, c:'飞盘'}
+  ];
+  const OTHER=['猫','车','鸟','杯子'];
+  function resample(){
+    const rng=mulberry32(1000+group);
+    sample=GT.map(function(b){
+      return {
+        ux: rng()*2-1, uy: rng()*2-1,   /* 中心偏移方向(单位噪声) */
+        uw: rng()*2-1, uh: rng()*2-1,   /* 缩放因子方向 */
+        fr: rng(),                       /* 标签翻转掷骰 */
+        fc: OTHER[Math.floor(rng()*OTHER.length)]
+      };
+    });
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(v){ return M.l+iw*v; }, Y=function(v){ return M.t+ih*v; };
+    /* 图像区域 */
+    ctx.fillStyle='#f3f0e8'; ctx.fillRect(M.l,M.t,iw,ih);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.strokeRect(M.l,M.t,iw,ih);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('图像区域（归一化坐标）· 去噪组 '+group+' / 5', M.l+8, M.t+16);
+    let flipCnt=0, offSum=0, scSum=0;
+    GT.forEach(function(b,i){
+      const s=sample[i];
+      /* 真值框: 绿实线 */
+      ctx.strokeStyle=GRN; ctx.lineWidth=2.4;
+      ctx.strokeRect(X(b.x-b.w/2), Y(b.y-b.h/2), iw*b.w, ih*b.h);
+      ctx.fillStyle=GRN; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('GT·'+b.c, X(b.x-b.w/2)+4, Y(b.y-b.h/2)-6< M.t+10? Y(b.y-b.h/2)+14 : Y(b.y-b.h/2)-6);
+      /* 带噪框: 中心偏移 + 缩放(式 2) */
+      const nx=b.x+s.ux*eta*b.w, ny=b.y+s.uy*eta*b.h;
+      const nw=Math.max(0.01,b.w*(1+s.uw*eta)), nh=Math.max(0.01,b.h*(1+s.uh*eta));
+      const cx=Math.min(1-nw/2,Math.max(nw/2,nx)), cy=Math.min(1-nh/2,Math.max(nh/2,ny));
+      ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.strokeRect(X(cx-nw/2), Y(cy-nh/2), iw*nw, ih*nh);
+      ctx.setLineDash([]);
+      const flipped=s.fr<0.2;
+      if(flipped) flipCnt++;
+      offSum+=Math.abs(s.ux*eta); scSum+=Math.abs(s.uw*eta);
+      ctx.fillStyle=flipped?RED:WARM; ctx.font='700 12px sans-serif';
+      ctx.fillText(flipped?('标签被翻转: '+b.c+'→'+s.fc):('标签: '+b.c), X(cx-nw/2)+4, Y(cy+nh/2)+15);
+      /* 偏移箭头 */
+      ctx.strokeStyle=FAINT; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(X(b.x),Y(b.y)); ctx.lineTo(X(cx),Y(cy)); ctx.stroke();
+      ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(X(b.x),Y(b.y),3,0,7); ctx.fill();
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(X(cx),Y(cy),3,0,7); ctx.fill();
+    });
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.strokeStyle=GRN; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(M.l+8,M.t+ih-14); ctx.lineTo(M.l+30,M.t+ih-14); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('真值框', M.l+36, M.t+ih-10);
+    ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(M.l+98,M.t+ih-14); ctx.lineTo(M.l+120,M.t+ih-14); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle=INKSOFT; ctx.fillText('去噪查询（带噪 GT）', M.l+126, M.t+ih-10);
+    /* 读数 */
+    const n=GT.length;
+    read.innerHTML='η='+eta.toFixed(2)+' · 本组平均中心偏移 <b>'+(offSum/n*100).toFixed(1)+'%</b>（相对自身框宽/高）· 平均缩放扰动 <b>±'+(scSum/n*100).toFixed(1)+'%</b> · 标签翻转 <b>'+flipCnt+'/'+n+'</b>（概率 p=0.2）—— 任务是把这些橙色框复原回绿色框';
+  }
+  function upd(){ dv.textContent=eta.toFixed(2); draw(); }
+  sl.addEventListener('input', function(){ eta=+sl.value/100; upd(); });
+  btn.addEventListener('click', function(){ group=group%5+1; resample(); draw(); });
+  resample(); upd();
+})();
+</script>
+<script>
+/* ================= 演示 3 · 注意力掩码三条规则 ================= */
+(function(){
+  const cv=document.getElementById('cv-mask'); if(!cv) return;
+  const read=document.getElementById('read-mask');
+  const G=5, PG=4, NDN=G*PG, NM=12, T=NDN+NM;   /* 20 去噪 + 12 匹配 = 32 */
+  let rule=null;
+  function blocked(r,c){
+    if(r<NDN){ /* 去噪行: 仅同组 + 匹配列可见 */
+      if(c<NDN) return Math.floor(r/PG)!==Math.floor(c/PG);
+      return false;
+    }
+    return c<NDN; /* 匹配行: 不可见去噪 */
+  }
+  function inRule(r,c){
+    if(rule==='r1') return r>=NDN && c<NDN;
+    if(rule==='r2') return r<NDN && c<NDN && Math.floor(r/PG)!==Math.floor(c/PG);
+    if(rule==='r3') return r<NDN && c>=NDN;
+    return false;
+  }
+  const RULEC={r1:RED, r2:WARM, r3:GRN};
+  const MSG={
+    r1:'规则① 匹配行 × 去噪列：'+NM+'×'+NDN+' = '+(NM*NDN)+' 格被屏蔽（占全矩阵 '+(NM*NDN*100/(T*T)).toFixed(1)+'%）——匹配查询若读到真值就是抄答案，消融中此项缺失使 AP 从 43.4 崩到 24.0。',
+    r2:'规则② 去噪组间：5 组 × (4×4) × 4 个异组块 = '+(NDN*NDN-G*PG*PG)+' 格被屏蔽——组间互不可见，5 组才等效于 5 份独立习题，而非互相誊抄。',
+    r3:'规则③ 去噪行 × 匹配列：'+NDN+'×'+NM+' = '+(NDN*NM)+' 格保持允许（白色）——匹配查询不含真值，去噪查询可安全共享场景上下文。'
+  };
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:120,r:20,t:44,b:44}, ih=H-M.t-M.b;
+    const gs=Math.min(ih, (W-M.l-M.r)*0.62), cell=gs/T;
+    const gx=M.l, gy=M.t;
+    /* 栅格 */
+    for(let r=0;r<T;r++){
+      for(let c=0;c<T;c++){
+        ctx.fillStyle=blocked(r,c)?INK:'#ffffff';
+        ctx.fillRect(gx+c*cell, gy+r*cell, cell, cell);
+      }
+    }
+    /* 高亮当前规则 */
+    if(rule){
+      ctx.fillStyle=RULEC[rule]; ctx.globalAlpha=0.45;
+      for(let r=0;r<T;r++) for(let c=0;c<T;c++)
+        if(inRule(r,c)) ctx.fillRect(gx+c*cell, gy+r*cell, cell, cell);
+      ctx.globalAlpha=1;
+    }
+    /* 组分隔线 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=0.5;
+    for(let i=0;i<=T;i++){
+      ctx.beginPath(); ctx.moveTo(gx+i*cell,gy); ctx.lineTo(gx+i*cell,gy+gs); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx,gy+i*cell); ctx.lineTo(gx+gs,gy+i*cell); ctx.stroke();
+    }
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=1.4;
+    for(let g=0;g<=G;g++){
+      ctx.beginPath(); ctx.moveTo(gx+g*PG*cell,gy); ctx.lineTo(gx+g*PG*cell,gy+NDN*cell); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx,gy+g*PG*cell); ctx.lineTo(gx+NDN*cell,gy+g*PG*cell); ctx.stroke();
+    }
+    ctx.strokeStyle=ACC; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.moveTo(gx+NDN*cell,gy-4); ctx.lineTo(gx+NDN*cell,gy+gs); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(gx-4,gy+NDN*cell); ctx.lineTo(gx+gs,gy+NDN*cell); ctx.stroke();
+    /* 轴标注 */
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let g=0;g<G;g++) ctx.fillText('组'+(g+1), gx+(g*PG+PG/2)*cell, gy-8);
+    ctx.fillText('匹配查询', gx+(NDN+NM/2)*cell, gy-8);
+    ctx.textAlign='right';
+    ctx.fillText('去噪', gx-8, gy+NDN*cell/2+4);
+    ctx.fillText('匹配', gx-8, gy+(NDN+NM/2)*cell+4);
+    ctx.textAlign='left'; ctx.fillStyle=FAINT;
+    ctx.fillText('行 = attending 查询 ↓ · 列 = 被 attend 的键 →', gx, gy+gs+24);
+    /* 右侧图例 */
+    const lx=gx+gs+26, ly=gy+8;
+    ctx.font='12px sans-serif';
+    ctx.fillStyle=INK; ctx.fillRect(lx,ly,14,14); ctx.fillStyle=INKSOFT; ctx.fillText('禁止注意力（屏蔽）', lx+22, ly+12);
+    ctx.fillStyle='#fff'; ctx.fillRect(lx,ly+22,14,14); ctx.strokeStyle=LINE; ctx.strokeRect(lx,ly+22,14,14);
+    ctx.fillStyle=INKSOFT; ctx.fillText('允许注意力', lx+22, ly+34);
+    ctx.fillText('实际规模：5 组 × 每图≤100 GT + 300 匹配查询', lx, ly+62);
+    ctx.fillText('掩码仅存在于训练期，推理时随去噪部分一同移除', lx, ly+82);
+  }
+  document.querySelectorAll('[data-rule]').forEach(function(b){
+    b.addEventListener('click', function(){
+      const r=b.dataset.rule;
+      rule=(rule===r)?null:r;
+      document.querySelectorAll('[data-rule]').forEach(function(x){
+        x.classList.toggle('on', x.dataset.rule===rule);
+      });
+      read.innerHTML=rule?MSG[rule]:'点击上方按钮查看每条规则覆盖的区块。';
+      draw();
+    });
+  });
+  draw();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

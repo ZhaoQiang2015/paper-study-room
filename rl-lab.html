@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rollout 与 GAE 实验 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/lab.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="experiments/rl-rollout-fixture.js"></script>
+  <script defer src="assets/rl-rollout.js"></script>
+</head>
+<body data-page="lab">
+  <a class="study-skip" href="#content">跳到正文</a>
+  <header id="site-header"></header>
+  <main class="study-wrap inner-page lab-page rl-lab" id="content">
+    <div class="study-crumb"><a href="lab.html">交互实验</a><span aria-hidden="true">/</span><a href="topic.html?track=rl">强化学习</a></div>
+    <header class="inner-heading">
+      <h1>同一条 Rollout，两个掩码</h1>
+      <p>两段回合共五次转移。环境在 t=2 的转移后重置。切换真正终止和外部超时，观察 TD 残差、优势和价值目标如何变化。</p>
+    </header>
+
+    <section class="lab-panel" aria-labelledby="rl-controls-title">
+      <div class="lab-heading"><h2 id="rl-controls-title">先预测 t=2 的优势</h2><p>第一回合的最后观测是 D，价值为 4。下一回合从 X 开始，价值为 −2。</p></div>
+      <div class="rl-episodes">
+        <div><strong>回合 1</strong><span>A → B → C → D</span></div>
+        <div><strong>重置</strong><span aria-hidden="true">↘</span></div>
+        <div><strong>回合 2</strong><span>X → Y → Z</span></div>
+      </div>
+      <div class="rl-lab-grid">
+        <form id="rl-rollout-controls" class="lab-controls">
+          <label for="rl-gamma">折扣 γ <output for="rl-gamma" id="rl-gamma-value">0.90</output></label>
+          <input id="rl-gamma" name="gamma" type="range" min="0" max="1" step="0.01" value="0.9">
+          <label for="rl-lambda">GAE λ <output for="rl-lambda" id="rl-lambda-value">0.80</output></label>
+          <input id="rl-lambda" name="lambda" type="range" min="0" max="1" step="0.01" value="0.8">
+          <label for="rl-edge">t=2 的边界</label>
+          <select id="rl-edge" name="boundary">
+            <option value="truncated">外部超时截断</option>
+            <option value="terminated">任务真正终止</option>
+          </select>
+          <label for="rl-rule">实现方式</label>
+          <select id="rl-rule" name="rule">
+            <option value="correct">两个掩码分别计算</option>
+            <option value="drop-bootstrap">误用 done 关闭 bootstrap</option>
+            <option value="cross-reset">误把优势传过 reset</option>
+          </select>
+          <button class="study-button secondary" type="reset">恢复基准</button>
+        </form>
+        <figure class="rl-plot">
+          <figcaption>各步的 GAE 优势 Â <span>中线为 0，左负右正</span></figcaption>
+          <div class="rl-plot-legend"><span>正确实现</span><span>当前规则</span></div>
+          <div class="rl-plot-rows" id="rl-advantage-plot"></div>
+          <p class="lab-result rl-result" id="rl-rollout-baseline" role="status">基准下 t=2 的 Â 为 2.60000。</p>
+        </figure>
+      </div>
+      <div class="rl-scroll" tabindex="0" role="region" aria-label="逐步轨迹数值，可横向滚动">
+        <table>
+          <caption>逐步轨迹数值</caption>
+          <thead><tr><th scope="col">t · 转移</th><th scope="col">边界</th><th scope="col">奖励 r</th><th scope="col">V(s)</th><th scope="col">V(s′)</th><th scope="col">bootstrap b</th><th scope="col">延续 c</th><th scope="col">TD 残差 δ</th><th scope="col">优势 Â</th><th scope="col">价值目标</th></tr></thead>
+          <tbody id="rl-rollout-rows">
+            <tr><th scope="row">0 · A → B</th><td>继续</td><td>1</td><td>1</td><td>2</td><td>1</td><td>1</td><td>1.80000</td><td>3.65184</td><td>4.65184</td></tr>
+            <tr><th scope="row">1 · B → C</th><td>继续</td><td>0</td><td>2</td><td>3</td><td>1</td><td>1</td><td>0.70000</td><td>2.57200</td><td>4.57200</td></tr>
+            <tr class="rl-boundary"><th scope="row">2 · C → D</th><td>超时截断</td><td>2</td><td>3</td><td>4</td><td>1</td><td>0</td><td>2.60000</td><td>2.60000</td><td>5.60000</td></tr>
+            <tr><th scope="row">3 · X → Y</th><td>继续</td><td>−1</td><td>−2</td><td>1</td><td>1</td><td>1</td><td>1.90000</td><td>2.62000</td><td>0.62000</td></tr>
+            <tr><th scope="row">4 · Y → Z</th><td>终止</td><td>2</td><td>1</td><td>5</td><td>0</td><td>0</td><td>1.00000</td><td>1.00000</td><td>2.00000</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="lab-panel" aria-labelledby="rl-lab-explanation">
+      <div class="lab-heading"><h2 id="rl-lab-explanation">倒序递推时看这两处</h2></div>
+      <div class="rl-formulas">
+        <p><code>δₜ = rₜ + γ bₜ V(s′ₜ) − V(sₜ)</code><span>bootstrap 掩码 b 决定下一状态价值是否进入 TD 残差。</span></p>
+        <p><code>Âₜ = δₜ + γλ cₜ Âₜ₊₁</code><span>延续掩码 c 决定是否读取缓冲里下一行的优势。</span></p>
+      </div>
+      <p>基准 γ=0.9、λ=0.8 时，超时处保留 D 的价值，下一回合的优势单独递推。t=2 的优势是 2 + 0.9 × 4 − 3 = 2.6。若它是真正终止，这一步变为 −1。若误读下一回合优势，超时处会变成 2.6 + 0.72 × 2.62 = 4.4864。</p>
+      <p>在站点 <code>app</code> 目录运行以下命令可核对网页的同一份数据。</p>
+      <pre><code>python3 experiments/rl_rollout.py
+python3 experiments/rl_rollout.py --rule cross-reset --json</code></pre>
+      <p class="lab-related"><a href="rlrollout.html">阅读采样与 GAE</a><a href="rlppo.html">回到 PPO</a><a href="experiments/rl_rollout.py" download>Python 脚本</a><a href="experiments/rl-rollout-fixture.js" download>轨迹数据</a></p>
+    </section>
+    <noscript><p>表内显示基准结果。启用 JavaScript 后可以切换超时条件和参数。</p></noscript>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

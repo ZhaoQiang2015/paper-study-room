@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEVDet：把 LSS「检测化」的第一枪 · 论文精读 20</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="bevdet">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 23 篇 · 3D 感知与 BEV 表示</div>
+<h1>BEVDet：把 LSS「检测化」的第一枪</h1>
+<div class="en">BEVDet: High-performance Multi-camera 3D Object Detection in Bird-Eye-View</div>
+<div class="meta"><span class="chip">旷视科技 · arXiv 2021.12</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2112.11790" target="_blank">2112.11790</a></span><span class="chip">nuScenes 视觉榜第一（发布时）</span><span class="chip">系列 23 / 111 篇</span></div>
+<p class="abstract">LSS 证明了「抬升到 BEV 再感知」在分割与规划上的威力，CaDDN 在单目检测上验证了同一条路。BEVDet 把这条范式完整地搬到<b>多目 3D 检测</b>的主战场 nuScenes：图像编码器 → 视角转换 → BEV 编码器 → 检测头，四个模块全部复用现成件——论文的原创不在模块，而在诊断出一个隐蔽的<b>过拟合陷阱</b>（视角转换把两个空间的数据增强「解耦」了），并用 BEV 空间数据增强（BDA）把它治住；再配上辅助索引池化与升级版 NMS，把推理速度推到当时同精度方法的 9 倍。这篇论文开启了「BEVDet 系列」——随后 BEVDet4D、BEVDepth、BEVStereo、SOLOFusion 全部从这套骨架上长出来。</p>
+<div class="hero-stats">
+<div class="hs"><div class="hs-n" style="color:var(--green)">42.2 / 48.2</div><div class="hs-t">nuScenes test mAP / NDS，发布时纯视觉方案榜首，比肩 LiDAR 的 PointPillars</div></div>
+<div class="hs"><div class="hs-n" style="color:var(--acc)">9.2×</div><div class="hs-t">Tiny 版相对 FCOS3D 的推理加速（15.6 vs 1.7 FPS），算力仅为其 11%</div></div>
+<div class="hs"><div class="hs-n" style="color:var(--warm)">+8.6 mAP</div><div class="hs-t">IDA + BDA 组合数据增强带来的峰值提升（从 23.0 到 31.6）</div></div>
+<div class="hs"><div class="hs-n" style="color:var(--purple)">137→64 ms</div><div class="hs-t">辅助索引改写体素池化，视角转换延迟直降 53.3%</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：在哪个视角做检测，是个范式问题</a></li>
+<li><a href="#s2">算法一：四模块骨架——全部复用现成件</a></li>
+<li><a href="#s3">算法二：过拟合之谜与双空间数据增强</a></li>
+<li><a href="#s4">算法三：推理加速——辅助索引体素池化</a></li>
+<li><a href="#s5">代码走读：bevdet.py 核心骨架</a></li>
+<li><a href="#s6">实验：速度-精度前沿与误差剖析</a></li>
+<li><a href="#s7">局限：属性、深度与单帧</a></li>
+<li><a href="#s8">后续进展与总结</a></li>
+</ol></div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：在哪个视角做检测，是个范式问题</h2>
+<p>2021 年底的多目 3D 检测有两条路线。一条是<b>图像视角路线</b>：在每个相机的图像平面里各自做 2.5D/3D 检测（FCOS3D、PGD），再把六个相机的结果投影拼接、跨相机去重。这条路线继承 2D 检测器的全部成熟度，但先天别扭——3D 世界的目标尺度、速度、朝向都定义在地面坐标系里，却要在透视扭曲的图像平面里预测；跨相机的同一个目标还要靠后处理规则合并。</p>
+<p>另一条是 <b>BEV 路线</b>：先用视角转换把所有相机的特征统一抬升到鸟瞰平面，在 BEV 里直接检测。LSS（<a href="lss.html">第 17 篇</a>）已在 BEV 分割/规划上走通，CaDDN（<a href="caddn.html">第 18 篇</a>）在单目 KITTI 检测上走通，但<b>多目 + nuScenes 主榜</b>还没人拿下——DETR3D（<a href="detr3d.html">第 19 篇</a>）走了查询路线，属于另一个家族。BEVDet 要回答的问题很直接：<i>LSS 那套前向抬升，能不能原样搬来做一个高性能多目 3D 检测器？</i></p>
+<p>BEV 视角做检测的三重力学优势：</p>
+<ul>
+<li><b>尺度解耦</b>：同一类目标在 BEV 里占据的像素面积不随距离变化，检测头不必同时学「近大远小」的透视规律；</li>
+<li><b>遮挡显式化</b>：BEV 平面里目标沿地面铺开，互不重叠，anchor / center 分配干净；</li>
+<li><b>下游直通</b>：预测、规划、控制全在 BEV/地面系工作，检测输出零转换直连。</li>
+</ul>
+<div class="callout"><span class="t">但搬过来就翻车</span>论文最坦诚的一段：直接复用 LSS 视角转换 + CenterPoint 检测头拼起来的 baseline，<b>第 4 个 epoch 就饱和</b>（mAP 23.0%），随后一路过拟合跌到 17.4%——比图像视角的 FCOS3D（29.5%）还低一大截。范式本身没问题，是训练方法没跟上。BEVDet 真正的贡献，就是把这个过拟合之谜拆开、治住。</div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">BEVDet：LSS 视角转换的 BEV 3D 检测范式</text><rect x="30" y="90" width="140" height="64" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="100.0" y="119.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">多目图像</text><text x="100.0" y="136.0" font-size="11" fill="#4a5168" text-anchor="middle">6 路环视相机</text><text x="100.0" y="170" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">N×3×H×W</text><rect x="200" y="90" width="140" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="270.0" y="119.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">图像编码器</text><text x="270.0" y="136.0" font-size="11" fill="#4a5168" text-anchor="middle">ResNet + FPN</text><text x="270.0" y="170" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">N×C×h×w</text><rect x="370" y="90" width="140" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="440.0" y="119.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">LSS 视角转换</text><text x="440.0" y="136.0" font-size="11" fill="#4a5168" text-anchor="middle">深度分布外积+体素池化</text><text x="440.0" y="170" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">C×X×Y (BEV)</text><rect x="540" y="90" width="140" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="610.0" y="119.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">BEV 编码器</text><text x="610.0" y="136.0" font-size="11" fill="#4a5168" text-anchor="middle">ResNet + FPN</text><text x="610.0" y="170" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">C′×X′×Y′</text><rect x="710" y="90" width="140" height="64" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="780.0" y="119.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">检测头</text><text x="780.0" y="136.0" font-size="11" fill="#4a5168" text-anchor="middle">CenterPoint 式</text><text x="780.0" y="170" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">3D 框+速度+类别</text><line x1="172" y1="122.0" x2="198" y2="122.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="342" y1="122.0" x2="368" y2="122.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="512" y1="122.0" x2="538" y2="122.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="682" y1="122.0" x2="708" y2="122.0" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><rect x="30" y="210" width="820" height="150" rx="12" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.2" stroke-dasharray="6,4"/><text x="42" y="230" font-size="11" font-weight="bold" fill="#c96a2b">双空间数据增强（训练期）</text><rect x="70" y="250" width="220" height="60" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/><text x="180.0" y="277.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">IDA 图像空间增强</text><text x="180.0" y="294.0" font-size="11" fill="#4a5168" text-anchor="middle">缩放/旋转/翻转 2D 图像</text><rect x="370" y="250" width="220" height="60" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/><text x="480.0" y="277.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">BDA BEV 空间增强</text><text x="480.0" y="294.0" font-size="11" fill="#4a5168" text-anchor="middle">BEV 栅格旋转/平移/缩放</text><text x="360" y="282" font-size="13" fill="#c96a2b" text-anchor="middle">+</text><line x1="180" y1="250" x2="230.0" y2="184" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><text x="838" y="230" font-size="11" fill="#c96a2b" text-anchor="end">保持 3D 标签一致性</text><line x1="480" y1="250" x2="440.0" y2="184" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/></svg>
+<figcaption>图 · BEVDet 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>算法一：四模块骨架——全部复用现成件</h2>
+<p>BEVDet 的框架是纯粹的「积木式」设计，四个模块顺次连接，每一块都有现成出处：</p>
+<p style="text-align:center;font-family:var(--mono);font-size:14px;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0">六目图像 → 图像编码器(ResNet) → 视角转换(LSS 抬升+池化) → BEV 编码器(ResNet+FPN-LSS) → CenterPoint 头</p>
+<h3><span class="no">2.1</span>图像编码器与视角转换</h3>
+<p>图像编码器是标准 ResNet + FPN，输出 stride 为 \(r\) 的图像特征。视角转换沿用 LSS（<a href="lss.html">第 17 篇</a>）的外积抬升：每个像素预测一个分类深度分布 \(\alpha_p\)，与图像特征做外积得到带深度的视锥点云，再按体素做 cumsum 池化：</p>
+<div class="formula"><div class="cap">LSS 抬升与池化（沿用，详见第 17 篇推导）</div>
+$$ G(p, d_i) = \alpha_p(d_i)\cdot f_p, \qquad F_{\mathrm{BEV}}(x, y) = \sum_{p\,\in\,\mathrm{voxel}(x,y)} G(p) $$
+<div class="formula-note"><p>与 LSS 原文唯一的小改动：深度预测范围扩到 \([1, 60]\) m，bin 间隔取 \(1.25 \times r\)——输出特征分辨率越粗，深度切得越稀，保持「一个 bin 大致对应一个特征像素 footprint」的几何配比。</p></div></div>
+<p>与 CaDDN 的三线性采样体素化（<a href="caddn.html">第 18 篇</a>）不同，LSS 式池化是「点落格」：每个视锥点按投影坐标落入 BEV 体素格，同格求和——计算量随点数线性增长，这正是 §4 加速手术的刀口。</p>
+<h3><span class="no">2.2</span>BEV 编码器与检测头</h3>
+<p>BEV 编码器在 BEV 平面里再做一次「骨干 + 多尺度融合」（ResNet 残差块 + FPN-LSS）。它并非可有可无的装饰：尺度、朝向、速度这些量都定义在 BEV 空间，图像特征再强也给不出 BEV 视角的精确局部几何——消融显示去掉它会掉 1.7 mAP（§6）。检测头直接借用 LiDAR 系 CenterPoint 的 center-based 头：在 BEV 热图上找目标中心，回归尺寸、朝向与速度。</p>
+<div class="callout purple"><span class="t">「我们只是复用」</span>论文原话：框架搭建<b>没有提出任何新模块</b>。这是故意的宣言——BEVDet 要证明的是「范式 + 训练配方」本身的价值：把图像视角检测器上那套成熟的数据增强/训练纪律，翻译成 BEV 空间的版本，现成积木就能打败所有定制方法。</div>
+</section>
+<section id="s3"><h2><span>03</span>算法二：过拟合之谜与双空间数据增强</h2>
+<p>这是全文的题眼。面对「baseline 第 4 epoch 饱和、随后暴跌 5.6 个点」的怪象，论文顺藤摸瓜给出两条诊断：</p>
+<p><b>诊断一 · 空间解耦</b>：视角转换以逐像素几何的方式把图像空间与 BEV 空间「钉死」在一起——图像上做随机裁剪/翻转（IDA），等效于把视锥点云整体做了一个由相机几何决定的<b>固定</b>变换，BEV 编码器看到的特征分布并没有被真正「搅动」。换句话说，<b>图像空间的增强对 BEV 侧模块没有正则效果</b>。</p>
+<p><b>诊断二 · 数据饥饿</b>：图像编码器每个 step 处理 \(N=6\) 张相机图，而 BEV 编码器只看到 1 张融合后的 BEV 特征图——BEV 侧的有效 batch 只有图像侧的 1/6，更容易背题。</p>
+<p>处方因此顺理成章：<b>在 BEV 空间里再做一套数据增强（BDA）</b>——对 BEV 特征图与 3D 真值框同步做随机翻转、缩放、旋转。因为二者此刻住在同一个欧氏空间里，任何刚体/相似变换都合法且标签一致：</p>
+<div class="formula"><div class="cap">BEV 空间增强的合法性</div>
+$$ F'_{\mathrm{BEV}} = T(F_{\mathrm{BEV}}), \qquad \mathbf{b}' = T(\mathbf{b}), \quad T \in \{\text{翻转}, \text{旋转}, \text{缩放}\} $$
+<div class="formula-note"><p>特征与标注在 BEV 平面同步变换 \(T\)，监督信号始终一致——这在图像空间做不到：透视投影下不存在对六个相机同时合法的「等效图像变换」。</p></div></div>
+<div class="demo"><div class="demo-t">演示 1 · 四种配置的训练曲线：过拟合如何被驯服</div><div class="demo-s">论文表 4 的四个关键配置（BEVDet-Tiny，20 epoch）。曲线由论文报告的峰值/末值锚点平滑插值。点击按钮高亮对应配置——注意 A（无增强）在第 4 epoch 饱和后一路下跌，D（双增强）把饱和推迟到第 17 epoch 且几乎不掉点。</div>
+<canvas id="cv-aug" width="960" height="380"></canvas>
+<div class="demo-btns">
+<button class="btn ghost aug-btn" data-c="0">A · 无增强</button>
+<button class="btn ghost aug-btn" data-c="1">B · +IDA</button>
+<button class="btn ghost aug-btn" data-c="2">C · +BDA</button>
+<button class="btn ghost aug-btn" data-c="3">D · +IDA+BDA</button>
+</div>
+<div class="demo-read" id="aug-read"></div>
+<div class="demo-note">三个反直觉结论：① IDA 单独使用（B）反而比无增强更差——它推迟了饱和却加剧最终震荡；② BDA 单独（C）峰值 +3.2；③ 二者联合（D）峰值 +8.6，远大于线性叠加——IDA 的正则能力必须以 BDA 在场为前提（BEV 编码器在场时尤其如此）。</div></div>
+<div class="demo"><div class="demo-t">演示 2 · BEV 空间增强的几何图像</div><div class="demo-s">拖动滑杆对场景施加旋转 / 缩放：左图 BEV 特征点（蓝）与右图真值框（红）绕自车<b>同步</b>变换——这就是 BDA「标签一致」的几何含义。灰影为原始场景。想象在六张透视图像上做同样的事：每个相机需要的等效变换互不相同且非线性，几乎不可能手工构造。</div>
+<canvas id="cv-bda" width="960" height="360"></canvas>
+<div class="demo-btns" style="align-items:center;gap:14px">
+<label style="font-size:13px;color:var(--ink-soft)">旋转 θ <input type="range" id="bda-rot" min="-45" max="45" value="0" step="1" style="width:150px;vertical-align:middle"> <span id="bda-rotv" class="mono">0°</span></label>
+<label style="font-size:13px;color:var(--ink-soft)">缩放 s <input type="range" id="bda-scl" min="80" max="125" value="100" step="1" style="width:150px;vertical-align:middle"> <span id="bda-sclv" class="mono">1.00×</span></label>
+</div>
+<div class="demo-read" id="bda-read"></div></div>
+<p>表格确认了两味药的剂量关系（nuScenes val，BEVDet-Tiny）：A 无增强峰值 23.0 / 末值 17.4；B 仅 IDA 峰值 20.5；C 仅 BDA 峰值 26.2；<b>D 双增强峰值 31.6 / 末值 31.2（末值仅回落 0.4）</b>。再叠加 BEV 编码器的消融（D vs 无 BE 的 H：+1.7 mAP），整套「训练配方」把 LSS 检测化从「翻车」拉回「超越所有定制方法」。</p>
+</section>
+<section id="s4"><h2><span>04</span>算法三：推理加速——辅助索引体素池化</h2>
+<p>LSS 式池化的实现瓶颈：逐点「scatter-add」，延迟与视锥点总数成正比，且存在串行依赖。BEVDet 的工程手术刀是一把<b>辅助索引</b>（auxiliary index）：预先记录「每个体素第 \(k\) 次被哪个点命中」，把所有点整理进一张固定的二维矩阵——一维是体素、一维是命中序号，同体素聚合退化为沿辅助轴的一次矩阵求和：</p>
+<div class="formula"><div class="cap">辅助索引池化</div>
+$$ M[v, k] = G\big(\mathrm{pts}[v, k]\big), \qquad F_{\mathrm{BEV}}(v) = \sum_{k=0}^{K-1} M[v, k] $$
+<div class="formula-note"><p>推理时相机内外参固定 → 体素索引与辅助索引<b>在初始化阶段离线算好</b>，运行期只剩查表 + 矩阵求和。视角转换延迟从 137 ms 降到 64 ms（-53.3%）。代价是额外显存（上限 \(K=300\) 截断，实测精度无损）。这正是后来 BEVPoolv2 / MatrixVT 把这一步推向极致的先声（见 <a href="lssfam.html">第 26 篇</a>）。</p></div></div>
+<p>同一节里论文还把经典 NMS 升级适配 3D 场景（按类别尺度调整核），并移除了推理链路中的串行算子。这些改动单看都不「学术」，合起来让 BEVDet-Tiny 以 15.6 FPS 运行——比同精度的 FCOS3D 快 9.2 倍，算力只要 11%。<b>「高性能」标题的一半含金量在这里。</b></p>
+</section>
+<section id="s5"><h2><span>05</span>代码走读：bevdet.py 核心骨架</h2>
+<p>把 BEVDet 的四模块 + 双空间增强 + 辅助索引池化压缩成一段可读的 PyTorch 骨架：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">bevdet.py</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+
+class BEVDet(nn.Module):
+    """四模块范式：图像编码 → 视角转换 → BEV 编码 → CenterPoint 头"""
+
+    def __init__(self, n_cam=6, n_bin=42, d_range=(1.0, 60.0)):
+        super().__init__()
+        self.img_encoder = ResNetFPN()          # 模块 1：图像视角编码器
+        self.depth_head  = nn.Conv2d(512, n_bin, 1)   # 逐像素分类深度
+        self.d_bins = torch.linspace(*d_range, n_bin) # [1,60]m，间隔 1.25×r
+        self.bev_encoder = ResNetFPNLSS()       # 模块 3：BEV 编码器
+        self.head = CenterPointHead()           # 模块 4：center-based 检测头
+        self.register_buffer('voxel_idx', None) # 离线预计算的体素索引
+        self.register_buffer('aux_idx', None)   # 辅助索引（同体素第 k 次命中）
+
+    # ---------- 模块 2：LSS 视角转换 ----------
+    def view_transform(self, feat):
+        """feat: (B·N, C, H, W) → BEV: (B, C, X, Y)"""
+        alpha = self.depth_head(feat).softmax(1)   # (B·N, D, H, W) 深度分布
+        pts = feat.unsqueeze(1) * alpha.unsqueeze(2)     # 外积抬升
+        pts = project_to_ego(pts, self.d_bins)           # 标定几何反投影
+        # 辅助索引池化：M[v, k] = pts[voxel_idx[v, k]]，沿 k 求和
+        M = pts.flatten(2)[:, :, self.voxel_idx]         # 查表
+        bev = M.sum(dim=3)                               # 沿辅助轴求和
+        return bev
+
+    # ---------- BEV 空间数据增强（BDA） ----------
+    def bda(self, bev, gt_boxes):
+        """特征与真值框同步做刚体/相似变换——标签始终一致。"""
+        rot, scale, flip = sample_bda_params()
+        bev = rotate_scale_flip(bev, rot, scale, flip)
+        gt_boxes = transform_boxes(gt_boxes, rot, scale, flip)
+        return bev, gt_boxes
+
+    def forward(self, imgs, gt_boxes=None):
+        feat = self.img_encoder(imgs)        # (B, N, C, H, W)
+        bev = self.view_transform(feat)      # 抬升 + 池化 → (B, C, X, Y)
+        if self.training and gt_boxes is not None:
+            bev, gt_boxes = self.bda(bev, gt_boxes)   # BDA 在这里介入
+        bev = self.bev_encoder(bev)
+        return self.head(bev)                # 中心热图 + 尺寸/朝向/速度回归
+</code></pre></div>
+<div class="callout"><span class="t">与 CaDDN 骨架的对照</span>对照 <a href="caddn.html">第 18 篇</a> 的 <span class="mono">caddn.py</span>：两篇的「外积抬升」同构；CaDDN 用三线性采样进规则体素 + LiDAR 显式深度监督，BEVDet 用 cumsum 池化进 BEV 格 + 无深度监督——后者靠 BDA 正则顶住训练，前者靠深度信号校准分布。两篇合起来恰好定义了 LSS 系检测的「两极」，BEVDepth（<a href="bevdepth.html">第 24 篇</a>）正是把两极合一。</div>
+</section>
+<section id="s6"><h2><span>06</span>实验：速度-精度前沿与误差剖析</h2>
+<h3><span class="no">6.1</span>主结果：nuScenes val / test</h3>
+<div class="tblwrap"><table>
+<caption>表 1 · nuScenes val 主结果（发布时同期方法；GFLOPs 与 FPS 按论文口径）</caption>
+<thead><tr><th>方法</th><th>输入分辨率</th><th class="num">mAP↑</th><th class="num">NDS↑</th><th class="num">GFLOPs↓</th><th class="num">FPS↑</th></tr></thead>
+<tbody>
+<tr><td>FCOS3D</td><td>1600×900</td><td class="num">29.5</td><td class="num">37.2</td><td class="num">2008.2</td><td class="num">1.7</td></tr>
+<tr><td>DETR3D（<a href="detr3d.html">第 19 篇</a>）</td><td>1600×900</td><td class="num">30.3</td><td class="num">37.4</td><td class="num">1016.8</td><td class="num">2.0</td></tr>
+<tr><td>PGD</td><td>1600×900</td><td class="num">33.5</td><td class="num">40.9</td><td class="num">—</td><td class="num">—</td></tr>
+<tr class="hl"><td><b>BEVDet-Tiny</b></td><td>704×256</td><td class="num"><b>31.2</b></td><td class="num"><b>39.2</b></td><td class="num"><b>215.3</b></td><td class="num"><b>15.6</b></td></tr>
+<tr class="hl"><td><b>BEVDet-Base</b></td><td>1600×640</td><td class="num"><b>39.3</b></td><td class="num"><b>47.2</b></td><td class="num">2962.6</td><td class="num">1.9</td></tr>
+</tbody></table></div>
+<p>Tiny 用对手 <b>1/8 的输入分辨率</b>、11% 的算力，精度反超 FCOS3D 与 DETR3D；Base 刷新全部已发表记录，val 超 PGD +5.8 mAP / +6.3 NDS。test 集上 BEVDet-Base（单模型 + TTA）<b>42.2 mAP / 48.2 NDS 登顶视觉榜</b>，超 PGD +3.6 / +3.4，并与 LiDAR 经典 PointPillars（30.5 / 45.3）同档——纯视觉第一次在多目主榜摸到激光门槛。</p>
+<div class="demo"><div class="demo-t">演示 3 · 算力-精度前沿：范式红利可视化</div><div class="demo-s">横轴算力（对数刻度）、纵轴 mAP，气泡大小正比于 FPS。点击图例高亮方法——注意 BEVDet-Tiny 孤悬左上：它不是「又快又差」的妥协品，而是比慢它 9 倍的方法还准。</div>
+<canvas id="cv-trade" width="960" height="400"></canvas>
+<div class="demo-btns" id="trade-btns"></div>
+<div class="demo-read" id="trade-read"></div></div>
+<h3><span class="no">6.2</span>误差剖析与分辨率消融</h3>
+<p>分项误差暴露了范式的「性格」：BEVDet 在<b>平移（mATE）、尺度（mASE）、朝向（mAOE）、速度（mAVE）</b>上全面占优——这些量本就定义在 BEV 空间；唯独<b>属性（mAAE）</b>输给图像视角方法——「这是不是一辆施工车」依赖外观细节，图像视角看得更清。作者把这个短板列为未来方向，后来多视角融合与图像-BEV 双头设计正是冲它去的。</p>
+<p>分辨率消融给出两条工程结论：输入分辨率 704×256 → 1408×512 带来 +4.5 mAP（图像侧涨分辨率只加图像编码器的算力，BEV 侧不变，性价比高）；骨干 R50 → R101 在小输入下只值 +0.4 mAP，在大输入下值 +1.2——<b>大感受野是大输入的前提</b>。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：属性、深度与单帧</h2>
+<ul>
+<li><b>属性识别弱</b>：mAAE 逊于图像视角方法——外观线索在抬升中被摊薄，BEV 特征里「看不清脸」；</li>
+<li><b>深度无监督</b>：视角转换的深度分布全靠检测损失隐式学，远距目标深度发散——BEVDepth（<a href="bevdepth.html">第 24 篇</a>）用 LiDAR 投影补上的正是这一课；</li>
+<li><b>单帧</b>：速度靠检测头从单帧 BEV 特征里「猜」，mAVE 有天花板——BEVDet4D 随后用历史帧对齐把 mAVE 从 0.86 砍到 0.35；</li>
+<li><b>算力大头仍在</b>：Base 配置 2962.6 GFLOPs 并不便宜；Tiny 的性价比赛道后来由 BEVPoolv2 / MatrixVT 继续压榨（<a href="lssfam.html">第 26 篇</a>）。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结</h2>
+<h3><span class="no">8.1</span>BEVDet 家族：一个范式长出一条谱系</h3>
+<p>BEVDet 的开源骨架成了后续两年 LSS 系检测的「公共底盘」：<b>BEVDet4D</b>（2022.03）把历史 BEV 特征按自车位移对齐拼接，速度误差骤降；<b>BEVDepth</b>（<a href="bevdepth.html">第 24 篇</a>）引入 LiDAR 投影显式深度监督与深度修正模块；<b>BEVStereo / SOLOFusion</b> 用时序双目几何与长时序继续推高；<b>BEVPoolv2 / MatrixVT</b> 把视角转换工程化到极致。这条谱系的完整合读见 <a href="lssfam.html">第 26 篇</a>。</p>
+<p>与查询家族（DETR3D <a href="detr3d.html">第 19 篇</a> → PETR <a href="petr.html">第 20 篇</a> → BEVFormer <a href="bevformer.html">第 21 篇</a>）的对照也从此清晰：<b>前向抬升派</b>胜在结构直白、部署友好、与 LiDAR 检测件无缝复用；<b>查询派</b>胜在无需显式深度、时序融合自然。两大范式在 2022-2023 的 nuScenes 榜单上交替刷新，最终在占据网络（TPVFormer，<a href="tpvformer.html">第 25 篇</a>）与端到端驾驶（UniAD，<a href="uniad.html">第 39 篇</a>）里合流。</p>
+<h3><span class="no">8.2</span>发展时间线</h3>
+<div class="timeline">
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.08 · LSS（ECCV 2020）</div>
+      <div class="tl-title">范式源头：抬升-拍扁-开车</div></div>
+      <div class="tl-body"><p>外积抬升 + cumsum 池化定义了前向视角转换（<a href="lss.html">第 17 篇</a>），但只做分割与规划。</p>
+      <div class="kv"><span>ECCV 2020</span><span>多目 BEV</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.03 · CaDDN（CVPR 2021）</div>
+      <div class="tl-title">单目检测侧的平行验证</div></div>
+      <div class="tl-body"><p>分类深度分布 + LiDAR 监督在 KITTI 单目检测走通（<a href="caddn.html">第 18 篇</a>），证明「分布抬升」对检测同样成立。</p>
+      <div class="kv"><span>CVPR 2021</span><span>单目 KITTI</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.10 · DETR3D（CoRL 2021）</div>
+      <div class="tl-title">查询路线的抢跑</div></div>
+      <div class="tl-body"><p>稀疏查询反采样图像特征，绕开显式视角转换（<a href="detr3d.html">第 19 篇</a>）——前向抬升派急需一个检测代表作回应。</p>
+      <div class="kv"><span>CoRL 2021</span><span>查询路线</span></div></div>
+    </div>
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.12 · BEVDet（本篇）</div>
+      <div class="tl-title">LSS 检测化：双空间增强 + 工程加速</div></div>
+      <div class="tl-body"><p>四模块积木 + IDA/BDA 双空间增强驯服过拟合 + 辅助索引池化：nuScenes test 42.2 mAP / 48.2 NDS 视觉榜第一，Tiny 版 15.6 FPS。</p>
+      <div class="kv"><span>arXiv 2112.11790</span><span>旷视</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.03 → 2022.09 · BEVDet4D → BEVDepth / BEVStereo</div>
+      <div class="tl-title">补时序、补深度监督</div></div>
+      <div class="tl-body"><p>BEVDet4D 对齐历史帧，mAVE 0.86→0.35；BEVDepth（<a href="bevdepth.html">第 24 篇</a>）显式深度监督；BEVStereo 时序双目。</p>
+      <div class="kv"><span>时序 + 深度</span><span>谱系成形</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.11 → 2023+ · 工程化与长时序</div>
+      <div class="tl-title">BEVPoolv2 / MatrixVT / SOLOFusion</div></div>
+      <div class="tl-body"><p>视角转换预处理化、矩阵化，SOLOFusion 长时序 42.7/53.4（R50）——谱系细节见 <a href="lssfam.html">第 26 篇</a>。</p>
+      <div class="kv"><span>部署化</span><span>长时序</span></div></div>
+    </div>
+</div>
+<h3><span class="no">8.3</span>总结</h3>
+<p>BEVDet 的贡献不在任何单个模块，而在三件「配方级」的事：它<b>证明</b>LSS 范式做检测可行且能登顶；它<b>诊断</b>出跨空间增强解耦导致的过拟合陷阱并给出 BDA 解药；它用辅助索引与 NMS 改造<b>打样</b>了这条范式的部署潜力。此后两年，整个 LSS 检测谱系——从时序到深度监督到工程加速——都是在这套四模块骨架上做加法。读懂 BEVDet，就拿到了阅读 BEVDepth、BEVStereo 乃至占据网络的钥匙。</p>
+</section>
+</main>
+<footer>
+<h3>参考文献与延伸</h3>
+<ol class="refs">
+<li>Huang J, Huang G, Zhu Z, Ye Y, Du D. BEVDet: High-performance Multi-camera 3D Object Detection in Bird-Eye-View. arXiv 2021. <a target="_blank" href="https://arxiv.org/abs/2112.11790">arXiv:2112.11790</a> · <a target="_blank" href="https://github.com/HuangJunJie2017/BEVDet">官方代码</a></li>
+<li>Philion J, Fidler S. Lift, Splat, Shoot. ECCV 2020. <a target="_blank" href="https://arxiv.org/abs/2008.05711">arXiv:2008.05711</a> · <a href="lss.html">本系列第 17 篇</a></li>
+<li>Reading C, et al. CaDDN: Categorical Depth Distribution Network for Monocular 3D Object Detection. CVPR 2021. <a target="_blank" href="https://arxiv.org/abs/2103.01100">arXiv:2103.01100</a> · <a href="caddn.html">本系列第 18 篇</a></li>
+<li>Yin T, Zhou X, Krähenbühl P. Center-based 3D Object Detection and Tracking (CenterPoint). CVPR 2021. <a target="_blank" href="https://arxiv.org/abs/2006.11275">arXiv:2006.11275</a></li>
+<li>Wang T, et al. FCOS3D: Fully Convolutional One-Stage Monocular 3D Object Detection. ICCVW 2021. <a target="_blank" href="https://arxiv.org/abs/2104.10956">arXiv:2104.10956</a></li>
+<li>Wang T, et al. PGD: Probabilistic and Geometric Depth. CoRL 2021. <a target="_blank" href="https://arxiv.org/abs/2107.14160">arXiv:2107.14160</a></li>
+<li>Wang Y, et al. DETR3D: 3D Object Detection from Multi-view Images via 3D-to-2D Queries. CoRL 2021. <a target="_blank" href="https://arxiv.org/abs/2110.06922">arXiv:2110.06922</a> · <a href="detr3d.html">本系列第 19 篇</a></li>
+<li>Huang J, Huang G. BEVDet4D: Exploit Temporal Cues in Multi-camera 3D Object Detection. arXiv 2022. <a target="_blank" href="https://arxiv.org/abs/2203.17054">arXiv:2203.17054</a></li>
+<li>Li Y, et al. BEVDepth: Acquisition of Reliable Depth for Multi-View 3D Object Detection. AAAI 2023. <a target="_blank" href="https://arxiv.org/abs/2206.10092">arXiv:2206.10092</a> · <a href="bevdepth.html">本系列第 24 篇</a></li>
+<li>Huang J, et al. BEVPoolv2 / Huang J, Huang G. BEVDet 系列工程化（MatrixVT、SOLOFusion 等）——谱系合读见 <a href="lssfam.html">本系列第 26 篇</a></li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---- 演示 1：IDA/BDA 训练曲线 ---- */
+(() => {
+  const cv = document.getElementById('cv-aug'); if (!cv) return;
+  const btns = Array.from(document.querySelectorAll('.aug-btn'));
+  const read = document.getElementById('aug-read');
+  const CFG = [
+    { nm: 'A · 无增强', col: FAINT, knots: [[1,9],[2,16],[3,20.5],[4,23.0],[6,22.2],[8,21.0],[12,19.5],[16,18.2],[20,17.4]], peak: [4, 23.0], fin: 17.4 },
+    { nm: 'B · +IDA', col: PUR, knots: [[1,8],[3,14],[6,18],[8,19.8],[10,20.5],[13,19.9],[16,18.6],[20,17.8]], peak: [10, 20.5], fin: 17.8 },
+    { nm: 'C · +BDA', col: WARM, knots: [[1,8],[3,13],[6,18.5],[9,22.5],[12,24.8],[15,26.2],[17,25.6],[20,23.6]], peak: [15, 26.2], fin: 23.6 },
+    { nm: 'D · +IDA+BDA', col: ACC, knots: [[1,8],[4,16],[8,23],[12,28.5],[15,30.5],[17,31.6],[19,31.4],[20,31.2]], peak: [17, 31.6], fin: 31.2 }
+  ];
+  let sel = 3;
+  function interp(knots, e) {
+    for (let i = 0; i < knots.length - 1; i++) {
+      const [e0, v0] = knots[i], [e1, v1] = knots[i + 1];
+      if (e >= e0 && e <= e1) {
+        const t = (e - e0) / (e1 - e0);
+        const s = t * t * (3 - 2 * t);   /* smoothstep */
+        return v0 + (v1 - v0) * s;
+      }
+    }
+    return knots[knots.length - 1][1];
+  }
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const x0 = 54, x1 = W - 20, y0 = 24, y1 = H - 40;
+    const YMAX = 34;
+    const X = e => x0 + (e - 1) / 19 * (x1 - x0);
+    const Y = v => y1 - v / YMAX * (y1 - y0);
+    ctx.font = '11px var(--mono)'; ctx.textAlign = 'left';
+    [0, 10, 20, 30].forEach(g => {
+      ctx.strokeStyle = g ? '#f0ece1' : LINE;
+      ctx.beginPath(); ctx.moveTo(x0, Y(g)); ctx.lineTo(x1, Y(g)); ctx.stroke();
+      ctx.fillStyle = INKSOFT; ctx.fillText(g + '', x0 - 26, Y(g) + 4);
+    });
+    [1, 5, 10, 15, 20].forEach(g => { ctx.fillStyle = INKSOFT; ctx.fillText(g + '', X(g) - 4, y1 + 16); });
+    ctx.fillText('epoch', x1 - 34, y1 + 16);
+    ctx.fillText('mAP', x0 - 30, y0 - 6);
+    CFG.forEach((c, ci) => {
+      const on = ci === sel;
+      ctx.strokeStyle = c.col; ctx.lineWidth = on ? 3 : 1.4; ctx.globalAlpha = on ? 1 : 0.35;
+      ctx.beginPath();
+      for (let e = 1; e <= 20.01; e += 0.25) {
+        const v = interp(c.knots, e);
+        e === 1 ? ctx.moveTo(X(e), Y(v)) : ctx.lineTo(X(e), Y(v));
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      /* 峰值点与末值点 */
+      ctx.fillStyle = c.col;
+      ctx.beginPath(); ctx.arc(X(c.peak[0]), Y(c.peak[1]), on ? 5 : 3, 0, 7); ctx.fill();
+      ctx.strokeStyle = c.col; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(X(20), Y(c.fin), on ? 4.5 : 2.5, 0, 7); ctx.stroke();
+      if (on) {
+        ctx.font = 'bold 12px var(--mono)';
+        ctx.fillText('峰值 ' + c.peak[1].toFixed(1) + ' @ep' + c.peak[0], X(c.peak[0]) - 30, Y(c.peak[1]) - 12);
+        ctx.fillText('末值 ' + c.fin.toFixed(1), X(20) - 58, Y(c.fin) + 18);
+        /* 过拟合落差虚线 */
+        if (c.peak[1] - c.fin > 1) {
+          ctx.strokeStyle = RED; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(X(20) + 8, Y(c.peak[1])); ctx.lineTo(X(20) + 8, Y(c.fin)); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = RED; ctx.font = '11px var(--mono)';
+          ctx.fillText('-' + (c.peak[1] - c.fin).toFixed(1), X(20) + 12, (Y(c.peak[1]) + Y(c.fin)) / 2);
+        }
+      }
+    });
+    const c = CFG[sel];
+    read.innerHTML = '<b style="color:' + c.col + '">' + c.nm + '</b>：峰值 <b class="mono">' + c.peak[1].toFixed(1) +
+      '</b>（第 ' + c.peak[0] + ' epoch）→ 末值 <b class="mono">' + c.fin.toFixed(1) + '</b>，回落 <b class="mono">-' +
+      (c.peak[1] - c.fin).toFixed(1) + '</b>。' +
+      (sel === 0 ? '无增强时模型第 4 epoch 就背完训练集，之后纯掉点——BEV 侧严重过拟合的实锤。' :
+       sel === 1 ? '只加图像增强（IDA）反而更差：饱和推迟到第 10 epoch，但峰值反而低 2.5——图像空间的搅动传不到 BEV 侧。' :
+       sel === 2 ? '只加 BEV 增强（BDA）峰值 +3.2：直接在检测头的工作空间里正则，才对症下药。' :
+       '双空间联合：峰值 +8.6、末值几乎不掉——IDA 负责图像编码器的泛化，BDA 负责 BEV 侧的正则，二者是互补而非叠加。');
+  }
+  btns.forEach(b => b.addEventListener('click', () => {
+    sel = +b.dataset.c;
+    btns.forEach(x => { const on = x === b; x.style.background = on ? 'var(--ink)' : ''; x.style.color = on ? 'var(--paper)' : ''; x.style.borderColor = on ? 'var(--ink)' : ''; });
+    draw();
+  }));
+  btns[3].style.background = 'var(--ink)'; btns[3].style.color = 'var(--paper)'; btns[3].style.borderColor = 'var(--ink)';
+  draw();
+})();
+
+/* ---- 演示 2：BEV 空间增强几何 ---- */
+(() => {
+  const cv = document.getElementById('cv-bda'); if (!cv) return;
+  const rotS = document.getElementById('bda-rot'), sclS = document.getElementById('bda-scl');
+  const rotV = document.getElementById('bda-rotv'), sclV = document.getElementById('bda-sclv');
+  const read = document.getElementById('bda-read');
+  const rnd = mulberry32(42);
+  /* 场景：10 辆车（x 横向 m, y 前向 m, w, l, 朝向） */
+  const cars = [];
+  for (let i = 0; i < 10; i++) {
+    const ang = rnd() * Math.PI * 2, r = 6 + rnd() * 38;
+    cars.push({ x: Math.cos(ang) * r * 0.7, y: Math.abs(Math.sin(ang)) * r + 3,
+                w: 1.8 + rnd() * 0.4, l: 3.8 + rnd() * 1.6, h: rnd() * 1.2 - 0.6 });
+  }
+  /* 每辆车的 BEV 特征点（蓝云）+ 背景散点 */
+  const feats = [];
+  cars.forEach(c0 => {
+    for (let i = 0; i < 16; i++) feats.push([c0.x + (rnd() - .5) * c0.w * 1.4, c0.y + (rnd() - .5) * c0.l * 1.2, 1]);
+  });
+  for (let i = 0; i < 90; i++) feats.push([(rnd() - .5) * 60, rnd() * 48, 0]);
+  function xform(x, y, th, s) {
+    const c0 = Math.cos(th), s0 = Math.sin(th);
+    return [s * (x * c0 - y * s0), s * (x * s0 + y * c0)];
+  }
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const th = parseFloat(rotS.value) * Math.PI / 180, s = parseFloat(sclS.value) / 100;
+    const panels = [[16, W * 0.48, 'BEV 特征（点云）'], [W * 0.52 + 16, W - 16, '真值框（标注）']];
+    panels.forEach(([px0, px1, title], pi) => {
+      const py0 = 26, py1 = H - 30;
+      const cx = (px0 + px1) / 2, cy = py1 - 40, SC = (py1 - py0 - 30) / 52;
+      const PX = x => cx + x * SC, PY = y => cy - y * SC;
+      ctx.strokeStyle = LINE; ctx.strokeRect(px0, py0, px1 - px0, py1 - py0);
+      ctx.fillStyle = INKSOFT; ctx.font = '12px var(--mono)'; ctx.textAlign = 'left';
+      ctx.fillText(title, px0 + 8, py0 + 17);
+      /* 网格 */
+      ctx.strokeStyle = '#f0ece1';
+      [10, 20, 30, 40].forEach(g => { ctx.beginPath(); ctx.moveTo(px0, PY(g)); ctx.lineTo(px1, PY(g)); ctx.stroke(); });
+      /* 原场景灰影 */
+      ctx.save();
+      if (pi === 0) {
+        ctx.fillStyle = 'rgba(138,144,163,.25)';
+        feats.forEach(([x, y]) => ctx.fillRect(PX(x) - 1.5, PY(y) - 1.5, 3, 3));
+      } else {
+        ctx.strokeStyle = 'rgba(138,144,163,.35)'; ctx.lineWidth = 1;
+        cars.forEach(c0 => drawBox(ctx, PX, PY, SC, c0, false));
+      }
+      ctx.restore();
+      /* 变换后场景 */
+      if (pi === 0) {
+        feats.forEach(([x, y, isc]) => {
+          const [nx, ny] = xform(x, y, th, s);
+          ctx.fillStyle = isc ? 'rgba(43,74,203,.55)' : 'rgba(43,74,203,.15)';
+          ctx.fillRect(PX(nx) - 1.5, PY(ny) - 1.5, 3, 3);
+        });
+      } else {
+        cars.forEach(c0 => {
+          const [nx, ny] = xform(c0.x, c0.y, th, s);
+          drawBox(ctx, PX, PY, SC, { x: nx, y: ny, w: c0.w * s, l: c0.l * s, h: c0.h + th }, true);
+        });
+      }
+      /* 自车 */
+      ctx.fillStyle = INK;
+      ctx.beginPath(); ctx.moveTo(PX(0), PY(0) - 6); ctx.lineTo(PX(-1.3), PY(0) + 8); ctx.lineTo(PX(1.3), PY(0) + 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = INKSOFT; ctx.font = '10px var(--mono)'; ctx.fillText('ego', PX(0) + 8, PY(0) + 8);
+    });
+    read.innerHTML = '当前增强：旋转 <b class="mono">' + rotS.value + '°</b> × 缩放 <b class="mono">' + s.toFixed(2) +
+      '</b>——左右两图始终<b>同步</b>：特征怎么转，标注就怎么转，监督信号零失真。图像空间里不存在对六个相机同时合法的等效变换，这就是 BDA 必须在 BEV 空间做的原因。';
+  }
+  function drawBox(ctx, PX, PY, SC, c0, solid) {
+    const hl = c0.l / 2 * SC, hw = c0.w / 2 * SC;
+    const co = Math.cos(-c0.h), si = Math.sin(-c0.h);
+    const pts = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(([dx, dy]) => {
+      const rx = dx * co - dy * si, ry = dx * si + dy * co;
+      return [PX(c0.x) + rx, PY(c0.y) - ry];
+    });
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+    if (solid) { ctx.strokeStyle = RED; ctx.lineWidth = 1.5; ctx.stroke(); }
+    else ctx.stroke();
+    /* 朝向短线 */
+    if (solid) {
+      ctx.beginPath();
+      ctx.moveTo(PX(c0.x), PY(c0.y));
+      ctx.lineTo(PX(c0.x) + hl * si * -1, PY(c0.y) - hl * co);
+      ctx.stroke();
+    }
+  }
+  rotS.addEventListener('input', () => { rotV.textContent = rotS.value + '°'; draw(); });
+  sclS.addEventListener('input', () => { sclV.textContent = (sclS.value / 100).toFixed(2) + '×'; draw(); });
+  draw();
+})();
+
+/* ---- 演示 3：算力-精度前沿 ---- */
+(() => {
+  const cv = document.getElementById('cv-trade'); if (!cv) return;
+  const box = document.getElementById('trade-btns');
+  const read = document.getElementById('trade-read');
+  const PTS = [
+    { nm: 'FCOS3D', g: 2008.2, m: 29.5, fps: 1.7, res: '1600×900', col: FAINT, note: '图像视角代表：1600×900 大输入、单目 3D 回归 + 跨相机后处理。' },
+    { nm: 'DETR3D', g: 1016.8, m: 30.3, fps: 2.0, res: '1600×900', col: PUR, note: '查询路线代表（第 19 篇）：稀疏查询反采样，无需显式抬升，但算力仍高、速度 2 FPS。' },
+    { nm: 'BEVDet-Tiny', g: 215.3, m: 31.2, fps: 15.6, res: '704×256', col: GRN, note: '主角：1/8 输入分辨率 + 辅助索引池化 + 升级 NMS——比 FCOS3D 快 9.2 倍、算力 11%，精度还更高。' },
+    { nm: 'BEVDet-Base', g: 2962.6, m: 39.3, fps: 1.9, res: '1600×640', col: ACC, note: '高精度版：与 DETR3D 同档速度（≈2 FPS）下 mAP 高出 9 个点——范式红利全释放。' }
+  ];
+  let sel = 2;
+  PTS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn ghost'; b.textContent = p.nm;
+    b.addEventListener('click', () => { sel = i; paint(); });
+    box.appendChild(b);
+  });
+  const btns = Array.from(box.children);
+  function paint() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const x0 = 76, x1 = W - 30, y0 = 26, y1 = H - 46;
+    const LG0 = Math.log10(100), LG1 = Math.log10(4000);
+    const X = g => x0 + (Math.log10(g) - LG0) / (LG1 - LG0) * (x1 - x0);
+    const Y = m => y1 - (m - 26) / 16 * (y1 - y0);
+    ctx.font = '11px var(--mono)'; ctx.textAlign = 'left';
+    [100, 300, 1000, 3000].forEach(g => {
+      ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(X(g), y0); ctx.lineTo(X(g), y1); ctx.stroke();
+      ctx.fillStyle = INKSOFT; ctx.fillText(g + '', X(g) - 12, y1 + 16);
+    });
+    [28, 32, 36, 40].forEach(m => {
+      ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(x0, Y(m)); ctx.lineTo(x1, Y(m)); ctx.stroke();
+      ctx.fillStyle = INKSOFT; ctx.fillText(m + '', x0 - 24, Y(m) + 4);
+    });
+    ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.fillText('GFLOPs（对数）', (x0 + x1) / 2 - 40, y1 + 16);
+    ctx.fillText('mAP', x0 - 34, y0 - 6);
+    /* 左上注释 */
+    ctx.fillStyle = GRN; ctx.font = 'bold 12px var(--sans)';
+    ctx.fillText('← 又快又准的角落', x0 + 12, y0 + 16);
+    PTS.forEach((p, i) => {
+      const on = i === sel;
+      const r = 5 + Math.sqrt(p.fps) * 4.5;
+      ctx.globalAlpha = on ? 1 : 0.4;
+      ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(X(p.g), Y(p.m), r, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (on) { ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(X(p.g), Y(p.m), r + 3, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = INK; ctx.font = (on ? 'bold ' : '') + '12px var(--sans)';
+      const lx = X(p.g) + r + 6, ly = Y(p.m) + 4;
+      ctx.fillText(p.nm, Math.min(lx, x1 - 110), ly);
+    });
+    btns.forEach((x, i) => { const on = i === sel; x.style.background = on ? 'var(--ink)' : ''; x.style.color = on ? 'var(--paper)' : ''; x.style.borderColor = on ? 'var(--ink)' : ''; });
+    const p = PTS[sel];
+    read.innerHTML = '<b style="color:' + p.col + '">' + p.nm + '</b>（输入 ' + p.res + '）：mAP <b class="mono">' + p.m +
+      '</b> · ' + p.g.toLocaleString() + ' GFLOPs · <b class="mono">' + p.fps + ' FPS</b>（气泡大小 ∝ 帧率）。' + p.note +
+      '（PGD 因算力未公开未入图，其 val 为 33.5 mAP / 40.9 NDS。）';
+  }
+  paint();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

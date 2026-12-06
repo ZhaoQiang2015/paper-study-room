@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MDP、Bellman 与 TD 基础算例 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlbasics">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>MDP、Bellman 与 TD 基础算例</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+<section id="state">
+  <h2>先把一次交互写成一行数据</h2>
+  <p>策略 \(\pi(a\mid s)\) 决定从当前状态选哪个动作，环境 \(p(s',r\mid s,a)\) 决定下一状态和奖励的联合分布。工程里可以把转移存为 <code>(obs, action, reward, next_obs, terminated, truncated)</code>。本文用 \(r_t\) 表示第 \(t\) 个动作执行后收到的奖励，对应许多教材里的 \(R_{t+1}\)。</p>
+  <p>当状态给定后，过去的轨迹对下一状态与奖励的条件分布不再提供额外信息，这就是马尔可夫性。一个位置读数可能漏掉速度。两个观测看起来相同却有不同后果时，可以先检查观测是否需要速度、历史或剩余时间。</p>
+  <div class="rl-scroll table-scroll"><table>
+    <caption>值函数的输入与输出</caption>
+    <thead><tr><th scope="col">量</th><th scope="col">给定条件</th><th scope="col">它回答的问题</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Gₜ · 回报</th><td>一条实际轨迹</td><td>沿这条轨迹共得到多少折扣奖励</td></tr>
+      <tr><th scope="row">\(V^\pi(s)\) · 状态价值</th><td>从 s 按 π 继续</td><td>回报的期望是多少</td></tr>
+      <tr><th scope="row">\(Q^\pi(s,a)\) · 动作价值</th><td>先固定 a，以后按 π</td><td>首动作固定后，期望回报是多少</td></tr>
+      <tr><th scope="row">\(A^\pi(s,a)\) · 优势</th><td>同一个 s 和 π</td><td>选 a 比该策略平时好多少</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="expectation">
+  <h2>为什么 Bellman 方程有两层平均</h2>
+  <p>从回报递推 \(G_t=r_t+\gamma G_{t+1}\) 出发。先固定 \(s,a\)，对环境可能给出的 \(s',r\) 求平均。再对策略会选的 \(a\) 求平均，得到 \(V^\pi(s)\)。终止转移只保留即时奖励。</p>
+  <p>\[Q^\pi(s,a)=\mathbb E_{s',r\mid s,a}[r+\gamma V^\pi(s')],\qquad V^\pi(s)=\sum_a\pi(a\mid s)Q^\pi(s,a).\]</p>
+  <p>两步环境从 S 开始。选 <code>stop</code> 得 2 并结束。选 <code>go</code> 先得 0，走到 P。P 必须选 <code>finish</code>，有 75% 概率得 4，25% 得 0。固定策略在 S 各以 0.5 概率选两动作，折扣 \(\gamma=0.9\)。</p>
+  <div class="rl-worked"><strong>先从尾部反推</strong><p>\(V^\pi(P)=0.75\times4=3\)。因此 \(Q^\pi(S,\mathrm{go})=0+0.9\times3=2.7\)，\(Q^\pi(S,\mathrm{stop})=2\)。两动作的平均为 \(V^\pi(S)=2.35\)，优势分别是 \(+0.35\) 和 \(-0.35\)。</p></div>
+  <p>走 <code>go</code> 的一次采样可能得到折扣回报 3.6 或 0，2.7 是重复执行的期望。修改折扣会同时改变延迟收益和最优动作。若 \(\gamma=0.5\)，先走一步的价值为 1.5，立即结束的价值仍为 2。</p>
+</section>
+<section id="targets">
+  <h2>DP、MC 和 TD 把什么值放进 target</h2>
+  <div class="rl-scroll table-scroll"><table>
+    <caption>先选监督目标，再选怎样收集数据</caption>
+    <thead><tr><th scope="col">方法</th><th scope="col">用于更新的信息</th><th scope="col">同一个问题中的对应量</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">动态规划</th><td>已知转移概率，做期望更新</td><td>P 的两个结果都算进 0.75×4 + 0.25×0</td></tr>
+      <tr><th scope="row">蒙特卡洛</th><td>等回合结束，用采到的回报</td><td>一条 go 轨迹给 S 的目标是 3.6 或 0</td></tr>
+      <tr><th scope="row">TD(0)</th><td>当前奖励加后继价值估计</td><td>从 S 走到 P 当步就能用 0 + 0.9×V(P) 更新</td></tr>
+    </tbody>
+  </table></div>
+  <p>Q-learning 用 \(y_t=r_t+\gamma\max_{a'}Q(s'_t,a')\) 更新当前 \(Q(s_t,a_t)\)，真正终止时只用 \(r_t\)。采样可用 \(\epsilon\)-greedy，target 使用后继状态的最大 Q，这就是本例的离策略更新。SARSA 在 target 中取下一次实际选的动作 Q。</p>
+  <pre><code class="language-python">old_q = 1.5
+reward, next_q, gamma = 0.0, 3.0, 0.9
+alpha = 0.2
+target = reward + gamma * next_q
+td_error = target - old_q
+updated_q = old_q + alpha * td_error
+assert abs(updated_q - 1.74) &lt; 1e-10</code></pre>
+  <p>学习率 \(\alpha\) 决定这次更新移动多远。折扣 \(\gamma\) 是任务目标的一部分。改学习率会改变收敛过程，改折扣会改变要估计的回报本身。</p>
+</section>
+<section id="run">
+  <h2>跑一次精确值和采样值的对照</h2>
+  <p>在站点 <code>app</code> 目录运行 <code>python3 experiments/rl-practice/tiny_mdp.py</code>。<code>fixed_policy</code> 是按概率表反推的数值。<code>q_learning</code> 是从零初始化、经过探索和采样更新得到的表。</p>
+  <p>默认 8000 个回合、seed 7 时，学到的 <code>Q(S, go)</code> 约为 2.711，贪心选择 <code>go</code>。本环境 P 只有一个动作，所以 P 的策略价值与最优价值重合。换到多动作后继状态时，检查期望 target 与最大值 target 的差。</p>
+  <p><a class="study-text-link" href="experiments/rl-practice/tiny_mdp.py" download>下载 tiny_mdp.py</a></p>
+  <details class="rl-review"><summary>查看完整两步 MDP 与 Q-learning 源码</summary>
+    <pre><code class="language-python">"""Exact Bellman evaluation and sampled Q-learning on the same two-state MDP."""
+
+import argparse
+import json
+import math
+from random import Random
+
+
+GAMMA = 0.9
+# Each outcome is (probability, next state, reward, terminated).
+OUTCOMES = {
+    ("S", "stop"): ((1.0, "end", 2.0, True),),
+    ("S", "go"): ((1.0, "P", 0.0, False),),
+    ("P", "finish"): ((0.75, "end", 4.0, True), (0.25, "end", 0.0, True)),
+}
+ACTIONS = {"S": ("stop", "go"), "P": ("finish",)}
+POLICY = {"S": {"stop": 0.5, "go": 0.5}, "P": {"finish": 1.0}}
+
+
+def td_target(reward, next_value, terminated, gamma=GAMMA):
+    return reward if terminated else reward + gamma * next_value
+
+
+def expected_q(state, action, values):
+    return sum(
+        probability * td_target(reward, values.get(next_state, 0.0), terminated)
+        for probability, next_state, reward, terminated in OUTCOMES[state, action]
+    )
+
+
+def evaluate_fixed_policy():
+    values = {"end": 0.0}
+    # In this acyclic example all successors of P are terminal.
+    for state in ("P", "S"):
+        values[state] = sum(
+            probability * expected_q(state, action, values)
+            for action, probability in POLICY[state].items()
+        )
+    q_values = {
+        state: {action: expected_q(state, action, values) for action in actions}
+        for state, actions in ACTIONS.items()
+    }
+    advantages = {
+        state: {action: value - values[state] for action, value in values_at_state.items()}
+        for state, values_at_state in q_values.items()
+    }
+    return {"V": values, "Q": q_values, "A": advantages}
+
+
+def q_learning(episodes, seed):
+    rng = Random(seed)
+    q_values = {key: 0.0 for key in OUTCOMES}
+    visits = dict.fromkeys(OUTCOMES, 0)
+
+    for _ in range(episodes):
+        state = "S"
+        while state != "end":
+            actions = ACTIONS[state]
+            if rng.random() &lt; 0.2:
+                action = rng.choice(actions)
+            else:
+                action = max(actions, key=lambda a: q_values[state, a])
+            key = state, action
+            outcomes = OUTCOMES[key]
+            _, next_state, reward, terminated = rng.choices(
+                outcomes, weights=[row[0] for row in outcomes]
+            )[0]
+            next_value = 0.0 if terminated else max(
+                q_values[next_state, a] for a in ACTIONS[next_state]
+            )
+            target = td_target(reward, next_value, terminated)
+            visits[key] += 1
+            alpha = visits[key] ** -0.65
+            q_values[key] += alpha * (target - q_values[key])
+            state = next_state
+
+    return {
+        state: {action: q_values[state, action] for action in actions}
+        for state, actions in ACTIONS.items()
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--episodes", type=int, default=8000)
+    parser.add_argument("--seed", type=int, default=7)
+    args = parser.parse_args()
+    if args.episodes &lt; 0:
+        parser.error("--episodes must be nonnegative")
+
+    exact = evaluate_fixed_policy()
+    assert math.isclose(exact["V"]["S"], 2.35)
+    assert math.isclose(exact["Q"]["S"]["go"], 2.7)
+    assert math.isclose(sum(POLICY["S"][a] * exact["A"]["S"][a] for a in ACTIONS["S"]), 0.0, abs_tol=1e-12)
+
+    learned = q_learning(args.episodes, args.seed)
+    report = {
+        "gamma": GAMMA,
+        "fixed_policy": exact,
+        "q_learning": {
+            "episodes": args.episodes,
+            "seed": args.seed,
+            "Q": learned,
+            "greedy_at_S": max(ACTIONS["S"], key=learned["S"].get),
+        },
+    }
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+  </details>
+  <details class="rl-review"><summary>若想在 S 优先选 go，γ 要大于多少？</summary><p>\(3\gamma&gt;2\)，临界值是 \(2/3\)。在这个例子中两种动作的排序可以直接用手算核对。</p></details>
+  <p>接下来可读 <a href="rlvalue.html">DP、MC 与 TD</a>，再把这一行 TD 更新改成神经网络拟合。<a href="rlcode.html">CartPole DQN 实战</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

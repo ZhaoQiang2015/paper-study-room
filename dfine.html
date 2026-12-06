@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>论文精读 10｜D-FINE：把框回归重写为细粒度分布细化</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dfine">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 10 篇 · 目标检测 · DETR 家族</div>
+<h1>D-FINE：把边界框回归重写为细粒度的分布细化</h1>
+<div class="en">D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement</div>
+<div class="meta"><span class="chip">中国科学技术大学 · 合肥综合性国家科学中心 · 彭延松（Yansong Peng）等 · ICLR 2025</span><span class="chip"><a href="https://arxiv.org/abs/2410.13842" target="_blank">arXiv 2410.13842</a></span><span class="chip">分布回归 · 残差细化 · 自蒸馏 · 实时检测</span><span class="chip">系列 10 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · arXiv 2024.10 / ICLR 2025 · 代码与权重开源（GitHub 3300+ stars）· 下一篇 <a href="deim.html">DEIM</a> 的载体模型</div>
+<p class="abstract">DETR 家族花了五年时间解决「收敛慢」与「不够快」，到 RT-DETR 时代实时性已经不是问题——但有一个零件始终没人认真翻过新：<b>边界框回归头</b>。从 <a href="detr.html">DETR（第 1 篇）</a>开始，decoder 每一层都是「直接回归四个坐标」，层与层之间的框预测彼此独立，最后一层拍脑袋给出答案。D-FINE 的问题意识非常锋利：<b>既然密集检测器早已用「分布」表达框（GFocal 的 DFL 思想，源头见 <a href="retinanet.html">RetinaNet，第 8 篇</a>一脉），为什么 DETR 还在回归干巴巴的坐标？</b>它把框回归重定义为<b>细粒度分布细化</b>（Fine-grained Distribution Refinement, FDR）：第一层 decoder 给出初始框与四边各自的概率分布，后续层不重新预测框，而是以<b>残差方式迭代修正分布的 logits</b>，再用一个中心平缓、边缘陡峭的非均匀权重函数把分布积分成边偏移；配以最深层向浅层的定位知识自蒸馏 GO-LSD。结果是几乎零成本的精度跃升：D-FINE-L 在 COCO val2017 拿到 <b>54.0 AP @ 124 FPS</b>（T4 + TensorRT FP16，8.07 ms），X 档 <b>55.8 AP @ 78 FPS</b>，Objects365 预训练后更达 <b>57.1 / 59.3 AP</b>；同一套机制移植到 Deformable DETR、DAB-DETR、DN-DETR、DINO 上白拿 <b>2.0–5.3 AP</b>。本篇拆解 FDR 的分布数学、GO-LSD 的解耦蒸馏，以及它为什么成了 <a href="deim.html">DEIM（第 11 篇）</a>的训练载体。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">54.0 AP</div><div class="k">D-FINE-L · COCO val2017 · 124 FPS（8.07 ms，T4 + TRT FP16）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">55.8 AP</div><div class="k">D-FINE-X · 62M 参数 / 202 GFLOPs / 78 FPS · 超 YOLOv10-X 与 RT-DETR-R101</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">+2.0~5.3 AP</div><div class="k">FDR+GO-LSD 移植四种 DETR 变体的增益 · 额外参数与成本可忽略</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">21 epochs</div><div class="k">Objects365 预训练轮数（YOLOv10 需 300）· 预训练后 57.1 / 59.3 AP</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：DETR 的框回归，还停留在「直接回归坐标」</a></li>
+<li><a href="#s2">核心思想：FDR 分布细化与 GO-LSD 自蒸馏</a></li>
+<li><a href="#s3">架构：四边分布如何逐层残差修正</a></li>
+<li><a href="#s4">代码走读：dfine_fdr.py 最小骨架</a></li>
+<li><a href="#s5">实验一：COCO 主结果——54.0 AP @ 124 FPS</a></li>
+<li><a href="#s6">实验二：蒸馏对比、路线图与超参消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：DETR 的框回归，还停留在「直接回归坐标」</h2>
+<p>回看 DETR 家族五年演化主线：<a href="detr.html">DETR（第 1 篇）</a>用集合预测 + 匈牙利匹配开创了端到端检测，代价是 500 个 epoch 的龟速收敛；<a href="deformable.html">Deformable DETR（第 2 篇）</a>用稀疏可变形注意力把收敛提速十倍；<a href="dndetr.html">DN-DETR（第 4 篇）</a>与 <a href="dino.html">DINO（第 5 篇）</a>用去噪训练与对比去噪把训练轮数压到 50 以内；RT-DETR（CVPR 2024，系列未收，本篇的直接基座）再把 hybrid 编码器与 IoU 感知查询选择做到实时。收敛、速度、精度似乎都被轮番修理过一遍——<b>除了框回归本身</b>。</p>
+<p>所有 DETR 变体的框分支共享同一个祖传设计：每个查询接一个 MLP，直接吐出四个归一化坐标 \((x, y, w, h)\)。这是一个<b>无不确定性的点估计</b>：模型对「这条边到底在哪」的信念被压缩成一个数，训练时只能靠 L1/GIoU 这类粗粒度信号缓慢塑形。更要命的是 decoder 层间的关系——每一层都在前一层的参考框附近做独立修正，层与层之间没有「细化」的显式结构，深层并没有系统性地比浅层更准，浅层白白浪费。</p>
+<div class="callout warm"><div class="t">密集检测器五年前就交了另一份答卷</div>
+2020 年 GFocal（Generalized Focal Loss，<a href="retinanet.html">RetinaNet 第 8 篇</a>的直系后裔）提出：框的每条边不该是一个坐标，而该是一条<b>离散概率分布</b>——把边的可能位置切成 \(N\) 个 bin，网络输出每个 bin 的概率，最终位置取期望。分布自带「置信形状」：峰越尖越确定，摊得越平越模糊。DFL（Distribution Focal Loss）用相邻两 bin 的插值交叉熵监督这条分布，让密集检测器的定位精度显著上了一个台阶。YOLOv8 之后的 YOLO 系全系标配 DFL。<b>但 DETR 系直到 D-FINE 之前，一直没把这份作业抄明白</b>——偶尔有变体引入 DFL，也只是照搬「每层独立预测一条分布」的形态，没有利用 decoder 层层递进这个 DETR 独有的结构红利。</div>
+<p>这就是 D-FINE 看到的三重缺口：其一，<b>点估计丢掉了不确定性</b>，模型无法表达「这条边大概在 0.3 附近、误差 ±0.02」；其二，<b>层间无细化结构</b>，六层 decoder 的框预测像六个独立投票者而非一支接力队；其三，<b>深层的定位知识没有回传给浅层</b>——而浅层的预测恰恰是蒸馏剪枝、早退推理时真正被用的部分。中国科学技术大学的团队给出的答案不是换一个更大的主干，而是把框回归这个「零件」整个重做。</p>
+<p>值得强调的是 D-FINE 的出身：它站在 RT-DETR 的肩膀上（沿用了 backbone + 高效混合编码器的实时骨架，并做了 GELAN 替换、不均匀采样点等轻量化改造），因此它的对照组不是学术慢检测器，而是 YOLOv10、RT-DETR 这些工业级实时模型——<b>54.0 AP 是在 124 FPS 的预算下达成的</b>，这比绝对精度数字更有含金量。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：FDR 分布细化与 GO-LSD 自蒸馏</h2>
+<p>D-FINE 的方法由一对互相咬合的设计构成：<b>FDR</b>（Fine-grained Distribution Refinement）负责「单层怎么表达框、层间怎么接力」，<b>GO-LSD</b>（Global Optimal Localization Self-Distillation）负责「深层的定位能力怎么灌回浅层」。两者都只发生在框回归头上，不动注意力、不动匹配、不动主干——这是它「几乎零成本」的根源。</p>
+<p><b>FDR 的第一步是换表达</b>。不再直接回归坐标，第一层 decoder 用一个传统回归头给出初始框 \(b_0\)，再用 D-FINE 头为四条边（左、上、右、下相对锚点的偏移）各输出一条 \(N\) 个 bin 的离散分布（最优 \(N=32\)）：</p>
+<div class="formula"><div class="cap">FDR：分布的残差细化（第 k 层 decoder）</div>
+$$\mathrm{Pr}_k \;=\; \mathrm{softmax}\Big(L_0 + \sum_{i=1}^{k} \Delta L_i\Big),\qquad \hat{e}_k \;=\; e_0 \;+\; s\cdot \sum_{n} \mathrm{Pr}_k(n)\, W(n)$$</div>
+<p>其中 \(L_0\) 是第一层输出的初始分布 logits，\(\Delta L_i\) 是第 \(i\) 层预测的<b>残差修正量</b>——后续层不重新发明分布，只在累加的 logits 上做微调，softmax 之后得到第 \(k\) 层的分布 \(\mathrm{Pr}_k\)。这借鉴的正是 ResNet 的残差哲学：分布整体形状难以一步学对，但「上一层哪里偏了一点」这种局部修正很好学。最终边偏移由分布的加权积分给出，\(s\) 按初始框的宽高 \(W/H\) 缩放，保证修正幅度与物体尺寸自适应。</p>
+<p><b>权重函数 \(W(n)\) 是 FDR 里最巧的一个零件</b>。如果简单按 \(n\) 线性加权（DFL 的做法），分布尾部的细微概率变化会被 bin 索引放大，框对分布形状过敏；D-FINE 改用分段非均匀权重：</p>
+<div class="formula"><div class="cap">非均匀权重函数：中心平缓、边缘陡峭</div>
+$$W(n) \;=\; \begin{cases} c\,(n/\tau)^{a}, & |n| \le \tau \\ c + a\,(|n|-\tau), & |n| > \tau \end{cases} \qquad a=\tfrac{1}{2},\; c=\tfrac{1}{4}\ \text{（固定超参最优）}$$</div>
+<p>靠近当前框边缘（中心区域）时 \(W(n)\) 平缓——小扰动不会挪动框；远离边缘时陡峭——分布一旦把质量推向远处，框会果断跟上。消融显示把 \(a,c\) 改成可学习参数反而从 53.3 掉到 53.1 AP：<b>这个「先缓后急」的形状本身就是好用的先验，不值得让网络重新学</b>。</p>
+<p><b>GO-LSD 则解决「深层聪明、浅层糊涂」的浪费</b>。它的思路是把定位知识自蒸馏：各 decoder 层的匈牙利匹配结果取<b>全局并集</b>（Global Optimal 之意），最深层的分布经温度 \(T=5\) 软化后作为软标签，用解耦的 KL 散度向浅层蒸馏：</p>
+<div class="formula"><div class="cap">DDF Loss：匹配 / 未匹配查询解耦的蒸馏</div>
+$$\mathcal{L}_{\mathrm{DDF}} \;=\; \sum_{k&lt;K}\Bigg[\sum_{q \in \mathcal{M}} \mathrm{KL}\!\big(\mathrm{Pr}_K^{T} \,\Vert\, \mathrm{Pr}_k^{T}\big) \;+\; \lambda \sum_{q \notin \mathcal{M}} \mathrm{KL}\!\big(\mathrm{Pr}_K^{T} \,\Vert\, \mathrm{Pr}_k^{T}\big)\Bigg]$$</div>
+<p>\(\mathcal{M}\) 是各层匹配成功的查询并集，未匹配查询用权重 \(\lambda\) 解耦降权——这避免了「没匹配上的烂查询」污染蒸馏信号，是 GO-LSD 与朴素 logits 蒸馏拉开差距的关键（53.8 vs 54.5 AP，见第 6 节）。整套蒸馏只在训练期存在，<b>推理时结构、参数量、延迟分毫不变</b>。</p>
+<div class="callout"><div class="t">一句话记住 D-FINE</div>
+框不再是一个数，而是一条会逐层「收窄变尖」的概率分布；深层的分布形状就是浅层的老师。回归从「报坐标」变成了「接力细化信念」。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构：四边分布如何逐层残差修正</h2>
+<p>整体骨架沿用 RT-DETR 的实时三段式——骨干、混合编码器、Transformer decoder——D-FINE 的手术刀只落在 decoder 的框分支上。数据流可以拆成四步：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<img src="arch/dfine.svg" alt="D-FINE 架构图" style="width:100%;height:auto;display:block">
+<div class="ac" style="font:400 12px/1.7 var(--sans);color:#8a90a3;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,32,51,.12)">图 · D-FINE 方法总览——据论文图 2/图 3 与正文描述重绘的示意：蓝链是 FDR 残差细化主流水线，橙色为逐层分布监督 FGL，紫虚线为训练期专属的 GO-LSD 自蒸馏；模块命名按原文归纳，非官方复刻。</div>
+</div>
+<ul>
+<li><b>第一步：多尺度特征</b>。HGNetv2 骨干出 C3/C4/C5，经换成 GELAN 的高效混合编码器融合成扁平化多尺度 token。相比 RT-DETR，编码器内还引入<b>不均匀采样点</b>等轻量化改造——这是第 5 节那张「延迟降 13%、GFLOPs 降 17%」路线图的来源之一；</li>
+<li><b>第二步：第一层初始化</b>。第一层 decoder 双头并进：传统回归头给出初始框 \(b_0=(x,y,W,H)\)，D-FINE 头给出四边初始分布 \(\mathrm{Pr}_0(n)\)，每边 \(N=32\) 个 bin 覆盖以锚点为中心的偏移范围；</li>
+<li><b>第三步：逐层残差细化</b>。第 \(2\sim6\) 层每层只预测分布 logits 的增量 \(\Delta L_k\)，累加后 softmax 得到更尖锐的分布，再由 \(W(n)\) 加权积分成边偏移、按 \(b_0\) 的 \(W/H\) 缩放修正四边——<b>框不是被「重新预测」，而是被「继续拧紧」</b>；</li>
+<li><b>第四步：双重监督</b>。每一层的分布都被 FGL Loss 对齐到 GT 偏移（IoU 加权、相邻两 bin 插值的交叉熵），同时最深层的分布经温度 \(T=5\) 软化，通过 DDF Loss（匹配/未匹配解耦的 KL）向浅层蒸馏。训练结束后 FGL 与 GO-LSD 全部退场，推理管线与纯检测器无异。</li>
+</ul>
+<p>这套设计的一个隐蔽收益是<b>层间角色的自然分工</b>：浅层分布平坦、框粗略，负责「大概在哪」；深层分布尖锐、框精细，负责「精确到哪」。第 5 节的演示 1 可以直观看到这条「分布随层数收窄」的过程。而 GO-LSD 的存在让浅层也沾了深层的光——蒸馏消融里 GO-LSD 单点贡献 +0.7 AP（53.8 → 54.5），代价仅是 6% 训练时间与 2% 显存。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：dfine_fdr.py 最小骨架</h2>
+<p>按论文方法描述重建的 PyTorch 风格最小骨架（示意代码；官方实现基于 RT-DETR 代码体系，已开源）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">dfine_fdr.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">DFINE</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, N=<span class="num">32</span>, layers=<span class="num">6</span>):
+        self.backbone = HGNetv2()              <span class="cm"># 骨干 → 多尺度特征</span>
+        self.encoder  = GELANHybridEncoder()   <span class="cm"># 高效混合编码器（轻量化改造）</span>
+        self.decoder  = TransformerDecoder(layers)
+        self.reg_head = MLP(<span class="num">4</span>)                 <span class="cm"># 第 1 层：传统回归头 → b0</span>
+        self.dist     = MLP(<span class="num">4</span> * N)             <span class="cm"># 四边分布头：每边 N 个 bin 的 logits</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, image):
+        feats = self.encoder(self.backbone(image))
+        hs    = self.decoder(feats)            <span class="cm"># [layers, B, Q, D] 各层隐藏态</span>
+        b0    = self.reg_head(hs[<span class="num">0</span>])           <span class="cm"># 初始框 (x, y, W, H)</span>
+        L     = self.dist(hs[<span class="num">0</span>])               <span class="cm"># 初始分布 logits L0, [B,Q,4,N]</span>
+        boxes, dists = [], []
+        <span class="kw">for</span> k <span class="kw">in</span> range(len(hs)):
+            <span class="kw">if</span> k &gt; <span class="num">0</span>:                         <span class="cm"># 残差细化：只学增量 Δlogits</span>
+                L = L + self.dist(hs[k])
+            pr  = softmax(L, dim=-<span class="num">1</span>)           <span class="cm"># Pr_k：第 k 层的四边分布</span>
+            off = (pr * W(n)).sum(-<span class="num">1</span>)          <span class="cm"># 非均匀权重积分 → 四边偏移</span>
+            box = refine(b0, off)              <span class="cm"># 按 b0 的 W/H 缩放后修正四边</span>
+            boxes.append(box); dists.append(pr)
+        <span class="kw">return</span> boxes, dists
+
+<span class="cm"># ---------- 训练：双重监督 ----------</span>
+<span class="kw">for</span> images, targets <span class="kw">in</span> loader:
+    boxes, dists = model(images)
+    matches = [hungarian(b, targets) <span class="kw">for</span> b <span class="kw">in</span> boxes]   <span class="cm"># 各层独立匹配</span>
+    loss = <span class="num">0</span>
+    <span class="kw">for</span> k, pr <span class="kw">in</span> enumerate(dists):             <span class="cm"># FGL：逐层对齐 GT 偏移</span>
+        loss += fgl_loss(pr, targets, matches[k])  <span class="cm"># IoU 加权 · 两相邻 bin 插值 CE</span>
+    union  = merge(matches)                     <span class="cm"># GO-LSD：各层匹配取全局并集</span>
+    teacher = softmax(dists[-<span class="num">1</span>].logits / <span class="num">5</span>)    <span class="cm"># 最深层分布，温度 T=5 软化</span>
+    <span class="kw">for</span> k <span class="kw">in</span> range(<span class="num">5</span>):                        <span class="cm"># DDF：向浅层蒸馏</span>
+        stu = softmax(dists[k].logits / <span class="num">5</span>)
+        loss += ddf_loss(stu, teacher, union)   <span class="cm"># 匹配/未匹配解耦加权 KL</span>
+
+<span class="cm"># ---------- 推理：蒸馏与监督全部退场 ----------</span>
+box, score = model.detect(img)                 <span class="cm"># 124 FPS @ L 档（T4 + TRT FP16）</span></code></pre></div>
+<p>三个细节值得对着论文读：其一，<code>L = L + self.dist(hs[k])</code> 这行就是 FDR 的全部「接力」——每层输出叠加在同一个 logits 张量上，softmax 天然把累加的历史平滑进来，<b>实现成本低到只有一行加法</b>；其二，<code>W(n)</code> 的 \(a=1/2,\ c=1/4\) 是固定常数而非可学习参数，消融证明学它反而掉点；其三，GO-LSD 的并集 \(\mathcal{M}\) 来自「各层分别做匈牙利匹配再取并」——这保证任何一层觉得有希望的查询都能收到蒸馏信号，是「Global Optimal」命名的来历。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：COCO 主结果——54.0 AP @ 124 FPS</h2>
+<p>主战场是 COCO val2017，对照组是同一延迟档的工业级实时检测器（T4 + TensorRT FP16 口径）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · COCO val2017 实时检测对比（据论文 Table 1/2 与官方仓库整理；延迟为 T4 + TRT FP16）</caption>
+<tr><th>方法</th><th class="num">AP</th><th class="num">参数量</th><th class="num">GFLOPs</th><th class="num">延迟 (ms)</th><th>备注</th></tr>
+<tr><td>RT-DETR-R50</td><td class="num">53.1</td><td class="num">42M</td><td class="num">136</td><td class="num">6.39</td><td>本篇基座体系（CVPR 2024）</td></tr>
+<tr><td>RT-DETR-R101</td><td class="num">54.3</td><td class="num">76M</td><td class="num">259</td><td class="num">9.66</td><td>更大主干换精度</td></tr>
+<tr><td>YOLOv10-L</td><td class="num">53.2</td><td class="num">—</td><td class="num">120</td><td class="num">—</td><td>NMS-free YOLO（2024）</td></tr>
+<tr><td>YOLOv10-X</td><td class="num">54.4</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>同系更大档</td></tr>
+<tr class="hl"><td><b>D-FINE-L</b></td><td class="num"><b>54.0</b></td><td class="num"><b>31M</b></td><td class="num"><b>91</b></td><td class="num"><b>8.07 (124 FPS)</b></td><td>比 RT-DETR-R50 +0.9 AP，GFLOPs 仅 2/3</td></tr>
+<tr class="hl"><td><b>D-FINE-X</b></td><td class="num"><b>55.8</b></td><td class="num"><b>62M</b></td><td class="num"><b>202</b></td><td class="num"><b>12.89 (78 FPS)</b></td><td>超 YOLOv10-X (54.4) 与 RT-DETR-R101 (54.3)</td></tr>
+<tr class="hl"><td>D-FINE-L / X + Objects365 预训练</td><td class="num"><b>57.1 / 59.3</b></td><td class="num">同上</td><td class="num">同上</td><td class="num">同上</td><td>预训练仅 21 epochs（YOLOv10 需 300）；超 YOLOv10-L/X 达 3.1 / 4.4 AP</td></tr>
+</table></div>
+<p>这张表的读法有三层。第一层是<b>同档碾压</b>：D-FINE-L 用 31M 参数、91 GFLOPs 拿到 54.0 AP——对比 RT-DETR-R50 是 +0.9 AP 且计算量只有三分之二；对比 YOLOv10-L 是 54.0 vs 53.2 AP 且 91 vs 120 GFLOPs，<b>精度更高、计算更少</b>。第二层是<b>跨档挑战</b>：D-FINE-X 的 55.8 AP 越过 YOLOv10-X（54.4）和 RT-DETR-R101（54.3）两个大一号的对手。第三层是<b>预训练杠杆</b>：Objects365 预训练只需 21 个 epoch（对比 YOLOv10 的 300 个），L/X 档直接跳到 57.1 / 59.3 AP——论文称此时「超过所有现有实时检测器」。不过要注意 59.3 是「有额外数据」口径，与 55.8 的「无额外数据」口径不是同一配置，横比时必须分清（第 7 节详谈）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 四边分布的逐层残差细化</div><div class="ds">拖动 decoder 层数，看一条边的概率分布如何从「摊平」逐层收窄、加权积分出的边偏移如何贴着 GT 收敛（示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="fd-edge">
+<button data-e="0" class="on">左边</button><button data-e="1">上边</button><button data-e="2">右边</button><button data-e="3">下边</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">decoder 层 k</span><input type="range" id="fd-k" min="0" max="5" value="0" step="1"><span class="sl-val" id="fd-k-v">第 1 层（初始）</span></div>
+<canvas id="cv-fdr" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>当前层分布 Pr_k(n)（N=32 bin）</span><span><i style="background:#c96a2b"></i>非均匀权重 W(n)</span><span><i style="background:#1e7f4f"></i>GT 偏移 / GT 框</span><span><i style="background:#8a90a3"></i>当前预测框</span></div>
+<div class="demo-read" id="fd-read"></div>
+</div>
+</div>
+<p>移植性是这张成绩单之外的另一座奖杯：把 FDR + GO-LSD 原样搬到 <a href="deformable.html">Deformable DETR（第 2 篇）</a>、<a href="dabdetr.html">DAB-DETR（第 3 篇）</a>、<a href="dndetr.html">DN-DETR（第 4 篇）</a>、<a href="dino.html">DINO（第 5 篇）</a>上，分别提升 <b>2.0%–5.3% AP</b>，额外参数与训练成本可忽略——它说明「分布细化 + 定位自蒸馏」不是 RT-DETR 的专属补丁，而是 DETR 家族框回归头的通用升级件。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：蒸馏对比、路线图与超参消融</h2>
+<p>论文的消融做得相当密，三组最值得读。第一组是<b>从 RT-DETR 基线到 D-FINE 的路线图</b>——它回答「54.0 AP 里每一分从哪来」：基线 RT-DETR-HGNetv2-L 为 53.0 AP / 32M / 110 GFLOPs / 9.25 ms，经过编码器轻量化（GELAN、不均匀采样点）与 FDR + GO-LSD 的组合改造，最终 54.0 AP 的同时<b>延迟降 13%、GFLOPs 降 17%</b>——精度与效率同向改进，这在「加精度必加钱」的检测领域并不常见。</p>
+<p>第二组是<b>蒸馏方式擂台赛</b>（4×4090，29 min/epoch，基线 53.0 AP）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 定位蒸馏方式对比与超参消融（据论文消融表整理）</caption>
+<tr><th>配置</th><th class="num">AP</th><th>结论</th></tr>
+<tr><td>基线（RT-DETR-HGNetv2-L，8552 MB 显存）</td><td class="num">53.0</td><td>出发点</td></tr>
+<tr><td>Logit Mimicking（经典 logits 蒸馏）</td><td class="num">52.6</td><td>直接搬分类蒸馏，反而有害</td></tr>
+<tr><td>Feature Imitation（特征模仿）</td><td class="num">52.9</td><td>特征级蒸馏同样水土不服</td></tr>
+<tr><td>+ FDR（仅分布细化）</td><td class="num">53.8</td><td>FDR 单独 +0.8 AP</td></tr>
+<tr><td>+ vanilla LD（分布蒸馏但不解耦）</td><td class="num">53.7</td><td>朴素蒸馏被未匹配查询拖累</td></tr>
+<tr class="hl"><td><b>+ GO-LSD（DDF 解耦蒸馏，T=5）</b></td><td class="num"><b>54.5</b></td><td>再 +0.7；仅 +6% 训练时间、+2% 显存</td></tr>
+<tr><td>分布 bin 数 N=32（vs 16/64）</td><td class="num">53.7</td><td>N=32 是精度-成本甜点</td></tr>
+<tr><td>权重函数 a=1/2, c=1/4 固定</td><td class="num">53.3</td><td>可学习 a, c 反降至 53.1</td></tr>
+<tr><td>蒸馏温度 T=5（vs 1/3/10）</td><td class="num">54.0</td><td>过软过硬都不如 T=5</td></tr>
+</table></div>
+<p>这张表里藏着一条反直觉的教训：<b>经典蒸馏技术在定位任务上会翻车</b>。Logit Mimicking 与 Feature Imitation 这两个分类/特征蒸馏的标配动作，搬到框分布上全部负收益（52.6 / 52.9 vs 53.0）——因为框分布的 logits 里混着大量未匹配查询的噪声，而 FDR 自己的 softmax 归一化结构又对 logits 绝对值敏感。GO-LSD 赢就赢在两处对症：匹配并集保证「教的对象是对的」，解耦加权保证「不该教的别硬教」。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · GO-LSD：浅层分布向最深层对齐</div><div class="ds">拖动训练进度，看浅层 decoder 的四边分布如何在 DDF 蒸馏下逐 epoch 贴近最深层软标签；可切换有无 GO-LSD 对比（示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="ls-mode">
+<button data-m="with" class="on">GO-LSD 开（DDF, T=5）</button><button data-m="off">GO-LSD 关</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">训练 epoch</span><input type="range" id="ls-ep" min="0" max="72" value="8" step="1"><span class="sl-val" id="ls-ep-v">8 / 72</span></div>
+<canvas id="cv-lsd" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>第 2 层（浅层）分布</span><span><i style="background:#7b3fb8"></i>最深层软标签（T=5 软化）</span><span><i style="background:#c96a2b"></i>逐层 KL 曲线</span></div>
+<div class="demo-read" id="ls-read"></div>
+</div>
+</div>
+<p>第三组超参消融同样干脆：bin 数 \(N\) 在 32 处到顶（53.7 AP），再细徒增计算；蒸馏温度 \(T=5\) 最优（54.0 AP）；\(W(n)\) 的两个形状参数固定比可学习更好。配合路线图的效率数据，D-FINE 呈现的是一种罕见的「方法论干净」——每个零件都有独立收益，没有靠堆超参撞运气。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>小目标仍是短板</b>。DEIM 论文（§4.2）的对比表直接指出：D-FINE-L 的小目标 AP\(_S\) 为 36.5，落后 YOLOv9-E（40.2）约 1.4 AP。分布细化改善的是「已知物体」的边缘贴合度，而密集小物体的召回瓶颈在特征分辨率与匹配环节——FDR 治不了这个。</li>
+<li><b>「59.3 AP」与「55.8 AP」不是同一配置</b>。刷新纪录的 59.3 AP 依赖 Objects365 大规模预训练（即便只要 21 epochs），而 55.8 AP 是纯 COCO 训练。宣传与横比时两者经常被混为一谈——<b>凡是没有标注预训练数据的 D-FINE 数字，默认都是后者口径</b>。</li>
+<li><b>FDR 的收益绑定 decoder 层数，超轻量场景反而有害</b>。残差细化以「多层接力」为前提，层数被裁剪（如早退推理、端侧 2–3 层裁剪版）时收益未被充分验证；后续的 DEIMv2 论文（§2）更明确指出，在超轻量模型上 FGL/DDF 自蒸馏<b>反而拉低精度</b>——小模型的分布头容量不足以同时背起细化与蒸馏两副担子。</li>
+<li><b>延迟口径的跨硬件可比性有限</b>。全部 FPS 测自 T4 + TensorRT FP16：换 GPU、换精度模式、或换到 YOLO 系依赖的 NMS 流程（对比表中部分 YOLO 数字还需 0.01 置信度调优，带 ⋆ 注），排名都可能晃动。看相对趋势可以，抠绝对毫秒要谨慎。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv 2410.13842 全文与官方仓库为准；「预训练口径」与「纯 COCO 口径」已在各处分别标注。D-FINE 的正确打开方式是「框回归头的通用升级件」，而不是「又一个刷榜检测器」——它的移植增益（+2.0~5.3 AP）比主表数字更能代表论文价值。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线与系列脉络</h2>
+<p>在系列脉络里，D-FINE 卡住的位置是「DETR 实时化之后、训练革命之前」的最后一块精度拼图。它上承两条线：一条是 <a href="retinanet.html">RetinaNet（第 8 篇）</a>→ GFocal 的「用分布表达框」的密集检测器遗产，二十年来第一次被 DETR 系真正消化；另一条是 <a href="detr.html">DETR（第 1 篇）</a>以来 decoder 逐层 refinement 的结构传统——D-FINE 把这种隐式的「层间递进」显式化成了残差分布接力。它下游的接续者正是 <a href="deim.html">DEIM（第 11 篇）</a>：DEIM 不改 D-FINE 的一个零件，而是用更好的匹配把训练轮数再砍 30%，并把精度从 54.0 推到 54.7。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.05</div><div class="tl-title">DETR：端到端集合预测开山</div></div><div class="tl-body"><p>匈牙利匹配 + 查询范式；框回归 = MLP 直接回归坐标，500 epochs 收敛（<a href="detr.html">第 1 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2021</div><div class="tl-title">GFocal：框即分布的思想源头</div></div><div class="tl-body"><p>密集检测器用 N-bin 离散分布 + DFL 表达框的边缘不确定性，定位精度上新台阶（<a href="retinanet.html">第 8 篇</a>一脉）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2023</div><div class="tl-title">Deformable / DAB / DN / DINO：收敛问题集大成</div></div><div class="tl-body"><p>稀疏注意力、动态锚框、去噪训练轮番上阵（<a href="deformable.html">第 2</a> / <a href="dabdetr.html">3</a> / <a href="dndetr.html">4</a> / <a href="dino.html">5</a> 篇）；框回归头始终没人翻新。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.04</div><div class="tl-title">RT-DETR：DETR 实时化落地</div></div><div class="tl-body"><p>混合编码器 + IoU 感知查询选择，DETR 首次跑进实时档（CVPR 2024，系列未收，本篇基座）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.06</div><div class="tl-title">LW-DETR：轻量实时 DETR 补位</div></div><div class="tl-body"><p>面向端侧的轻量实时变体，进一步压低部署门槛。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.10</div><div class="tl-title">D-FINE：框回归的分布细化革命（本篇 · ICLR 2025）</div></div><div class="tl-body"><p>FDR 逐层残差细化四边分布 + GO-LSD 定位自蒸馏；54.0 AP @ 124 FPS，X 档 55.8 AP，移植四种 DETR +2.0~5.3 AP。</p><div class="kv"><span>FDR 残差分布细化</span><span>非均匀权重 W(n)</span><span>FGL 逐层监督</span><span>GO-LSD / DDF 蒸馏</span><span>Objects365 后 59.3 AP</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12</div><div class="tl-title">DEIM：匹配革命接力</div></div><div class="tl-body"><p>Dense O2O + MAL 把 D-FINE 的训练成本再砍 30%、精度再 +0.7 AP（<a href="deim.html">第 11 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.09</div><div class="tl-title">DEIMv2：超轻量场景再校准</div></div><div class="tl-body"><p>指出小模型上 FGL/DDF 蒸馏反而有害，按模型规模分档改造训练配方——FDR 家族的自我修正。</p></div></div>
+</div>
+<p>一句话总结：D-FINE 没有发明新的主干、新的注意力或新的匹配，它只是把「框是什么」这个最古老的问题重新想了一遍——<b>框不是四个数，而是四条会被逐层拧紧的分布</b>。DETR 家族的精度天花板，就这样被一个最不起眼的零件又抬高了一截。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Peng, Y., Li, H., Wu, P., Zhang, Y., Sun, X., Wu, F. <i>D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement</i>. ICLR 2025. <a href="https://arxiv.org/abs/2410.13842" target="_blank">arXiv:2410.13842</a>.（本页主角）</li>
+<li>Zhao, Y., Lv, W., Xu, S., et al. <i>DETRs Beat YOLOs on Real-time Object Detection (RT-DETR)</i>. CVPR 2024. <a href="https://arxiv.org/abs/2304.08069" target="_blank">arXiv:2304.08069</a>.（D-FINE 的直接基座）</li>
+<li>Li, X., Wang, W., Wu, L., et al. <i>Generalized Focal Loss: Learning Qualified and Distributed Bounding Boxes for Dense Object Detection (GFocal)</i>. NeurIPS 2020. <a href="https://arxiv.org/abs/2006.04388" target="_blank">arXiv:2006.04388</a>.（分布回归与 DFL 的思想源头）</li>
+<li>Carion, N., Massa, F., Synnaeve, G., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. <a href="https://arxiv.org/abs/2005.12872" target="_blank">arXiv:2005.12872</a>.（<a href="detr.html">第 1 篇</a>）</li>
+<li>Zhu, X., Su, W., Lu, L., et al. <i>Deformable DETR: Deformable Transformers for End-to-End Object Detection</i>. ICLR 2021. <a href="https://arxiv.org/abs/2010.04159" target="_blank">arXiv:2010.04159</a>.（<a href="deformable.html">第 2 篇</a>，FDR 移植对象之一）</li>
+<li>Zhang, H., Li, F., Liu, S., et al. <i>DINO: DETR with Improved DeNoising Anchor Boxes for End-to-End Object Detection</i>. ICLR 2023. <a href="https://arxiv.org/abs/2203.03605" target="_blank">arXiv:2203.03605</a>.（<a href="dino.html">第 5 篇</a>，移植增益最大的对象）</li>
+<li>Wang, A., Chen, H., Liu, L., et al. <i>YOLOv10: Real-Time End-to-End Object Detection</i>. NeurIPS 2024. <a href="https://arxiv.org/abs/2405.14458" target="_blank">arXiv:2405.14458</a>.（主表主要对照组）</li>
+<li>Huang, S., Lu, Z., Cun, X., et al. <i>DEIM: DETR with Improved Matching for Fast Convergence</i>. CVPR 2025. <a href="https://arxiv.org/abs/2412.04234" target="_blank">arXiv:2412.04234</a>.（<a href="deim.html">第 11 篇</a>，以 D-FINE 为载体再提速）</li>
+<li>Chen, Q., Chen, J., Wang, G., et al. <i>LW-DETR: A Transformer Replacement for YOLO</i>. 2024. <a href="https://arxiv.org/abs/2403.11053" target="_blank">arXiv:2403.11053</a>.（轻量实时支线）</li>
+<li>Shao, S., Li, Z., Zhang, T., et al. <i>Objects365: A Large-Scale, High-Quality Dataset for Object Detection</i>. ICCVW 2019.（59.3 AP 口径的预训练数据来源）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE（D-FINE） ================= */
+
+/* ---------- 演示 1：四边分布的逐层残差细化 ---------- */
+(function(){
+  var cv=document.getElementById('cv-fdr'); if(!cv) return;
+  var read=document.getElementById('fd-read');
+  var kv=document.getElementById('fd-k-v');
+  var edge=0, layer=0;
+  var N=32;
+  var EDGE=['左边','上边','右边','下边'];
+  /* 每条边的 GT 偏移（bin 单位，中心为 16）与初始猜测 */
+  var GT=[9.5, 22.0, 12.5, 19.0];
+  var INIT=[14.0, 16.5, 16.0, 15.0];
+  var rng=mulberry32(20241017);
+  var JIT=[]; for(var i=0;i<4;i++){ JIT.push(gauss(rng)*0.6); }
+  function Wv(n){ /* 非均匀权重：中心平缓边缘陡峭 */
+    var x=n-16, tau=4, a=0.5, c=0.25, ax=Math.abs(x);
+    var w = ax<=tau ? c*Math.pow(ax/tau, a) : c + a*(ax-tau);
+    return (x<0?-1:1)*w;
+  }
+  function dist(e,k){
+    var mean=INIT[e]+ (GT[e]-INIT[e])*(k/5.0) + JIT[e]*(1-k/5.0);
+    var sig=3.4*(1-k/5.0*0.82)+0.35;
+    var arr=[], s=0, n;
+    for(n=0;n<N;n++){ var d=(n-mean)/sig; var v=Math.exp(-0.5*d*d); arr.push(v); s+=v; }
+    for(n=0;n<N;n++) arr[n]/=s;
+    return arr;
+  }
+  function estOff(pr){ var s=0; for(var n=0;n<N;n++) s+=pr[n]*Wv(n); return s; }
+  function gtOff(e){ return Wv(Math.round(GT[e])); }
+  function draw(){
+    var fr=fitCanvas(cv), ctx=fr[0], W=fr[1], H=fr[1]&&fr[2];
+    W=fr[1]; H=fr[2];
+    ctx.clearRect(0,0,W,H);
+    var pr=dist(edge,layer), off=estOff(pr), gt=gtOff(edge);
+    /* ---- 左：框细化场景 ---- */
+    var LW=W*0.36;
+    ctx.fillStyle='#f6f5f1'; ctx.fillRect(20,40,LW-40,H-90);
+    ctx.strokeStyle=LINE; ctx.strokeRect(20,40,LW-40,H-90);
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('场景：预测框随层数贴合 GT（当前高亮：'+EDGE[edge]+'）', 20, 26);
+    var gx0=60, gy0=H*0.22, gx1=LW-70, gy1=H-70;          /* GT 框 */
+    var t=(layer/5.0);
+    var px0=gx0+(INIT[0]-GT[0])*4*(1-t), py0=gy0-(INIT[1]-GT[1])*4*(1-t);
+    var px1=gx1+(INIT[2]-GT[2])*4*(1-t), py1=gy1-(INIT[3]-GT[3])*4*(1-t);
+    ctx.strokeStyle=GRN; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+    ctx.strokeRect(gx0,gy0,gx1-gx0,gy1-gy0); ctx.setLineDash([]);
+    ctx.strokeStyle=INK; ctx.lineWidth=2;
+    ctx.strokeRect(px0,py0,px1-px0,py1-py0);
+    var ex=[px0,py0,px1,py1][edge];
+    ctx.strokeStyle=ACC; ctx.lineWidth=3.5;
+    ctx.beginPath();
+    if(edge===0){ ctx.moveTo(px0,py0-8); ctx.lineTo(px0,py1+8); }
+    if(edge===1){ ctx.moveTo(px0-8,py0); ctx.lineTo(px1+8,py0); }
+    if(edge===2){ ctx.moveTo(px1,py0-8); ctx.lineTo(px1,py1+8); }
+    if(edge===3){ ctx.moveTo(px0-8,py1); ctx.lineTo(px1+8,py1); }
+    ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle=GRN; ctx.font='11px sans-serif';
+    ctx.fillText('绿虚线 = GT 框', 30, H-58);
+    ctx.fillStyle=INK; ctx.fillText('实线 = 第 '+(layer+1)+' 层预测框', 30, H-42);
+    /* ---- 右：分布柱状图 + W(n) 曲线 ---- */
+    var X0=LW+30, X1=W-30, Y0=60, Y1=H-100;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(X0,Y1); ctx.lineTo(X1,Y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X0,Y0-14); ctx.lineTo(X0,Y1); ctx.stroke();
+    var bw=(X1-X0)/N, maxp=0, n;
+    for(n=0;n<N;n++) maxp=Math.max(maxp,pr[n]);
+    for(n=0;n<N;n++){
+      var h=(pr[n]/maxp)*(Y1-Y0)*0.86;
+      var dgc=Math.abs(n-GT[edge]);
+      ctx.fillStyle= dgc<1 ? '#2b4acb' : (dgc<3 ? '#6b83e8' : '#c3cdfa');
+      ctx.fillRect(X0+n*bw+1, Y1-h, bw-2, h);
+    }
+    /* W(n) 曲线（橙色，归一化显示形状） */
+    ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.beginPath();
+    for(n=0;n<N;n++){
+      var wx=X0+n*bw+bw/2, wy=Y1-14-Math.abs(Wv(n))/3.4*40;
+      if(n===0) ctx.moveTo(wx,wy); else ctx.lineTo(wx,wy);
+    }
+    ctx.stroke(); ctx.lineWidth=1;
+    /* GT 标记 */
+    var gx=X0+GT[edge]*bw+bw/2;
+    ctx.strokeStyle=GRN; ctx.lineWidth=2; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(gx,Y0-10); ctx.lineTo(gx,Y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('GT 偏移', gx, Y0-16);
+    /* 当前期望位置 */
+    var exv=0; for(n=0;n<N;n++) exv+=pr[n]*n;
+    var exx=X0+exv*bw+bw/2;
+    ctx.strokeStyle=ACC; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(exx,Y1); ctx.lineTo(exx,Y1+12); ctx.stroke();
+    ctx.fillStyle=ACC; ctx.fillText('E[n]', exx, Y1+26);
+    ctx.fillStyle=INKSOFT; ctx.textAlign='left';
+    ctx.fillText('bin n（0–31）→ 边偏移；柱高 = Pr_'+layer+'(n)', X0, Y1+26);
+    ctx.fillText('橙色折线 = 权重函数 W(n)：中心平缓、边缘陡峭', X0, 34);
+    var err=Math.abs(off-gt)/Math.abs(gt+1e-9);
+    var iou=Math.max(0.5, 0.62+0.36*t - Math.abs(JIT[edge])*0.03*(1-t));
+    read.innerHTML='第 '+(layer+1)+' 层 · '+EDGE[edge]+'：分布期望 E[n] = <b>'+exv.toFixed(1)+'</b>（GT = '+GT[edge].toFixed(1)+'），W(n) 加权偏移 = <b>'+off.toFixed(2)+'</b>（GT '+gt.toFixed(2)+'）。残差细化让分布逐层收窄变尖，框估计 IoU ≈ <b>'+iou.toFixed(3)+'</b>——深层不再「重新猜框」，只是把 logits 继续拧紧。';
+  }
+  document.querySelectorAll('#fd-edge button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#fd-edge button').forEach(function(x){ x.classList.toggle('on',x===b); });
+      edge=parseInt(b.dataset.e,10); draw();
+    });
+  });
+  document.getElementById('fd-k').addEventListener('input',function(){
+    layer=parseInt(this.value,10);
+    kv.textContent='第 '+(layer+1)+' 层'+(layer===0?'（初始）':'（残差细化 ×'+layer+'）');
+    draw();
+  });
+  draw();
+})();
+
+/* ---------- 演示 2：GO-LSD 浅层分布向最深层对齐 ---------- */
+(function(){
+  var cv=document.getElementById('cv-lsd'); if(!cv) return;
+  var read=document.getElementById('ls-read');
+  var epv=document.getElementById('ls-ep-v');
+  var mode='with', epoch=8, MAXE=72;
+  function teacherDist(){
+    var arr=[], s=0, n;
+    for(n=0;n<32;n++){ var d=(n-13.0)/1.6; var v=Math.exp(-0.5*d*d); arr.push(v); s+=v; }
+    for(n=0;n<32;n++) arr[n]=Math.pow(arr[n]/s, 1);  /* 软化示意：形状不变仅幅度说明 */
+    var s2=0; for(n=0;n<32;n++) s2+=arr[n];
+    for(n=0;n<32;n++) arr[n]/=s2;
+    return arr;
+  }
+  var TEACH=teacherDist();
+  var rng=mulberry32(24101384);
+  var NOISE=[]; for(var i=0;i<32;i++) NOISE.push(gauss(rng));
+  function stuDist(e, withLsd){
+    var prog = withLsd ? Math.min(1, e/MAXE*1.35) : Math.min(1, e/MAXE*0.45);
+    var mean = 18.5 + (13.0-18.5)*prog;
+    var sig  = 4.2*(1-prog*0.75)+0.5;
+    var jit  = (1-prog)*0.9;
+    var arr=[], s=0, n;
+    for(n=0;n<32;n++){
+      var d=(n-mean)/sig;
+      var v=Math.exp(-0.5*d*d) + jit*0.06*Math.abs(NOISE[n]);
+      arr.push(v); s+=v;
+    }
+    for(n=0;n<32;n++) arr[n]/=s;
+    return arr;
+  }
+  function kl(p,q){
+    var s=0;
+    for(var n=0;n<32;n++){ if(p[n]>1e-9 && q[n]>1e-9) s+=q[n]*Math.log(q[n]/p[n]); }
+    return s;
+  }
+  function klCurve(withLsd){
+    var pts=[];
+    for(var e=0;e<=MAXE;e+=2){
+      pts.push([e, kl(stuDist(e,withLsd), TEACH)]);
+    }
+    return pts;
+  }
+  function draw(){
+    var fr=fitCanvas(cv), ctx=fr[0], W=fr[1], H=fr[2];
+    ctx.clearRect(0,0,W,H);
+    var withLsd = (mode==='with');
+    var stu=stuDist(epoch, withLsd);
+    /* 上半：分布对比 */
+    var X0=W*0.06, X1=W*0.60, Y0=56, Y1=H*0.52;
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('第 2 层（浅层）分布 vs 最深层软标签（T=5）', X0, 30);
+    var bw=(X1-X0)/32, maxp=0, n;
+    for(n=0;n<32;n++) maxp=Math.max(maxp, stu[n], TEACH[n]);
+    for(n=0;n<32;n++){
+      var hs=(stu[n]/maxp)*(Y1-Y0)*0.9;
+      ctx.fillStyle='#2b4acb'; ctx.globalAlpha=0.75;
+      ctx.fillRect(X0+n*bw+1, Y1-hs, bw-2, hs);
+      ctx.globalAlpha=1;
+    }
+    ctx.strokeStyle=PUR; ctx.lineWidth=2.2; ctx.beginPath();
+    for(n=0;n<32;n++){
+      var px=X0+n*bw+bw/2, py=Y1-(TEACH[n]/maxp)*(Y1-Y0)*0.9;
+      if(n===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke(); ctx.lineWidth=1;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(X0,Y1); ctx.lineTo(X1,Y1); ctx.stroke();
+    /* 下半：KL 曲线 */
+    var K0=W*0.66, K1=W*0.96, KY0=56, KY1=H*0.52;
+    ctx.fillStyle=INKSOFT; ctx.fillText('KL(浅层 ‖ 最深层软标签) 随 epoch 变化', K0, 30);
+    var cw=withLsd?klCurve(true):klCurve(false);
+    var cbase=klCurve(false);
+    ctx.strokeStyle='#d8c8e8'; ctx.lineWidth=1.6; ctx.beginPath();
+    cbase.forEach(function(p,i){
+      var x=K0+p[0]/MAXE*(K1-K0), y=KY1-Math.min(1,p[1]/2.2)*(KY1-KY0);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.strokeStyle=WARM; ctx.lineWidth=2.2; ctx.beginPath();
+    var klw=klCurve(true);
+    klw.forEach(function(p,i){
+      var x=K0+p[0]/MAXE*(K1-K0), y=KY1-Math.min(1,p[1]/2.2)*(KY1-KY0);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke(); ctx.lineWidth=1;
+    var ecx=K0+epoch/MAXE*(K1-K0);
+    ctx.strokeStyle=INKSOFT; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(ecx,KY0-10); ctx.lineTo(ecx,KY1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(K0,KY1); ctx.lineTo(K1,KY1); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('0', K0, KY1+14); ctx.fillText('72 epochs', K1-30, KY1+14);
+    ctx.fillStyle='#b58cd8'; ctx.textAlign='left';
+    ctx.fillText('浅紫 = 无蒸馏基线；橙 = GO-LSD', K0, KY1+30);
+    /* 底部信息条 */
+    var klNow=kl(stu, TEACH);
+    var y3=H*0.66;
+    ctx.fillStyle='#eef1fd'; ctx.fillRect(W*0.06, y3, W*0.88, H*0.26);
+    ctx.strokeStyle='#c3cdfa'; ctx.strokeRect(W*0.06, y3, W*0.88, H*0.26);
+    ctx.fillStyle=INK; ctx.font='12.5px sans-serif'; ctx.textAlign='left';
+    var msg1 = withLsd ? 'GO-LSD 开：DDF Loss 以最深层（第 6 层）分布为软标签，温度 T=5 软化后向浅层蒸馏；'
+                       : 'GO-LSD 关：浅层只能靠自身 FGL 信号慢慢塑形；';
+    var msg2 = '匹配并集 M 内的查询全量蒸馏，未匹配查询按 λ 解耦降权——烂查询不污染软标签。';
+    ctx.fillText(msg1, W*0.08, y3+26);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText(msg2, W*0.08, y3+46);
+    read.innerHTML='epoch <b>'+epoch+' / 72</b> · '+(withLsd?'GO-LSD 开':'GO-LSD 关')+'：浅层分布与最深层软标签的 KL = <b>'+klNow.toFixed(3)+'</b>。'+(withLsd?'蒸馏让浅层在训练中后段迅速贴近「最终答案」——消融中这值 0.7 AP（53.8 → 54.5），代价仅 +6% 训练时间、+2% 显存。':'没有蒸馏时，浅层分布收敛慢且形状松散——这正是 vanilla LD（不解耦）也只能到 53.7 AP 的原因。');
+  }
+  document.querySelectorAll('#ls-mode button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#ls-mode button').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.m; draw();
+    });
+  });
+  document.getElementById('ls-ep').addEventListener('input',function(){
+    epoch=parseInt(this.value,10); epv.textContent=epoch+' / 72'; draw();
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

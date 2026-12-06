@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RL 评估与离策略估计 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rleval">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>RL 评估与离策略估计</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="protocol">
+      <h2>先写清实验要回答什么</h2>
+      <p>“收敛更快”需要固定真实环境交互量，“训练更省时”需要固定硬件和计时边界。离线转在线还要固定离线数据与初始 checkpoint。每个环境版本、观测与动作归一化、奖励定义、终止规则都应能从配置追溯。</p>
+      <p>区分训练、选超参数和最终测试的种子或场景。保存每次运行的曲线，附带环境步数、梯度更新数、墙钟时间与评估触发方式。不要用从头到尾最高的一次测试分数作为最终性能。</p>
+      <div class="rl-scroll table-scroll"><table>
+        <caption>选择合适的横轴与指标</caption>
+        <thead><tr><th scope="col">问题</th><th scope="col">建议对齐</th><th scope="col">输出</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">样本效率</th><td>真实环境步数</td><td>学习曲线、达到阈值的交互量</td></tr>
+          <tr><th scope="row">工程效率</th><td>硬件、并行规模和计时口径</td><td>训练时间、执行延迟及尾部</td></tr>
+          <tr><th scope="row">策略稳定性</th><td>固定测试场景和终止定义</td><td>逐种子成功率、失败分布、置信区间</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="intervals">
+      <h2>报告多次运行的分布</h2>
+      <p>一个训练种子下的许多评估回合共享同一模型。估计训练波动时，重采样单位应是独立训练运行。多任务比较先用一致规则标准化得分。rliable 提议查看中间 50% 样本的均值（IQM）、性能分布与分层 bootstrap 区间。在任务集合固定的比较里，可在任务内重采样独立运行，再统计跨任务指标。<a href="https://agarwl.github.io/rliable/">评测方法与原文图表</a></p>
+      <p>几个种子只能给粗估计。置信区间宽时继续报告区间与实际样本数。用相同任务、相同预设训练预算和配对测试起点，可减少不必要的比较噪声。</p>
+    </section>
+    <section id="ope">
+      <h2>只有日志时，先确认目标策略有覆盖</h2>
+      <p>行为策略 \(\mu\) 采出一条轨迹，目标策略 \(\pi\) 的整轨迹重要性权重为 \(w=\prod_t \pi(a_t\mid s_t)/\mu(a_t\mid s_t)\)。如果 \(\pi\) 可能执行的动作在相应状态下从未由 \(\mu\) 支持，比例无法恢复这部分反事实结果。连续动作使用同一动作空间下的概率密度比。</p>
+      <p>\[\widehat J_{\mathrm{IS}}=\frac{1}{n}\sum_i w_i G_i,\qquad \widehat J_{\mathrm{WIS}}=\frac{\sum_i w_iG_i}{\sum_i w_i},\qquad \mathrm{ESS}=\frac{(\sum_i w_i)^2}{\sum_i w_i^2}.\]</p>
+      <p>整轨迹比例在长时任务里方差可能很高。WIS 用样本总权重做归一化，有有限样本偏差。截断权重同样会改变估计偏差。FQE 依赖离线拟合的价值模型，Doubly Robust 把模型估计与加权残差结合。对这些方法都要报告日志覆盖和模型假设。</p>
+    </section>
+    <section id="worked">
+      <h2>用五条单步日志读出权重退化</h2>
+      <p>行为策略选左、右的概率分别为 0.8 和 0.2，目标策略各为 0.5。日志里左四次回报都为 0，右一次回报为 1。</p>
+      <pre><code class="language-python">from math import isclose
+
+records = [(0.5, 0.8, 0.0)] * 4 + [(0.5, 0.2, 1.0)]
+weights = [target / behavior for target, behavior, _ in records]
+weighted_return = sum(weight * row[2] for weight, row in zip(weights, records))
+ordinary_is = weighted_return / len(records)
+weighted_is = weighted_return / sum(weights)
+effective_n = sum(weights) ** 2 / sum(w * w for w in weights)
+assert isclose(ordinary_is, 0.5) and isclose(weighted_is, 0.5)
+assert isclose(effective_n, 3.2)</code></pre>
+      <details class="rl-review"><summary>两种估计在这个例子相同，为什么还要看 ESS？</summary><p>总权重恰好是样本数，所以这次两个公式同值。右侧的一条记录贡献了全部加权收益，ESS=3.2 反映权重集中程度。再构造只有左动作的日志，观察高估计不确定性的来源。</p></details>
+      <p>先从 <a href="rlintro.html">网格世界</a>算出精确策略价值，再用模拟日志验证估计偏差。进阶可接 <a href="rlfinetune.html">离线转在线的成对评测</a>。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

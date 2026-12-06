@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IR-WM 深度解读：只预测变化量的隐式残差世界模型 · 论文精读 第 38 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#e9f5ee;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="irwm">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 38 篇 · 3D 感知与 BEV 表示</div>
+<h1>IR-WM：不重建世界，只预测变化——隐式残差世界模型打通 4D 占据预报与规划</h1>
+<div class="en">Vision-Centric 4D Occupancy Forecasting and Planning via Implicit Residual World Models</div>
+<div class="meta"><span class="chip">浙江大学 + 上海人工智能实验室 · Jianbiao Mei / Yu Yang / Yong Liu / Botian Shi 等 · <b>ICRA 2026</b></span><span class="chip"><a href="https://arxiv.org/abs/2510.16729" target="_blank">arXiv 2510.16729</a></span><span class="chip">残差世界模型 · 4D 占据预报 · 端到端规划</span><span class="chip">系列 38 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">3D 感知与 BEV 表示方向 · arXiv v1 2025-10-19（v3 2026-02-08）· 代码开源（GitHub: APRIL-ZJU/IR-WM）</div>
+<p class="abstract">现有驾驶世界模型每一步都从头重建整帧未来场景，把宝贵的模型容量浪费在「天空还是天空、楼还是楼」的静态背景上。IR-WM（隐式残差世界模型）只做减法：场景编码器（复用 <a href="bevformer.html">BEVFormer</a>）把当前观测编码成 BEV 特征存入流式记忆，自回归 Future Predictor 以上一帧 BEV 为时空先验，<b>只预测相对上一帧的残差变化</b> \(S^{bev}_t=\Delta S^{bev}_t+S^{bev}_{t-1}\)；特征对齐模块（仿 AdaNorm，语义/动态双路调制）抑制 rollout 误差累积。双解码头一头出稠密语义占据、一头出规划轨迹。论文还系统比较了三种预报-规划耦合方式，给出反直觉结论：<b>用占据过滤候选轨迹收益甚微，隐式未来特征才是规划提升的关键</b>。nuScenes 上开环规划平均 L2 <b>0.53m</b>（Drive-OccWorld 0.85、UniAD 1.03），碰撞率 <b>0.17%</b>（0.29%）。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">40.80 IoUc</div><div class="k">Inflated GMO 4D 预报当前帧 IoU：vs Drive-OccWorld 39.80；未来 2s IoUf 37.20 vs 36.30</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">0.53 m</div><div class="k">开环规划平均 L2：Drive-OccWorld 0.85 / UniAD 1.03 / GaussianAD 0.64</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">0.17%</div><div class="k">平均碰撞率：vs Drive-OccWorld 0.29%，安全指标近减半</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">3 层 / 256 维</div><div class="k">Future Predictor 体量：轻量自回归 Transformer + 可变形时间交叉注意力</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：世界模型的「整帧重建」浪费</a></li>
+<li><a href="#s2">核心思想：状态 + 残差，而非每步重建</a></li>
+<li><a href="#s3">方法细节：流式记忆、Future Predictor 与特征对齐</a></li>
+<li><a href="#s4">代码走读：irwm.py 最小骨架</a></li>
+<li><a href="#s5">实验：4D 占据预报与开环规划</a></li>
+<li><a href="#s6">消融与工程细节</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：世界模型的「整帧重建」浪费</h2>
+<p>端到端驾驶的两条技术线在本系列已分别成篇：规划线从 <a href="uniad.html">UniAD（第 39 篇）</a>的全栈可微开始，把感知-预测-规划统一进一个查询式 Transformer；世界模型线从 <a href="occworld.html">OccWorld（第 99 篇）</a>开始，让模型「想象」未来占据再据此决策。两者合流的产物是 Drive-OccWorld 一类「世界模型增强的规划器」——想象未来占据，用占据评估候选轨迹。</p>
+<p>但这类模型有个结构性浪费：<b>每一步 rollout 都从头重建整帧未来场景</b>。驾驶场景里 90% 以上的体素是静态的——路面、建筑、植被帧间几乎不变，真正演化的只有少量动态 agent 与被自车运动带出的视差。让预测器逐帧重建「天空还是天空」，等于让有限容量的 Transformer 把绝大部分算力花在抄写上；而 <a href="bevformer.html">BEVFormer（第 21 篇）</a>式编码器从图像提取上下文的能力反而被挤占。工程侧的呼应早已存在：<a href="sparse4dv2.html">Sparse4D v2（第 31 篇）</a>用 streaming 记忆避免每帧重算历史，<a href="occprophet.html">OccProphet（第 34 篇）</a>用组件化设计压预报成本——但「预测目标本身是否可以只是变化量」这个问题，直到 IR-WM 才被正面回答。</p>
+<div class="callout"><div class="t">IR-WM 的破题视角</div>
+视频压缩早就解决了同一个问题：P 帧不存整幅画面，只存相对参考帧的残差。IR-WM 把这一思想搬进 BEV 特征空间——<b>当前帧状态用心编码，未来帧只预测残差演化</b>。编码器的容量全部用于「看懂现在」，预测器的容量全部用于「算准变化」，谁也不替谁抄作业。</div>
+<p>顺带一提，IR-WM 还顺手回答了一个世界模型落地时被反复问起的问题：想象的未来占据到底该怎么服务规划？论文系统比较紧耦合（占据过滤候选轨迹）、半耦合（隐式未来特征直接进规划头）、解耦（未来特征仅作辅助监督）三种方案，结论出人意料：<b>占据过滤收益甚微还加延迟，隐式特征才是规划提升的真正来源</b>（详见第 3、6 节）。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：状态 + 残差，而非每步重建</h2>
+<p>IR-WM 的三段式结构：场景编码器（BEVFormer）把历史与当前多目图像编码为 BEV 特征 \(S^{bev}_{-h:0}\)（200×200）推入流式记忆；自回归 Future Predictor 以 \(S^{bev}_{t-1}\) 为时空先验、以自车运动 \(\delta\tau\) 为条件，输出<b>残差</b> \(\Delta S^{bev}_t\)；下一帧状态由简单相加恢复：</p>
+<div class="formula"><div class="cap">隐式残差世界模型：状态递推</div>
+$$S^{bev}_t = \Delta S^{bev}_t + S^{bev}_{t-1}$$</div>
+<p>残差参数化带来三重红利：<b>建模效率</b>——预测器容量聚焦动态与显著变化；<b>动力学理解</b>——学习目标本身就是时序差分，运动模式成为一等公民；<b>时序一致</b>——每帧预测都锚定在前一帧状态上，天然抗漂移。双解码头共享这份状态：占据头经 channel-to-height 升维解码稠密语义占据（同时充当特征正则与可解释输出），规划头用 plan query + 高层指令解码自车轨迹增量 \(\delta\tau\)。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 980 300" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<defs><marker id="arw3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#4a5168"/></marker></defs>
+<rect x="12" y="40" width="170" height="60" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/><text x="97" y="65" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">多目图像（历史+当前）</text><text x="97" y="83" text-anchor="middle" font-size="11" fill="#4a5168">BEVFormer 场景编码器</text>
+<rect x="222" y="40" width="180" height="60" rx="10" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.6"/><text x="312" y="65" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">流式记忆 S₋ₕ:₀</text><text x="312" y="83" text-anchor="middle" font-size="11" fill="#4a5168">BEV 特征 200×200</text>
+<rect x="222" y="150" width="180" height="110" rx="12" fill="#e9f5ee" stroke="#1e7f4f"/>
+<text x="312" y="174" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="700">Future Predictor（3层/256维）</text>
+<text x="312" y="196" text-anchor="middle" font-size="11" fill="#4a5168">可学习 BEV query</text>
+<text x="312" y="214" text-anchor="middle" font-size="11" fill="#4a5168">可变形自注意力</text>
+<text x="312" y="232" text-anchor="middle" font-size="11" fill="#4a5168">时间交叉注意力（δτ 预对齐）</text>
+<rect x="12" y="180" width="170" height="56" rx="10" fill="#fdf1e7" stroke="#c96a2b"/><text x="97" y="202" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">自车运动 δτ</text><text x="97" y="220" text-anchor="middle" font-size="11" fill="#4a5168">参考点预对齐</text>
+<rect x="452" y="150" width="130" height="60" rx="10" fill="#ffffff" stroke="#1e7f4f"/><text x="517" y="176" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">残差 ΔSᵗ</text><text x="517" y="194" text-anchor="middle" font-size="11" fill="#4a5168">只建模变化</text>
+<rect x="452" y="40" width="130" height="56" rx="10" fill="#fdf1e7" stroke="#c96a2b"/><text x="517" y="62" text-anchor="middle" font-size="12" fill="#1c2033" font-weight="600">特征对齐 FA</text><text x="517" y="80" text-anchor="middle" font-size="11" fill="#4a5168">语义/动态双路调制</text>
+<rect x="632" y="96" width="160" height="66" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/><text x="712" y="122" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">Sᵗ = ΔSᵗ + Sᵗ⁻¹</text><text x="712" y="140" text-anchor="middle" font-size="11" fill="#4a5168">相加恢复未来状态</text>
+<rect x="832" y="40" width="136" height="60" rx="10" fill="#f4edfb" stroke="#7b3fb8"/><text x="900" y="64" text-anchor="middle" font-size="12" fill="#1c2033" font-weight="600">占据头 Dₒ</text><text x="900" y="82" text-anchor="middle" font-size="11" fill="#4a5168">channel-to-height</text>
+<rect x="832" y="150" width="136" height="60" rx="10" fill="#1e7f4f"/><text x="900" y="174" text-anchor="middle" font-size="12" fill="#ffffff" font-weight="600">规划头 Dₚ</text><text x="900" y="192" text-anchor="middle" font-size="11" fill="#e9f5ee">plan query + 指令</text>
+<line x1="182" y1="70" x2="216" y2="70" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="312" y1="100" x2="312" y2="144" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="182" y1="208" x2="216" y2="208" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="402" y1="205" x2="446" y2="180" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="517" y1="96" x2="517" y2="144" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="582" y1="160" x2="626" y2="135" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="792" y1="115" x2="826" y2="80" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+<line x1="792" y1="145" x2="826" y2="175" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw3)"/>
+</svg>
+<figcaption>图 1 · IR-WM 总览：BEVFormer 编码当前状态入流式记忆；Future Predictor 以 δτ 预对齐参考点、对记忆做可变形时间交叉注意力，输出残差 ΔS；特征对齐模块（FA）校正语义/动态错位后相加恢复未来状态，双解码头分别出占据与轨迹</figcaption>
+</div>
+<p>与「整帧重建」范式对照，残差范式把世界模型的角色从「画家」改成「剪辑师」：不再逐帧重绘世界，只标注世界哪里变了。这与同批 <a href="sparseworldtc.html">SparseWorld-TC（第 36 篇）</a>抛弃稠密 BEV、<a href="geniedrive.html">GenieDrive（第 37 篇）</a>极致压缩潜空间是同一个时代命题的三种回答——<b>世界模型的容量应该花在「变化」上</b>。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：流式记忆、Future Predictor 与特征对齐</h2>
+<h3><span class="no">3.1</span>场景编码与流式记忆</h3>
+<p>编码器直接复用 <a href="bevformer.html">BEVFormer（第 21 篇）</a>：多目图像经时空注意力聚合成 200×200 的 BEV 特征 \(S^{bev}\)，逐帧推入 streaming memory——历史帧特征不必重算（与 <a href="sparse4dv2.html">Sparse4D v2，第 31 篇</a>的流式思路一致）。全部 BEV 状态都受语义占据监督，保证隐式特征的语义丰富度与几何保真度，这是后续「隐式特征直接服务规划」的前提。</p>
+<h3><span class="no">3.2</span>自回归 Future Predictor</h3>
+<p>预测器是 3 层 Transformer（隐维 256）：可学习 BEV query 先经<b>可变形自注意力</b>聚合当前帧上下文，再经<b>对记忆的可变形时间交叉注意力</b>读取历史——关键是采样参考点由自车运动 \(\delta\tau\) <b>预对齐</b>：自车前进 5 米，查询点就先在 BEV 网格上平移 5 米再采样，把「自车运动引起的表观变化」从「场景真实演化」中剥离出去，残差学习目标进一步纯净。输出即 \(\Delta S^{bev}_t\)，逐帧自回归 rollout 出整段未来。</p>
+<h3><span class="no">3.3</span>特征对齐：抑制 rollout 误差累积</h3>
+<p>残差累加的风险是误差也累加：预测占据的语义错位与自车运动估计的动态错位会随 rollout 步数滚雪球。特征对齐模块（仿 AdaNorm 的调制结构）用两路 LayerNorm 调制参数分别校正：</p>
+<div class="formula"><div class="cap">特征对齐：语义 × 动态双路调制</div>
+$$\hat{S} = \gamma_s(O^{align})\cdot\mathrm{LN}(S) + \beta_s(O^{align}) + \gamma_e(\delta\tau)\cdot\mathrm{LN}(S) + \beta_e(\delta\tau)$$</div>
+<p>\(\gamma_s,\beta_s\) 由预测占据图 \(O^{align}\) 生成，校正<b>语义错位</b>；\(\gamma_e,\beta_e\) 由自车运动 \(\delta\tau\) 生成，校正<b>动态错位</b>。消融（论文表 VIII）显示 FA 在各类别上稳定贡献约 +0.2~0.4 IoUf——单步不大，但它防的是长程崩溃。</p>
+<h3><span class="no">3.4</span>预报-规划耦合：一个反直觉的实验结论</h3>
+<p>论文比较三种耦合：<b>紧耦合</b>（ST-P3 式，用预测占据给候选轨迹打分过滤）、<b>半耦合</b>（规划直接读隐式未来 BEV 特征，占据头仅作辅助监督与可解释输出）、<b>全解耦</b>（规划只用当前帧特征，未来预测纯作监督信号）。结论：<b>占据过滤候选轨迹收益甚微还增加延迟；隐式未来特征才是规划提升的关键</b>——默认采用半耦合。这纠正了 OccWorld 系「想象占据 → 占据评分 → 规划」的直觉：占据网格是给人看的可解释界面，规划器真正需要的是未经网格化损耗的连续特征。总损失为多任务组合：\(\mathcal{L}=\mathcal{L}_{CE}+\mathcal{L}_{Lovász}+\mathcal{L}_{BCE}+\mathcal{L}_{L2}+\mathcal{L}_{col}\)（占据 CE + Lovász + BCE，轨迹 L2 与碰撞损失）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 「残差 vs 重建」对照沙盘</div><div class="ds">左栏：上一帧 BEV 语义；中栏：模型预测的残差（红=新增占据，蓝=消失）；右栏：相加得到的下一帧。拖时间轴逐帧 rollout；关掉「特征对齐」开关观察残差噪声如何滚雪球、车辆形状崩坏（确定性示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="rw-play">播放 rollout</button><button id="rw-fa" class="on">特征对齐：开</button>
+<div class="dslider">时间轴 t<input type="range" id="rw-t" min="0" max="6" value="0"><span class="dv" id="rw-t-v">t = 0</span></div>
+</div>
+<canvas id="cv-residual" width="1040" height="400" style="width:100%;border-radius:10px;background:#fbfaf6"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>道路 / 静态语义</span><span><i style="background:#c96a2b"></i>车辆</span><span><i style="background:#c0392b"></i>残差：新增占据</span><span><i style="background:#2b4acb"></i>残差：消失</span><span><i style="background:#8a90a3"></i>累积误差噪声</span></div>
+<div class="demo-read" id="rw-msg"></div>
+</div></div>
+<p>沙盘的右栏就是 \(S^{bev}_t=\Delta S^{bev}_t+S^{bev}_{t-1}\) 的图形化：中栏的残差永远稀疏（只有少数格点变红变蓝），因为驾驶场景帧间变化本来就稀疏；关掉特征对齐后，每一步残差都混入少量噪声（模拟语义/动态错位），六步之后车辆轮廓明显崩坏——这正是 FA 模块要拦截的滚雪球。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：irwm.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现见 GitHub: APRIL-ZJU/IR-WM）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">irwm.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">FuturePredictor</span>(nn.Module):
+    <span class="cm"># 3 层 Transformer，隐维 256：只输出残差 ΔS，不重建整帧</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, dim=<span class="num">256</span>, bev=<span class="num">200</span>, layers=<span class="num">3</span>):
+        <span class="fn">super</span>().__init__()
+        self.query = nn.Parameter(torch.randn(bev*bev, dim))  <span class="cm"># 可学习 BEV query</span>
+        self.self_attn  = nn.ModuleList([DeformableAttention(dim) <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(layers)])
+        self.cross_attn = nn.ModuleList([DeformableAttention(dim) <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(layers)])
+        self.delta = nn.Linear(dim, dim)                        <span class="cm"># 残差头</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, memory, ref_pts, d_tau):
+        ref = ego_align(ref_pts, d_tau)              <span class="cm"># 参考点由自车运动 δτ 预对齐</span>
+        q = self.query
+        <span class="kw">for</span> sa, ca <span class="kw">in</span> <span class="fn">zip</span>(self.self_attn, self.cross_attn):
+            q = q + sa(q, q, ref)                    <span class="cm"># 可变形自注意力（当前帧上下文）</span>
+            q = q + ca(q, memory, ref)               <span class="cm"># 对记忆的可变形时间交叉注意力</span>
+        <span class="kw">return</span> self.delta(q)                         <span class="cm"># → ΔS^bev_t</span>
+
+<span class="kw">class</span> <span class="fn">FeatureAlign</span>(nn.Module):
+    <span class="cm"># 仿 AdaNorm：语义（预测占据）与动态（δτ）两路 LN 调制，抑制 rollout 漂移</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, dim=<span class="num">256</span>):
+        <span class="fn">super</span>().__init__()
+        self.ln   = nn.LayerNorm(dim, elementwise_affine=<span class="kw">False</span>)
+        self.sem  = nn.Linear(dim, <span class="num">2</span>*dim)               <span class="cm"># γ_s, β_s ← O^align</span>
+        self.ego  = nn.Linear(dim, <span class="num">2</span>*dim)               <span class="cm"># γ_e, β_e ← δτ</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, S, O_align, d_tau):
+        gs, bs = self.sem(O_align).chunk(<span class="num">2</span>, dim=-<span class="num">1</span>)
+        ge, be = self.ego(d_tau).chunk(<span class="num">2</span>, dim=-<span class="num">1</span>)
+        <span class="kw">return</span> gs*self.ln(S) + bs + ge*self.ln(S) + be   <span class="cm"># 双路调制相加</span>
+
+<span class="kw">class</span> <span class="fn">IRWM</span>(nn.Module):
+    <span class="cm"># S_t = ΔS_t + S_{t-1}：残差递推 + 双解码头（占据 D_o / 规划 D_p）</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        <span class="fn">super</span>().__init__()
+        self.encoder = BEVFormerEncoder()            <span class="cm"># 复用 BEVFormer，S^bev 200×200</span>
+        self.predictor, self.align = FuturePredictor(), FeatureAlign()
+        self.occ_head  = ChannelToHeightOccHead()    <span class="cm"># channel-to-height → 稠密语义占据</span>
+        self.plan_head = PlanQueryHead()             <span class="cm"># plan query + 高层指令 → δτ</span>
+    <span class="kw">def</span> <span class="fn">rollout</span>(self, imgs_hist, d_taus, cmd):
+        S = self.encoder(imgs_hist)                  <span class="cm"># 当前状态入流式记忆</span>
+        memory, occs = StreamingMemory(S), [self.occ_head(S)]
+        <span class="kw">for</span> d_tau <span class="kw">in</span> d_taus:                         <span class="cm"># 自回归 rollout</span>
+            dS = self.predictor(memory, S.ref_pts, d_tau)
+            S  = self.align(dS + S, occs[-<span class="num">1</span>], d_tau)  <span class="cm"># 残差相加 + 特征对齐</span>
+            memory.push(S); occs.append(self.occ_head(S))
+        <span class="kw">return</span> occs, self.plan_head(memory.feat(), cmd)
+
+<span class="cm"># ---------- 训练：占据 CE + Lovász + BCE，轨迹 L2 + 碰撞损失 ----------</span>
+loss = ce_lovasz_bce(occs, occ_gt) + l2(plan, traj_gt) + collision(plan, occs)</code></pre></div>
+<p>三个细节值得对着论文读：其一，<code>ego_align</code> 是残差纯度的重要保障——自车运动造成的表观位移先从参考点里扣掉，交叉注意力读到的才是「场景自己的变化」；其二，<code>FeatureAlign</code> 的两路调制共享同一个无仿射 LayerNorm，语义路与动态路各出 \((\gamma,\beta)\)，结构上是 AdaNorm 的空间-条件双写版；其三，<code>rollout</code> 里占据头对<b>每一步</b>状态都解码——既是可解释输出，也是对隐式特征的逐步正则，规划头则只读特征不读占据（半耦合）。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：4D 占据预报与开环规划</h2>
+<p>占据预报在 OpenOccupancy / nuScenes-Occupancy 基准上评测。Inflated GMO（可动物体膨胀框口径）上，IR-WM 全面小胜前 SOTA Drive-OccWorld 约 1 个点；细粒度口径优势更大（fine-grained GMO：IoUc 16.2 / IoUf 14.5，较 OccProphet +0.8 / +3.8）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · Inflated GMO 4D 占据预报（据论文表 I 整理）</caption>
+<tr><th>方法</th><th class="num">IoUc（当前帧）↑</th><th class="num">IoUf（未来 2s）↑</th></tr>
+<tr><td>Drive-OccWorld（前 SOTA）</td><td class="num">39.80</td><td class="num">36.30</td></tr>
+<tr class="hl"><td>IR-WM</td><td class="num">40.80</td><td class="num">37.20</td></tr>
+</table></div>
+<p>规划是主战场。开环 L2 与碰撞率双双明显领先——注意对照组的构成：UniAD 代表「无世界模型」的经典端到端，Drive-OccWorld 代表「整帧重建世界模型」，IR-WM 用残差世界模型把 L2 砍掉近四成：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · nuScenes 开环规划（据论文表 IV 整理）</caption>
+<tr><th>方法</th><th>世界模型</th><th class="num">平均 L2 (m) ↓</th><th class="num">平均碰撞率 (%) ↓</th></tr>
+<tr><td><a href="uniad.html">UniAD（第 39 篇）</a></td><td>无</td><td class="num">1.03</td><td class="num">—</td></tr>
+<tr><td>PARA-Drive</td><td>无</td><td class="num">0.83</td><td class="num">—</td></tr>
+<tr><td>GaussianAD</td><td>高斯场景</td><td class="num">0.64</td><td class="num">—</td></tr>
+<tr><td>Drive-OccWorld</td><td>整帧重建</td><td class="num">0.85</td><td class="num">0.29</td></tr>
+<tr class="hl"><td>IR-WM</td><td>隐式残差（半耦合）</td><td class="num">0.53</td><td class="num">0.17</td></tr>
+</table></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 规划双指标对照</div><div class="ds">平均 L2 与碰撞率双视图切换（读数为论文真实值；柱长按组内最大值归一）</div></div>
+<div class="demo-body">
+<div class="btn-row"><button data-pv="0" class="on">平均 L2 (m)</button><button data-pv="1">平均碰撞率 (%)</button></div>
+<canvas id="cv-plan" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>IR-WM（本篇）</span><span><i style="background:#8a90a3"></i>无世界模型对照</span><span><i style="background:#c96a2b"></i>整帧重建世界模型对照</span></div>
+<div class="demo-read" id="pv-msg"></div>
+</div></div>
+<p>更长的细粒度榜单（GMO+GSO、MMO+MSO 多口径）方向一致：IR-WM 在全部四项口径上领先，MMO/MSO mIoUf 14.4 较 Drive-OccWorld +2.9，小动态类别（行人 +1.4、锥桶 +3.2）增益显著——残差学习对小而快的变化最敏感，这与方法动机自洽。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>消融与工程细节</h2>
+<ul>
+<li><b>现象：去掉特征对齐（FA），长程 rollout 后车辆轮廓崩坏。</b>根因：残差累加把每步的语义/动态错位一起累加，误差随步数滚雪球。论文消融（表 VIII）显示 FA 在 barrier / construction / sidewalk / drivable surface 上稳定 +0.2~0.4 IoUf——单步增益小，却是长程稳定性的保险丝。最佳实践：残差式世界模型必须配「校正项」，调制式对齐（γ/β）比直接加残差校正网络更稳。</li>
+<li><b>现象：把 BEV 分辨率从 200×200 降到 128×128，IoUc 16.2 → 11.8。</b>根因：残差学习放大对空间精度的敏感——状态网格糊一格，残差就错一片。最佳实践：残差范式下分辨率是硬约束，省算力应砍预测器深度而非 BEV 网格。</li>
+<li><b>现象：紧耦合（占据过滤候选轨迹）几乎不涨点还加延迟。</b>根因：占据网格化本身有信息损耗与量化误差，过滤环节的判别力不优于隐式特征；论文表 V 的结论是半耦合（隐式特征进规划头、占据仅作辅助监督）最优。最佳实践：把占据当<b>可解释界面与正则项</b>，不要当规划的唯一依据。</li>
+<li><b>现象：时间自监督（TSS）几乎无效。</b>论文表 VI 诚实报告：对 BEV 特征加时间自监督后指标基本持平（20.30 → 20.30）。根因：残差目标本身已是强时序监督，额外的自监督信号冗余。最佳实践：残差范式下不必再叠时序辅助损失。</li>
+</ul>
+<div class="callout green"><div class="t">复现提示</div>
+官方仓库 APRIL-ZJU/IR-WM 已开源；场景编码沿用 <a href="bevformer.html">BEVFormer（第 21 篇）</a>配置，占据标注沿用 nuScenes-Occupancy / OpenOccupancy 管线，与 <a href="occworld.html">OccWorld（第 99 篇）</a>系数据准备兼容。动作条件用交叉注意力注入与简单相加的差异不大（表 VII），实现时可从简。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>开环评测的固有局限</b>。nuScenes 开环 L2 / 碰撞率被广泛批评与闭环驾驶能力相关性有限（自车输入泄漏、场景偏置）；0.53m 的领先能否转化为闭环成功率，需要仿真闭环（如 <a href="unisim.html">UniSim，第 97 篇</a>式）进一步验证。</li>
+<li><b>残差范式对状态质量的依赖</b>。S_{t-1} 是先验也是枷锁：当前帧编码出错时，残差递推会把错误一路带下去——FA 能校正错位，救不了「看走眼」。遮挡严重或传感器退化场景下的表现未见专门评测。</li>
+<li><b>BEV 网格的容量天花板仍在</b>。与 <a href="sparseworldtc.html">SparseWorld-TC（第 36 篇）</a>的稀疏锚点相比，200×200 BEV 在高度维与远距离细节上仍是有损表示；残差解决的是「预测什么」，没解决「表示什么」。</li>
+<li><b>规划提升的归因仍可再拆</b>。论文证明「隐式未来特征」是关键，但特征里究竟是动力学信息还是更细的静态几何在起作用，缺少探针实验；三种耦合的结论也可能随基准与规划头设计而变化。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv v3（2026-02-08，ICRA 2026 版）为准。v3 摘要中的代码链接笔误指向 Drive-OccWorld 仓库，官方实现以 GitHub: APRIL-ZJU/IR-WM 为准。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>放回系列脉络，IR-WM 站在「BEV 表征线」与「世界模型线」的交叉点上：<a href="bevformer.html">BEVFormer（第 21 篇）</a>给了它编码器，<a href="sparse4dv2.html">Sparse4D v2（第 31 篇）</a>给了它流式记忆，<a href="occworld.html">OccWorld（第 99 篇）</a>给了它任务定义，<a href="uniad.html">UniAD（第 39 篇）</a>给了它规划基准——它的增量是一个朴素到近乎显然的观察：<b>未来 = 现在 + 变化</b>。与同批两篇对照：<a href="sparseworldtc.html">SparseWorld-TC（第 36 篇）</a>改表示（稀疏锚点）、<a href="geniedrive.html">GenieDrive（第 37 篇）</a>改压缩（三平面 VAE）、本篇改目标（残差）——世界模型「省容量」的三条路线在 2026 年初同时到齐。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">BEVFormer：BEV 特征成为驾驶感知通用状态</div></div><div class="tl-body"><p>时空注意力聚合多目图像到 200×200 BEV（<a href="bevformer.html">第 21 篇</a>）——IR-WM 的场景编码器由此复用。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">UniAD → OccWorld → Drive-OccWorld：规划与世界模型合流</div></div><div class="tl-body"><p>全栈端到端（<a href="uniad.html">第 39 篇</a>）→ 占据世界模型（<a href="occworld.html">第 99 篇</a>）→ 世界模型增强规划，但整帧重建的容量浪费被继承下来。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">Sparse4D v2 / OccProphet：流式与效率前奏</div></div><div class="tl-body"><p>streaming 记忆免重算历史（<a href="sparse4dv2.html">第 31 篇</a>）、组件化效率预报（<a href="occprophet.html">第 34 篇</a>）为残差范式铺平工程地基。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.10</div><div class="tl-title">IR-WM：只预测变化量（本篇）</div></div><div class="tl-body"><p>残差世界模型 S_t = ΔS_t + S_{t-1} + 特征对齐，3 层 256 维预测器；规划 L2 0.53m（-38% vs Drive-OccWorld）、碰撞率 0.17%；半耦合结论改写「占据服务规划」的默认姿势。</p><div class="kv"><span>隐式残差</span><span>δτ 预对齐</span><span>特征对齐 FA</span><span>半耦合规划</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11–12</div><div class="tl-title">SparseWorld-TC / GenieDrive：省容量的另两条路线</div></div><div class="tl-body"><p>改表示（<a href="sparseworldtc.html">第 36 篇</a>稀疏锚点）与改压缩（<a href="geniedrive.html">第 37 篇</a>三平面 VAE）——三条路线正交，原则上可叠加。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">从开环到闭环，从残差到世界动作模型</div></div><div class="tl-body"><p>闭环仿真验证规划增益；残差 + 动作条件与 VLA 谱系合流——「只建模变化」正在从驾驶世界模型扩散到通用具身世界模型。</p></div></div>
+</div>
+<p>一句话总结：视频压缩用 P 帧告诉我们「变化才是信息」，IR-WM 把同一句话讲给驾驶世界模型听——不重建世界，只预测变化，省下的容量正好用来把规划做得更准。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Mei, J., Yang, Y., Liu, Y., Shi, B., et al. <i>Vision-Centric 4D Occupancy Forecasting and Planning via Implicit Residual World Models</i>. ICRA 2026. arXiv:2510.16729（v1 2025-10-19, v3 2026-02-08）.（本页主角；代码 github.com/APRIL-ZJU/IR-WM）</li>
+<li>Zheng, W., et al. <i>OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving</i>. ECCV 2024. arXiv:2311.16038.（任务定义与协议来源，<a href="occworld.html">第 99 篇</a>）</li>
+<li>Zheng, W., et al. <i>Drive-OccWorld: Driving in the Occupancy World</i>. 2024. arXiv:2408.14197.（主要对照基线）</li>
+<li>Li, Z., et al. <i>BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers</i>. ECCV 2022. arXiv:2203.17270.（场景编码器来源，<a href="bevformer.html">第 21 篇</a>）</li>
+<li>Hu, Y., et al. <i>Planning-oriented Autonomous Driving (UniAD)</i>. CVPR 2023 Best Paper. arXiv:2212.10156.（规划对照，<a href="uniad.html">第 39 篇</a>）</li>
+<li>Lin, X., et al. <i>Sparse4D v2: Recurrent Temporal Fusion with Sparse Model</i>. 2023. arXiv:2305.14018.（streaming 记忆呼应，<a href="sparse4dv2.html">第 31 篇</a>）</li>
+<li>Li, J., et al. <i>OccProphet</i>. arXiv:2502.15180.（细粒度预报对照，<a href="occprophet.html">第 34 篇</a>）</li>
+<li>Weng, S., et al. <i>PARA-Drive / GaussianAD</i>.（开环规划对照，表 2）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#1e7f4f', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：残差 vs 重建 对照沙盘 ---------- */
+(function(){
+  const cv=document.getElementById('cv-residual'); if(!cv) return;
+  const msg=document.getElementById('rw-msg');
+  const GW=22, GH=14, TMAX=6;
+  let t=0, fa=true, playing=false, raf=null;
+  /* 场景定义：道路带（静态）+ 3 辆运动车（确定性） */
+  function key(x,y){ return y*GW+x; }
+  function cleanScene(tt){
+    const veh=new Set();
+    const cars=[{x0:3,y0:4,w:3,h:2,vx:1,vy:0},{x0:14,y0:9,w:3,h:2,vx:-1,vy:0},{x0:9,y0:2,w:2,h:2,vx:1,vy:1}];
+    cars.forEach(function(c){
+      const cx=Math.max(0,Math.min(GW-c.w, c.x0+c.vx*tt)), cy=Math.max(0,Math.min(GH-c.h, c.y0+c.vy*tt));
+      for(let y=cy;y<cy+c.h;y++) for(let x=cx;x<cx+c.w;x++) veh.add(key(x,y));
+    });
+    return veh;
+  }
+  /* FA 关闭时的含噪状态：残差叠加确定性噪声后累加 */
+  const noisy=[cleanScene(0)], noises=[new Set()];
+  (function(){
+    const rng=mulberry32(20251019);
+    for(let i=1;i<=TMAX;i++){
+      const prev=noisy[i-1], cur=cleanScene(i), nxt=new Set();
+      /* 先按理想残差演化：以含噪 prev 为底，套用 clean 的差分 */
+      prev.forEach(function(c){ if(cur.has(c)||rng()>0.5) nxt.add(c); });
+      cur.forEach(function(c){ if(!prev.has(c)) nxt.add(c); });
+      /* 注入错位噪声：随机新增/删除格点（模拟语义/动态错位） */
+      const nz=new Set();
+      const nNoise=Math.round(GW*GH*0.05);
+      for(let k=0;k<nNoise;k++){
+        const c=Math.floor(rng()*GW*GH);
+        if(nxt.has(c)&&rng()<0.4){ nxt.delete(c); nz.add(c); }
+        else if(!nxt.has(c)){ nxt.add(c); nz.add(c); }
+      }
+      noisy.push(nxt); noises.push(nz);
+    }
+  })();
+  function state(tt){ return fa?cleanScene(tt):noisy[tt]; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const cw=W*0.27/GW, chh=H*0.72/GH;
+    const panels=[{x:W*0.035,lab:'上一帧 S(t-1)'},{x:W*0.365,lab:'残差 ΔS(t)'},{x:W*0.695,lab:'相加结果 S(t)'}];
+    const y0=H*0.17;
+    panels.forEach(function(P){
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(P.lab, P.x, y0-10);
+      for(let y=0;y<GH;y++) for(let x=0;x<GW;x++){
+        const inRoad=(y>=1&&y<=12);
+        ctx.fillStyle=inRoad?'rgba(30,127,79,.10)':'rgba(138,144,163,.06)';
+        ctx.fillRect(P.x+x*cw, y0+y*chh, cw-1, chh-1);
+      }
+      ctx.strokeStyle=INKSOFT; ctx.lineWidth=1; ctx.strokeRect(P.x,y0,GW*cw,GH*chh);
+    });
+    if(t===0){
+      [0,2].forEach(function(pi){
+        const P=panels[pi];
+        state(0).forEach(function(c){ const x=c%GW,y=(c-x)/GW;
+          ctx.fillStyle=WARM; ctx.fillRect(P.x+x*cw,y0+y*chh,cw-1,chh-1); });
+      });
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('初始帧（编码器输出）', panels[1].x+GW*cw/2, y0+GH*chh/2);
+    } else {
+      const prev=state(t-1), cur=state(t), clean=cleanScene(t), cleanPrev=cleanScene(t-1);
+      /* 左：上一帧 */
+      prev.forEach(function(c){ const x=c%GW,y=(c-x)/GW;
+        ctx.fillStyle=WARM; ctx.globalAlpha=0.85; ctx.fillRect(panels[0].x+x*cw,y0+y*chh,cw-1,chh-1); ctx.globalAlpha=1; });
+      /* 中：残差 */
+      cur.forEach(function(c){ if(!prev.has(c)){ const x=c%GW,y=(c-x)/GW;
+        ctx.fillStyle=RED; ctx.fillRect(panels[1].x+x*cw,y0+y*chh,cw-1,chh-1); } });
+      prev.forEach(function(c){ if(!cur.has(c)){ const x=c%GW,y=(c-x)/GW;
+        ctx.fillStyle='#2b4acb'; ctx.fillRect(panels[1].x+x*cw,y0+y*chh,cw-1,chh-1); } });
+      if(!fa){ noises[t].forEach(function(c){ const x=c%GW,y=(c-x)/GW;
+        ctx.fillStyle='rgba(138,144,163,.9)'; ctx.fillRect(panels[1].x+x*cw,y0+y*chh,cw-1,chh-1); }); }
+      /* 右：相加结果 */
+      cur.forEach(function(c){ const x=c%GW,y=(c-x)/GW;
+        const cleanC=clean.has(c);
+        ctx.fillStyle=cleanC?WARM:'rgba(138,144,163,.75)';
+        ctx.fillRect(panels[2].x+x*cw,y0+y*chh,cw-1,chh-1); });
+      cleanPrev.forEach(function(c){ /* 已消失的干净轮廓提示 */
+        if(!clean.has(c)){ const x=c%GW,y=(c-x)/GW;
+          ctx.strokeStyle='rgba(43,74,203,.5)'; ctx.strokeRect(panels[2].x+x*cw+1,y0+y*chh+1,cw-3,chh-3); } });
+    }
+    /* 面板间符号 */
+    ctx.fillStyle=INK; ctx.font='700 20px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('+', W*0.345, y0+GH*chh/2);
+    ctx.fillText('=', W*0.675, y0+GH*chh/2);
+    document.getElementById('rw-t-v').textContent='t = '+t;
+    const chg=(function(){ if(t===0) return 0; const a=state(t-1),b=state(t); let n=0;
+      b.forEach(function(c){ if(!a.has(c))n++; }); a.forEach(function(c){ if(!b.has(c))n++; }); return n; })();
+    msg.innerHTML='t = <b>'+t+' / '+TMAX+'</b> · 残差变化格点 <b>'+chg+'</b> / '+(GW*GH)+'（占比 '
+      +(chg?((chg/(GW*GH)*100).toFixed(1)):'0')+'%）· 特征对齐 <b>'+(fa?'开':'关')+'</b>。'
+      +(t===0?'初始状态由 BEVFormer 编码器给出，rollout 尚未开始。'
+      :fa?'残差永远稀疏：只有车辆边缘格点变色——变化才是信息，静态背景零开销。'
+      :'无校正时残差混入错位噪声并逐帧累加：灰色格点侵蚀车辆轮廓——这就是 FA 模块要拦的滚雪球。');
+  }
+  document.getElementById('rw-t').addEventListener('input',function(e){ t=+e.target.value; draw(); });
+  document.getElementById('rw-fa').addEventListener('click',function(){
+    fa=!fa; this.classList.toggle('on',fa); this.textContent='特征对齐：'+(fa?'开':'关'); draw(); });
+  document.getElementById('rw-play').addEventListener('click',function(){
+    if(playing){ playing=false; this.textContent='播放 rollout'; if(raf)cancelAnimationFrame(raf); return; }
+    if(t>=TMAX) t=0; playing=true; this.textContent='暂停';
+    let last=performance.now();
+    (function step(ts){ if(!playing)return;
+      if(ts-last>700){ last=ts; if(t<TMAX){ t++; document.getElementById('rw-t').value=t; draw(); }
+        else { playing=false; document.getElementById('rw-play').textContent='播放 rollout'; return; } }
+      raf=requestAnimationFrame(step); })(last);
+  });
+  let rsz; window.addEventListener('resize',function(){ clearTimeout(rsz); rsz=setTimeout(draw,150); });
+  draw();
+})();
+
+/* ---------- 演示 2：规划双指标对照 ---------- */
+(function(){
+  const cv=document.getElementById('cv-plan'); if(!cv) return;
+  const msg=document.getElementById('pv-msg');
+  let view=0, raf=null;
+  const V=[
+    {title:'nuScenes 开环规划 · 平均 L2（m，越低越好）',
+     bars:[['UniAD',1.03,FAINT],['Drive-OccWorld',0.85,WARM],['PARA-Drive',0.83,FAINT],['GaussianAD',0.64,FAINT],['IR-WM（本篇）',0.53,ACC]]},
+    {title:'nuScenes 开环规划 · 平均碰撞率（%，越低越好）',
+     bars:[['Drive-OccWorld',0.29,WARM],['IR-WM（本篇）',0.17,ACC]]}
+  ];
+  function draw(prog){
+    const [ctx,W,H]=fitCanvas(cv);
+    const V0=V[view], padL=W*0.24, padR=W*0.13, padT=H*0.18, padB=H*0.10;
+    const pw=W-padL-padR, ph=H-padT-padB, n=V0.bars.length;
+    const vmax=Math.max.apply(null,V0.bars.map(function(b){return b[1];}))*1.15;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(V0.title, W*0.04, padT*0.55);
+    V0.bars.forEach(function(b,i){
+      const y=padT+ph*(i+0.5)/n, bh=Math.min(30,ph/n*0.5);
+      const w=Math.max(2,pw*(b[1]/vmax)*prog);
+      ctx.fillStyle=b[2]; ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(padL,y-bh/2,w,bh,5); else ctx.rect(padL,y-bh/2,w,bh);
+      ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(b[0], padL-10, y+4);
+      ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText(view===0?b[1].toFixed(2):b[1].toFixed(2)+'%', padL+w+10, y+4);
+    });
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(padL,padT-6); ctx.lineTo(padL,padT+ph+6); ctx.stroke();
+  }
+  function run(){
+    if(raf) cancelAnimationFrame(raf);
+    const t0=performance.now();
+    (function step(ts){ const p=Math.min(1,(ts-t0)/450); draw(p*p*(3-2*p)); if(p<1) raf=requestAnimationFrame(step); })(t0);
+  }
+  const NOTES=[
+    '平均 L2：<b>0.53m</b> vs Drive-OccWorld 0.85（-38%）vs <a href="uniad.html">UniAD</a> 1.03——残差世界模型的隐式特征比「无世界模型」与「整帧重建」都更会规划。',
+    '碰撞率：<b>0.17%</b> vs 0.29%，近减半——残差对小动态变化的敏感直接转化为安全边际。'];
+  document.querySelectorAll('[data-pv]').forEach(function(b){
+    b.addEventListener('click',function(){ view=+b.dataset.pv;
+      document.querySelectorAll('[data-pv]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      msg.innerHTML=NOTES[view]; run(); });
+  });
+  msg.innerHTML=NOTES[0];
+  let rsz; window.addEventListener('resize',function(){ clearTimeout(rsz); rsz=setTimeout(function(){ draw(1); },150); });
+  run();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

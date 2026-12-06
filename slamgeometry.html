@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SLAM 基础 · 坐标、状态与残差 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="slamgeometry">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>SLAM 基础 · 坐标、状态与残差</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="frames">
+  <h2>从车体坐标走到像素</h2>
+  <p>约定 \(T_{ab}\) 把 b 坐标系中的点变到 a。世界地图坐标用 w，相机坐标用 c。COLMAP 的输出采用 world-to-camera 四元数与平移，相机 x 向右、y 向下、z 向前。若已知相机在世界中的中心 \(C_w\)，有 \(t_{cw}=-R_{cw}C_w\)。</p>
+  <div class="slam-math">\[p_c=R_{cw}(p_w-C_w)=R_{cw}p_w+t_{cw},\quad
+    \pi(p_c)=\left(f_xx/z+c_x,\ f_yy/z+c_y\right).\]</div>
+  <p>对站内前相机，车体系 X 向前、Y 向左、Z 向上，相机中心是 \((0,0,1.5)\,\mathrm{m}\)。三维点 \((5,1,1.5)\,\mathrm{m}\) 在相机中是 \((-1,0,5)\,\mathrm{m}\)，像素为 \((240,180)\)。只有 z 为正且符合图像边界的点才适合去采样。可见性还受遮挡影响。</p>
+  <p>若从 GNSS 输出车辆位置到相机位姿，要用测量时刻的 \(T_{wb}\)，并串上固定标定 \(T_{bc}\) 得到 \(T_{wc}=T_{wb}T_{bc}\)。如果位置来自不同的天线或 IMU 原点，添加外参的平移分量。把经纬度转到地图度量坐标后再求像素残差。</p>
+</section>
+<section id="state">
+  <h2>区分跟踪、建图与回环</h2>
+  <div class="table-scroll"><table><caption>同一个观测在系统中的三个用法</caption>
+    <thead><tr><th scope="col">阶段</th><th scope="col">当前条件</th><th scope="col">求解目标</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">地图定位</th><td>已知地图点和匹配</td><td>当前 \(T_{cw}\)，可用 PnP 加局部优化</td></tr>
+      <tr><th scope="row">局部建图</th><td>滑窗关键帧共看地图点</td><td>位姿和点同时更新，得到局部 BA</td></tr>
+      <tr><th scope="row">闭环</th><td>相隔较久的观测确认同一地点</td><td>对齐回环两侧并把校正分配到图中</td></tr>
+    </tbody>
+  </table></div>
+  <p>只用单目重投影时，把相机轨迹和所有点用同一个相似变换替换，可以保留观测。局部求解需固定参考系与尺度约束，评估时要报告允许的对齐自由度。双目已知基线或 RGB-D 可给尺度来源，带 IMU 的尺度还依赖运动激励与标定。</p>
+</section>
+<section id="jacobian">
+  <h2>由一个像素残差推到位姿梯度</h2>
+  <p>取残差为预测减观测，\(\mathbf r=\pi(p_c)-\mathbf u_{\rm obs}\)。对投影按 \((x,y,z)\) 微分，得到这个 \(2\times3\) 矩阵。</p>
+  <div class="slam-math">\[J_\pi=\begin{bmatrix}f_x/z&0&-f_x x/z^2\\0&f_y/z&-f_y y/z^2\end{bmatrix}.\]</div>
+  <p>若位姿左扰动 \(T'_{cw}=\exp(\delta\xi^\wedge)T_{cw}\)，向量顺序取平移 \(\rho\) 再旋转 \(\phi\)，一阶近似是 \(p'_c=p_c+\rho+\phi\times p_c\)。残差 Jacobian 就是 \(J_\pi[I\mid-[p_c]_\times]\)，列次序和扰动方向都要和求解器一致。</p>
+  <p>实验滑杆改的是<strong>相机中心</strong>沿相机右轴的横移 δ，因此相机内点的 x 减去 δ。它的导数为 \(-f_x/z\)，符号和给 \(t_{cw}\) 加平移时相反。</p>
+</section>
+<section id="code">
+  <h2>代码 · 用中心差分检查符号</h2>
+  <pre data-filename="check_projection.py"><code class="language-python">fx, cx = 400.0, 320.0
+x, z = -1.0, 5.0     # A 在基准前相机内的 x、z
+observed = 240.0
+
+def residual(camera_shift):
+    return fx * (x - camera_shift) / z + cx - observed
+
+shift, h = 0.60, 1e-5
+jac = (residual(shift + h) - residual(shift - h)) / (2 * h)
+assert abs(jac - (-80.0)) &lt; 1e-6
+print(residual(shift))          # -48.0 px
+print(shift - residual(shift) / jac)  # 约 0 m</code></pre>
+  <p>0.6 m 相同横移在 5 m 与 8 m 深度处分别产生 −48 px 和 −30 px。距离越远，横向位置误差越难从单点像素里察觉。工程上可把近远点的残差分桶，并在符号、帧时间和内外参都通过核对后再调鲁棒阈值。</p>
+  <p class="slam-actions"><a href="slam-gs-lab.html">打开位姿与渲染实验</a><a href="multiview.html">对照双相机坐标变换</a><a href="ptfunc.html">用 torch.func 验证 Jacobian</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

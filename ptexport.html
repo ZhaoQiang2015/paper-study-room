@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · Export 与 AOTI</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* ===== 演示窄屏适配（本组五篇统一附加） ===== */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="ptexport">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 12 篇 · 进阶篇</div>
+<h1>Export 与 AOTI——把模型连同「形状合同」一起固化，离开 Python 也能跑</h1>
+<div class="en">torch.export and AOTInductor: Capturing Sound Graphs with Dynamic Shape Contracts for Ahead-of-Time Deployment</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.export / torch._inductor AOTI</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/export.html" target="_blank">torch.export</a></span><span class="chip">上承 <a href="ptmemory.html">第 11 篇 · 显存与性能优化</a></span><span class="chip">PyTorch 12 / 13 篇</span></div>
+<p class="abstract">第 8 篇的部署三件套留了一条主线没展开：<b>torch.export</b>。它是 PyTorch 2.x 的标准图捕获格式——把 nn.Module 捕获为一张 <b>ExportedProgram</b>：标准化的 aten 算子图 + 输入输出签名（graph_signature）+ 参数/buffer 状态 + <b>形状约束（range constraints）</b>。与 torch.jit.trace 的本质区别在于「<b>soundness（可靠性）</b>」：export 要求这张图对<b>所有满足声明约束的输入</b>都正确，而不是只对录这一次正确——batch 维是静态还是动态、取值区间多少，都写成可检查的「合同」，运行时发现越界输入立即报错而非静默出错。在此之上，<b>AOTInductor（AOTI）</b>把 ExportedProgram 降级、编译、打包成脱离 Python 也能加载运行的工件（.pt2 包内是编译好的 .so），服务端 C++ 推理一条线走通。本篇讲清导出物解剖、Dim 约束声明、训练/推理边界，以及与 TorchScript、ONNX 的分工。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">4 件</div><div class="k">ExportedProgram 解剖：graph（aten 图）+ graph_signature + state_dict/常量 + range_constraints</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">1 份合同</div><div class="k">Dim(name, min, max)：动态形状约束随图保存，运行时越界即报错（soundness）</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 步</div><div class="k">AOTI 路径：aoti_compile_and_package(导出物) → 产出 .pt2；C++/Python 加载运行</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">0 Python</div><div class="k">AOTI 工件目标：无 Python 依赖的推理部署（libtorch 环境直接加载 .so）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：从「录一次前向」到「带合同的图规格」</a></li>
+<li><a href="#s2">ExportedProgram 解剖：graph、signature 与约束</a></li>
+<li><a href="#s3">导出边界与 AOTI 流水线：训练/推理、降级与打包</a></li>
+<li><a href="#s4">代码实战：Dim 声明、AOTI 编译与加载运行</a></li>
+<li><a href="#s5">交互演示：形状合同检查器——什么输入算合法</a></li>
+<li><a href="#s6">常见坑：导出与 AOTI 的六个高频事故</a></li>
+<li><a href="#s7">与 TorchScript、ONNX 的分工与适用边界</a></li>
+<li><a href="#s8">小结与时间线：部署图格式的三次换代</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：从「录一次前向」到「带合同的图规格」</h2>
+<p>回看第 8 篇的部署路径：<code>torch.jit.trace</code> 录下「这一次前向」的执行路径，简单可用，张量算子本身也常能处理不同形状；但它没有 export 这样的通用形状合同，数据依赖的 Python <code>if</code> 会固化成录到的那一支，基于形状的 Python 值也可能被特化。新输入若违反这些隐含前提，可能报错，也可能静默沿用过期路径。torch.script 用源码子集换控制流保真，又把使用门槛抬了上去。</p>
+<p>torch.export 的设计目标是把这件事做对：<b>捕获一张图，同时捕获这张图成立的全部前提</b>。技术上它站在第 9 篇的 Dynamo 肩膀上，但做了三件 Dynamo 不做的事：</p>
+<ul>
+<li><b>全图捕获（拒绝 graph break）</b>：export 必须得到一张完整图。未被受支持控制流算子或显式断言表达的代码、以及其他不支持的 Python 特性，会在导出期报错或要求改写——部署场景应尽量把问题前置暴露，而不是静默错在运行时；</li>
+<li><b>分层规范化 IR</b>：默认 <code>torch.export.export()</code> 先产出 Training IR（全部 ATen，约 3000 个算子，可含 mutation）；再按部署目标功能化、降级。经 <code>run_decompositions()</code> 可到 <b>Core ATen IR</b>（约 180 个规范算子）与少量 <code>torch.ops.higher_order</code> 高阶算子（如 <code>cond</code>、<code>map</code>、<code>while_loop</code>，用于保留数据依赖控制流的函数式表达）；参数与 buffer 则提升为显式输入，不能把默认导出物直接说成纯函数 Core ATen 图；</li>
+<li><b>形状合同</b>：每个输入维度要么静态（值烘进图），要么是由 <code>Dim</code> 声明的符号，附 min/max 约束；导出过程做<b>约束求解</b>，自动推出中间张量的形状关系（如「输出第 0 维 = 输入第 0 维」），全部随图保存为 range constraints。</li>
+</ul>
+<p>于是 ExportedProgram 是一份<b>自描述的部署规格</b>：下游消费者（AOTInductor、ONNX 导出器、ExecuTorch 移动端、TensorRT 等）拿同一份规格各取所需，而不必各自重新理解 PyTorch 模型——「一次导出，多处消费」是它在 2.x 生态里的位置。</p>
+<div class="callout warm"><div class="t">本篇地图</div>
+§2 解剖 ExportedProgram 的四件套；§3 画清 AOTI 从导出到 .so 的流水线与训练/推理边界；§4 三段可运行代码（声明约束、AOTI 打包、C++/Python 加载）；§5 交互演示「形状合同」如何在运行时拦截非法输入；§6 排坑，§7 与 TorchScript/ONNX 分工，§8 收束。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>ExportedProgram 解剖：graph、signature 与约束</h2>
+<p>一次 <code>ep = torch.export.export(model, example_inputs)</code> 的返回物有四件：</p>
+<ul>
+<li><b><code>ep.graph</code></b>：FX Graph（与第 9 篇同一种数据结构），以 ATen 算子和必要的高阶算子表达捕获语义；<code>get_attr</code> 形式的参数引用会被提升为图输入（lift）。<b>默认 Training IR 不是纯函数保证</b>：它可以包含输入或 buffer 的 mutation；经 <code>run_decompositions()</code> 功能化与降级后，才得到更适合推理后端的函数式算子图；</li>
+<li><b><code>ep.graph_signature</code></b>：输入输出签名——每个图输入对应「用户输入 / 参数 / buffer / 常量」中的哪一类，每个输出对应「用户输出 / 被变异的 buffer / 被变异的输入」，以及它们的原始 FQN 名字。这是把图「接回」原 nn.Module 语义的接线图；</li>
+<li><b><code>ep.state_dict</code> 与 <code>ep.constants</code></b>：参数、buffer 以引用形式挂在导出物上（不复制大张量）；lift 出的常量（如被特化的属性张量）在 constants 里；</li>
+<li><b><code>ep.range_constraints</code></b>：符号形状的取值合同，如 \(2 \le s_0 \le 16\)——<code>Dim</code> 声明与导出期约束求解的共同产物。</li>
+</ul>
+<p><b>动态形状的声明方式</b>是 export 正确使用的核心。导出默认<b>全静态</b>（example inputs 的每个维度值被烘死）；要开动态，用 <code>torch.export.Dim</code> 显式声明并传入 <code>dynamic_shapes</code> 参数——它按输入的嵌套结构（pytree）逐参数给出每个维度的规格：</p>
+<div class="formula"><div class="cap">形状合同：声明、求解与运行时检查</div>
+$$\text{Dim}(name,\ min,\ max) \;\xrightarrow{\text{导出}}\; s_0 \in [min,\ max] \ \land \ \text{自动派生关系}\ (\text{如 } s_1 = s_0) \;\xrightarrow{\text{运行时}}\; \text{输入维} \notin [min,\ max] \Rightarrow \text{报错}$$</div>
+<p>三个细节值得记牢：其一，<b>min/max 缺省</b>会按框架默认边界处理（0/1 维度有特殊语义——很多算子在 0 或 1 上会退化走不同路径，框架默认避免把动态维放宽到 0/1，除非显式允许）；其二，<b>等式关系自动推导</b>——两个输入的 batch 维都声明为同一个 <code>batch = Dim('batch')</code>，则「两者 batch 相等」成为合同的一部分；其三，<b>数据依赖的中间形状</b>（如 <code>x[x&gt;0].shape[0]</code> 这类 unbacked SymInt）是导出最难的部分，通常需要改写为可表达的形式或接受专门处理。</p>
+<p><b>strict 模式</b>：当前官方 API 默认 <code>strict=False</code>，通过 Python runtime 配合 FakeTensor／Proxy 捕获，仍会验证形状等关键安全假设，但不覆盖所有 Python 层隐式假设；<code>strict=True</code> 经 TorchDynamo 捕获，提供更强的 Python 层 soundness 检查，但受 Dynamo Python 特性覆盖限制，可能遇到更多导出错误。两种模式产生相同的 ExportedProgram IR 规格；生产使用应显式记录所选模式，并用数值测试与运行时断言覆盖部署前提，而不是把 non-strict 等同于 torch.jit.trace。</p>
+<div class="tblwrap"><table>
+<caption>torch.export / AOTI 关键 API 对照（以 PyTorch 2.x 官方文档为准）</caption>
+<thead><tr><th>API</th><th>位置</th><th>作用</th><th>要点 / 易错</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>torch.export.export(model, args, kwargs=, dynamic_shapes=)</code></td><td>导出入口</td><td>生成 ExportedProgram（当前 strict 默认关）</td><td>example inputs 决定静态维取值；需要更强 Python 层检查时显式 strict=True</td></tr>
+<tr><td><code>torch.export.Dim(name, min=, max=)</code></td><td>形状声明</td><td>声明符号维度与取值区间</td><td>同名 Dim 复用即声明「相等关系」；AUTO 可让框架自动推断静态/动态</td></tr>
+<tr class="hl"><td><code>dynamic_shapes</code> 参数（pytree 结构）</td><td>导出入口</td><td>按输入嵌套结构逐维给规格</td><td>结构必须与 example inputs 严格同形；可用 <code>Dim.AUTO</code> 自动推导</td></tr>
+<tr><td><code>ep.module()</code> / <code>ep.run_decompositions()</code></td><td>导出物消费</td><td>还原为可调用 nn.Module / 降级到更小的算子集</td><td>run_decompositions 是接后端（AOTI/ONNX）前的标准动作</td></tr>
+<tr class="hl"><td><code>torch._inductor.aoti_compile_and_package(ep, ...)</code></td><td>AOTI 编译</td><td>把导出物经 Inductor 编译打包为 .pt2（内含 .so）</td><td>编译环境需匹配目标（CUDA 版本/toolchain）；产物可拷贝部署</td></tr>
+<tr><td><code>torch._inductor.aoti_load_package(path)</code></td><td>AOTI 加载（Python）</td><td>加载 .pt2 并直接调用</td><td>验证用：与 ep.module() 数值对齐后再上 C++</td></tr>
+<tr><td><code>torch::inductor::AOTIModelPackageLoader</code>（C++）</td><td>AOTI 加载（C++）</td><td>libtorch 环境加载 .pt2 运行</td><td>真正的「0 Python」路径；输入输出为 at::Tensor</td></tr>
+<tr><td><code>ep.example_inputs</code> / <code>ep.range_constraints</code></td><td>自检</td><td>查看捕获时的输入与形状合同</td><td>部署评审时打印核对：动态维是否如预期声明</td></tr>
+<tr><td><code>torch.export.save / torch.export.load</code></td><td>序列化</td><td>导出物落盘 / 读回</td><td>跨进程交接 export 与编译两阶段的标准方式</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="s3">
+<h2><span>03</span>导出边界与 AOTI 流水线：训练/推理、降级与打包</h2>
+<p>torch.export 捕获的是<b>单次调用的完整语义</b>——模型处于 train 还是 eval 模式，决定了捕获到的图长什么样：train 模式下 Dropout 节点、BatchNorm 的运行统计更新都会出现在图里（以显式 buffer 变异的形式表达），并默认给出 <b>training IR</b>；eval 模式则是干净的推理图。工程上的默认分工：<b>部署一律先 <code>model.eval()</code> 再导出</b>；需要继续训练/微调的场景（如导出给下游训练框架）才考虑训练语义导出，此时要处理好 buffer 变异与 autograd 的边界；训练导出的辅助入口随版本演进，应以所用 PyTorch 版本的公开文档为准，不要依赖 <code>torch.export._trace</code> 等内部实现模块。</p>
+<p>AOTInductor（AOTI）把「导出物」变成「部署工件」，流水线如下：</p>
+<div class="arch-fig"><div class="af-t">torch.export → AOTInductor → .pt2 → C++ 运行</div>
+<svg viewBox="0 0 980 310" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<defs><marker id="ar12" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#a16207"/></marker></defs>
+<rect x="14" y="60" width="150" height="130" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="89" y="86" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">nn.Module（eval）</text>
+<text x="89" y="108" text-anchor="middle" font-size="11.5" fill="#4a5168">+ example inputs</text>
+<text x="89" y="126" text-anchor="middle" font-size="11.5" fill="#4a5168">+ dynamic_shapes（Dim）</text>
+<text x="89" y="152" text-anchor="middle" font-size="11" fill="#8a90a3">未改写的数据依赖分支？</text>
+<text x="89" y="168" text-anchor="middle" font-size="11" fill="#8a90a3">需控制流算子或显式断言</text>
+<rect x="206" y="60" width="180" height="130" rx="12" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="296" y="86" text-anchor="middle" font-size="13.5" font-weight="700" fill="#a16207">torch.export.export</text>
+<text x="296" y="108" text-anchor="middle" font-size="11.5" fill="#4a5168">strict / non-strict 捕获</text>
+<text x="296" y="126" text-anchor="middle" font-size="11.5" fill="#4a5168">参数 lift · 状态表达 · 约束求解</text>
+<text x="296" y="152" text-anchor="middle" font-size="11" fill="#8a90a3">产物：ExportedProgram</text>
+<text x="296" y="168" text-anchor="middle" font-size="11" fill="#8a90a3">graph + signature + 合同</text>
+<rect x="428" y="60" width="160" height="130" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="508" y="86" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">run_decompositions</text>
+<text x="508" y="108" text-anchor="middle" font-size="11.5" fill="#4a5168">降级到后端算子集</text>
+<text x="508" y="126" text-anchor="middle" font-size="11.5" fill="#4a5168">（Core ATen → 更小集合）</text>
+<text x="508" y="152" text-anchor="middle" font-size="11" fill="#8a90a3">可选 pass：量化、常量折叠</text>
+<rect x="630" y="60" width="160" height="130" rx="12" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="710" y="86" text-anchor="middle" font-size="13.5" font-weight="700" fill="#a16207">AOTInductor 编译</text>
+<text x="710" y="108" text-anchor="middle" font-size="11.5" fill="#4a5168">Inductor 融合 + 代码生成</text>
+<text x="710" y="126" text-anchor="middle" font-size="11.5" fill="#4a5168">aoti_compile_and_package</text>
+<text x="710" y="152" text-anchor="middle" font-size="11" fill="#8a90a3">产物：model.pt2（内嵌 .so）</text>
+<text x="710" y="168" text-anchor="middle" font-size="11" fill="#8a90a3">可拷贝到目标机器</text>
+<rect x="832" y="60" width="134" height="130" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="899" y="86" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1c2033">加载运行</text>
+<text x="899" y="108" text-anchor="middle" font-size="11.5" fill="#4a5168">Python：aoti_load_package</text>
+<text x="899" y="126" text-anchor="middle" font-size="11.5" fill="#4a5168">C++：AOTIModelPackageLoader</text>
+<text x="899" y="152" text-anchor="middle" font-size="11" fill="#8a90a3">输入越界 → 合同报错</text>
+<line x1="164" y1="125" x2="200" y2="125" stroke="#a16207" stroke-width="2" marker-end="url(#ar12)"/>
+<line x1="386" y1="125" x2="422" y2="125" stroke="#a16207" stroke-width="2" marker-end="url(#ar12)"/>
+<line x1="588" y1="125" x2="624" y2="125" stroke="#a16207" stroke-width="2" marker-end="url(#ar12)"/>
+<line x1="790" y1="125" x2="826" y2="125" stroke="#a16207" stroke-width="2" marker-end="url(#ar12)"/>
+<path d="M 899 190 C 899 260, 296 260, 296 196" fill="none" stroke="#8a90a3" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar12)"/>
+<text x="590" y="282" text-anchor="middle" font-size="12" fill="#8a90a3">虚线：运行时输入必须满足导出时的形状合同（range constraints），否则在入口处被拒绝</text>
+<text x="490" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">一次导出、多处消费：AOTI 之外，同一份 ExportedProgram 也是 ONNX/ExecuTorch 的上游</text>
+</svg>
+<figcaption>图 1：AOTI 部署流水线。nn.Module（eval）+ 样例输入 + Dim 声明 → strict 全图导出（ExportedProgram）→ run_decompositions 降级 → Inductor 编译打包为 .pt2（内嵌 .so）→ Python 或 C++ 加载运行；形状合同随工件生效，越界输入在入口处报错。</figcaption>
+</div>
+<p>三个工程判断点：</p>
+<ul>
+<li><b>export 失败 ≠ 模型不能部署</b>：报错通常指向数据依赖控制流或动态语义。改造路线：能函数式化的用 <code>torch.cond</code>/掩码改写（§4）；确实依赖运行时长度的循环（如自回归解码）在导出边界<b>外</b>组织——导出单步/单块，循环留在运行时；</li>
+<li><b>降级深度可选</b>：<code>run_decompositions()</code> 不给参数时降到 Inductor 默认集合；也可以给自定义 decomposition 表，把某些算子保留给目标运行时原生实现；</li>
+<li><b>AOTI 与 torch.compile 的关系</b>：同一条 Inductor 链——区别只在「编译时机」（ahead-of-time vs just-in-time）与「产物形态」（.so 工件 vs 进程内缓存）。也因此 AOTI 继承了 Inductor 的边界：autotune 在编译机完成，目标机架构差异大时需在目标等效环境编译。</li>
+</ul>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：Dim 声明、AOTI 编译与加载运行</h2>
+<p>第一段：带形状合同的导出（训练好的权重按第 10 篇 DCP 转单卡格式后加载）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">export_model.py —— strict 导出 + Dim 约束</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch
+<span class="kw">from</span> torch.export <span class="kw">import</span> export, Dim
+
+model = MyModel(); model.load_state_dict(torch.load(<span class="str">'best.pt'</span>, weights_only=<span class="kw">True</span>))
+model.eval()                                       <span class="cm"># ① 导出推理图：必须先 eval</span>
+example = (torch.randn(<span class="num">8</span>, <span class="num">3</span>, <span class="num">224</span>, <span class="num">224</span>),)
+
+batch = Dim(<span class="str">'batch'</span>, min=<span class="num">2</span>, max=<span class="num">32</span>)            <span class="cm"># ② 声明 batch 维合同 [2,32]</span>
+ep = export(model, example, dynamic_shapes=({0: batch},))  <span class="cm"># ③ pytree 与输入同形</span>
+<span class="cm"># 关键字参数写法则对应：dynamic_shapes={'x': {0: batch}}</span>
+
+<span class="fn">print</span>(ep.graph_signature)                         <span class="cm"># ④ 审查：输入/参数/buffer 接线</span>
+<span class="fn">print</span>(ep.range_constraints)                       <span class="cm">#    形如 {s0: [2, 32]} 的合同</span>
+
+<span class="cm"># ⑤ 数值对齐（同一输入，导出物 vs eager）</span>
+<span class="kw">with</span> torch.no_grad():
+    <span class="kw">assert</span> torch.allclose(ep.module()(*example), model(*example), atol=<span class="num">1e-5</span>)
+
+torch.export.save(ep, <span class="str">'model_ep.pt2'</span>)            <span class="cm"># ⑥ 导出物落盘（供编译阶段读取）</span></code></pre></div>
+<p>第二段：AOTI 编译与两种加载方式——</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">aoti_build.py —— 编译打包 + 加载验证</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch, torch._inductor <span class="kw">as</span> inductor
+
+ep = torch.export.load(<span class="str">'model_ep.pt2'</span>)
+pkg = inductor.aoti_compile_and_package(ep)        <span class="cm"># ① Inductor 编译并打包为 .pt2（含 .so）</span>
+<span class="cm"># 可指定输出路径：aoti_compile_and_package(ep, package_path='model_aoti.pt2')</span>
+
+<span class="cm"># ② Python 侧加载（部署前的数值验收）</span>
+compiled = inductor.aoti_load_package(pkg)
+x = torch.randn(<span class="num">16</span>, <span class="num">3</span>, <span class="num">224</span>, <span class="num">224</span>)                  <span class="cm"># batch=16 ∈ [2,32]：合同允许</span>
+<span class="kw">with</span> torch.no_grad():
+    <span class="kw">assert</span> torch.allclose(compiled(x), model(x), atol=<span class="num">1e-4</span>)
+
+<span class="cm"># ③ C++ 侧（libtorch，无 Python）：</span>
+<span class="cm">#   #include &lt;torch/csrc/inductor/aoti_package/model_package_loader.h&gt;</span>
+<span class="cm">#   torch::inductor::AOTIModelPackageLoader loader("model_aoti.pt2");</span>
+<span class="cm">#   auto out = loader.run({at::randn({16,3,224,224})});</span></code></pre></div>
+<p>第三段：数据依赖分支的函数式改写（export 报错的第一改造手法）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">rewrite_cond.py —— 数据依赖控制流的导出版写法</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># 反例：数据依赖的 if —— strict 导出直接报错（这是 feature）</span>
+<span class="kw">def</span> <span class="fn">bad</span>(x):
+    <span class="kw">if</span> x.sum() &gt; <span class="num">0</span>:                          <span class="cm"># 分支条件依赖张量的值</span>
+        <span class="kw">return</span> x.relu()
+    <span class="kw">return</span> x.sigmoid()
+
+<span class="cm"># 改写 1：torch.where —— 两边都便宜时最直接</span>
+<span class="kw">def</span> <span class="fn">good1</span>(x):
+    <span class="kw">return</span> torch.where(x.sum() &gt; <span class="num">0</span>, x.relu(), x.sigmoid())
+
+<span class="cm"># 改写 2：torch.cond —— 分支计算昂贵时用高阶算子（图内保留真分支）</span>
+<span class="kw">def</span> <span class="fn">good2</span>(x):
+    <span class="kw">return</span> torch.cond(x.sum() &gt; <span class="num">0</span>,
+                      <span class="kw">lambda</span> t: t.relu(),
+                      <span class="kw">lambda</span> t: t.sigmoid(), [x])
+<span class="cm"># 与第 9 篇 eager 改写思路一致；区别在于 export 会把 cond 保留为图节点</span></code></pre></div>
+<p>验收纪律与第 9 篇一脉相承：<b>导出后必做数值对齐</b>（eager vs ep.module vs AOTI 三方，容差按 dtype 定），<b>合同边界必做探针测试</b>（batch=min、max、min-1 三值各跑一次，确认合法值通过、越界值报清晰错误而非静默出错）。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：形状合同检查器——什么输入算合法</h2>
+<p>下面的演示把 §2 的「形状合同」做成可交互的检查器。先选导出时的声明方式：<b>A 全静态</b>（batch 烘死为 8）、<b>B Dim('batch', 2, 16)</b>、<b>C 无界动态</b>（Dim 不设上限）；再拖动滑杆模拟运行时送来的 batch 值。数轴画出合同的合法区间与运行时输入的位置：落在区间内——绿色放行，AOTI 工件直接执行；落在区间外——红色拦截，报错信息指明输入不满足导出时的形状约束。全静态方案下任何 ≠8 的 batch 都被拒绝。相比之下，torch.jit.trace 没有这套通用的形状合同检查；如果被录制算子本身支持其他 batch，结果仍可正确，但若录制时固化了分支或形状特化操作，换输入就可能静默沿用错误路径。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 形状合同：合法区间、运行时检查与拦截</div><div class="ds">切换三种导出声明（静态 / Dim[2,16] / 无界），拖动运行时 batch 滑杆，观察合同检查放行或拦截（机制示意）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="sc-a" class="on">A · 静态 b=8</button>
+<button id="sc-b">B · Dim[2,16]</button>
+<button id="sc-c">C · 无界动态</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">运行时 batch</span><input type="range" id="sl-rt" min="1" max="32" value="12" step="1"><span class="sl-val" id="sv-rt">12</span></div>
+<canvas id="cv-sc" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>合同合法区间</span><span><i style="background:#a16207"></i>运行时输入（放行）</span><span><i style="background:#c0392b"></i>运行时输入（拦截）</span><span><i style="background:#4a5168"></i>静态烘焙点</span></div>
+<div class="demo-read" id="sc-read"></div>
+<div class="demo-note">机制示意／确定性仿真：合同判定逻辑用闭区间近似表达 torch.export 的形状约束（边界含端点、静态维度退化为单点）；trace 对照仅指「没有通用合同检查、特化路径可能静默失配」，并不表示所有不同形状输入都会算错。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：导出与 AOTI 的六个高频事故</h2>
+<div class="callout red"><div class="t">坑 1 · 忘 eval() 就导出，训练语义被烘进推理图</div>
+<b>现象</b>：线上输出逐请求抖动，或与离线验收对不上。<b>根因</b>：train 模式下导出，Dropout 随机失活、BN 更新 running stats 的 buffer 变异都进了图——每次调用都在改「权重附近的统计量」。<b>最佳实践</b>：导出前两行铁律 <code>model.eval()</code> + 确认 <code>requires_grad</code> 按预期；验收时对比「两次同输入输出是否逐位一致」抓此类问题。</div>
+<div class="callout red"><div class="t">坑 2 · dynamic_shapes 结构与输入 pytree 对不上</div>
+<b>现象</b>：报 <code>dynamic_shapes</code> 相关错误，或约束没生效（batch 仍是静态）。<b>根因</b>：规格树必须与 example inputs 严格同形——位置参数用元组 <code>({0: batch},)</code>，关键字参数用 dict，嵌套输入逐层对应；对不上时被忽略或报错。<b>最佳实践</b>：先用 <code>Dim.AUTO</code> 让框架自动推导，打印 <code>range_constraints</code> 确认，再按需收紧为显式 Dim。</div>
+<div class="callout red"><div class="t">坑 3 · 数据依赖控制流硬闯 strict 导出</div>
+<b>现象</b>：导出在 <code>if x.sum() &gt; 0</code>、<code>nonzero</code>、变长循环处报错。<b>根因</b>：这不是 bug——export 的 soundness 要求决定了「图必须对所有合同内输入同构成立」，值依赖的分支无法保证。<b>最佳实践</b>：能掩码化的用 <code>torch.where</code>；分支都贵用 <code>torch.cond</code>；真正运行时驱动的循环（解码）留在导出边界外。</div>
+<div class="callout warm"><div class="t">坑 4 · 合同声明过宽，运行时才暴露没测过的形状</div>
+<b>现象</b>：Dim 声明了 [1, 1024]，batch=768 时 AOTI 工件内部分配失败或结果异常。<b>根因</b>：合同是「承诺区间」，区间内每个值都必须真的可用——显存、kernel 的边界条件未必全区间安全。<b>最佳实践</b>：合同按<b>真实业务区间</b>收紧；min/max/典型值三探针进 CI；超区间需求就再导出一份更宽的工件，而不是无界放宽。</div>
+<div class="callout warm"><div class="t">坑 5 · 编译机与部署机环境错配</div>
+<b>现象</b>：.pt2 在部署机加载失败（符号缺失、ABI 错误、CUDA 不兼容）。<b>根因</b>：AOTI 产物是<b>本地编译的 .so</b>——glibc、libtorch ABI、CUDA 驱动版本都对得上才能加载。<b>最佳实践</b>：在部署等效容器里做 AOTI 编译（CI 用同一镜像）；把「编译」纳入发布流水线而非开发者本机。</div>
+<div class="callout purple"><div class="t">坑 6 · 自定义算子没有注册 meta/fake 实现</div>
+<b>现象</b>：模型里用了自定义 CUDA 算子，导出报「missing fake kernel」。<b>根因</b>：导出期的形状/约束推导在 FakeTensor 上做（不真算），没有 meta 函数的算子无法被推导。<b>最佳实践</b>：按<a href="pttriton.html">第 13 篇</a>的规范为自定义算子 <code>register_fake</code> 注册形状规则——这同时让它与 torch.compile、torch.export 双兼容。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 TorchScript、ONNX 的分工与适用边界</h2>
+<div class="tblwrap"><table>
+<caption>三条部署路线的分工（2.x 视角）</caption>
+<thead><tr><th>维度</th><th>TorchScript</th><th>torch.export + AOTI</th><th>ONNX（dynamo 导出器）</th></tr></thead>
+<tbody>
+<tr><td>图语义</td><td>trace 录一次 / script 子集编译</td><td>sound 全图 + 形状合同</td><td>基于 torch.export 转 ONNX 算子集</td></tr>
+<tr class="hl"><td>动态形状</td><td>无通用形状合同；Python 分支／形状值可能特化</td><td>一等公民（Dim + 合同检查）</td><td>dynamic_axes/合同随导出传递</td></tr>
+<tr><td>运行时</td><td>libtorch（C++）/ 移动端</td><td>AOTI .so（C++/Python），0 Python</td><td>ORT/TensorRT/OpenVINO 等任意后端</td></tr>
+<tr class="hl"><td>错误时机</td><td>特化假设可能静默失配（trace）</td><td>导出期报 + 运行时合同拦截</td><td>视后端实现而定</td></tr>
+<tr><td>生态地位</td><td>存量维护（官方主线已转向 export 系）</td><td>PyTorch 原生部署主线</td><td>跨框架/多后端交换标准</td></tr>
+<tr><td>适合谁</td><td>维护既有 TorchScript 资产</td><td>新工程、PyTorch 系内闭环</td><td>需要非 PyTorch 推理引擎时</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><b>选 torch.export+AOTI 的场景</b>：目标环境是 GPU/CPU + libtorch，追求「编译过的」性能与最小依赖；模型是标准 aten 可表达的推理图；</li>
+<li><b>选 ONNX 的场景</b>：目标推理引擎不是 PyTorch（TensorRT、OpenVINO、移动端 NPU 委托），或公司已有 ORT 基础设施——注意 2.x 的 ONNX 导出器（dynamo 路径）本身就建立在 torch.export 之上，两者的「图捕获」能力同源；</li>
+<li><b>选 ExecuTorch 的场景</b>：手机/边缘设备——它也消费 ExportedProgram，是「一次导出」的第三个下游；</li>
+<li><b>诚实边界</b>：① AOTI 的 .so 不具备跨环境可移植性（坑 5）；② 训练语义导出（带 buffer 变异与反向）仍在演进，生产上「部署=eval 推理图」最稳；③ unbacked 动态形状（值决定形状）支持有限，复杂场景需改写；④ 自定义算子必须补齐 fake 注册才能进导出链路。</li>
+</ul>
+<div class="callout"><div class="t">选型速查</div>
+PyTorch 内闭环、要合同与性能 → export + AOTI（本篇）；跨引擎部署 → ONNX dynamo 导出；移动端 → ExecuTorch；维护老系统 → TorchScript 不动它。共同上游都是「先把模型变成 ExportedProgram」——这正是它值得学的原因。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：部署图格式的三次换代</h2>
+<p>本篇把「训练产物如何离开 Python」讲成一条规格化的流水线：<b>export 给出带合同的 sound 图（graph + signature + range constraints），AOTI 把它编成 0-Python 工件，形状合同在运行时继续守门</b>。与 TorchScript 的分野在「错误时机」——把特化假设导致的部分静默错误，提前为导出期报错与运行时拦截；与 ONNX 的关系在「同一份导出物、不同消费端」。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017–2018</div><div class="tl-title">ONNX 发布与 TorchScript 诞生</div></div><div class="tl-body"><p>ONNX 确立跨框架交换格式；PyTorch 1.0 引入 TorchScript（trace/script），首次提供「去 Python」的部署路径。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2021</div><div class="tl-title">torch.fx：图 IR 工具化</div></div><div class="tl-body"><p>FX 把「符号化追踪 + 图变换」做成通用工具，为后来的编译与导出统一了图数据结构（第 9 篇的 FX Graph 与此同源）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">torch.export 随 2.x 登场</div></div><div class="tl-body"><p>基于 Dynamo 的 sound 捕获：默认生成可含 mutation 的 Training IR，按需经功能化与降级得到 Core ATen IR，并记录动态形状合同；ONNX 导出器切换到 dynamo 路径，ExecuTorch 发布，「一次导出多处消费」成型。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–至今</div><div class="tl-title">AOTInductor 成熟与部署工件化</div></div><div class="tl-body"><p>AOTI 把 Inductor 编译产物打包为可分发的 .pt2（内嵌 .so），C++ 加载链路稳定；export 序列化（save/load）让「导出—编译—部署」三段解耦进 CI。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L12</div><div class="tl-title">Export 与 AOTI：带合同的部署规格</div></div><div class="tl-body"><p>ExportedProgram 四件套、Dim 约束声明、训练/推理边界、AOTI 打包与双语言加载、与 TorchScript/ONNX 分工。</p><div class="kv"><span>sound 全图</span><span>Dim 形状合同</span><span>.pt2 工件</span><span>0-Python 运行</span></div></div></div>
+</div>
+<p>下一篇也是本系列收官：<a href="pttriton.html">自定义算子与 Triton</a>——当标准算子不够用，如何写一个既能进 torch.compile/Inductor、又能被 torch.export 导出、还有手写 Triton kernel 加持的自定义算子，把前三篇的知识全部接上。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/export.html" target="_blank">torch.export</a>（ExportedProgram、graph_signature、strict 语义）。</li>
+<li>PyTorch 官方教程：<a href="https://pytorch.org/tutorials/intermediate/torch_export_tutorial.html" target="_blank">torch.export Tutorial</a>（Dim、dynamic_shapes、约束报错解读）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/torch.compiler_aot_inductor.html" target="_blank">AOTInductor（Ahead-of-Time Compilation）</a>（aoti_compile_and_package / C++ 加载）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/onnx_dynamo.html" target="_blank">ONNX dynamo 导出器</a>（基于 torch.export 的 ONNX 路径）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/jit.html" target="_blank">TorchScript</a>（历史路线对照：trace/script 语义）。</li>
+<li>PyTorch 源码：<a href="https://github.com/pytorch/pytorch/tree/main/torch/export" target="_blank">torch/export</a> 与 <a href="https://github.com/pytorch/pytorch/tree/main/torch/_inductor" target="_blank">torch/_inductor（AOTI 打包实现）</a>。</li>
+<li>本系列前置：<a href="ptcompile.html">第 9 篇 · torch.compile 编译栈</a>（Dynamo/Inductor 同源链路）、<a href="ddp.html">第 8 篇 · 分布式与部署</a>（部署三件套全景）。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：形状合同检查器 ================= */
+(function(){
+  const cv=document.getElementById('cv-sc'); if(!cv) return;
+  const read=document.getElementById('sc-read');
+  const btns={a:document.getElementById('sc-a'),b:document.getElementById('sc-b'),c:document.getElementById('sc-c')};
+  const sl=document.getElementById('sl-rt'), sv=document.getElementById('sv-rt');
+  /* 三种导出声明：静态 / Dim[2,16] / 无界 */
+  const SPECS={
+    a:{name:'静态导出（batch 烘死 = 8）', lo:8, hi:8, trace:false},
+    b:{name:"Dim('batch', min=2, max=16)", lo:2, hi:16, trace:false},
+    c:{name:'无界动态（Dim 不设上限）', lo:2, hi:32, trace:false}
+  };
+  let mode='b';
+  function draw(){
+    const sp=SPECS[mode], b=+sl.value;
+    const ok=b>=sp.lo&&b<=sp.hi;
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=INK; ctx.font='700 13.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('导出声明：'+sp.name, W*0.05, H*0.13);
+    /* 数轴 */
+    const ax0=W*0.09, ax1=W*0.91, ay=H*0.46, vmin=1, vmax=32;
+    const X=v=>ax0+(ax1-ax0)*(v-vmin)/(vmax-vmin);
+    ctx.strokeStyle=LINE; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(ax0,ay); ctx.lineTo(ax1,ay); ctx.stroke();
+    for(let v=vmin;v<=vmax;v++){
+      const x=X(v), major=(v%4===0||v===1);
+      ctx.strokeStyle='rgba(74,81,104,.5)'; ctx.lineWidth=major?1.6:1;
+      ctx.beginPath(); ctx.moveTo(x,ay-(major?9:5)); ctx.lineTo(x,ay+(major?9:5)); ctx.stroke();
+      if(major){ ctx.fillStyle=FAINT; ctx.font='11px monospace'; ctx.textAlign='center'; ctx.fillText(v,x,ay+26); }
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('batch 维取值', ax0, ay+48);
+    /* 合法区间带 */
+    const lx0=X(sp.lo), lx1=X(sp.hi);
+    ctx.fillStyle='rgba(30,127,79,.18)'; ctx.fillRect(lx0,ay-34,lx1-lx0,68);
+    ctx.strokeStyle=GRN; ctx.lineWidth=1.8; ctx.strokeRect(lx0,ay-34,Math.max(lx1-lx0,3),68);
+    ctx.fillStyle=GRN; ctx.font='700 11.5px sans-serif'; ctx.textAlign='center';
+    if(sp.lo===sp.hi){ ctx.fillText('静态点 b='+sp.lo, lx0, ay-42); }
+    else ctx.fillText('合同合法区间 ['+sp.lo+', '+sp.hi+']', (lx0+lx1)/2, ay-42);
+    if(mode==='a'){
+      ctx.fillStyle=LINE; ctx.beginPath(); ctx.arc(lx0,ay,7,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='700 10px sans-serif'; ctx.fillText('8',lx0,ay+3.5);
+    }
+    /* 运行时输入标记 */
+    const x=X(b);
+    ctx.fillStyle=ok?ACC:RED;
+    ctx.beginPath(); ctx.moveTo(x,ay-52); ctx.lineTo(x-9,ay-72); ctx.lineTo(x+9,ay-72); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=ok?ACC:RED; ctx.font='700 13px monospace';
+    ctx.fillText('b='+b, x, ay-80);
+    ctx.strokeStyle=ok?ACC:RED; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(x,ay-52); ctx.lineTo(x,ay+40); ctx.stroke();
+    /* 判定面板 */
+    const px=W*0.05, py=H*0.68, pw=W*0.90, ph=H*0.24;
+    ctx.fillStyle=ok?'#e9f5ee':'#fdecea';
+    ctx.strokeStyle=ok?GRN:RED; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.roundRect(px,py,pw,ph,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=ok?GRN:RED; ctx.font='700 14px sans-serif'; ctx.textAlign='left';
+    if(ok){
+      ctx.fillText('✓ 放行：b='+b+' 满足合同 s₀ ∈ ['+sp.lo+', '+sp.hi+']', px+18, py+28);
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+      ctx.fillText('AOTI 工件直接执行已编译的符号形状 kernel，无需重编译（与第 9 篇 JIT 动态形状同理，但离线完成）。', px+18, py+52);
+      if(mode==='a') ctx.fillText('静态图对本 batch 值恰好匹配——这是唯一被承诺正确的输入形态。', px+18, py+74);
+    }else{
+      ctx.fillText('✗ 拦截：b='+b+' 违反 range constraint s₀ ∈ ['+sp.lo+', '+sp.hi+']', px+18, py+28);
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+      ctx.fillText('运行时入口检查抛出错误，指明输入不满足导出约束——错误被挡在工件之外，而不是静默沿用过期假设。', px+18, py+52);
+      ctx.fillText('修复：① 输入侧把 batch 归整到合同区间；② 业务确实需要该值 → 用更宽的 Dim 重新导出一份工件。', px+18, py+74);
+    }
+    const verdict=ok?'放行':'拦截';
+    read.innerHTML='声明 <b>'+sp.name+'</b> · 运行时 b=<b>'+b+'</b> · 判定：<b style="color:'+(ok?'#1e7f4f':'#c0392b')+'">'+verdict+'</b><br>对照：trace 没有这类通用合同检查；若录制时固化了分支或形状特化，换输入可能静默沿用旧路径；export 系把「什么输入合法」写成工件的一部分。';
+  }
+  Object.keys(btns).forEach(function(k){
+    btns[k].addEventListener('click',function(){
+      mode=k; Object.values(btns).forEach(function(x){x.classList.remove('on');});
+      btns[k].classList.add('on'); draw();
+    });
+  });
+  sl.addEventListener('input',function(){ sv.textContent=sl.value; draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

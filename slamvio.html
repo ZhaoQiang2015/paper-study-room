@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VINS-Fusion · IMU 预积分与滑窗 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="slamvio">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>VINS-Fusion · IMU 预积分与滑窗</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="sensor">
+  <h2>把一段高频惯性测量接到两帧图像之间</h2>
+  <p>视觉惯性状态通常包含 \(R_{wb},p_w,v_w,b_a,b_g\)，还可能在线估计相机外参、时延和特征深度。图像提供结构与相对运动约束，IMU 为短时旋转、速度与位移提供连续约束。两路数据先在同一时钟基准上对齐。</p>
+  <div class="slam-math">\[\omega=\omega_m-b_g,\qquad
+    a_w=R_{wb}(a_m-b_a)+g_w.\]</div>
+  <p>本页取 \(g_w=(0,0,-9.81)\)。当传感器水平静置且 R 为单位阵，去偏的加速度计读数在 z 上约为 \(+9.81\,\mathrm{m/s^2}\)，净加速度约零。VINS 源码的 <code>g</code> / <code>G</code> 采用另一种变量符号，传播时写成 <code>R*(acc-ba)-g</code>，务必同数据一起核对。</p>
+</section>
+<section id="preintegration">
+  <h2>预积分让局部运动量可复用</h2>
+  <p>把关键帧 i 到 j 内的原始测量，在 i 对应的局部坐标中积成 \(\Delta R_{ij},\Delta v_{ij},\Delta p_{ij}\)，并传播噪声协方差和对 bias 的 Jacobian。后端改变两个端点时，可更新残差。bias 小变动时用一阶校正，大变化可以用存下来的测量重新传播。</p>
+  <div class="slam-math">\[r_p=R_i^\top(p_j-p_i-v_i\Delta t-\tfrac12 g_w\Delta t^2)-\Delta p_{ij}.\]</div>
+  <p>惯性因子还含旋转、速度、加计 bias 与陀螺 bias 的残差子块。白化后可与视觉重投影一起加入同一个目标。若图像在两条 IMU 采样之间，前处理要明确区间端点如何插值，避免少积分或重复积分同一段时间。</p>
+  <pre data-filename="slam_math.py"><code class="language-python">def stationary_imu_example():
+    dt = 0.1
+    specific_force = 9.81
+    gravity_world_z = -9.81
+    acceleration = specific_force + gravity_world_z
+    # Rotating about world Z leaves the vertical specific force invariant.
+    return 0.2 * dt, acceleration * dt, 0.5 * acceleration * dt**2</code></pre>
+  <p>静置并绕竖直轴以 0.2 rad/s 转 0.1 s，偏航增量 0.02 rad，世界系竖直净加速度和由它产生的位移均为零。这个检查能快速发现符号或单位错误。真正的三轴旋转需要按 SO(3) 传播。</p>
+</section>
+<section id="source">
+  <h2>源码 · 跟一份积分量进入 Ceres</h2>
+  <ol class="gs-steps">
+    <li><code>estimator.cpp · processIMU()</code> 在对应帧间区间建立或追加 <code>pre_integrations</code>，也保留 dt、加速度计和陀螺输入。</li>
+    <li><code>integration_base.h · propagate()</code> 调用 <code>midPointIntegration</code> 更新增量和传播 Jacobian。继续读 <code>evaluate()</code>，它用两端状态和修正后的增量拼出 15 维残差。</li>
+    <li><code>Estimator::optimization()</code> 把 <code>IMUFactor</code> 加到两帧的位姿与速度/bias 参数块之间，与重投影因子和已有先验一起求解。</li>
+    <li><code>processImage()</code> 判断视差与关键帧参考，选择滑窗的边缘化分支。<code>slideWindow()</code> 配合代码里的 <code>MARGIN_OLD</code> 和 <code>MARGIN_SECOND_NEW</code> 移动窗口。</li>
+  </ol>
+  <p>边缘化将待删除变量的约束近似保留为在既定线性化点的先验。残差接近零也可能来自过强先验或尺度暂时不可观，要一起看协方差、运动持续时间、视差和输入频率。</p>
+</section>
+<section id="practice">
+  <h2>组合导航练习 · 给每路量测加单位和时钟标签</h2>
+  <div class="table-scroll"><table><caption>数据接入时可记录的量</caption>
+    <thead><tr><th scope="col">输入</th><th scope="col">单位及参考点</th><th scope="col">核对</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">IMU</th><td>rad/s、m/s²，IMU 原点</td><td>量程、轴向、bias 随时间与温度</td></tr>
+      <tr><th scope="row">Camera</th><td>曝光时间，光心</td><td>时延、滚动快门、外参与图像尺度</td></tr>
+      <tr><th scope="row">轮速、GNSS</th><td>m/s、地图坐标中的 m</td><td>外参杆臂、打滑、观测协方差或失锁</td></tr>
+    </tbody>
+  </table></div>
+  <p>先跑静止、缓转和直线三段，按时间画图，观察添加或移除一种量测后位姿和残差如何变化。轮速和 GNSS 可单独设计因子用于这组练习。学完预积分后，再决定它们是作为外部先验还是在同一图内紧耦合。VINS-Mono 论文用于读方法理论，本篇的文件入口固定到 VINS-Fusion。</p>
+  <p class="slam-actions"><a href="experiments/slam_math.py" download>下载标准库算例</a><a href="slamba.html">继续读边缘化与 Schur</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAD 深度解读：3DGS 数字孪生里的大规模闭环 PPO 炼出端到端驾驶 · 论文精读 42</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="rad">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 48 篇 · 端到端自动驾驶</div>
+<h1>RAD：把训练场搬进 3DGS 数字孪生——端到端驾驶第一次大规模闭环强化学习</h1>
+<div class="en">RAD: Training an End-to-End Driving Policy via Large-Scale 3DGS-based Reinforcement Learning（NeurIPS 2025）</div>
+<div class="meta"><span class="chip">华中科技大学 · 地平线机器人 · NeurIPS 2025</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2502.13144" target="_blank">2502.13144</a></span><span class="chip">开源 · hustvl/RAD</span><span class="chip">系列 48 / 111 篇</span></div>
+<p class="abstract">端到端驾驶的主线从 UniAD（<a href="uniad.html">第 39 篇</a>）到 DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>），始终跑在同一套训练范式里——<b>开环模仿学习</b>：拿人类驾驶日志做监督，最大化「像人」。但驾驶是闭环决策问题：开环训练出的策略一旦偏离专家轨迹，就进入从未见过的状态，误差复利式累积（covariate shift）。RAD 给出了这一范式危机的正面回答：<b>把 4305 个真实驾驶场景重建成 3DGS 高保真数字孪生环境</b>，让端到端策略在「以假乱真的世界」里自由探索、碰撞、受罚，用<b>大规模 PPO 闭环强化学习</b>后训练；同时以模仿学习损失作正则，防止策略为了避碰而「不像人」。结果：闭环碰撞率<b>较纯 IL 基线降低 3 倍</b>（IL 0.229 → IL+RL 0.089），且 3DGS 环境中学到的行为与真实世界的轨迹演化高度一致。这是「真实传感器输入 → 闭环 RL」链路第一次被打通，也标志着 2025 年端到端驾驶「后训练 RL 化」浪潮的开端。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#c96a2b"><div class="v">3 ×</div><div class="k">闭环碰撞率较模仿学习基线降低的倍数（CR 0.229 → 0.089，IL+RL 混合训练）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">4305 个</div><div class="k">真实场景重建的 3DGS 数字孪生环境（3968 训练 / 337 评测），每段 8s @10Hz</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">2000 小时</div><div class="k">真实专家驾驶演示数据，用于感知与规划两阶段模仿预训练</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">4 : 1</div><div class="k">RL 与 IL 交替更新比例（每轮 RL 320 迭代 = 4 段 clip，滑窗 FIFO），兼顾安全与人类对齐</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开环模仿学习的「闭环死结」</a></li>
+<li><a href="#s2">核心思想：闭环 PPO + IL 正则的混合训练</a></li>
+<li><a href="#s3">架构与训练：3DGS 数字孪生流水线</a></li>
+<li><a href="#s4">代码走读：40 行看懂的 3DGS 闭环 PPO</a></li>
+<li><a href="#s5">实验一：闭环碰撞率主结果</a></li>
+<li><a href="#s6">实验二：消融与虚实一致性</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与「RL 化」脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开环模仿学习的「闭环死结」</h2>
+<p>本系列的端到端驾驶栏目（从 <a href="e2edrive.html">第 45 篇</a> NVIDIA 开山到 <a href="diffusiondrive.html">第 47 篇</a> DiffusionDrive）有一条贯穿始终的暗线：<b>所有方法都在开环数据上做模仿，却要上闭环的路</b>。模仿学习（IL）的假设是「策略访问的状态分布 ≈ 专家状态分布」，但闭环执行时这个假设立刻失效——策略每一次微小偏差都会把自车推向专家从未到访过的状态，新状态下模型更没有把握，偏差进一步放大。这就是经典的<b>协变量偏移</b>（covariate shift）：开环评测里 L2 误差漂亮的模型，闭环里可能频繁冲出道路。</p>
+<p>强化学习是治疗 covariate shift 的标准药方：让策略在环境中亲自 rollout，用自己制造的状态分布训练自己。但驾驶 RL 卡在<b>环境</b>上：</p>
+<ul>
+<li><b>真实世界不能试错</b>。RL 需要大量碰撞样本才能学会避碰，而真实路测一次碰撞都是事故。安全约束下的真实世界 RL 探索几乎不可行；</li>
+<li><b>传统仿真器不够真</b>。CARLA 一类图形仿真器的渲染与真实传感器数据存在明显 domain gap——在仿真里学会「看」的策略，到真实相机输入下感知就漂移；端到端方法尤其敏感，因为感知与规划耦合在同一个网络里，输入分布一变，全栈失效；</li>
+<li><b>开环数据集不能闭环</b>。nuScenes / nuPlan 日志只能回放：自车一旦偏离记录轨迹，就没有对应的传感器观测了——这正是 NAVSIM 只能做「非反应式」评测的根本原因（参见 <a href="stp3.html">第 46 篇</a>对开环口径的讨论）。</li>
+</ul>
+<div class="callout warm"><div class="t">神经渲染带来的变量</div>
+UniSim（<a href="unisim.html">第 97 篇</a>）在 2023 年就指出：神经渲染可以把真实日志变成可交互的「数字孪生」——新视角、新位姿都能渲染出以假乱真的传感器观测。但 UniSim 系工作的定位是<b>闭环评测</b>（在孪生里考试），而 RAD 把同一技术前推一步用作<b>闭环训练</b>（在孪生里上学）。从「评测场」到「训练场」，难度陡增：训练需要成千上万次 rollout，环境的保真度、规模、吞吐量都必须上一个量级——这正是 RAD「大规模」（Large-Scale）一词的分量。</div>
+<p>还有一个常被忽视的工程死结：<b>闭环 RL 需要闭环奖励</b>。RL 的奖励要依赖「碰撞与否、偏离车道与否」这类只有闭环 rollout 才能定义的事件；在开环日志上，这些信号根本不存在。RAD 的数字孪生不仅提供「看得真」的观测，更提供「撞得上」的物理反馈——奖励函数第一次可以在真实感环境里被密集地触发。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：闭环 PPO + IL 正则的混合训练</h2>
+<p>RAD 的核心公式化选择是 <b>PPO</b>（近端策略优化）而非离线 RL 或 GRPO：因为 3DGS 环境支持在线 rollout，策略可以在孪生世界里真实地「开车、犯错、受罚」。策略 \(\pi_\theta\) 输出<b>解耦的横纵向离散动作分布</b>——横向 61 档（\(\pm 0.75\) m 横向偏移）、纵向 61 档（0–15 m 纵向位移），0.5 秒短视野；两个维度各自独立做 PPO 裁剪：</p>
+<div class="formula"><div class="cap">PPO 裁剪目标（横 / 纵两个维度独立计算）</div>
+$$\mathcal L_{\mathrm{PPO}}^{(d)}=\mathbb E_t\Big[\min\big(\rho_t^{(d)}A_t^{(d)},\;\mathrm{clip}\big(\rho_t^{(d)},\,1-\epsilon,\,1+\epsilon\big)\,A_t^{(d)}\big)\Big],\qquad d\in\{x,y\},\;\;\rho_t^{(d)}=\frac{\pi_\theta(a_t^{(d)}\mid s_t)}{\pi_{\theta_{\mathrm{old}}}(a_t^{(d)}\mid s_t)}$$</div>
+<p>其中优势函数用 GAE（广义优势估计）<b>分维度</b>计算——策略网络同时输出横向价值 \(V_x\) 与纵向价值 \(V_y\)，避免「急刹避撞」这种纵向动作被横向的负优势误伤：</p>
+<div class="formula"><div class="cap">GAE 分维度优势估计</div>
+$$A_t^{(d)}=\sum_{l=0}^{\infty}(\gamma\lambda)^l\,\delta_{t+l}^{(d)},\qquad \delta_t^{(d)}=r_t+\gamma V_d(s_{t+1})-V_d(s_t),\quad d\in\{x,y\}$$</div>
+<p>但纯 RL 有一个 RAD 实测暴露的致命伤：<b>策略学会了「安全但不像人」的驾驶</b>——纯 RL 配置碰撞率 0.143 确实低于纯 IL 的 0.229，但平均位移偏差 ADD 飙到 0.345（IL 仅 0.238），说明策略开始用人类司机不会用的怪招避碰。RAD 的答案是<b>混合训练</b>：RL 与 IL 以 <b>4:1</b> 的比例交替更新（每轮 RL 跑 320 次迭代、分 4 段 clip，专家数据以滑窗 FIFO 方式混入），总目标为：</p>
+<div class="formula"><div class="cap">混合训练目标：RL 学安全，IL 保「人味」</div>
+$$\mathcal L=\mathcal L_{\mathrm{PPO}}^{(x)}+\mathcal L_{\mathrm{PPO}}^{(y)}+\beta\,\mathcal L_{\mathrm{IL}},\qquad \mathcal L_{\mathrm{IL}}=\mathrm{FocalLoss}\big(\pi_\theta(\cdot\mid s),\,a^{*}\big)$$</div>
+<p>IL 项以 focal loss 把离散动作分类锚定在专家动作 \(a^{*}\) 上，充当正则化器——它不要求策略每一步都像人（那会抵消 RL 的探索），只在 RL 跑得太偏时把它拉回人类驾驶流形。最终 IL+RL 混合配置拿到全场最优：<b>CR 0.089（比 IL 低 3 倍）且 ADD 0.257 与纯 IL 基本持平</b>——安全与保真第一次同时成立。</p>
+<div class="callout"><div class="t">奖励设计：四路稀疏惩罚 + 方向性辅助目标</div>
+奖励函数由四类「触发即终止回合」的惩罚组成：<b>动态碰撞</b>（撞上他车）、<b>静态碰撞</b>（撞上静态障碍/路沿）、<b>位置偏移</b>（横向偏离可行驶区域）、<b>航向偏移</b>（车头朝向偏离车道方向过大）。稀疏奖励下 PPO 难以起步，RAD 另加<b>方向性辅助目标</b>：根据专家行为对动作概率质量做加减速 / 左右转的粗粒度调整，给早期探索一个稠密的方向信号。消融显示去掉辅助目标、只留稀疏奖励时 CR 恶化到 0.187（全奖励为 0.089）。</div>
+<div class="callout purple"><div class="t">与 DiffusionDriveV2 / ReCogDrive 的范式对照</div>
+2025 年「E2E 后训练 RL 化」有两条路线：一条在 <b>NAVSIM 非反应式仿真</b>里用 PDMS 做奖励跑 GRPO（DiffusionDriveV2；ReCogDrive 见<a href="recogdrive.html">第 49 篇</a>），奖励稠密、贴近榜单，但环境不真实；RAD 走另一条——在 <b>3DGS 真实感孪生</b>里跑 PPO，奖励稀疏但物理真实、输入分布与真实世界对齐。一个是「榜单对齐的 RL」，一个是「世界对齐的 RL」，二者互补。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：3DGS 数字孪生流水线</h2>
+<p>RAD 的全栈分三个阶段：<b>感知预训练 → 规划预训练 → 强化后训练</b>，外加一条并行的<b>环境构建线</b>。感知栈继承 VAD/UniAD 一脉（同团队：地平线 + HUST，见<a href="vad.html">第 40 篇</a>、<a href="uniad.html">第 39 篇</a>）：BEV 编码器 + 地图 token（MapTR 系）+ agent token（PIP 系），用真值监督先训好场景理解；规划预训练阶段冻结感知，用 2000 小时专家演示以 focal loss 训练离散动作分类头，初始化出一个「像人但不敢撞」的 IL 策略。</p>
+<p>环境构建线是论文真正的工程量所在：以 <b>StreetGaussian</b> 为基础扩展，把 4305 段真实日志各自重建为独立的 3DGS 场景——路面用 mesh 约束压平、天空单独分离建模、前景动态物体的位姿做逐帧优化并加深度/法向一致性正则。闭环 rollout 时，<b>他车按日志回放</b>（log-replay），<b>自车用自行车运动学模型推进</b>，新位姿下的相机观测由 3DGS 实时渲染——策略「看见」的每一帧都是它自己行为的结果，闭环就此合拢。</p>
+<div class="arch-fig">
+<div class="af-t">方法总览 · ARCHITECTURE</div>
+<img src="arch/rad.svg" alt="RAD 架构图：3DGS 数字孪生中的闭环 PPO 训练" style="width:100%;height:auto;display:block">
+<figcaption>图 · RAD 方法总览——据论文 §3（感知/规划预训练、3DGS 环境构建、PPO+IL 交替后训练）重绘的示意图，非官方复刻。</figcaption>
+</div>
+<h3><span class="no">3.1</span>为什么必须是 3DGS，而不是 CARLA？</h3>
+<p>端到端策略的输入是<b>相机图像</b>，这决定了环境必须过「感知关」：CARLA 渲染的图像与真实相机存在系统性差异，在 CARLA 里训练的端到端策略部署到真实输入时感知特征分布漂移，闭环能力无法迁移。3DGS 从真实日志重建，渲染观测与真实传感器数据同源——论文 Fig.5 的一致性分析显示，<b>同一策略在 3DGS 环境与真实世界中的轨迹演化高度一致</b>，这是「在孪生里训练」对「在真实里部署」可行性的直接证据。代价是动态交互性的让渡：他车只能 log-replay 不响应自车（见 <a href="#s7">局限</a>）。</p>
+<h3><span class="no">3.2</span>动作空间：为什么解耦离散化？</h3>
+<p>横 61 档 × 纵 61 档、0.5s 短视野的解耦离散设计服务于三件事：其一，<b>PPO 友好</b>——离散分布的比率 \(\rho_t\) 数值稳定，横纵独立裁剪避免两个维度的概率比互相干扰；其二，<b>IL 兼容</b>——专家动作天然可离散化为分类标签，focal loss 直接可用，RL 与 IL 共享同一个策略头，4:1 交替更新无缝切换；其三，<b>短视野降低信用分配难度</b>——0.5s 内动作与碰撞/偏移奖励的因果链短，GAE 的优势估计方差小。对照 DiffusionDrive 的连续轨迹生成（<a href="diffusiondrive.html">第 47 篇</a>），RAD 选择了更「控制论」的动作接口——离散、短时、可裁剪，把表达力让渡给迭代优化。</p>
+<h3><span class="no">3.3</span>并行 rollout 与工程吞吐</h3>
+<p>大规模三字落在数字上：N 个 worker 并行在 3968 个训练场景中 rollout，每段场景 8 秒 @10Hz（80 帧决策步）；每轮 RL 阶段收集 320 次迭代的经验、分 4 段 PPO clip 更新；专家数据以滑窗 FIFO 缓冲混入，维持 4:1 的 RL:IL 节奏。整个后训练建立在 2000 小时预训练初始化之上——RL 不负责从头学驾驶，只负责把 IL 策略的「长尾危险行为」磨掉，这是 RAD 能以有限算力跑通闭环 RL 的关键取舍。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：40 行看懂的 3DGS 闭环 PPO</h2>
+<p>按论文 §3–§4 描述重建的骨架（示意代码，官方实现见 hustvl/RAD，RL 训练核心已开源）。注意三个 RAD 特有的结构：横纵双头策略、4:1 的 RL/IL 交替节拍、3DGS 环境作为可渲染的「真实日志播放器」：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">rad_ppo3dgs.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ---------- 环境：4305 个真实场景的数字孪生 ----------</span>
+env = <span class="fn">Scene3DGS</span>(scene_id)            <span class="cm"># StreetGaussian 扩展：路面 mesh / 天空分离 / 前景位姿优化</span>
+policy = <span class="fn">DrivingPolicy</span>()             <span class="cm"># BEV 编码器(冻结) + 横/纵双头: pi_x[61], pi_y[61], V_x, V_y</span>
+<span class="cm"># 预训练：2000h 专家演示 focal-loss 分类 → IL 策略 pi_0</span>
+
+<span class="kw">def</span> <span class="fn">rollout</span>(policy, env, horizon=<span class="num">80</span>):        <span class="cm"># 8s @10Hz = 80 步闭环</span>
+    traj, done = [], <span class="kw">False</span>
+    obs = env.reset()                  <span class="cm"># 3DGS 渲染自车初始位姿的多目图像</span>
+    <span class="kw">while</span> <span class="kw">not</span> done:
+        bev = policy.perc(obs)         <span class="cm"># 感知前向（冻结权重）</span>
+        px, py, vx, vy = policy.head(bev)   <span class="cm"># 横/纵动作分布 + 双价值</span>
+        ax, ay = px.sample(), py.sample()    <span class="cm"># 61 档 × 61 档离散采样</span>
+        obs, r, done = env.step(ax, ay)      <span class="cm"># 自车自行车模型推进，他车 log-replay</span>
+        <span class="cm"># r: 动态碰撞 / 静态碰撞 / 位置偏移 / 航向偏移；触发即 done=True</span>
+        traj.append((bev, ax, ay, px, py, vx, vy, r))
+    <span class="kw">return</span> traj
+
+<span class="cm"># ---------- 后训练：RL:IL = 4:1 交替 ----------</span>
+<span class="kw">for</span> round <span class="kw">in</span> rounds:
+    buf = Parallel(n_workers).run(rollout, policy, envs)   <span class="cm"># N worker 并行采样</span>
+    Ax, Ay = <span class="fn">gae_per_dim</span>(buf, gamma, lam)      <span class="cm"># GAE 分维度优势（V_x / V_y）</span>
+    <span class="kw">for</span> it <span class="kw">in</span> <span class="fn">range</span>(<span class="num">320</span>):                     <span class="cm"># 每轮 320 次 RL 迭代</span>
+        batch = buf.<span class="fn">sample</span>()
+        loss_rl = <span class="fn">ppo_clip</span>(batch, Ax, clip_eps) \
+                + <span class="fn">ppo_clip</span>(batch, Ay, clip_eps)   <span class="cm"># 横纵独立裁剪</span>
+        <span class="kw">if</span> it % <span class="num">5</span> == <span class="num">4</span>:                          <span class="cm"># 每 5 次迭代插 1 次 IL（4:1）</span>
+            expert = fifo_buffer.<span class="fn">sample</span>()       <span class="cm"># 滑窗 FIFO 专家数据</span>
+            loss_rl += beta * <span class="fn">focal_loss</span>(policy(expert.obs), expert.a)
+        <span class="fn">update</span>(policy, loss_rl)
+    <span class="cm"># 方向性辅助目标：按专家行为调整加减速 / 左右转的概率质量（缓解稀疏奖励）</span></code></pre></div>
+<p>对照 VAD（<a href="vad.html">第 40 篇</a>）的代码结构最能看清范式跃迁：VAD 的训练循环里只有 <code>loss.backward()</code> 一个来源——专家轨迹的 L2；RAD 的循环里<b>同一个策略头被两种信号交替塑造</b>：<code>ppo_clip</code> 来自策略自己 roll 出来的成败，<code>focal_loss</code> 来自人类专家。环境侧同样值得玩味：<code>env.step</code> 内部一半是物理（自车自行车模型可微地推进位姿），一半是渲染（3DGS 在新位姿下重绘观测）——<b>「世界」在这里既是模拟器又是数据集</b>，这是 UniSim（<a href="unisim.html">第 97 篇</a>）预言的「日志即环境」第一次被训练侧兑现。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：闭环碰撞率主结果</h2>
+<p>RAD 的评测体系是<b>私有但严密的 9 项闭环指标</b>：动态碰撞率 DCR、静态碰撞率 SCR、总碰撞率 CR；位置偏移率 PDR、航向偏移率 HDR、综合偏移率 DR；平均位移偏差 ADD（与人类驾驶分布的行为保真度）；纵向 / 横向 Jerk（舒适性）。337 个未参与训练的 3DGS 场景构成闭环测试集。三种训练策略的正面对决：</p>
+<div class="tblwrap"><table>
+<caption>训练策略消融：闭环安全性（CR）与行为保真度（ADD）的权衡</caption>
+<thead><tr><th>训练策略</th><th>奖励 / 监督来源</th><th class="num">碰撞率 CR ↓</th><th class="num">平均位移偏差 ADD ↓</th><th>解读</th></tr></thead>
+<tbody>
+<tr><td>纯 IL（模仿学习基线）</td><td>2000h 专家演示 focal loss</td><td class="num">0.229</td><td class="num">0.238</td><td>像人，但开环训练的闭环死结：误差累积导致碰撞高发</td></tr>
+<tr><td>纯 RL（PPO，无 IL 正则）</td><td>四路碰撞/偏移惩罚 + 辅助目标</td><td class="num">0.143</td><td class="num">0.345</td><td>更敢避撞，但行为漂移出人类分布（ADD 恶化 45%）</td></tr>
+<tr class="hl"><td>IL + RL 混合（RAD，4:1 交替）</td><td>PPO 闭环奖励 + IL focal 正则</td><td class="num">0.089</td><td class="num">0.257</td><td>碰撞率比 IL 低 3 倍，保真度几乎不损——甜点</td></tr>
+</tbody>
+</table></div>
+<p>这张表值得逐行咀嚼：<b>纯 IL 行</b>证明开环模仿的天花板真实存在——0.229 的闭环碰撞率意味着每 4–5 个场景就撞一次；<b>纯 RL 行</b>证明「安全」与「像人」不是一回事——RL 策略学会了 IL 不会教的避险技巧，却也学会了人类不做的怪动作（ADD 从 0.238 涨到 0.345），若不加约束，下游舒适性、可预测性、与其他交通参与者的默契都会受损；<b>混合行</b>则是论文的核心论断：IL 不是被 RL 取代的旧范式，而是 RL 的<b>人类对齐锚点</b>——0.089 的碰撞率比两个「纯」范式都低，因为 IL 正则顺带修剪了 RL 探索中的危险区域。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 3DGS 数字孪生里的闭环 PPO：看着策略学会避让</div><div class="ds">点击「训练一轮」模拟 RL 迭代：自车（橙）在数字孪生街道上逼近 log-replay 前车（灰）；随着训练推进，IL 策略的追尾行为被 PPO 逐步磨掉</div></div>
+<div class="demo-body">
+<div class="btn-row"><button id="rad1-train">▶ 训练一轮（×160 迭代）</button><button id="rad1-reset">↺ 重置为 IL 策略</button></div>
+<canvas id="cv-rad1" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>自车（当前策略）</span><span><i style="background:#8a90a3"></i>log-replay 前车</span><span><i style="background:#1e7f4f"></i>成功避让轨迹</span><span><i style="background:#c0392b"></i>碰撞（回合终止）</span></div>
+<div class="demo-read" id="rad1-read"></div>
+<div class="demo-note">示意演示：场景与轨迹为程序化生成；碰撞率随轮次的变化趋势对齐论文实测（纯 IL CR 0.229 → IL+RL CR 0.089）。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：奖励消融与虚实一致性</h2>
+<p>奖励设计的消融是论文最有信息量的附表之一，它回答了「闭环 RL 到底从哪个信号里学到安全」：</p>
+<div class="tblwrap"><table>
+<caption>奖励 / 目标消融（闭环碰撞率 CR，越低越好）</caption>
+<thead><tr><th>配置</th><th class="num">CR ↓</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>去掉动态碰撞奖励</td><td class="num">0.238</td><td>致命——他车碰撞信号是安全增益的主要来源，去掉后退化到 IL 水平</td></tr>
+<tr><td>去掉 PPO（只留辅助目标）</td><td class="num">0.187</td><td>方向性辅助目标本身有监督价值，但无法替代闭环试错</td></tr>
+<tr class="hl"><td>完整奖励 + PPO + IL（RAD）</td><td class="num">0.089</td><td>稀疏惩罚定方向、辅助目标给密度、IL 保对齐，三者缺一不可</td></tr>
+</tbody>
+</table></div>
+<p>另一个关键实验是<b>虚实一致性</b>（论文 Fig.5）：把同一策略先后放进 3DGS 数字孪生与真实世界的对应场景，记录轨迹演化——两者高度一致（定性叠加 + 定量吻合）。这个实验的意义超出 RAD 本身：它给整个「神经仿真训练」路线（UniSim 系，<a href="unisim.html">第 97 篇</a>）补上了最关键的一块拼图——<b>孪生世界里学到的策略改进可以搬回真实世界</b>。没有这条证据链，3DGS 训练就只是一场精美的过家家。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 三种训练策略的碰撞率对比动画</div><div class="ds">点击「运行 100 回合评测」：三种策略各跑 100 个闭环回合，实时累计碰撞率——对照论文实测 0.229 / 0.143 / 0.089</div></div>
+<div class="demo-body">
+<div class="btn-row"><button id="rad2-run">▶ 运行 100 回合评测</button><button id="rad2-reset">↺ 清空</button></div>
+<canvas id="cv-rad2" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>纯 IL（CR 0.229）</span><span><i style="background:#7b3fb8"></i>纯 RL（CR 0.143）</span><span><i style="background:#c96a2b"></i>IL+RL 混合（CR 0.089）</span></div>
+<div class="demo-read" id="rad2-read"></div>
+<div class="demo-note">示意演示：每个回合按对应策略的论文实测碰撞率做伯努利采样（固定随机种子可复现）；灰色刻度为论文数值。</div>
+</div>
+</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>3DGS 环境是非反应式的</b>。他车严格按日志回放，不响应自车行为——自车急刹时后车不会跟着刹，超车时被超车不会让道。作者明示这一点；它意味着 RAD 学到的「闭环」能力是<b>对静态剧本的闭环</b>，真实交互博弈（汇入、抢行、示意）仍覆盖不到。</li>
+<li><b>渲染瑕疵的长尾</b>。3DGS 对非刚性行人、训练中未观测到的视角、低光照/逆光场景仍有可见瑕疵；策略若在这些退化观测上 rollout，可能学到对渲染噪声的奇异鲁棒性而非真实驾驶能力。</li>
+<li><b>奖励仍锚定人类分布</b>。位置/航向偏移惩罚本质是「贴合专家轨迹」的软约束，加上 IL 正则，RAD 的天花板是「开得比人安全、但不许太不像人」——超越人类驾驶分布的能力（激进避险、非常规路线）被结构性压制。</li>
+<li><b>评测是私有基准</b>。CR/ADD 等 9 项指标定义在自建的 337 个 3DGS 场景上，未与 NAVSIM/CARLA 公共榜单上的主流方法对比——与 DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）的 PDMS 88.1 无法直接比较，外部可验证性弱。</li>
+<li><b>成本门槛</b>。4305 个场景的 3DGS 重建 + 大规模并行 rollout 的工程与算力开销远高于开环 IL；「每个新城市都要重建一套孪生」的扩展路径尚不清晰。</li>
+<li><b>0.5s 短视野的近视性</b>。解耦离散动作只看 0.5 秒，长视野意图（变道时机、路口选择）依赖 BEV 表征隐式承载，论文未验证更长时序决策上的表现。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+RAD 的历史定位不在于某个具体数字，而在于它<b>把「闭环 RL 训练端到端驾驶」从愿景变成了有代码、有数据、有虚实一致性证据的工程现实</b>。它选择的每一步都带着明确的取舍：3DGS 换真实感、log-replay 换规模、短视野离散动作换优化稳定、IL 正则换人类对齐。这些取舍划定了 2025 年这条技术路线的能力边界，也给续作（RAD-2）留好了问题清单。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与「RL 化」脉络</h2>
+<p>把 RAD 放回端到端驾驶的范式史：前十年是「开环模仿」的一统天下（<a href="e2edrive.html">第 45 篇</a>到 <a href="diffusiondrive.html">第 47 篇</a>），2025 年开始转向「闭环后训练」——RAD 是这条转折线上<b>最早、也最重工程</b>的一篇。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">NVIDIA E2E：行为克隆驾驶开山</div></div><div class="tl-body"><p>单 CNN 端到端模仿人类转向（<a href="e2edrive.html">第 45 篇</a>）——IL 范式的起点，covariate shift 问题随之埋下。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">UniAD / VAD：规划导向的开环模仿巅峰</div></div><div class="tl-body"><p>UniAD 统一全栈（<a href="uniad.html">第 39 篇</a>）、VAD 向量化提速（<a href="vad.html">第 40 篇</a>）——RAD 感知栈与团队的直接来源；同年 UniSim（<a href="unisim.html">第 97 篇</a>）提出神经闭环仿真，但只用于评测。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.11</div><div class="tl-title">DiffusionDrive：生成式规划的实时化</div></div><div class="tl-body"><p>截断扩散把多模态规划推进实时（<a href="diffusiondrive.html">第 47 篇</a>，PDMS 88.1）——仍是纯模仿，但为「RL × 生成式规划」备好基座（DiffusionDriveV2 的 GRPO、ReCogDrive 的 DiffGRPO 都在其上做后训练）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.02</div><div class="tl-title">RAD：3DGS 数字孪生中的大规模闭环 PPO（本篇）</div></div><div class="tl-body"><p>4305 个真实场景重建为 3DGS 训练场，PPO + IL 4:1 交替：闭环碰撞率较 IL 降 3 倍（0.229→0.089），虚实轨迹演化高度一致。NeurIPS 2025 录用。</p><div class="kv"><span>CR 0.089（3×↓ vs IL）</span><span>4305 个 3DGS 场景</span><span>2000h 专家预训练</span><span>RL:IL = 4:1</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.06</div><div class="tl-title">ReCogDrive：VLM 认知先验 × DiffGRPO</div></div><div class="tl-body"><p>同系团队（HUST × 小米）把 RL 后训练嫁接到「VLM + 扩散规划器」上，以 NAVSIM PDMS 为奖励（<a href="recogdrive.html">第 49 篇</a>）——与 RAD 的「3DGS 真实感奖励」构成 2025 年 RL 化的双路线。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026</div><div class="tl-title">RAD-2：生成器-判别器框架扩展 RL 规模</div></div><div class="tl-body"><p>同团队续作（arXiv 2604.15308）：引入生成器-判别器框架进一步扩展 RL 训练规模，针对 RAD 的非反应式与奖励设计局限做系统性升级。</p></div></div>
+</div>
+<p>更远处的合流也已在视野中：世界模型栏目里 Vista（<a href="vista.html">第 101 篇</a>）、GAIA-1（<a href="gaia1.html">第 98 篇</a>）在生成式未来预测上持续逼近真实感，Drive-WM（<a href="drivewm.html">第 100 篇</a>）尝试把生成未来接入规划——当「想象的世界」足够真且可交互，RAD 式的闭环 RL 就不再需要逐场景重建，而可以直接在生成世界里训练。<b>「神经仿真训练」与「世界模型想象」这两条河，终点是同一个</b>。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Gao, H., Chen, S., Jiang, B., et al. <i>RAD: Training an End-to-End Driving Policy via Large-Scale 3DGS-based Reinforcement Learning</i>. NeurIPS 2025 / arXiv:2502.13144.（本页主角，代码：github.com/hustvl/RAD，项目页：hgao-cv.github.io/RAD）</li>
+<li>Schulman, J., Wolski, F., Dhariwal, P., Radford, A., Klimov, O. <i>Proximal Policy Optimization Algorithms</i>. arXiv:1707.06347, 2017.（PPO 原始论文，横纵独立裁剪的母体）</li>
+<li>Yan, Z., Yang, H., et al. <i>Street Gaussians: Modeling Dynamic Urban Scenes with Gaussian Splatting</i>. ECCV 2024.（RAD 3DGS 环境的重建基础）</li>
+<li>Yang, Z., Chen, Y., Wang, T., et al. <i>UniSim: Learning Interactive Real-World Simulators</i>. CVPR 2023 Highlight.（神经闭环仿真，评测侧先驱，<a href="unisim.html">第 97 篇</a>）</li>
+<li>Hu, Y., Yang, J., Chen, L., et al. <i>Planning-oriented Autonomous Driving</i>（UniAD）. CVPR 2023 Best Paper.（感知栈思想来源，<a href="uniad.html">第 39 篇</a>）</li>
+<li>Jiang, B., Chen, S., Xu, Q., et al. <i>VAD: Vectorized Scene Representation for Efficient Autonomous Driving</i>. ICCV 2023.（同团队感知前作，<a href="vad.html">第 40 篇</a>）</li>
+<li>Liao, B., Chen, S., Yin, H., et al. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025 Highlight.（同团队生成式规划，RL 后训练的另一基座，<a href="diffusiondrive.html">第 47 篇</a>）</li>
+<li>Li, Y., Xiong, K., et al. <i>ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving</i>. ICLR 2026 / arXiv:2506.08052.（RL 化双路线之 NAVSIM 奖励线，<a href="recogdrive.html">第 49 篇</a>）</li>
+<li>Zou, J., Chen, S., Liao, B., et al. <i>DiffusionDriveV2: RL-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving</i>. arXiv:2512.07745, 2025.（GRPO 于 NAVSIM 奖励的同系对照）</li>
+<li>Pomerleau, D. <i>ALVINN: An Autonomous Land Vehicle in a Neural Network</i>. NeurIPS 1988；Bojarski, M., et al. <i>End to End Learning for Self-Driving Cars</i>. arXiv:1604.07316, 2016.（开环模仿范式的两端源头，<a href="e2edrive.html">第 45 篇</a>）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= RAD 演示 IIFE ================= */
+
+/* ---------- 演示 1：3DGS 数字孪生闭环 PPO 训练 ---------- */
+(function(){
+  const cv=document.getElementById('cv-rad1'); if(!cv) return;
+  const read=document.getElementById('rad1-read');
+  const CR_SEQ=[0.229,0.190,0.152,0.121,0.101,0.089]; /* 论文锚点插值：纯IL → IL+RL */
+  let round=0, t=0, raf=null, outcome=null;
+  const rng=mulberry32(2025);
+  function cr(r){ return CR_SEQ[Math.min(r,CR_SEQ.length-1)]; }
+  /* 单回合结局：按当前碰撞率采样 */
+  function sampleOutcome(){ return rng()<cr(round) ? 'crash':'safe'; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#f3efe4'; ctx.fillRect(0,0,W,H);
+    /* 数字孪生街道：双向两车道 */
+    const roadY=H*0.36, roadH=H*0.30;
+    ctx.fillStyle='#ddd7c6'; ctx.fillRect(W*0.04,roadY,W*0.92,roadH);
+    ctx.strokeStyle='#bdb6a2'; ctx.lineWidth=2; ctx.setLineDash([12,9]);
+    ctx.beginPath(); ctx.moveTo(W*0.04,roadY+roadH/2); ctx.lineTo(W*0.96,roadY+roadH/2); ctx.stroke(); ctx.setLineDash([]);
+    /* 3DGS 质感提示：场景编号水印 */
+    ctx.fillStyle='rgba(28,32,51,.35)'; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('3DGS twin · scene #'+(3968+round*7%337)+' · log-replay traffic', W*0.05, roadY-10);
+    /* log-replay 前车（灰）：剧本固定，不响应自车 */
+    const laneY=roadY+roadH*0.72;
+    const leadX=W*0.60+Math.min(t*0.028,W*0.06);
+    ctx.fillStyle='#8a90a3'; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(leadX-24,laneY-12,48,24,6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='700 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('lead',leadX,laneY+4);
+    /* 自车运动：技能随 round 提升——刹车点提前 + 小幅横向避让 */
+    const skill=round/(CR_SEQ.length-1);
+    const egoV=0.062*W;                       /* 每单位 t 的前进速度 */
+    const brakeStart=W*(0.30+0.16*skill);     /* 技能越高越早刹车 */
+    const latNudge=roadH*0.24*Math.max(0,skill-0.5)*2; /* 高技能带横向绕行 */
+    let egoX=W*0.12+egoV*t, egoY=laneY;
+    if(egoX>brakeStart){
+      const over=egoX-brakeStart, maxOver=(leadX-34)-brakeStart;
+      const k=Math.min(1, over/Math.max(1,maxOver));
+      egoX=brakeStart+over*(1-k*skill*0.92);
+      egoY=laneY-latNudge*Math.sin(Math.min(1,over/Math.max(1,maxOver))*Math.PI);
+    }
+    let crashed=false;
+    if(outcome==='crash' && egoX>leadX-36 && Math.abs(egoY-laneY)<14){ crashed=true; }
+    else if(outcome==='crash' && egoX>=leadX-36){ crashed=true; }
+    if(crashed){
+      /* 碰撞标记：回合终止 */
+      ctx.fillStyle='rgba(192,57,43,.9)';
+      ctx.beginPath(); ctx.arc(leadX-30,laneY,15+2*Math.sin(t*8),0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='700 12px sans-serif'; ctx.fillText('✕',leadX-30,laneY+4);
+      ctx.fillStyle='#c0392b'; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('碰撞！回合终止，奖励 -1（动态碰撞）', leadX, roadY+roadH+24);
+    } else {
+      ctx.fillStyle=WARM; ctx.strokeStyle=INK;
+      ctx.beginPath(); ctx.roundRect(egoX-22,egoY-11,44,22,6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font='700 11px sans-serif'; ctx.fillText('ego',egoX,egoY+4);
+      if(egoX>leadX-40 && Math.abs(egoY-laneY)>=4){
+        ctx.fillStyle='#1e7f4f'; ctx.font='700 13px sans-serif';
+        ctx.fillText('避让成功：安全通过', leadX, roadY+roadH+24);
+      } else if(egoX>leadX-44){
+        ctx.fillStyle='#1e7f4f'; ctx.font='700 13px sans-serif';
+        ctx.fillText('安全跟停', leadX, roadY+roadH+24);
+      }
+    }
+    /* 右侧状态面板 */
+    const px=W*0.70, py=H*0.05, pw=W*0.27, ph=H*0.27;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(px,py,pw,ph,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('PPO 后训练 · 第 '+round+' 轮', px+16, py+24);
+    ctx.fillStyle=INKSOFT; ctx.font='12px ui-monospace,monospace';
+    ctx.fillText('RL:IL = 4:1 交替更新', px+16, py+44);
+    ctx.fillText('闭环碰撞率 CR ≈ '+cr(round).toFixed(3), px+16, py+64);
+    ctx.fillStyle=WARM; ctx.font='800 22px serif';
+    ctx.fillText((cr(round)/0.229).toFixed(2)+'× IL 基线', px+16, py+94);
+    /* 底部 CR 收敛条形 */
+    const bx=W*0.06, bw=W*0.55, by=H*0.88, bh=H*0.09;
+    ctx.fillStyle=FAINT; ctx.font='10.5px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('CR', bx-2, by-4);
+    CR_SEQ.forEach(function(v,i){
+      const bwid=bw/CR_SEQ.length-8, x=bx+i*(bw/CR_SEQ.length);
+      ctx.fillStyle=i<=round?WARM:'#d8d2c2';
+      ctx.fillRect(x, by-bh*(v/0.24), bwid, bh*(v/0.24));
+      ctx.fillStyle=INKSOFT; ctx.font='10px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText('R'+i, x+bwid/2, by+12);
+    });
+    ctx.strokeStyle=FAINT; ctx.setLineDash([4,4]); ctx.beginPath();
+    ctx.moveTo(bx,by-bh*(0.229/0.24)); ctx.lineTo(bx+bw,by-bh*(0.229/0.24)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function loop(){ t+=0.9; draw(); if(t<140 && outcome!=='__stop'){ raf=requestAnimationFrame(loop);} else {cancelAnimationFrame(raf);} }
+  function run(){ cancelAnimationFrame(raf); t=0; outcome=sampleOutcome(); loop();
+    read.innerHTML='第 <b>'+round+'</b> 轮：当前策略闭环碰撞率 <b>'+cr(round).toFixed(3)+'</b>（纯 IL 基线 0.229，论文实测 IL+RL 收敛至 0.089）。本轮采样结局：'+(outcome==='crash'?'<b>碰撞</b>——PPO 将用这次失败更新横/纵双头的优势估计':'<b>安全</b>——避让/跟停行为被正奖励强化')+'。';
+  }
+  document.getElementById('rad1-train').addEventListener('click', function(){ if(round<CR_SEQ.length-1) round++; run(); });
+  document.getElementById('rad1-reset').addEventListener('click', function(){ round=0; run(); });
+  outcome='safe'; draw();
+  read.innerHTML='点击「训练一轮」：每轮 = 320 次 PPO 迭代 + 80 次 IL 正则（4:1）。观察碰撞率从 <b>0.229</b>（纯 IL）逐步收敛到 <b>0.089</b>（IL+RL），以及自车从「径直追尾」到「提前减速 / 横向绕行」的行为变化。';
+})();
+
+/* ---------- 演示 2：三种训练策略碰撞率对比动画 ---------- */
+(function(){
+  const cv=document.getElementById('cv-rad2'); if(!cv) return;
+  const read=document.getElementById('rad2-read');
+  const STRATS=[
+    {name:'纯 IL',    cr:0.229, col:'#8a90a3', seed:11},
+    {name:'纯 RL',    cr:0.143, col:'#7b3fb8', seed:23},
+    {name:'IL+RL 混合',cr:0.089, col:'#c96a2b', seed:42}];
+  const N=100;
+  /* 预生成回合结局（伯努利采样，固定种子可复现） */
+  const episodes=STRATS.map(function(s){
+    const r=mulberry32(s.seed), arr=[];
+    for(let i=0;i<N;i++) arr.push(r()<s.cr?1:0);
+    return arr;
+  });
+  let shown=0, timer=null;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    const gx=W*0.08, gy=H*0.10, gw=W*0.60, gh=H*0.72;
+    /* 坐标轴与网格 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px ui-monospace,monospace';
+    for(let i=0;i<=6;i++){ const y=gy+gh*i/6, v=(0.30*(1-i/6));
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(v.toFixed(2), gx-8, y+4); }
+    ctx.textAlign='center';
+    [0,25,50,75,100].forEach(function(v){ ctx.fillText(v+'', gx+gw*v/100, gy+gh+18); });
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('累计碰撞率 vs 评测回合数（100 回合闭环评测）', gx, gy-14);
+    const Y=function(v){ return gy+gh*(1-v/0.30); };
+    /* 论文参考虚线 */
+    STRATS.forEach(function(s){
+      ctx.strokeStyle=s.col; ctx.setLineDash([5,4]); ctx.globalAlpha=.45;
+      ctx.beginPath(); ctx.moveTo(gx,Y(s.cr)); ctx.lineTo(gx+gw,Y(s.cr)); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha=1;
+    });
+    /* 三条累计曲线 */
+    STRATS.forEach(function(s,si){
+      const ep=episodes[si];
+      ctx.strokeStyle=s.col; ctx.lineWidth=2.5; ctx.beginPath();
+      let hit=0;
+      for(let i=0;i<shown;i++){ hit+=ep[i];
+        const x=gx+gw*(i+1)/N, y=Y(hit/(i+1));
+        i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+      ctx.stroke();
+      if(shown>0){ const x=gx+gw*shown/N, y=Y(hit/shown);
+        ctx.fillStyle=s.col; ctx.beginPath(); ctx.arc(x,y,4,0,7); ctx.fill(); }
+    });
+    /* 右侧读数面板 */
+    const px=W*0.74, pw=W*0.22;
+    ctx.fillStyle='#fff'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(px,gy,pw,gh,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('已完成 '+shown+' / '+N+' 回合', px+14, gy+26);
+    STRATS.forEach(function(s,si){
+      const ep=episodes[si]; let hit=0; for(let i=0;i<shown;i++) hit+=ep[i];
+      const cur=shown? hit/shown : s.cr;
+      ctx.fillStyle=s.col; ctx.font='700 13px ui-monospace,monospace';
+      ctx.fillText(s.name, px+14, gy+56+si*54);
+      ctx.font='800 20px serif';
+      ctx.fillText(cur.toFixed(3), px+14, gy+78+si*54);
+      ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+      ctx.fillText('论文值 '+s.cr.toFixed(3), px+14, gy+94+si*54);
+    });
+    if(shown>=N){
+      read.innerHTML='100 回合收敛：<b>纯 IL '+episodes[0].slice(0,N).reduce(function(a,b){return a+b;},0)+'</b> 次碰撞、<b>纯 RL '+episodes[1].slice(0,N).reduce(function(a,b){return a+b;},0)+'</b> 次、<b>IL+RL '+episodes[2].slice(0,N).reduce(function(a,b){return a+b;},0)+'</b> 次（期望 22.9 / 14.3 / 8.9）。混合策略把碰撞率压到 IL 的约 <b>1/3</b>，且曲线几乎从第 20 回合起就稳定分层。';
+    } else {
+      read.innerHTML='评测进行中：'+shown+' / '+N+' 回合。三条曲线分别收敛到论文实测锚点 <b>0.229 / 0.143 / 0.089</b>（虚线）。';
+    }
+  }
+  document.getElementById('rad2-run').addEventListener('click', function(){
+    if(timer) return; shown=0;
+    timer=setInterval(function(){ shown=Math.min(N,shown+2); draw(); if(shown>=N){clearInterval(timer);timer=null;} }, 40);
+  });
+  document.getElementById('rad2-reset').addEventListener('click', function(){
+    if(timer){clearInterval(timer);timer=null;} shown=0; draw();
+    read.innerHTML='点击「运行 100 回合评测」逐回合累计三种策略的碰撞率。';
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

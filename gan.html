@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAN 深度解读：生成对抗网络——无需似然的隐式生成 · 论文精读 53</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="gan">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 62 篇 · 生成模型</div>
+<h1>GAN：两个网络的零和博弈——无需似然的生成建模开山之作</h1>
+<div class="en">Generative Adversarial Nets（Goodfellow et al., NeurIPS 2014）</div>
+<div class="meta"><span class="chip">Goodfellow, Pouget-Abadie, Mirza, Xu, Warde-Farley, Ozair, Courville, Bengio</span><span class="chip">NeurIPS 2014</span><span class="chip">arXiv <a href="https://arxiv.org/abs/1406.2661" target="_blank">1406.2661</a></span><span class="chip">系列 62 / 111 篇</span></div>
+<p class="hero-meta"><span>方向：<b>生成模型</b>（对抗生成）· 2014</span><span>约 55 分钟阅读</span><span>上承 <a href="cmfmdit.html">《CM × FM × DiT》</a> · 下启 <a href="sd3.html">《Stable Diffusion 3》</a></span></p>
+<p class="abstract">在 GAN 之前，深度生成建模几乎等同于「跟似然死磕」：玻尔兹曼机被配分函数卡住，变分自编码器向推断近似妥协，MCMC 在高维空间里混合缓慢。Goodfellow 等人 2014 年的答案激进而优雅：<b>干脆不建似然</b>。让一个生成器 G 把噪声映射成样本，再让判别器 D 分辨真假，两者玩一场零和博弈——G 的唯一监督信号来自「骗没骗过 D」。理论证明这场博弈存在唯一全局最优：当 \(p_g = p_{data}\) 时 \(D\) 处处输出 \(1/2\)，价值函数收敛到 \(-\log 4\)。MNIST 上 Parzen 窗估计的对数似然 \(225\pm2\) 一举超过 DBN 与 Deep GSN。这篇论文开创了<b>隐式生成建模</b>（implicit generative modeling）范式：模型只负责「能采样」，不负责「会打分」。它也是本站生成栏目拼图里缺失的另一半——自 <a href="ddpm.html">DDPM（第 55 篇）</a>起的似然/分数系之外，对抗生成的另一大支柱，以及日后「GAN vs 扩散」一切对比教学的原点。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">−log 4</div><div class="k">全局最优值：p_g = p_data 时 V(D*,G) = 2·JSD − log 4 = −log 4</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">225 ± 2</div><div class="k">MNIST Parzen 窗对数似然（DBN 138±2、Deep GSN 214±1.1）</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">2057 ± 26</div><div class="k">TFD 数据集 Parzen 窗对数似然，全面超越当时所有基线</div></div>
+<div class="hs" style="--hc:#7b3fb8"><div class="v">2 名玩家</div><div class="k">生成器 × 判别器的 minimax 零和博弈，监督信号全部来自对抗</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：2014 年生成建模的三座大山</a></li>
+<li><a href="#s2">核心思想：minimax 博弈与 JSD 最优性证明</a></li>
+<li><a href="#s3">架构与训练：交替梯度与非饱和损失</a></li>
+<li><a href="#s4">代码走读：30 行写出一个 GAN</a></li>
+<li><a href="#s5">实验一：Parzen 窗似然——定量超越 DBN/GSN</a></li>
+<li><a href="#s6">实验二：定性样本与隐空间插值</a></li>
+<li><a href="#s7">局限与争议：训练不稳、模式坍缩与评估困境</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+
+<section id="s1">
+<h2><span>01</span>背景：2014 年生成建模的三座大山</h2>
+<p>2014 年的深度生成模型研究，几乎全部在<b>显式密度估计</b>的框架里打转——先写出概率密度 \(p_\theta(x)\)，再用最大似然 \(\max_\theta \mathbb{E}_{x\sim p_{data}}\log p_\theta(x)\) 拟合数据。这条路线看起来天经地义，实践上却压着三座大山：</p>
+<ul>
+<li><b>配分函数不可解</b>：深度玻尔兹曼机（DBM）、深度信念网络（DBN）等无向模型的似然里含有一个对所有状态求和的归一化常数，训练只能依赖对比散度、MCMC 等近似手段，梯度既有偏又昂贵；</li>
+<li><b>近似推断有偏</b>：同期兴起的 VAE 用变分下界（ELBO）替代真实似然，生成质量被推断网络与先验的形式牢牢束缚；</li>
+<li><b>MCMC 混合缓慢</b>：生成随机网络（GSN）一类方法依赖马尔可夫链采样，链的混合速度在高维空间里成为瓶颈。</li>
+</ul>
+<p>共同的病根在于：<b>「会采样」本不需要「会打分」</b>。人类画家不需要给每张可能的画打一个概率才能作画；但似然框架强迫模型先解决一个更难的密度估计问题，再顺便获得采样能力。Goodfellow 等人的问题是：能不能绕开密度估计，直接学一个「采样器」？</p>
+<div class="callout warm"><div class="t">为什么本站此刻才回头读 GAN？</div>
+本站生成栏目自 <a href="ddpm.html">DDPM（第 55 篇）</a>起，一路读的是似然/分数系：DDIM（<a href="ddim.html">第 56 篇</a>）、Score SDE（<a href="scoresde.html">第 57 篇</a>）、iDDPM（<a href="iddpm.html">第 58 篇</a>）、LDM（<a href="ldm.html">第 59 篇</a>）、EDM（<a href="edm.html">第 60 篇</a>）直到 CM × FM × DiT 合读（<a href="cmfmdit.html">第 61 篇</a>）。这条线的方法都把生成转化为「学一个可回归的目标」（噪声、分数或速度场），训练稳定但采样要多步。而 2014–2020 年间统治图像生成的其实是另一条路线——<b>对抗生成</b>：一步采样、隐式密度、靠博弈提供监督。不读懂 GAN，就无法理解扩散模型当年「赢在哪」、一致性模型「想保住什么」，更无法理解为什么 2024 年后 GAN 思想又以各种改头换面的方式回流。本篇把这块拼图补上。</div>
+<p>GAN 的出身带着典型的蒙特利尔学派印记：作者团队来自 Bengio 的 LISA 实验室（MILA 前身），此前正深耕 DBN、GSN 等似然系方法——恰恰因为深知旧路线的痛点，他们才给出了最彻底的背叛。论文标题朴素到没有任何缩写营销：Generative Adversarial Nets，复数「Nets」点明了这场博弈需要两个网络。</p>
+</section>
+
+<section id="s2">
+<h2><span>02</span>核心思想：minimax 博弈与 JSD 最优性证明</h2>
+<p>GAN 的全部思想可以写进一个价值函数。生成器 \(G(z;\theta_g)\) 把先验噪声 \(z\sim p_z\)（均匀或高斯）映射到数据空间，定义隐式分布 \(p_g\)；判别器 \(D(x;\theta_d)\) 输出「\(x\) 来自真实数据」的概率。两者对同一个价值函数 \(V(D,G)\) 进行零和博弈：</p>
+<div class="formula"><div class="cap">GAN 的 minimax 目标（论文式 1）</div>
+$$\min_G \max_D V(D,G) = \mathbb{E}_{x \sim p_{data}(x)}\big[\log D(x)\big] + \mathbb{E}_{z \sim p_z(z)}\big[\log\big(1 - D(G(z))\big)\big]$$</div>
+<p>直觉用论文自己的比喻：\(G\) 是伪钞制造者，\(D\) 是警察。警察努力分辨真伪，伪钞者努力让伪钞以假乱真；充分竞争的结果是真钞与伪钞不可区分——此时警察只能瞎猜，\(D(x)=1/2\)。这个比喻背后是两条严格的理论结果，也是这篇论文能从「一个 trick」升格为「一个范式」的原因。</p>
+<div class="formula"><div class="cap">命题 1：固定 G，最优判别器逐点解析</div>
+$$D^*_G(x) = \frac{p_{data}(x)}{p_{data}(x) + p_g(x)}$$
+<div class="formula-note"><p>推导：把 \(V\) 写成对 \(x\) 的积分 \(\int p_{data}(x)\log D(x) + p_g(x)\log(1-D(x))\,dx\)，被积函数形如 \(a\log y + b\log(1-y)\)，在 \(y=a/(a+b)\) 处取最大值。</p></div></div>
+<div class="formula"><div class="cap">定理：全局最优当且仅当 p_g = p_data</div>
+$$C(G) = \max_D V(D,G) = -\log 4 + 2\cdot \mathrm{JSD}\big(p_{data} \,\|\, p_g\big) \;\ge\; -\log 4$$
+<div class="formula-note"><p>代入 \(D^*\) 得 \(C(G)=\mathbb{E}_{p_{data}}\log\frac{p_{data}}{p_{data}+p_g} + \mathbb{E}_{p_g}\log\frac{p_g}{p_{data}+p_g}\)。当 \(p_g=p_{data}\) 时 \(D^*\equiv 1/2\)，\(C(G)=-\log 4\)。JSD（Jensen–Shannon 散度）非负且仅在两分布相等时为零，故 \(-\log 4\) 是全局最小值，且唯一可达。</p></div></div>
+<p>这条定理值得逐字读：它把「真假难辨」从口号变成可计算的均衡——<b>GAN 训练的本质是在最小化生成分布与数据分布的 JSD</b>（在 \(D\) 最优的理想条件下）。2017 年 WGAN 的全部动机、以及 f-GAN 对散度家族的推广，都是对这一条定理的回应。同一个公式也埋下了隐患的种子：当 \(p_g\) 与 \(p_{data}\) 几乎不重叠时 JSD 饱和为常数，梯度消失——详见第 07 节。</p>
+<div class="callout"><div class="t">一句话直觉</div>
+似然系方法让模型「给自己出的每道题打分」；GAN 让模型「只管造假，打分外包给对手」。<b>把密度估计问题转化成了二分类问题</b>——而二分类是深度学习最擅长的事。</div>
+<p>论文还证明：若 \(G\) 与 \(D\) 容量足够、且每步更新 \(G\) 时 \(D\) 已达到最优，则 \(p_g\) 收敛到 \(p_{data}\)。注意这个收敛保证带着两个实践里几乎不成立的假设（无限容量 + 内层优化精确求解），它是存在性证明而非算法保证——这为后来十年的训练稳定性研究留了整片战场。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 博弈三态：健康训练 / 模式坍缩 / 梯度消失</div><div class="ds">同一个价值函数下，博弈可能走向三种截然不同的结局——切换按钮观察 p_g 与 D* 的形态</div></div>
+<div class="demo-body">
+<div class="btn-row" id="gm-btns">
+<button data-gm="0" class="on">健康训练：p_g 收敛到 p_data</button><button data-gm="1">模式坍缩：只学到一个峰</button><button data-gm="2">早期失衡：D 过强，梯度消失</button>
+</div>
+<canvas id="cv-gmode" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>真实分布 p_data（双峰）</span><span><i style="background:#7b5cd6"></i>生成分布 p_g</span><span><i style="background:#c0392b"></i>最优判别器 D*(x)（虚线）</span></div>
+<div class="demo-read" id="gm-read"></div>
+<div class="demo-note">示意：D*(x) 按论文命题 1 解析计算 D*=p_data/(p_data+p_g)；JSD 数值由数值积分估计。</div>
+</div>
+</div>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构与训练：交替梯度与非饱和损失</h2>
+<p>原论文的架构朴素得近乎简陋：\(G\) 与 \(D\) 都是多层感知机（MNIST 实验用 ReLU/Maxout 隐藏层，\(D\) 配 Dropout），噪声先验取均匀分布 \(z\sim U(0,1)\)——全部可微，两端到端反向传播，<b>没有任何 MCMC、变分推断或展开近似</b>。架构本身毫无新意，新意全在训练动力学：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs><text x="480" y="30" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">GAN：生成器 × 判别器的对抗博弈（内循环 k 步 D，外循环 1 步 G）</text>
+<rect x="30" y="60" width="150" height="54" rx="10" fill="#eef1fd" stroke="#7b5cd6" stroke-width="1.5"/>
+<text x="105" y="82" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">噪声先验 z</text>
+<text x="105" y="99" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">z ~ U(0,1) 或 N(0,I)</text>
+<rect x="240" y="60" width="170" height="54" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="325" y="82" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">生成器 G(z; θ_g)</text>
+<text x="325" y="99" font-size="11" fill="#4a5168" text-anchor="middle">MLP · 隐式定义 p_g</text>
+<rect x="470" y="60" width="160" height="54" rx="10" fill="#f5f2ea" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="550" y="82" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">假样本 G(z)</text>
+<text x="550" y="99" font-size="11" fill="#4a5168" text-anchor="middle">x ~ p_g</text>
+<rect x="470" y="180" width="160" height="54" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="550" y="202" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">真实样本 x</text>
+<text x="550" y="219" font-size="11" fill="#4a5168" text-anchor="middle">x ~ p_data（MNIST/TFD）</text>
+<rect x="700" y="116" width="170" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="785" y="140" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">判别器 D(x; θ_d)</text>
+<text x="785" y="157" font-size="11" fill="#4a5168" text-anchor="middle">MLP · 输出 P(真实)</text>
+<rect x="700" y="240" width="170" height="54" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.5"/>
+<text x="785" y="262" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">真 / 假 二分类</text>
+<text x="785" y="279" font-size="11" fill="#4a5168" text-anchor="middle" font-family="ui-monospace,monospace">log D(x) + log(1−D(G(z)))</text>
+<line x1="180" y1="87" x2="234" y2="87" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="410" y1="87" x2="464" y2="87" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M630,87 C680,87 660,136 694,141" fill="none" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M630,207 C680,207 660,158 694,153" fill="none" stroke="#1e7f4f" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="785" y1="176" x2="785" y2="234" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M700,267 C480,330 240,300 180,240 C150,210 140,160 137,120" fill="none" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#ap)"/>
+<text x="330" y="322" font-size="11" fill="#7b3fb8" text-anchor="middle">对抗梯度：∇θ_g log D(G(z))（非饱和损失）→ 更新 G「更会骗」</text>
+<path d="M870,267 C900,220 890,150 874,146" fill="none" stroke="#c0392b" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="480" y="368" font-size="11" fill="#4a5168" text-anchor="middle">训练循环：重复 { k 步：上升更新 θ_d 最大化 V；1 步：下降更新 θ_g 最小化 V } —— 均衡时 D*(x)≡1/2，V=−log4</text>
+<text x="480" y="390" font-size="11" fill="#8a90a3" text-anchor="middle">紫虚线＝流向生成器的对抗梯度；实线＝样本流；G 从不接触真实数据，只通过 D 的判决间接学习</text></svg>
+<figcaption>图 · GAN 对抗博弈结构——据论文图 1 与算法 1 重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。另存 arch/gan.svg。</figcaption>
+</div>
+<p>算法 1 规定的训练循环是<b>交替梯度</b>：内循环对 \(D\) 做 \(k\) 步梯度上升（论文取 \(k=1\)，最省配置），外循环对 \(G\) 做 1 步梯度下降。为什么不让 \(D\) 训到收敛？因为有限数据 + 无限训练的 \(D\) 会过拟合到「背答案」，对 \(G\) 的改进不再提供有用梯度——\(k=1\) 是在「判别器足够好」与「更新足够便宜」之间的实用折中。</p>
+<div class="formula"><div class="cap">实践中的非饱和生成器损失</div>
+$$\text{理论：}\ \min_G\ \mathbb{E}_z\big[\log\big(1-D(G(z))\big)\big] \qquad\Longrightarrow\qquad \text{实践：}\ \max_G\ \mathbb{E}_z\big[\log D\big(G(z)\big)\big]$$
+<div class="formula-note"><p>训练早期 \(G\) 很弱，\(D\) 轻易识破假样本，\(D(G(z))\approx 0\) 使 \(\log(1-D(G(z)))\) 落入平坦区、梯度近乎为零。改成最大化 \(\log D(G(z))\) 后，同样是「让 D 信以为真」，梯度在早期反而更强。论文称之为 non-saturating trick——这是 GAN 能训起来的关键工程补丁，也默认了「理论目标与实践目标并不完全一致」。</p></div></div>
+<p>超参数细节：判别器用 Dropout 防过拟合；生成器隐藏层用 ReLU（输出层 sigmoid 匹配 MNIST 像素范围）或 Maxout；噪声维度 100。优化器是当时标配的 SGD 动量法——Adam 还要等一年才发表。整套训练<b>只需要反向传播</b>，这是论文反复强调的卖点：相比玻尔兹曼机的 MCMC、GSN 的马尔可夫链，GAN 的训练管线与现代深度学习完全同构。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：30 行写出一个 GAN</h2>
+<p>按论文算法 1 重建的 PyTorch 最小实现（示意代码，非官方代码；原文基于 Theano/Pylearn2，未发布官方 PyTorch 版）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">gan_minimal.py —— 算法 1 的 PyTorch 直译</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn
+
+<span class="cm"># ---- 生成器：z(100 维均匀噪声) → 784 维 MNIST 图像 ----</span>
+G = nn.Sequential(
+    nn.Linear(<span class="num">100</span>, <span class="num">256</span>), nn.ReLU(),
+    nn.Linear(<span class="num">256</span>, <span class="num">512</span>), nn.ReLU(),
+    nn.Linear(<span class="num">512</span>, <span class="num">784</span>), nn.Sigmoid())       <span class="cm"># 输出压到 [0,1] 像素区间</span>
+
+<span class="cm"># ---- 判别器：784 → P(x 为真实样本) ----</span>
+D = nn.Sequential(
+    nn.Linear(<span class="num">784</span>, <span class="num">512</span>), nn.ReLU(), nn.Dropout(<span class="num">0.5</span>),
+    nn.Linear(<span class="num">512</span>, <span class="num">256</span>), nn.ReLU(), nn.Dropout(<span class="num">0.5</span>),
+    nn.Linear(<span class="num">256</span>, <span class="num">1</span>), nn.Sigmoid())            <span class="cm"># 单输出 sigmoid</span>
+
+opt_G = torch.optim.SGD(G.parameters(), lr=<span class="num">0.01</span>, momentum=<span class="num">0.9</span>)
+opt_D = torch.optim.SGD(D.parameters(), lr=<span class="num">0.01</span>, momentum=<span class="num">0.9</span>)
+bce   = nn.BCELoss()
+K_D   = <span class="num">1</span>                                          <span class="cm"># 内循环步数 k（论文取 1）</span>
+
+<span class="kw">for</span> epoch <span class="kw">in</span> <span class="fn">range</span>(num_epochs):
+    <span class="kw">for</span> x_real <span class="kw">in</span> mnist_loader:
+        m = x_real.size(<span class="num">0</span>)
+        <span class="cm"># ========== k 步：训练判别器（梯度上升 = 最小化负 V） ==========</span>
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(K_D):
+            z      = torch.rand(m, <span class="num">100</span>)            <span class="cm"># z ~ U(0,1) 先验</span>
+            x_fake = G(z).detach()                  <span class="cm"># ★ detach：D 步不回传 G</span>
+            loss_D = -( bce(D(x_real), ones)        <span class="cm"># max E[log D(x)]</span>
+                      + bce(D(x_fake), zeros) )     <span class="cm"># max E[log(1−D(G(z)))]</span>
+            opt_D.zero_grad(); loss_D.backward(); opt_D.step()
+        <span class="cm"># ========== 1 步：训练生成器（非饱和损失） ==========</span>
+        z      = torch.rand(m, <span class="num">100</span>)
+        loss_G = -bce(D(G(z)), ones)                <span class="cm"># max E[log D(G(z))]</span>
+        opt_G.zero_grad(); loss_G.backward(); opt_G.step()</code></pre></div>
+<p>三处细节对应论文正文：其一，<code>detach()</code> 是交替博弈的代码化身——更新 \(D\) 时必须切断通向 \(G\) 的计算图，否则两个网络在同一梯度步里互相拉扯；其二，<code>loss_G</code> 用的是非饱和形式（直接对 \(D(G(z))\) 当真样本优化），而非理论式中的 \(\log(1-D)\)；其三，<code>K_D=1</code> 沿用论文最简配置。把 MLP 换成卷积、把 SGD 换成 Adam，你就走到了 2015 年的 DCGAN——GAN 的架构进化史几乎就是对这 30 行的工程加固史。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>实验一：Parzen 窗似然——定量超越 DBN / Deep GSN</h2>
+<p>GAN 不显式表示概率密度，怎么和似然系基线比数字？论文的折中方案是<b>高斯 Parzen 窗</b>：从 \(G\) 采样 10k 个样本，在每个样本中心放高斯核，用核密度估计代替 \(p_g\)，再在测试集上算对数似然。结果：</p>
+<div class="tblwrap"><table>
+<caption>表 · Parzen 窗估计的测试集对数似然（越高越好；论文表 2）</caption>
+<tr><th>模型</th><th class="num">MNIST</th><th class="num">TFD</th><th>备注</th></tr>
+<tr><td>DBN（深度信念网络）</td><td class="num">138 ± 2</td><td class="num">1909 ± 66</td><td>逐层贪心预训练 + 配分函数近似</td></tr>
+<tr><td>Stacked CAE</td><td class="num">121 ± 1.6</td><td class="num">2110 ± 50</td><td>栈式收缩自编码器</td></tr>
+<tr><td>Deep GSN</td><td class="num">214 ± 1.1</td><td class="num">1890 ± 29</td><td>依赖马尔可夫链采样</td></tr>
+<tr class="hl"><td>GAN（本文）</td><td class="num">225 ± 2</td><td class="num">2057 ± 26</td><td>纯反向传播训练，无 MCMC</td></tr>
+</table></div>
+<p>MNIST 上 \(225\pm2\) 全面领先，TFD 上 \(2057\pm26\) 超过 DBN 与 Deep GSN、略低于 Stacked CAE——对一个「根本不知道自己的似然是多少」的模型，这份成绩单相当硬气。但论文也诚实记录了方法的软肋：Parzen 窗在高维空间里是出了名的糟糕估计器，方差大、对带宽敏感。这个权宜之计恰恰暴露了 GAN 范式的原罪——<b>评估困境</b>（详见第 07 节 Theis et al. 的后续批评）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 1D 对抗训练动画：p_g 逼近 p_data，D* 躺平到 1/2</div><div class="ds">点击播放，观察 120 个「epoch」内生成分布、最优判别器与价值函数 V 的协同演化</div></div>
+<div class="demo-body">
+<div class="btn-row" id="ga-btns">
+<button id="ga-play">▶ 播放训练</button><button id="ga-reset">重置</button>
+<div class="dslider" style="margin-left:auto"><span>epoch</span><input type="range" id="ga-slider" min="0" max="120" value="0"><span class="dv" id="ga-ep">0</span></div>
+</div>
+<canvas id="cv-gan-anim" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>p_data（双峰目标）</span><span><i style="background:#7b5cd6"></i>p_g（生成器）</span><span><i style="background:#c0392b"></i>D*(x) 最优判别器</span><span><i style="background:#1e7f4f"></i>V(D*,G) → −log4</span></div>
+<div class="demo-read" id="ga-read"></div>
+<div class="demo-note">示意仿真：p_g 从单峰高斯逐步演化为目标双峰混合；D* 与 JSD 按命题 1 / 定理逐帧解析计算，V 曲线为数值积分结果。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：定性样本与隐空间插值</h2>
+<p>2014 年的读者翻开这篇论文，最先被打动的不是数字而是图：MNIST 上手写数字笔形完整、TFD 人脸轮廓清晰、CIFAR-10 上能认出青蛙与卡车的形状。以今天的标准这些样本粗糙，但它们证明了一件事——<b>对抗信号足以把随机噪声组织成有结构的自然图像</b>，全程没有教模型任何关于「笔画」「五官」的先验。</p>
+<p>论文用两个对照实验堵住了最显然的质疑：</p>
+<ul>
+<li><b>不是记忆</b>：展示每个生成样本在训练集中的最近邻，二者有语义相似但非像素复制——模型学到的是分布而非检索表；</li>
+<li><b>隐空间是连续的</b>：在 \(z\) 空间做线性插值 \(z(t)=(1-t)z_1+tz_2\)，生成的图像在两个语义端点间平滑过渡（数字 9 渐变到 7、人脸从微笑渐变到严肃），说明 \(p_g\) 覆盖的是连通流形而非散点。</li>
+</ul>
+<p>这两点后来被反复发扬：隐空间算术（"戴眼镜的男人 − 男人 + 女人 = 戴眼镜的女人"）成为 DCGAN 的招牌演示；「最近邻检查」则演化为对模式覆盖度（mode coverage）的系统审计——GAN 是否生成了数据分布的<b>全部</b>模式，而不只是最好骗的几个。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 最优判别器与价值函数：JSD 如何驱动均衡</div><div class="ds">拖动滑杆改变 p_g 与 p_data 的「距离」，观察 D* 曲线形态与 V = 2·JSD − log4 的联动</div></div>
+<div class="demo-body">
+<div class="dslider"><span>p_g 与 p_data 重合度 ρ</span><input type="range" id="jd-slider" min="0" max="100" value="15"><span class="dv" id="jd-rho">0.15</span></div>
+<canvas id="cv-jsd" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="jd-read"></div>
+<div class="demo-note">示意：p_g 取与 p_data 同族但均值偏移、方差膨胀的分布，ρ=1 时两分布完全重合；JSD 由数值积分估计，右侧柱状读出 C(G)=2·JSD−log4 与全局最优 −log4≈−1.386 的差距。</div>
+</div>
+</div>
+</section>
+
+<section id="s7">
+<h2><span>07</span>局限与争议：训练不稳、模式坍缩与评估困境</h2>
+<ul>
+<li><b>训练动力学是「找鞍点」而非「走下坡路」</b>。两个网络同时梯度更新，构成非凸二人博弈，参数轨迹可以绕均衡点震荡、旋转甚至发散——收敛证明要求 \(D\) 每步精确最优且容量无限，实践中无一成立。「GAN 训练靠玄学调参」的恶名自此始。</li>
+<li><b>模式坍缩（mode collapse）</b>。若 \(D\) 被「骗过一局地」就满足，\(G\) 可以把全部概率质量堆到少数几个模式上——生成器学会一种笔迹后放弃其余九种数字。JSD 目标对此没有免疫力：部分覆盖 + 部分精确同样能拿高分。论文坦承了这一问题但未给解法，它后来催生了 minibatch discrimination、unrolled GAN、WGAN 的一整支文献。</li>
+<li><b>梯度消失</b>。当 \(p_g\) 与 \(p_{data}\) 支撑集几乎不重叠时（高维空间里的常态），JSD 饱和为常数 \(\log 2\)，\(D^*\) 在绝大部分区域输出 0 或 1，\(G\) 拿不到梯度——非饱和损失只是缓解，不是治愈。Arjovsky &amp; Bottou（2017）把这件事写成了理论，直接催生了 Wasserstein GAN。</li>
+<li><b>无显式似然 → 评估困境</b>。隐式模型不能回答「测试样本在你眼里有多大概率」，论文只能借 Parzen 窗绕路。Theis、van den Oord &amp; Bethge（2016）在《A note on the evaluation of generative models》中证明：Parzen 窗似然与样本质量可以互相独立地作弊——好似然不等于好样本，反之亦然。GAN 的「好不好看」长期缺乏公认度量，直到 FID（2017）才部分缓解。</li>
+<li><b>没有推断网络</b>。模型只定义 \(z\to x\) 的前向映射，不能反解「这张图对应哪个 \(z\)」，图像编辑、表示学习都要另接编码器（后来的 BiGAN/ALI 补上这一半）。</li>
+</ul>
+<div class="callout purple"><div class="t">与扩散模型的对照</div>
+把 GAN 的局限清单与扩散对照着看，历史逻辑一目了然：扩散用<b>固定的加噪过程 + 回归损失</b>替换博弈，训练稳定、似然可估（变分下界）、模式覆盖好，代价是采样要几十到上千步；GAN 一步生成但训练如走钢丝。EDM（<a href="edm.html">第 60 篇</a>）与 CM × FM × DiT（<a href="cmfmdit.html">第 61 篇</a>）的全部努力，都可以读作「在保住扩散稳定性的同时，把采样步数压回 GAN 级别」。两系不是替代关系，而是同一目标函数难题的两种权衡。</div>
+</section>
+
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>GAN 之后六年是生成建模的「对抗纪元」：卷积化、稳定化、高分辨率化三步走，StyleGAN 把人脸生成推到以假乱真；2020 年 DDPM 登场后扩散系后来居上，但 GAN 从未退场——它转身为扩散对比教学的基准、一步生成的技术资源（对抗蒸馏、GAN loss 微调），其「判别器提供梯度」的思想也回流进扩散加速（如 ADD、DMD）与视频生成。时间线（站内已读篇目带链接）：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2014.06</div><div class="tl-title">GAN：对抗生成范式开山（本篇）</div></div><div class="tl-body"><p>minimax 博弈 + JSD 最优性证明，隐式生成建模诞生。</p><div class="kv"><span>minimax V(D,G)</span><span>D* = p_data/(p_data+p_g)</span><span>全局最优 −log4</span><span>MNIST 225±2</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2014.11</div><div class="tl-title">cGAN：条件化 GAN</div></div><div class="tl-body"><p>Mirza &amp; Osindero 把类别标签注入 G 与 D，可控生成的起点——文本到图像生成的远祖。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015.11</div><div class="tl-title">DCGAN：卷积化与工程规范</div></div><div class="tl-body"><p>Radford et al. 用步幅卷积、BatchNorm、特定初始化把 GAN 从 MLP 玩具变成可复现的图像生成器，并展示隐空间向量算术。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016.06</div><div class="tl-title">f-GAN / InfoGAN：散度家族与解耦</div></div><div class="tl-body"><p>Nowozin et al. 证明任意 f-散度都能配一个对抗目标（JSD 只是其一）；InfoGAN 用互信息正则学可解释隐变量。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.01</div><div class="tl-title">WGAN：Wasserstein 距离救场</div></div><div class="tl-body"><p>Arjovsky et al. 针对 JSD 饱和问题换用 Earth-Mover 距离，训练首次有了与样本质量相关的损失曲线。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.10–2019</div><div class="tl-title">PGGAN → StyleGAN → BigGAN：高分辨率巅峰</div></div><div class="tl-body"><p>Karras 团队渐进式增长 + 风格调制把人脸推到 1024² 以假乱真；BigGAN 在 ImageNet 上以规模换质量，FID 进入个位数时代。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.06</div><div class="tl-title">DDPM：扩散纪元开启，GAN 转为基准</div></div><div class="tl-body"><p>Ho et al. 用回归式去噪训练在 FID 上反超 BigGAN——训练稳定性与模式覆盖压过一步采样（<a href="ddpm.html">第 55 篇</a>）；随后 DDIM（<a href="ddim.html">第 56 篇</a>）、Score SDE（<a href="scoresde.html">第 57 篇</a>）、iDDPM（<a href="iddpm.html">第 58 篇</a>）完善理论。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022–2024</div><div class="tl-title">LDM / EDM / CM×FM×DiT：效率与规模化</div></div><div class="tl-body"><p>潜空间扩散（<a href="ldm.html">第 59 篇</a>）、采样工程（<a href="edm.html">第 60 篇</a>）、一步生成与 Transformer 骨干合流（<a href="cmfmdit.html">第 61 篇</a>）——「把扩散训得像 GAN 一样快」成为主线。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">回响：对抗思想未死</div></div><div class="tl-body"><p>对抗蒸馏把扩散多步压回一步（ADD/LCM 系）、GAN loss 作为感知质量微调项进入视频与世界模型——「判别器当梯度供应商」的思想已融入生成建模的工具箱。下一站：MM-DiT 与 rectified flow 的工业合体（<a href="sd3.html">第 63 篇</a>）、以及把扩散降维成 per-token 分布建模器的 MAR（<a href="mar.html">第 64 篇</a>）。</p></div></div>
+</div>
+<p>回看全篇，GAN 的历史地位不在于某一个样本指标，而在于它<b>证明了「不建似然也能建分布」</b>——生成模型从此有了第二种存在形式。它留下的开放问题（稳定性、覆盖度、评估）定义了之后十年生成建模的研究议程；甚至扩散模型的胜利叙事，也需要 GAN 作为对照组才能成立。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Goodfellow, I., Pouget-Abadie, J., Mirza, M., Xu, B., Warde-Farley, D., Ozair, S., Courville, A., Bengio, Y. <i>Generative Adversarial Nets</i>. NeurIPS 2014. <a href="https://arxiv.org/abs/1406.2661" target="_blank">arXiv:1406.2661</a>（本页主角）</li>
+<li>Goodfellow, I. <i>NIPS 2016 Tutorial: Generative Adversarial Networks</i>. <a href="https://arxiv.org/abs/1701.00160" target="_blank">arXiv:1701.00160</a>（作者本人的系统性回顾，训练技巧与理论细节）</li>
+<li>Arjovsky, M., Chintala, S., Bottou, L. <i>Wasserstein GAN</i>. ICML 2017. <a href="https://arxiv.org/abs/1701.07875" target="_blank">arXiv:1701.07875</a>（针对 JSD 饱和的散度替换）· Arjovsky, M., Bottou, L. <i>Towards Principled Methods for Training GANs</i>. ICLR 2017.</li>
+<li>Nowozin, S., Cseke, B., Tomioka, R. <i>f-GAN: Training Generative Neural Samplers using Variational Divergence Minimization</i>. NeurIPS 2016.（散度家族统一视角）</li>
+<li>Radford, A., Metz, L., Chintala, S. <i>Unsupervised Representation Learning with Deep Convolutional GANs (DCGAN)</i>. ICLR 2016. <a href="https://arxiv.org/abs/1511.06434" target="_blank">arXiv:1511.06434</a></li>
+<li>Karras, T., Laine, S., Aila, T. <i>A Style-Based Generator Architecture for GANs (StyleGAN)</i>. CVPR 2019. <a href="https://arxiv.org/abs/1812.04948" target="_blank">arXiv:1812.04948</a></li>
+<li>Theis, L., van den Oord, A., Bethge, M. <i>A note on the evaluation of generative models</i>. ICLR 2016. <a href="https://arxiv.org/abs/1511.01844" target="_blank">arXiv:1511.01844</a>（Parzen 窗与样本质量脱钩的著名批评）</li>
+<li>Heusel, M., Ramsauer, H., Unterthiner, T., Nessler, B., Hochreiter, S. <i>GANs Trained by a Two Time-Scale Update Rule Converge to a Local Nash Equilibrium（FID）</i>. NeurIPS 2017.</li>
+<li>Ho, J., Jain, A., Abbeel, P. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.（扩散纪元起点，<a href="ddpm.html">第 55 篇</a>）· Rombach, R. et al. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022.（<a href="ldm.html">第 59 篇</a>）</li>
+<li>Bengio, Y., Thibodeau-Laufer, É., Alain, G., Yosinski, J. <i>Deep Generative Stochastic Networks Trainable by Backprop (GSN)</i>. ICML 2014.（本文主要基线之一）· Salakhutdinov, R., Hinton, G. <i>Deep Boltzmann Machines</i>. AISTATS 2009.</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 共用：高斯 PDF / 数值 JSD ---------- */
+function npdf(x,mu,s){ const z=(x-mu)/s; return Math.exp(-0.5*z*z)/(s*2.5066282746310002); }
+function pdTarget(x){ return 0.45*npdf(x,-2.2,0.55)+0.55*npdf(x,2.0,0.75); }
+function jsdNum(fp,fg){
+  let s=0; const n=800, lo=-7, hi=7, dx=(hi-lo)/n;
+  for(let i=0;i<n;i++){ const x=lo+(i+0.5)*dx, a=fp(x), b=fg(x), m=(a+b)/2;
+    if(a>1e-12) s+=0.5*a*Math.log(a/m)*dx;
+    if(b>1e-12) s+=0.5*b*Math.log(b/m)*dx; }
+  return Math.max(0,s);
+}
+function drawAxes(ctx,gx,gy,gw,gh,xlab){
+  ctx.strokeStyle='#c9c3b4'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+  ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+  for(let v=-6;v<=6;v+=3){ const x=gx+gw*(v+7)/14;
+    ctx.fillText(String(v),x,gy+gh+16); }
+  ctx.fillText(xlab,gx+gw/2,gy+gh+34);
+}
+function curve(ctx,fn,gx,gy,gw,gh,ymax,color,width,dash,fill){
+  ctx.beginPath();
+  for(let i=0;i<=160;i++){ const x=-7+14*i/160, y=fn(x);
+    const px=gx+gw*i/160, py=gy+gh*(1-Math.min(y,ymax)/ymax);
+    i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+  if(fill){ ctx.save(); ctx.lineTo(gx+gw,gy+gh); ctx.lineTo(gx,gy+gh); ctx.closePath();
+    ctx.fillStyle=fill; ctx.fill(); ctx.restore(); ctx.beginPath();
+    for(let i=0;i<=160;i++){ const x=-7+14*i/160, y=fn(x);
+      const px=gx+gw*i/160, py=gy+gh*(1-Math.min(y,ymax)/ymax);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); } }
+  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash||[]);
+  ctx.stroke(); ctx.setLineDash([]);
+}
+/* ---------- 演示 1：博弈三态 ---------- */
+(function(){
+  const cv=document.getElementById('cv-gmode'); if(!cv) return;
+  const read=document.getElementById('gm-read');
+  let mode=0;
+  const MODES=[
+    {name:'健康训练', fg:function(x){return pdTarget(x);},
+     msg:'<b>健康训练</b>：p_g 完整覆盖双峰 p_data，D*(x)≈1/2 处处成立——判别器无利可图，V 达到全局最优 −log4≈−1.386。这是定理承诺的均衡。'},
+    {name:'模式坍缩', fg:function(x){return npdf(x,-2.2,0.5);},
+     msg:'<b>模式坍缩</b>：p_g 只学会左侧一个峰就「交差」。D* 在右峰区域接近 0（一眼识破不存在的样本），但 G 缺乏翻山越岭的梯度——JSD 目标对「部分精确+部分覆盖」同样给分。'},
+    {name:'早期失衡', fg:function(x){return npdf(x,0.6,2.6);},
+     msg:'<b>早期失衡</b>：p_g 还是一团弥散噪声，D* 呈近乎 0/1 的台阶——D 过强时判别面过于锋利，log(1−D(G(z))) 梯度饱和，这正是非饱和损失要解决的问题。'}];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.10, gy=H*0.10, gw=W*0.80, gh=H*0.66;
+    drawAxes(ctx,gx,gy,gw,gh,'x');
+    const fg=MODES[mode].fg, ymax=0.62;
+    /* D* = 1/2 参考线 */
+    const yh=gy+gh*(1-0.5/ymax);
+    ctx.strokeStyle=LINE; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(gx,yh); ctx.lineTo(gx+gw,yh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('D* = 1/2（真假难辨）', gx+6, yh-5);
+    curve(ctx,pdTarget,gx,gy,gw,gh,ymax,'#8a90a3',1.8,[],'rgba(138,144,163,.18)');
+    curve(ctx,fg,gx,gy,gw,gh,ymax,ACC,2.6);
+    curve(ctx,function(x){const a=pdTarget(x),b=fg(x);return (a+b)<1e-9?0.5:a/(a+b);},gx,gy,gw,gh,1.0,RED,2,[7,5]);
+    const j=jsdNum(pdTarget,fg), v=2*j-Math.log(4);
+    ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('JSD(p_data‖p_g) = '+j.toFixed(3)+'    C(G) = 2·JSD − log4 = '+v.toFixed(3)+'    (最优 −1.386)', gx, gy-6);
+  }
+  function upd(){ read.innerHTML=MODES[mode].msg; draw(); }
+  document.querySelectorAll('[data-gm]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-gm]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=+b.dataset.gm; upd();
+    });
+  });
+  upd();
+})();
+/* ---------- 演示 2：1D 对抗训练动画 ---------- */
+(function(){
+  const cv=document.getElementById('cv-gan-anim'); if(!cv) return;
+  const read=document.getElementById('ga-read');
+  const slider=document.getElementById('ga-slider'), eplab=document.getElementById('ga-ep');
+  const T=120;
+  function ease(u){ return u*u*(3-2*u); }
+  function pgAt(t){
+    const e=ease(t/T);
+    const w=0.5-0.05*e, m1=0-2.2*e, m2=0+2.0*e, s1=2.1-1.55*e, s2=2.1-1.35*e;
+    return function(x){ return w*npdf(x,m1,s1)+(1-w)*npdf(x,m2,s2); };
+  }
+  /* 预计算 V 曲线 */
+  const VTRACE=[]; for(let t=0;t<=T;t+=2){ const fg=pgAt(t); VTRACE.push(2*jsdNum(pdTarget,fg)-Math.log(4)); }
+  let playing=false, raf=null;
+  function draw(){
+    const t=+slider.value; eplab.textContent=t;
+    const [ctx,W,H]=fitCanvas(cv);
+    /* 左：密度 + D* */
+    const gx=W*0.07, gy=H*0.10, gw=W*0.50, gh=H*0.66, ymax=0.62;
+    drawAxes(ctx,gx,gy,gw,gh,'x');
+    const fg=pgAt(t);
+    const yh=gy+gh*(1-0.5/ymax);
+    ctx.strokeStyle=LINE; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(gx,yh); ctx.lineTo(gx+gw,yh); ctx.stroke(); ctx.setLineDash([]);
+    curve(ctx,pdTarget,gx,gy,gw,gh,ymax,'#8a90a3',1.8,[],'rgba(138,144,163,.18)');
+    curve(ctx,fg,gx,gy,gw,gh,ymax,ACC,2.6);
+    curve(ctx,function(x){const a=pdTarget(x),b=fg(x);return (a+b)<1e-9?0.5:a/(a+b);},gx,gy,gw,gh,1.0,RED,2,[7,5]);
+    ctx.fillStyle=INK; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    const j=jsdNum(pdTarget,fg);
+    ctx.fillText('epoch '+t+'  JSD = '+j.toFixed(3), gx, gy-6);
+    /* 右：V 曲线 */
+    const rx=W*0.66, ry=H*0.10, rw=W*0.28, rh=H*0.66;
+    ctx.strokeStyle='#c9c3b4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(rx,ry+rh); ctx.lineTo(rx+rw,ry+rh); ctx.stroke();
+    const vmin=-2.3, vmax=-1.2;
+    const yOpt=ry+rh*(1-(Math.log(0.25)-vmin)/(vmax-vmin));
+    ctx.strokeStyle=GRN; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(rx,yOpt); ctx.lineTo(rx+rw,yOpt); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('−log4 ≈ −1.386（全局最优）', rx+4, yOpt-5);
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.beginPath();
+    VTRACE.forEach(function(v,i){ const px=rx+rw*i/(VTRACE.length-1), py=ry+rh*(1-(Math.max(vmin,Math.min(vmax,v))-vmin)/(vmax-vmin));
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); });
+    ctx.stroke();
+    const ti=Math.round(t/2), tv=VTRACE[Math.min(ti,VTRACE.length-1)];
+    const tvc=Math.max(vmin,Math.min(vmax,tv));
+    const mx=rx+rw*Math.min(ti,VTRACE.length-1)/(VTRACE.length-1), my=ry+rh*(1-(tvc-vmin)/(vmax-vmin));
+    ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(mx,Math.max(my,ry+6),4.5,0,7); ctx.fill();
+    ctx.fillStyle=INK; ctx.font='700 12px ui-monospace,monospace';
+    ctx.fillText('V = '+tv.toFixed(3), Math.min(mx+8,rx+rw-70), Math.max(my,ry+6)-8);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('epoch →', rx+rw/2-20, ry+rh+18);
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif';
+    ctx.fillText('价值函数 V(D*,G) 收敛轨迹', rx, ry-6);
+    read.innerHTML = t===0 ? '<b>epoch 0</b>：p_g 是一团弥散的单峰噪声，D* 轻易分辨真假，V 距最优值很远。'
+      : t>=T ? '<b>epoch 120</b>：p_g 已完整覆盖双峰，D* 处处 ≈1/2，V 收敛到 −log4——博弈抵达纳什均衡。'
+      : '<b>epoch '+t+'</b>：生成器在对抗梯度驱动下逐渐分裂出两个模式并向目标位置收拢；判别器的「可乘之机」（D* 偏离 1/2 的区域）同步缩小。';
+  }
+  function step(){ if(!playing) return;
+    let t=+slider.value+1; if(t>T){ playing=false; playBtn.textContent='▶ 播放训练'; return; }
+    slider.value=t; draw(); raf=setTimeout(step,60); }
+  const playBtn=document.getElementById('ga-play');
+  playBtn.addEventListener('click', function(){
+    if(playing){ playing=false; playBtn.textContent='▶ 播放训练'; return; }
+    if(+slider.value>=T) slider.value=0;
+    playing=true; playBtn.textContent='⏸ 暂停'; step(); });
+  document.getElementById('ga-reset').addEventListener('click', function(){
+    playing=false; playBtn.textContent='▶ 播放训练'; slider.value=0; draw(); });
+  slider.addEventListener('input', draw);
+  draw();
+})();
+/* ---------- 演示 3：D* 与 JSD 联动 ---------- */
+(function(){
+  const cv=document.getElementById('cv-jsd'); if(!cv) return;
+  const slider=document.getElementById('jd-slider'), lab=document.getElementById('jd-rho');
+  const read=document.getElementById('jd-read');
+  function draw(){
+    const rho=+slider.value/100; lab.textContent=rho.toFixed(2);
+    const d=(1-rho)*3.2, inf=1+(1-rho)*1.6;
+    const fg=function(x){ return 0.45*npdf(x,-2.2+d,0.55*inf)+0.55*npdf(x,2.0+d*0.8,0.75*inf); };
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.07, gy=H*0.10, gw=W*0.55, gh=H*0.66, ymax=0.62;
+    drawAxes(ctx,gx,gy,gw,gh,'x');
+    const yh=gy+gh*(1-0.5/ymax);
+    ctx.strokeStyle=LINE; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(gx,yh); ctx.lineTo(gx+gw,yh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('D* = 1/2', gx+6, yh-5);
+    curve(ctx,pdTarget,gx,gy,gw,gh,ymax,'#8a90a3',1.8,[],'rgba(138,144,163,.18)');
+    curve(ctx,fg,gx,gy,gw,gh,ymax,ACC,2.6);
+    curve(ctx,function(x){const a=pdTarget(x),b=fg(x);return (a+b)<1e-9?0.5:a/(a+b);},gx,gy,gw,gh,1.0,RED,2,[7,5]);
+    ctx.fillStyle='#8a90a3'; ctx.font='700 11.5px sans-serif'; ctx.fillText('p_data', gx+gw*0.20, gy+16);
+    ctx.fillStyle=ACC; ctx.fillText('p_g', gx+gw*0.20+56, gy+16);
+    ctx.fillStyle=RED; ctx.fillText('D*(x)', gx+gw*0.20+96, gy+16);
+    /* 右：V 柱状读出 */
+    const j=jsdNum(pdTarget,fg), v=2*j-Math.log(4), vopt=-Math.log(4);
+    const bx=W*0.74, bw=W*0.08, by=H*0.14, bh=H*0.60;
+    const scale=bh/(0.8-vopt);   /* v∈[vopt, ~0.8] */
+    ctx.fillStyle='#f5f2ea'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,8); ctx.fill(); ctx.stroke();
+    const hv=(v-vopt)*scale;
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.roundRect(bx,by+bh-hv,bw,hv,[0,0,8,8]); ctx.fill();
+    const y0=by+bh;
+    ctx.strokeStyle=GRN; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(bx-14,y0); ctx.lineTo(bx+bw+14,y0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('−log4 最优', bx+bw+18, y0+4);
+    ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText(v.toFixed(3), bx+bw/2, by+bh-hv-8);
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+    ctx.fillText('C(G)=2·JSD−log4', bx+bw/2, by-8);
+    read.innerHTML='重合度 ρ=<b>'+rho.toFixed(2)+'</b>：JSD=<b>'+j.toFixed(3)+'</b>，C(G)=<b>'+v.toFixed(3)+'</b>。'
+      +(rho>0.98?'两分布完全重合：D*≡1/2，判别器彻底失业——这就是 −log4 均衡。'
+        :rho>0.6?'p_g 已相当接近：D* 只剩轻微起伏，可用梯度越来越弱——后期训练自然减速。'
+        :'p_g 明显偏离：D* 出现尖锐峰谷，判别器轻易获利——JSD 为 G 指出的改进方向还很陡。');
+  }
+  slider.addEventListener('input', draw);
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

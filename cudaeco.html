@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · CUDA 生态与融合</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudaeco">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 8 篇 · 进阶篇</div>
+<h1>生态与融合——在生产的战场上，先翻武器库，再自己造枪</h1>
+<div class="en">cuBLAS / cuDNN / NCCL / TensorRT / Triton：从手写 kernel 到「选型 + 融合 + 编译」的系统级性能工程</div>
+<div class="meta"><span class="chip">CUDA 库与编译生态</span><span class="chip"><a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/" target="_blank">官方文档</a></span><span class="chip">难度 ★★★★★</span><span class="chip">CUDA 8 / 13 篇</span></div>
+<p class="abstract">一个反直觉的事实：生产环境里几乎没有人手写 GEMM——cuBLAS 已经把它调优到了屋顶的九成。本篇承接 CUDA 子系列的基础路径：前七篇教你<b>看懂并写对 kernel</b>，本篇教你<b>何时不写</b>。我们梳理加速库栈（cuBLAS / cuDNN / NCCL 等）、编译与图优化（TensorRT、torch.compile）、以及 Triton 这条「Python 写 tile 级 kernel」的中间路线，回答贯穿全篇的问题——<b>kernel 融合为什么有效</b>（正是 L7 的 Roofline 右移）、<b>何时才值得手写</b>，并用一张分层旅程图把「一次 torch.matmul」从 Python 到 SM 的完整链路点亮。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">5+</div><div class="k">核心加速库：cuBLAS / cuDNN / cuFFT / Thrust·CUB / NCCL</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">~30 行</div><div class="k">Triton 写一个生产级 tile kernel，BLOCK 正是 L4 的 tile</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">1 条链路</div><div class="k">Python API → ATen → 库/kernel → driver → SM 的完整旅程</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">1 个理由</div><div class="k">手写 kernel 的正当理由只剩一个：库里确实没有</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：站在生态的肩膀上</a></li>
+<li><a href="#s2">核心概念：加速库栈、编译优化与融合</a></li>
+<li><a href="#s3">选型全景：什么场景用什么武器</a></li>
+<li><a href="#s4">代码实战：CUDA 扩展与 Triton 对照</a></li>
+<li><a href="#s5">交互演示：一次 torch.matmul 的旅程</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">协作：基础概念与 PyTorch 互链</a></li>
+<li><a href="#s8">阶段总结与 L9–L13 学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：站在生态的肩膀上</h2>
+<p>学完 L1-L7，你已经能手写一个正确的、经过剖析调优的 CUDA kernel——这是扎实的基本功，但也带来一个必须泼冷水的现实：<b>生产环境里，你写的几乎所有 kernel 都不会比库里的快</b>。cuBLAS 背后是 NVIDIA 工程师针对每一代架构手工调优了十几年的 GEMM 家族；cuDNN 的卷积实现包含 Winograd、FFT、implicit GEMM 等多条路径并按 shape 自动选择；NCCL 的 all-reduce 在 NVLink 拓扑上做到接近硬件极限的带宽利用率。手写 kernel 打赢这些实现的场合，<b>存在，但极少</b>。</p>
+<p>所以 CUDA 工程师的成熟形态不是「见算子就写 kernel」，而是一套三问决策：<b>① 库里有没有？</b>（有就直接调，PyTorch 大多已自动替你调）；<b>② 编译器能不能替我融合？</b>（torch.compile / TensorRT 常常可以）；<b>③ 值不值得自己写？</b>（新算子研究、库里没有的融合模式、且能用 ncu 证明收益）。只有三问都答「是」，才轮到 L1-L6 的手艺登场——这也让本篇成为基础到进阶的转折点：它给前面七篇的手艺划定了<b>正确的使用边界</b>。</p>
+<div class="callout"><div class="t">心智模型：武器库思维</div>
+把 CUDA 生态想成一座武器库：标准武器（cuBLAS/cuDNN）覆盖 90% 的战场，特种部队（TensorRT/torch.compile）负责自动化改造，军工厂（Triton/cpp_extension）用来定制库里没有的装备。上前线之前先翻库存——<b>能手写 kernel 是底气，知道何时不写是判断力</b>。本篇剩下的内容，就是把这座武器库分层讲清楚。</div>
+<p>本篇之后，学习路径继续向硬件与运行时深入：<a href="cudaoccupancy.html">L9 Occupancy</a>、<a href="cudatensorcore.html">L10 Tensor Core</a>、<a href="cudapipeline.html">L11 异步流水线</a>、<a href="cudagraph.html">L12 CUDA Graph</a> 与 <a href="cudacluster.html">L13 Cluster/DSMEM</a>，把「会选库」继续落到「理解库为什么快」。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：加速库栈、编译优化与融合</h2>
+<p>CUDA 生态的第一层是<b>领域加速库</b>——每个库把一个领域最热的算子做到极致：</p>
+<ul>
+<li><b>cuBLAS</b>：线性代数全家桶，主角是 GEMM（SGEMM/HGEMM 及各种 tensor-core 路径）。<code>torch.matmul</code>、<code>nn.Linear</code> 在 GPU 上最终都落到它身上；</li>
+<li><b>cuDNN</b>：深度网络原语——卷积、池化、归一化、RNN、注意力融合路径。<code>nn.Conv2d</code>、<code>nn.BatchNorm2d</code> 的 GPU 实现出处；</li>
+<li><b>cuFFT</b>：快速傅里叶变换，信号处理与谱方法网络的底座；</li>
+<li><b>Thrust / CUB</b>：并行原语库——scan、reduce、sort、unique 等，相当于「GPU 版 STL」；写自定义算法时，先用 CUB 的 block-wide 原语往往比自己撸 shared 归约更快也更稳（呼应 <a href="cudasync.html">L5</a> 的归约主题）；</li>
+<li><b>NCCL</b>：多卡通信库，all-reduce / all-gather / broadcast 在 NVLink + PCIe 混合拓扑上自动选路。PyTorch DDP 的默认后端（见 <a href="ddp.html">PyTorch 子系列 DDP 篇</a>）。</li>
+</ul>
+<p>第二层是<b>编译与图优化</b>，代表是 <b>TensorRT</b> 与 <b>torch.compile</b>：TensorRT 面向推理部署，做层融合（conv+bias+relu 合成一个 kernel）、精度校准（FP32→FP16/INT8/FP8 并控制精度损失）、以及 kernel 自动调优（针对目标 GPU 与 shape 在候选实现中实测选最快）；torch.compile（PyTorch 2.x，Inductor 后端）面向训练与推理，把 Python 算子图捕获后自动生成融合 kernel——很多路径直接生成 Triton 代码。两者的共同点是：<b>用户不改算法，融合与调优自动发生</b>。</p>
+<p>第三层是 <b>Triton</b>——OpenAI 发起的 Python 级 kernel 语言：你用 Python 语法写 tile 级并行（<code>BLOCK</code> 概念就是 <a href="cudagemm.html">L4</a> 的 tile），编译器替你处理共享内存分配、合并访存、流水线。它位于「手写 CUDA」与「纯库调用」之间：比 CUDA C++ 快十倍的开发速度，性能常常达到手写实现的八九成，是当下自定义算子（尤其 LLM 推理 kernel）的主流选择。</p>
+<div class="formula"><div class="cap">融合为何有效：一次算清字节账（k 个逐点算子，长度 N 的 fp32 向量）</div>
+$$I_{\text{未融合}} \approx \frac{kN\ \mathrm{FLOPs}}{k\cdot(4N+4N)\ \mathrm{Bytes}}=\frac{1}{8},\qquad I_{\text{融合}} \approx \frac{kN\ \mathrm{FLOPs}}{(4N+4N)\ \mathrm{Bytes}}=\frac{k}{8}$$
+<div class="formula-note"><p>未融合时每个算子都要「读一遍、写一遍」：k 个算子 = k 次内存往返；融合后数据进一次寄存器、算完 k 步再写出，往返压成 1 次。<b>算术强度 I 提升 k 倍</b>——在 L7 的 Roofline 图上，这是把逐点算子（天然 \(I\approx 1/8\)，深度内存 bound）整体向右平移 k 倍的操作。例：y = relu(a·x + b) 三个逐点算子融合后 I 从 0.125 升到 0.375，可达带宽上限直接翻 3 倍。这就是 TensorRT/torch.compile「免费提速」的主要机理。</p></div></div>
+<p>再看库栈主角 GEMM 的算术强度——它随矩阵尺寸线性增长，这正是大矩阵乘能吃到 Tensor Core 算力屋顶的原因：</p>
+<div class="formula"><div class="cap">方阵 GEMM 的算术强度（N×N 乘 N×N，fp32）</div>
+$$I_{\mathrm{GEMM}}=\frac{2N^{3}\ \mathrm{FLOPs}}{3N^{2}\cdot 4\ \mathrm{Bytes}}=\frac{N}{6}\ \mathrm{FLOPs/Byte}$$
+<div class="formula-note"><p>N=4096 时 \(I\approx 683\) FLOPs/Byte，比当代任何 GPU 的拐点 \(I^{*}=\pi/\beta\)（十到几十，取决于型号）高出一个数量级以上——所以 GEMM 是天然的计算 bound，cuBLAS 的职责只是把它调到屋顶高度；而第 2 节那些 \(I\approx 1/8\) 的逐点算子，最优策略永远是被融合进相邻的高强度算子里。两相对照，「融合为什么围绕 GEMM、卷积展开」就不再是经验，而是算术。</p></div></div>
+<div class="callout green"><div class="t">把三层串起来</div>
+库（现成最优 kernel）→ 编译器（自动融合与调优）→ Triton（可编程的融合）——三层的共同主题都是 L7 的两个动作：<b>提升 I（右移）与抬高 π（Tensor Core / 低精度）</b>。生态不是框架之外的新知识，而是前七篇原理的工业化封装。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>选型全景：什么场景用什么武器</h2>
+<p>工程中的默认策略是「库优先、编译其次、手写兜底」。下表给出高频场景的首选武器：</p>
+<div class="tblwrap"><table>
+<caption>场景 → 武器选型速查（PyTorch 场景大多已自动路由）</caption>
+<thead><tr><th>场景</th><th>首选</th><th>备注 / 备选</th></tr></thead>
+<tbody>
+<tr><td>矩阵乘 / 线性层</td><td>cuBLAS（<code>torch.matmul</code> 自动）</td><td>批量小矩阵看 cuBLASLt / grouped GEMM；极致定制才看 CUTLASS</td></tr>
+<tr><td>卷积 / 归一化 / 注意力</td><td>cuDNN（<code>nn.Conv2d</code> 等自动）</td><td><code>torch.backends.cudnn.benchmark=True</code> 开启 shape 自动选路</td></tr>
+<tr><td>FFT 相关</td><td>cuFFT（<code>torch.fft</code> 自动）</td><td>—</td></tr>
+<tr><td>scan / sort / 归约原语</td><td>Thrust / CUB</td><td>自定义算法里的标准积木，优于手写 shared 归约</td></tr>
+<tr class="hl"><td>逐点 + 归约的自定义融合</td><td>Triton（或 torch.compile 自动生成）</td><td>模式简单先 <code>torch.compile</code>；要精确控制再上 Triton；最后才手写 CUDA</td></tr>
+<tr><td>多卡训练通信</td><td>NCCL（DDP 默认后端）</td><td>拓扑感知选路自动完成，见 <a href="ddp.html">DDP 篇</a></td></tr>
+<tr><td>推理部署</td><td>TensorRT / ONNX Runtime</td><td>动态 shape 必须配 optimization profile（见第 6 节坑 3）</td></tr>
+<tr><td>「先白嫖一层」</td><td><code>torch.compile(model)</code></td><td>控制流重的模型收益有限（坑 4），但一行代码试错成本极低</td></tr>
+</tbody>
+</table></div>
+<div class="callout purple"><div class="t">「何时才手写 kernel」判断清单（全部通过才动手）</div>
+① 库里确实没有——新论文算子、特殊稀疏模式、库不支持的组合融合；② 编译器没替你融合——nsys 上仍看到一长串逐点小 kernel 与内存往返；③ 收益可证明——用 L7 的方法测算出融合后的理论收益（I 提升倍数），并预估能跑赢库实现的成本；④ 维护成本可接受——自定义 kernel 要随硬件与框架版本回归测试。任何一条不满足，回到库里去。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：CUDA 扩展与 Triton 对照</h2>
+<p>同一个算子 <b>saxpy</b>（y = a·x + y），用两条路线各写一遍。路线一：PyTorch 的 <code>load_inline</code> 最小 CUDA 扩展——适合需要完整控制（寄存器、共享内存、特殊内存布局）的场景：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">saxpy_cpp_extension.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+from torch.utils.cpp_extension import load_inline
+
+cuda_src = r'''
+#include &lt;torch/extension.h&gt;
+
+__global__ void saxpy_kernel(const float* x, const float* y,
+                             float a, float* out, int n){
+    int i = blockIdx.x * blockDim.x + threadIdx.x;   // L1/L2 的全局线程编号
+    if(i < n) out[i] = a * x[i] + y[i];              // 连续下标 → 天然合并访存（L3）
+}
+
+torch::Tensor saxpy(torch::Tensor x, torch::Tensor y, double a){
+    TORCH_CHECK(x.is_cuda() &amp;&amp; y.is_cuda(), "x/y must be CUDA tensors");
+    TORCH_CHECK(x.scalar_type() == at::kFloat, "float32 only");  // dtype/设备 dispatch 别省！
+    auto out = torch::empty_like(x);
+    int n = x.numel();
+    int threads = 256;
+    int blocks  = (n + threads - 1) / threads;
+    saxpy_kernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(
+        x.data_ptr&lt;float&gt;(), y.data_ptr&lt;float&gt;(),
+        (float)a, out.data_ptr&lt;float&gt;(), n);
+    return out;
+}
+'''
+cpp_src = "torch::Tensor saxpy(torch::Tensor x, torch::Tensor y, double a);"
+
+mod = load_inline(name="saxpy_ext", cpp_sources=cpp_src,
+                  cuda_sources=cuda_src, functions=["saxpy"], verbose=False)
+
+x = torch.randn(1 &lt;&lt; 20, device="cuda")
+y = torch.randn(1 &lt;&lt; 20, device="cuda")
+print(torch.allclose(mod.saxpy(x, y, 2.0), 2.0 * x + y))   # True
+
+# autograd 包装思路：自定义算子想进训练图，需包一层 Function——
+# class SaxpyFn(torch.autograd.Function):
+#     forward: 存下 a 与输入，调 mod.saxpy 输出
+#     backward: d out/d x = a · grad_out，d out/d y = grad_out，a 为常量无梯度
+# 生产里更省事的替代：用 torch.library 注册 fake/meta kernel 以兼容 torch.compile</code></pre></div>
+<p>路线二：Triton 版，约 30 行。注意三个对应关系：<code>tl.program_id</code> ↔ <code>blockIdx</code>、<code>BLOCK</code> ↔ L4 的 tile、<code>mask</code> ↔ <code>if(i &lt; n)</code> 尾块保护——前七篇的概念原样平移：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">saxpy_triton.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import triton
+import triton.language as tl
+
+@triton.jit                                  # 首次调用时按 BLOCK 特化 JIT 编译
+def saxpy_kernel(x_ptr, y_ptr, out_ptr, a, n, BLOCK: tl.constexpr):
+    pid  = tl.program_id(axis=0)             # ↔ CUDA 的 blockIdx.x
+    offs = pid * BLOCK + tl.arange(0, BLOCK) # 本 tile 的连续元素下标（合并访存）
+    mask = offs &lt; n                          # 尾块边界保护 ↔ if(i &lt; n)
+    x = tl.load(x_ptr + offs, mask=mask)     # 编译器自动组织 coalesced load
+    y = tl.load(y_ptr + offs, mask=mask)
+    tl.store(out_ptr + offs, a * x + y, mask=mask)
+
+def saxpy(x, y, a):
+    out = torch.empty_like(x)
+    n = x.numel()
+    BLOCK = 1024                             # tile 大小：一个 program 处理 1024 元素
+    grid = (triton.cdiv(n, BLOCK),)          # ↔ grid 尺寸 = ceil(n / BLOCK)
+    saxpy_kernel[grid](x, y, out, a, n, BLOCK=BLOCK)
+    return out
+
+x = torch.randn(1 &lt;&lt; 20, device="cuda")
+y = torch.randn(1 &lt;&lt; 20, device="cuda")
+print(torch.allclose(saxpy(x, y, 2.0), 2.0 * x + y))   # True
+# 性能提示：saxpy 是内存 bound（I≈1/8，见 L7），三种写法最终都会顶到同一条带宽斜线；
+# 真正的差距出现在可融合场景——Triton 版可与前后算子写进同一 kernel，省掉内存往返</code></pre></div>
+<p>两相对照：<b>CUDA 扩展</b>给你全部控制权与全部责任（dtype/设备检查、autograd 包装、编译链维护）；<b>Triton</b>把共享内存、合并访存、流水线交给编译器，代码量降一个量级，且在 LLM 生态里已成为自定义融合 kernel 的事实标准。选择依据回到第 3 节的清单：控制需求越底层越偏 CUDA，融合需求越频繁越偏 Triton。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：一次 torch.matmul 的旅程</h2>
+<p>你在 Python 里敲下的一行 <code>torch.matmul(a, b)</code>，抵达 SM 之前要穿过五层栈。下面的分层图把这条链路画了出来：<b>点击任意一层</b>展开它的职责说明卡；<b>播放模式</b>下数据包沿链路逐站流动、亮灯标注（抵达 SM 后结果快速返回）；右侧两枚徽章标出<b>自定义算子的两个挂接点</b>——cpp_extension 从 ATen 分发层切入，Triton 从 kernel 层切入：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 一次 torch.matmul 的旅程：从 Python 到 SM</div><div class="ds">五层栈 + 两个挂接点。点击层卡看职责；播放键让数据包跑完整条链路——你在 L1-L6 写 kernel 的位置，就是第 3 层与第 5 层之间</div></div></div>
+<div class="demo-body">
+<canvas id="cv-stack" width="1040" height="560" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="st-play" class="on">⏸ 暂停</button><button id="st-replay">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">播放速度</span><input type="range" id="st-speed" min="0.5" max="2" value="1" step="0.1"><span class="sl-val" id="st-speedv">1.0×</span></div>
+<div class="legend"><span><i style="background:#166534"></i>数据包当前所在层（亮灯）</span><span><i style="background:#c96a2b"></i>自定义算子挂接点</span><span><i style="background:#4a5168"></i>常规链路层</span></div>
+<div class="demo-read msg" id="st-msg"></div>
+<div class="demo-note">教学演示：层次划分做了简化（略去 dispatch key 细节、cuBLASLt 启发式选路、驱动内 JIT 等环节）；「挂接点」位置对应 torch.library / cpp_extension 与 Triton 的真实切入层级。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 重复造轮子</div>
+最常见的资源浪费：花两周手写一个 GEMM / softmax / layer norm，最后 ncu 一对比，只有 cuBLAS/cuDNN 或 torch.compile 融合版的六成性能。「能手写赢 fused 库的场合极少」——通常只在新算子研究、特殊稀疏布局、或库未覆盖的融合组合中出现。<b>最佳实践</b>：动手前先跑 <code>torch.compile</code> 与库实现做基线，手写版必须用 L7 的方法证明收益，否则退回库里。</div>
+<div class="callout red"><div class="t">坑 2 · 自定义扩展忘做 dtype / 设备 dispatch</div>
+教程里的扩展只处理 <code>float32 + cuda</code>，上线后第一个 <code>float16</code> 输入就静默算错（直接 <code>data_ptr&lt;float&gt;()</code> 强转）甚至崩溃。<b>最佳实践</b>：入口必做 <code>TORCH_CHECK</code>（设备、dtype、连续性）；多 dtype 用 <code>AT_DISPATCH_FLOATING_TYPES</code> 宏分发；CPU 输入要么报错要么提供 fallback；需要进训练图就包装 <code>autograd.Function</code> 并用 <code>torch.library</code> 注册 meta kernel 兼容 compile。</div>
+<div class="callout warm"><div class="t">坑 3 · TensorRT 动态 shape 未配 optimization profile</div>
+引擎按固定 shape 构建，线上来了一个新 batch size——要么报错 <code>Binding dimensions out of range</code>，要么静默走未优化的路径，性能腰斩。<b>最佳实践</b>：构建引擎时为每个动态维显式设置 min / opt / max 三档 profile；上线前用真实 shape 分布跑一遍回归；版本升级后重建引擎（引擎不跨 TensorRT 版本兼容）。</div>
+<div class="callout warm"><div class="t">坑 4 · 迷信 torch.compile</div>
+<code>torch.compile</code> 不是万能加速器：控制流重、shape 频繁变化、大量自定义 C++/CUDA 扩展的模型，会因 graph break 频繁回退 eager，收益有限甚至为负；首次编译本身也有可观开销。<b>最佳实践</b>：先 <code>mode="default"</code> 一行试水，用 nsys 对比编译前后时间线；graph break 多的模型改 <code>fullgraph=False</code> 定位断点；收益期望锚定在「融合省掉的内存往返」，而不是玄学加速比。</div>
+<div class="callout warm"><div class="t">坑 5 · 版本地狱：toolkit / 驱动 / 库 ABI 不匹配</div>
+<code>nvcc --version</code> 报的是<b>编译用 toolkit</b> 版本，<code>nvidia-smi</code> 报的是<b>驱动支持的最高 CUDA</b> 版本——两者不一致是常态，不一定是问题；真正的问题是扩展编译的 toolkit 与 PyTorch 预编译 wheel 的 CUDA 大版本不一致、或 cuDNN/TensorRT 与 toolkit ABI 错配，表现为诡异的链接错误与运行时崩溃。<b>最佳实践</b>：先查 <code>torch.version.cuda</code> 对齐扩展编译链；生产环境用容器镜像锁死「驱动 + toolkit + 库」三元组；报错先核对版本矩阵再怀疑代码。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 新需求先翻库文档与 <code>torch.compile</code>，手写是最后选项；② 自定义算子必配 dtype/设备检查与单元测试（<code>torch.allclose</code> 对照 eager 实现）；③ 部署链路 pin 版本（镜像/requirements），升级任何一环都重跑性能回归；④ 保留一份「无库」手写基线，既能教学也能在库行为可疑时交叉验证；⑤ 用 ncu 说话，不用传说说话。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>协作：基础概念与 PyTorch 互链</h2>
+<p>CUDA 子系列 L1-L7 的每个概念，在生态里都有对应的「工业化身」。在迈向进阶篇之前，先用一张表把基础路径钉进生态地图：</p>
+<div class="tblwrap"><table>
+<caption>L1-L7 概念 → 生态对应速查</caption>
+<thead><tr><th>篇目</th><th>核心概念</th><th>在生态中的对应</th></tr></thead>
+<tbody>
+<tr><td><a href="cudaintro.html">L1 编程模型</a></td><td>host/device、kernel 启动</td><td>每个库调用底层都是一次 kernel launch；TensorRT 把整个网络压成极少数 launch</td></tr>
+<tr><td><a href="cudathreads.html">L2 线程层次与硬件</a></td><td>grid/block、warp、SM</td><td>Triton 的 program/BLOCK 抽象、CUTLASS 的 threadblock tile 都建立在这层语义上</td></tr>
+<tr><td><a href="cudamemory.html">L3 内存体系与访存</a></td><td>合并访存、带宽</td><td>Triton/Inductor 自动生成 coalesced 访存；NCCL 的拓扑感知同理是带宽工程</td></tr>
+<tr><td><a href="cudagemm.html">L4 Shared 内存与 GEMM</a></td><td>tile 分块、数据复用</td><td>cuBLAS/CUTLASS 的分块层次（threadblock→warp→MMA）是 L4 思想的完全体</td></tr>
+<tr><td><a href="cudasync.html">L5 同步与 warp 原语</a></td><td>__syncthreads、原子、归约</td><td>CUB 的 block-wide 原语封装了这些；Cooperative Groups 提供跨 block 同步（番外）</td></tr>
+<tr><td><a href="cudastream.html">L6 Stream 与并发</a></td><td>多流 overlap、CUDA Graph</td><td>TensorRT 内部多流调度；torch.compile 的 cudagraph 模式直接复用 CUDA Graph</td></tr>
+<tr><td><a href="cudaperf.html">L7 性能剖析与 Roofline</a></td><td>Roofline、nsys/ncu</td><td>一切选型决策的裁判：融合收益、库 vs 手写、精度降档，全部用测量裁决</td></tr>
+</tbody>
+</table></div>
+<p>与 PyTorch 子系列的互链同样清晰：<a href="tensor.html">Tensor 篇</a>的 <code>.to('cuda')</code> 是这一切的用户入口；<a href="autograd.html">Autograd 篇</a>解释了自定义算子为什么要包 <code>autograd.Function</code>；<a href="optimizer.html">优化器篇</a>里的 fused AdamW 正是「逐点融合」的框架级实例；<a href="trainloop.html">训练循环篇</a>的 AMP 对应本篇「抬高 π」的低精度路线；<a href="ddp.html">DDP 篇</a>的通信后端就是 NCCL。两个子系列在同一张技术地图上，只是海拔不同。</p>
+<div class="callout purple"><div class="t">一句话定位</div>
+CUDA 子系列教你「理解机器」，本篇教你「驾驭生态」：手写 kernel 的能力决定你的下限，选型与融合的判断力决定你的上限。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>阶段总结与 L9–L13 学习路径</h2>
+<p>L1–L8 的主线只有一条：<b>把数据搬得越来越少，把每次搬运用得越来越狠</b>。L1–L3 理解机器，L4–L6 写对并写快 kernel，L7 用 Roofline 定位瓶颈，L8 学会在库、编译器与自定义实现之间选型。接下来的五篇不再重复这条主线，而是分别拆开它的关键黑盒：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">L9</div><div class="tl-title"><a href="cudaoccupancy.html">Occupancy 与寄存器：并发度不是越高越好</a></div></div><div class="tl-body"><p>从 register、shared memory、block 限制推导 active warp，把「占用率」与「延迟隐藏、指令级并行」放在同一张账上。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">L10</div><div class="tl-title"><a href="cudatensorcore.html">Tensor Core 与 MMA：从 tile 到矩阵指令</a></div></div><div class="tl-body"><p>区分 WMMA API 与 PTX MMA，理解 fragment、布局、累加精度和数据搬运如何共同决定实际吞吐。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">L11</div><div class="tl-title"><a href="cudapipeline.html">cp.async 与 TMA：把搬运藏进计算</a></div></div><div class="tl-body"><p>从同步双缓冲走向异步多级流水线，比较 cp.async 与 TMA 的地址生成、同步对象和适用层级。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">L12</div><div class="tl-title"><a href="cudagraph.html">CUDA Graph 进阶：capture、update 与 replay</a></div></div><div class="tl-body"><p>把 launch 开销与依赖图分开理解，掌握实例化、参数更新、条件节点和 replay 的工程边界。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">L13</div><div class="tl-title"><a href="cudacluster.html">Thread Block Cluster 与分布式 Shared Memory</a></div></div><div class="tl-body"><p>把线程层级从 grid/block/warp 扩展到 cluster，理解跨 block 的 DSMEM 访问、同步与硬件约束。</p><div class="kv"><span>L1–L8 基础与生态</span><span>L9–L13 硬件与运行时</span><span>series.js 持续扩展</span></div></div></div>
+</div>
+<p>从 L1 到 L13，CUDA 的学习曲线前陡后缓：先建立「数据在哪里、线程在干什么」的心智模型，再把同一套模型反复应用到库、编译器与新硬件。<b>能手写 kernel 是底气，知道何时不写、以及如何验证，是判断力。</b></p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cublas/index.html" target="_blank">cuBLAS Library</a>——GEMM 家族与 cuBLASLt 的权威参考。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/deeplearning/cudnn/latest/" target="_blank">cuDNN Developer Guide</a>——卷积、归一化与注意力融合路径。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/" target="_blank">TensorRT 文档</a>——层融合、精度校准与 optimization profile 配置（本页官方链接）。</li>
+<li>Triton 官方教程：<a href="https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html" target="_blank">Vector Addition（Triton 入门）</a>——本文 Triton saxpy 的官方原型。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html" target="_blank">NCCL User Guide</a>——多卡通信原语与拓扑感知。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/cpp_extension.html" target="_blank">Custom C++ and CUDA Extensions</a>——load_inline / autograd 包装的权威指南。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/thrust/index.html" target="_blank">Thrust 与 CUB</a>——GPU 并行原语库。</li>
+<li>NVIDIA GitHub：<a href="https://github.com/NVIDIA/cutlass" target="_blank">CUTLASS</a>——GEMM 模板元编程完全体（番外预告主角）。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：一次 torch.matmul 的旅程 ================= */
+(function(){
+  const cv=document.getElementById('cv-stack'); if(!cv) return;
+  const msg=document.getElementById('st-msg');
+  let playing=true, t=0, lastTs=null, speed=1, sel=0;
+  /* 五层栈（自洽校验：周期 7s @1× —— 下行 5×1s 逐站驻留，返回 1.2s，停顿 0.8s） */
+  const layers=[
+    {name:'Python API', sub:'torch.matmul(a, b) / nn.Linear',
+     info:'纯 Python 入口：参数检查、dtype/device 推断、构建 dispatch key，本身零计算。你在 PyTorch 子系列 Tensor 篇见到的 .cuda() 张量，就是从这里启程的。'},
+    {name:'ATen 算子分发', sub:'Dispatcher → at::mm（CUDA 实现）',
+     info:'按 device / dtype / layout 把调用路由到具体后端实现；matmul 在 CUDA 上被包装成 cuBLAS 调用。挂接点 A：cpp_extension / torch.library 注册的自定义算子从这一层切入调度体系。'},
+    {name:'库与 kernel 层', sub:'cuBLAS / cuDNN / 自定义 CUDA·Triton',
+     info:'cuBLASLt 按 shape 与硬件在候选 GEMM 实现中选路；你的自定义 CUDA / Triton kernel 也住在这一层——挂接点 B。L4 的 tile、L3 的合并访存最终都在这里的机器码中兑现。'},
+    {name:'CUDA Driver', sub:'cuLaunchKernel · stream 提交',
+     info:'运行时把 kernel 句柄、grid/block 配置、参数缓冲打包交给驱动；驱动写入命令队列，GPU 前端取指执行。L6 的 stream 顺序与 overlap 语义由这一层保证。'},
+    {name:'SM 执行', sub:'warp 调度 · Tensor Core · shared 流水',
+     info:'旅程终点：block 被分发到各 SM，warp 调度器逐周期发射指令，L1-L6 的全部知识——占用率、合并访存、bank conflict、同步——在这一层决定快慢。'}
+  ];
+  const badges=[
+    {li:1, tag:'挂接点 A', name:'cpp_extension / torch.library', info:'在 ATen 分发层注册自定义算子：获得与原生 aten 算子相同的调度待遇，可进 autograd 与 torch.compile 图。'},
+    {li:2, tag:'挂接点 B', name:'Triton / 手写 CUDA kernel', info:'在 kernel 层直接提供实现：torch.compile(Inductor) 生成的也是 Triton 代码；手写 CUDA 则拥有完全控制权。'}
+  ];
+  /* 动画时间轴（秒，@1×）：站 i 驻留窗口 [i, i+1)，i=0..4；返回段 [5, 6.2)；停顿 [6.2, 7) */
+  const PERIOD=7.0;
+  function phaseOf(tt){
+    if(tt<5) return {seg:'down', idx:Math.floor(tt), frac:tt-Math.floor(tt)};
+    if(tt<6.2){ const f=(tt-5)/1.2; return {seg:'up', idx:Math.max(0,4-Math.ceil(f*4)), frac:f}; }
+    return {seg:'hold', idx:0, frac:1};
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const x0=W*0.10, bw=W*0.56, top=34, lh=72, gap=26;
+    const badgeX=W*0.72, badgeW=W*0.24;
+    ctx.textBaseline='alphabetic';
+    /* 标题 */
+    ctx.fillStyle=FAINT; ctx.font='600 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('数据包下行：一次 matmul 调用 → SM 执行（点击层卡查看职责）', x0, 18);
+    const ph= playing? phaseOf(t%PERIOD) : phaseOf(t%PERIOD);
+    const activeIdx = ph.idx;
+    layers.forEach(function(L,i){
+      const y=top+i*(lh+gap);
+      L._r={x:x0,y:y,w:bw,h:lh};
+      const active = (i===activeIdx);
+      const chosen = (sel===i);
+      /* 层卡 */
+      ctx.fillStyle= active? 'rgba(22,101,52,.10)' : chosen? 'rgba(22,101,52,.05)' : 'rgba(250,248,242,.9)';
+      ctx.strokeStyle= active? ACC : chosen? ACC : 'rgba(28,32,51,.16)';
+      ctx.lineWidth= active? 2.4 : 1.2;
+      ctx.beginPath(); ctx.roundRect(x0,y,bw,lh,10); ctx.fill(); ctx.stroke();
+      /* 左侧序号徽标 */
+      ctx.fillStyle= active? ACC : '#8a90a3';
+      ctx.beginPath(); ctx.arc(x0+24,y+lh/2,13,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(String(i+1), x0+24, y+lh/2+4);
+      /* 层名与子标 */
+      ctx.fillStyle=INK; ctx.font='700 14.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(L.name, x0+48, y+26);
+      ctx.fillStyle=FAINT; ctx.font='12px sans-serif';
+      ctx.fillText(L.sub, x0+48, y+46);
+      /* 亮灯指示 */
+      ctx.fillStyle= active? ACC : 'rgba(28,32,51,.15)';
+      ctx.beginPath(); ctx.arc(x0+bw-22, y+lh/2, active?7:5, 0, Math.PI*2); ctx.fill();
+      if(active){ ctx.strokeStyle='rgba(22,101,52,.4)'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.arc(x0+bw-22, y+lh/2, 12, 0, Math.PI*2); ctx.stroke(); }
+      /* 层间箭头 */
+      if(i<layers.length-1){
+        const ay=y+lh, ny=y+lh+gap;
+        ctx.strokeStyle='rgba(28,32,51,.3)'; ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.moveTo(x0+bw/2, ay+3); ctx.lineTo(x0+bw/2, ny-6); ctx.stroke();
+        ctx.fillStyle='rgba(28,32,51,.45)';
+        ctx.beginPath(); ctx.moveTo(x0+bw/2-5, ny-9); ctx.lineTo(x0+bw/2+5, ny-9); ctx.lineTo(x0+bw/2, ny-2); ctx.fill();
+      }
+    });
+    /* 挂接点徽章（挂接在第 2、3 层右侧） */
+    badges.forEach(function(B,k){
+      const ly=top+B.li*(lh+gap)+lh/2;
+      const by=ly-24;
+      B._r={x:badgeX,y:by,w:badgeW,h:48};
+      ctx.setLineDash([4,3]); ctx.strokeStyle='rgba(201,106,43,.55)'; ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.moveTo(x0+bw+4, ly); ctx.lineTo(badgeX-4, ly); ctx.stroke();
+      ctx.setLineDash([]);
+      const chosen=(sel==='b'+k);
+      ctx.fillStyle= chosen? 'rgba(201,106,43,.14)' : 'rgba(201,106,43,.07)';
+      ctx.strokeStyle= chosen? WARM : 'rgba(201,106,43,.6)'; ctx.lineWidth= chosen?2:1.2;
+      ctx.beginPath(); ctx.roundRect(badgeX,by,badgeW,48,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=WARM; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(B.tag, badgeX+12, by+19);
+      ctx.fillStyle=INK; ctx.font='600 11.5px sans-serif';
+      ctx.fillText(B.name, badgeX+12, by+37);
+    });
+    /* 数据包：沿层中心垂直移动 */
+    const cY = function(i){ return top+i*(lh+gap)+lh/2; };
+    let py, px=x0-26;
+    if(ph.seg==='down'){ py=cY(ph.idx); }
+    else if(ph.seg==='up'){ py=cY(ph.idx); }
+    else { py=cY(0); }
+    ctx.strokeStyle='rgba(22,101,52,.25)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(px, cY(0)); ctx.lineTo(px, cY(4)); ctx.stroke();
+    const pulse=1+0.25*Math.sin(t*6);
+    ctx.fillStyle=ACC;
+    ctx.beginPath(); ctx.arc(px, py, 7*pulse, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='700 9px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('包', px, py+3);
+    ctx.fillStyle=LINE; ctx.font='600 11.5px sans-serif'; ctx.textAlign='left';
+    const segName = ph.seg==='down'? '下行：'+layers[activeIdx].name : ph.seg==='up'? '结果返回中…' : '一轮完成，待重发';
+    ctx.fillText(segName, px-10, cY(4)+24);
+    /* 状态栏 */
+    if(typeof sel==='number'){
+      msg.innerHTML='当前层 <b>第 '+(sel+1)+' 层 · '+layers[sel].name+'</b>（'+layers[sel].sub+'）<br>'+layers[sel].info;
+    }else{
+      const B=badges[+sel.slice(1)];
+      msg.innerHTML='<b>'+B.tag+' · '+B.name+'</b><br>'+B.info;
+    }
+  }
+  function hit(mx,my){
+    for(let i=0;i<layers.length;i++){ const r=layers[i]._r; if(r&&mx>=r.x&&mx<=r.x+r.w&&my>=r.y&&my<=r.y+r.h) return i; }
+    for(let k=0;k<badges.length;k++){ const r=badges[k]._r; if(r&&mx>=r.x&&mx<=r.x+r.w&&my>=r.y&&my<=r.y+r.h) return 'b'+k; }
+    return null;
+  }
+  cv.addEventListener('click',function(e){
+    const r=cv.getBoundingClientRect(), h=hit(e.clientX-r.left, e.clientY-r.top);
+    if(h!==null){ sel=h; draw(); }
+  });
+  cv.addEventListener('mousemove',function(e){
+    const r=cv.getBoundingClientRect();
+    cv.style.cursor = hit(e.clientX-r.left, e.clientY-r.top)!==null? 'pointer':'default';
+  });
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing) t+=dt*speed;
+    draw();
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('st-play').addEventListener('click',function(){
+    playing=!playing; this.textContent= playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing);
+  });
+  document.getElementById('st-replay').addEventListener('click',function(){
+    t=0; playing=true; const b=document.getElementById('st-play'); b.textContent='⏸ 暂停'; b.classList.add('on');
+  });
+  const sSp=document.getElementById('st-speed');
+  sSp.addEventListener('input',function(){ speed=+sSp.value; document.getElementById('st-speedv').textContent=speed.toFixed(1)+'×'; });
+  window.addEventListener('resize',draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

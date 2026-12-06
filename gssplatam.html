@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplaTAM · RGB-D 高斯跟踪与建图 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="gssplatam">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>SplaTAM · RGB-D 高斯跟踪与建图</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="task">
+  <h2>RGB-D 进来后，先定位再扩张地图</h2>
+  <p>SplaTAM 维护一张在线 3D 高斯图。首帧用有效深度把像素抬到三维。下一帧先从已建图区域估位姿，之后将有效的新像素加入地图，并参考保留的关键帧更新高斯。离线 3DGS 通常先获取训练相机，再集中优化高斯地图。</p>
+  <p>RGB-D 给出度量尺度的来源。用深度把图像抬成点要确认深度是沿光轴还是欧氏距离，单位是米还是毫米，并处理深度和彩色相机之间的标定。首帧位姿选世界原点后，图像可在同一地图坐标下对齐。</p>
+</section>
+<section id="silhouette">
+  <h2>用同一遍合成得到已建图覆盖</h2>
+  <p>把每层的颜色属性换成 1，其前到后加权和是 silhouette \(S(x)=\sum_iT_i\alpha_i=1-T_{\rm end}\)。可以视作当前地图对该像素的覆盖程度。跟踪时用已有地图、有效深度等条件筛像素，避免未建图区域的残差误导位姿。</p>
+  <div class="slam-math">\[\mathcal L(T)=\sum_{x\in\mathcal V}
+    \lambda_c\|I_T(x)-I_{\rm obs}(x)\|_1+\lambda_d|D_T(x)-D_{\rm obs}(x)|.\]</div>
+  <p>若某个像素只有一个 α=0.3 的弱层，S=0.3。阈值为 0.5 的演算中它不进入已覆盖区域。两个 α 为 0.6 与 0.5 的层，其 S=0.8，则进入。实际代码阈值由配置和使用阶段决定。深度渲染的统计量与有效掩码要一起检查。</p>
+</section>
+<section id="source">
+  <h2>源码 · get_loss 怎样控制哪组变量更新</h2>
+  <ol class="gs-steps">
+    <li>在 <code>scripts/splatam.py · initialize_first_timestep()</code> 看米制 RGB-D 如何变成首帧点云与高斯参数。</li>
+    <li>读 <code>get_loss()</code>。tracking 把位姿梯度打开，将高斯梯度关掉；mapping 默认更新高斯，可选 BA 路径同时让两组有梯度。另一条属性渲染同时给深度、silhouette 和深度平方通道。固定提交里损失使用渲染的深度通道，并按条件用深度有效性与 silhouette 筛选。</li>
+    <li><code>add_new_gaussians()</code> 取覆盖不足，或者渲染表面明显比深度观测更远的像素。有效深度处反投影并建立新参数。继续看损失、关键帧选取与迭代频率如何影响点数。</li>
+  </ol>
+  <pre data-filename="splatam_flow.py"><code class="language-python"># 用简化变量说明梯度通路，具体阈值和分支见项目配置。
+def track_loss(map_params, pose, rgb, depth):
+    color, z, silhouette = render_rgbd(map_params_fixed(map_params), pose)
+    covered = silhouette &gt; coverage_threshold
+    mask = covered &amp; (depth &gt; 0)
+    return photo_error(color[mask], rgb[mask]) + depth_error(z[mask], depth[mask])
+
+def new_point_mask(silhouette, z_map, z_obs, depth_gate):
+    closer_surface = (z_map - z_obs) &gt; depth_gate
+    return (z_obs &gt; 0) &amp; ((silhouette &lt; new_area_threshold) | closer_surface)</code></pre>
+</section>
+<section id="diagnosis">
+  <h2>用四张图诊断 RGB-D 跟踪</h2>
+  <div class="table-scroll"><table><caption>建议保存的同一帧诊断图</caption>
+    <thead><tr><th scope="col">图像</th><th scope="col">用来判断</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">观测 RGB / 渲染 RGB</th><td>失焦、曝光、纹理对齐或动态物体</td></tr>
+      <tr><th scope="row">观测深度 / 渲染深度</th><td>尺度、量程、反投影与遮挡</td></tr>
+      <tr><th scope="row">Silhouette 与跟踪 mask</th><td>可用于跟踪的图像区域与覆盖率</td></tr>
+      <tr><th scope="row">新增点的像素来源</th><td>地图增长是否来自正常进入视野的表面</td></tr>
+    </tbody>
+  </table></div>
+  <p>车载远距场景常缺密集可靠的 RGB-D。可先在室内数据跑清流程，再根据现有稀疏深度、地图或惯导先验设计观测。把每帧匹配输入、真实有效范围和更新时间保存下来，便于检查跟踪和建图的耦合。</p>
+  <p class="slam-actions"><a href="gsraster.html">回看透射率</a><a href="gsmonogs.html">继续读 MonoGS</a><a href="slameval.html">选择评估口径</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

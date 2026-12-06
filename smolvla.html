@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmolVLA 深度解读：450M 平民化开源 VLA 与异步推理 · 论文精读 74</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#b23b3b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-3.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="smolvla">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 86 篇 · 机器人基础模型</div>
+<h1>SmolVLA：把 VLA 塞进 450M——平民化开源与异步推理的双重突围</h1>
+<div class="en">SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics</div>
+<div class="meta"><span class="chip">Hugging Face LeRobot · Sorbonne · valeo.ai · ENS Paris-Saclay · 2025 年 6 月</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2506.01844" target="_blank">2506.01844</a></span><span class="chip">全开源 · LeRobot 28,246★</span><span class="chip">系列 86 / 111 篇</span></div>
+<p class="abstract">当旗舰 VLA 在 2025 年上半年集体冲向 3B–7B 参数与闭源权重的另一端，Hugging Face 的 LeRobot 团队给出了反方向的第一份完整答卷：<b>SmolVLA</b>——仅 <b>450M</b> 参数（VLM≈350M + 流匹配动作专家≈100M），只用<b>社区众包数据</b>（481 个数据集、<b>&lt;3 万条 episode</b>，比旗舰配方少一个数量级）预训练，却在 LIBERO 上以 <b>87.3%</b> 打平机器人数据预训练的 π0（86.0%）、大幅甩开 OpenVLA（76.5%）；在 Meta-World 上以 <b>57.3%</b> 超过 π0 的 47.9%；在 400 美元的 SO-100 真机三任务上以 <b>78.3%</b> 碾压 ACT 的 48.3%。更锋利的是它的<b>异步推理栈</b>：队列水位低于阈值就提前请求下一个动作 chunk，新旧轨迹重叠段聚合——单任务完成时间从 13.75s 压到 <b>9.7s（快 ~30%）</b>，60 秒限时吞吐从 9 次翻倍到 <b>19 次</b>。相比 π0，训练快 <b>~40%</b>、显存省 <b>6×</b>，单卡可训。这是 OpenVLA（<a href="openvla.html">第 76 篇</a>）开源精神的平民化续篇（7B→0.45B），也是对 Helix（<a href="helix.html">第 85 篇</a>）式闭源旗舰的第一次高效社区回应。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#b23b3b"><div class="v">450 M</div><div class="k">总参数（VLM≈350M + 动作专家≈100M），对比 π0 3.3B、OpenVLA 7B</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">87.3 %</div><div class="k">LIBERO 平均成功率：超 OpenVLA 76.5%、未预训练 π0 71.8%，持平 π0 86.0%</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">9.7 s</div><div class="k">异步推理单任务耗时（同步 13.75s，快 ~30%）；吞吐 9→19 次/60s（2×）</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">&lt;30 k</div><div class="k">预训练 episode 数（481 个社区数据集），比旗舰配方少一个数量级</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：VLA 越来越大，平民实验室怎么办</a></li>
+<li><a href="#s2">核心思想：流匹配动作专家与异步推理</a></li>
+<li><a href="#s3">架构：SmolVLM-2 截半 + 交错注意力专家</a></li>
+<li><a href="#s4">代码走读：异步推理客户端骨架</a></li>
+<li><a href="#s5">实验一：LIBERO / Meta-World / SO-100 主结果</a></li>
+<li><a href="#s6">实验二：消融与异步推理收益</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：VLA 越来越大，平民实验室怎么办</h2>
+<p>2024–2025 年的 VLA 竞赛是一条清晰的「膨胀曲线」：RT-2（<a href="rt2.html">第 73 篇</a>）55B 开了用最大 VLM 的先河，OpenVLA（<a href="openvla.html">第 76 篇</a>）把开源标杆定在 7B，π0（<a href="pi0.html">第 77 篇</a>）3.3B 换来灵巧操作，GR00T N1（<a href="groot.html">第 84 篇</a>）2.2B 上人形，Helix（<a href="helix.html">第 85 篇</a>）干脆 7B+80M 双网络闭源部署。参数膨胀的背后是资源门槛的膨胀：旗舰模型的训练动辄数十张旗舰 GPU，微调也要 A100 起步——这对学术界小实验室、创客与教育者而言，等于被逐出赛场。</p>
+<p>另一条暗线是<b>数据垄断</b>。Open X-Embodiment（<a href="rtx.html">第 74 篇</a>）虽然开放，但旗舰 VLA 的核心配方都含大量「自家平台遥操作」——π0 的 π 系机器人数据、Helix 的 500 小时 Figure 人形数据，既买不到也复刻不了。开源权重可以下载，开源数据生态却迟迟不成气候。</p>
+<div class="callout warm"><div class="t">LeRobot 的「群众路线」</div>
+Hugging Face 的 LeRobot 项目走了条反路：硬件用 400 美元的 SO-100/SO-101 开源机械臂（3D 打印 + 标准舵机），数据靠全球社区众包上传（同一任务、不同客厅、不同光照），训练框架、权重、评测全开源（仓库 star 数 2026-10 达 28,246）。SmolVLA 是这条路线的集大成者：它要证明的不是「小模型也能跑」，而是<b>「小模型 + 社区数据 + 聪明的工程」能在仿真与真机上打平甚至超过 7–10 倍大的旗舰</b>——同时把训练门槛压到单卡 GPU、把部署门槛压到消费级硬件。</div>
+<p>这个定位决定了 SmolVLA 的每个设计决策都带着「效率税」意识：视觉 token 限到每图 64 个、LLM 只用前一半层、流匹配只积分 10 步、动作 chunk 取 50 步——每一处都是从旗舰配置里「砍」出来的，论文用消融逐个证明这些刀法不掉点（甚至更优）。这与 FAST×SpatialVLA（<a href="fastspatial.html">第 78 篇</a>）压缩动作 token 的思路同源，但 SmolVLA 把手术刀伸向了<b>整个推理栈</b>。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：流匹配动作专家与异步推理</h2>
+<p>SmolVLA 的动作生成继承 π0 的流匹配范式：动作专家从噪声出发，沿学习到的速度场把噪声动作块「流」回真实动作块。训练目标是在 Beta 分布采样的时间 \(\tau\) 上回归速度场：</p>
+<div class="formula"><div class="cap">流匹配训练目标（τ 采样自 Beta 分布）</div>
+$$\mathcal{L}_{\text{FM}}=\mathbb{E}_{\tau\sim\mathrm{Beta},\;A,\;\epsilon\sim\mathcal{N}(0,I)}\Big[\,\big\|\,v_\theta\big(A^\tau,\,\tau\,\big|\,c\big)-(A-\epsilon)\,\big\|^2\,\Big],\qquad A^\tau=\tau A+(1-\tau)\epsilon$$</div>
+<p>其中条件 \(c\) 来自 VLM 主干——SmolVLM-2（SigLIP 视觉编码 + SmolLM2 语言解码）把图像（每图 ≤64 个视觉 token）、指令与状态 token 拼接后的拼接特征。两个关键细节：\(\tau\) 采样自 Beta 分布而非均匀分布，把训练密度偏向对控制误差更敏感的时间段；动作专家隐藏维度取 \(0.75\times d_{\text{VLM}}\)，进一步压缩计算。推理时仅积分 <b>10 步</b>即得 <b>n=50</b> 步的动作 chunk。</p>
+<p>第二个核心思想是系统侧的：<b>异步推理</b>。同步 VLA 的执行循环是「发观测→等 chunk→执行 chunk→空转等待下一次推理」——推理期间机器人僵住，执行期间 GPU 闲着。SmolVLA 的 RobotClient 把两者流水化：当待执行队列水位低于阈值时就<b>提前请求</b>下一个 chunk：</p>
+<div class="formula"><div class="cap">异步触发条件与重叠聚合</div>
+$$\text{len}(Q_t) &lt; g\cdot n \;\Longrightarrow\; \text{prefetch } A^{(k+1)},\qquad g=0.7,\; n=50;\qquad \bar{a}_t=\lambda\, a_t^{(k)}+(1-\lambda)\, a_t^{(k+1)}\ \ (\text{重叠段})$$</div>
+<p>新 chunk 送达时与旧队列的重叠段做加权聚合平滑衔接，再用<b>关节空间相似度</b>过滤掉与上一观测近乎重复的请求（避免对几乎静止的场景浪费推理）。效果直接可测：单任务 13.75s→9.7s，60 秒吞吐 9→19 次。</p>
+<div class="callout"><div class="t">一句话直觉</div>
+同步 VLA 像「想一步走一步」的棋手，异步 VLA 像「边走边想下一步」的棋手——SmolVLA 证明对机器人而言，<b>推理与执行的并行化本身就是免费的 30% 提速与 2 倍吞吐</b>，与模型大小无关。这与 Helix（<a href="helix.html">第 85 篇</a>）的 S1/S2 异步双进程是同一思想在单模型尺度上的实现。</div>
+<p>架构层面的第三个思想是<b>交错注意力</b>：动作专家的 Transformer 层在「cross-attention（读 VLM 条件）」与「causal self-attention（chunk 内自洽）」之间交错排列——消融证明该设计优于纯自注意力或纯交叉注意力。这让人想起 GR00T N1（<a href="groot.html">第 84 篇</a>）DiT 动作模块的 cross-attention 条件注入，但 SmolVLA 把它做成了显式的层间配方并给出了对照证据。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构：SmolVLM-2 截半 + 交错注意力专家</h2>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<div class="ac"><img src="arch/smolvla.svg" alt="SmolVLA 架构图：SmolVLM-2 截半骨干（≤64 视觉 token、前 16 层）+ 交错注意力流匹配动作专家（10 步去噪、chunk n=50）+ 异步推理栈"></div>
+<figcaption>图 · SmolVLA 架构与异步推理栈——据 arXiv:2506.01844 描述重绘的示意图，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>VLM 主干：SmolVLM-2（≈350M）</b>。SigLIP 视觉编码器 + SmolLM2 语言解码器；图像不经 tiling、用 pixel shuffle 压缩，<b>每图视觉 token 限 64 个</b>——对照 π0 系旗舰每图数百 token，这是序列长度上的硬约束；</li>
+<li><b>层跳跃：只用前 16 层（N=L/2）</b>。论文发现 LLM 后半段层对动作预测贡献甚微，直接丢弃——速度提升而成功率几乎不掉，消融（Table 5 区）支持这一刀法；</li>
+<li><b>条件拼接</b>。图像 token、指令 token、状态 token 拼接进语言解码器，输出作为动作专家的条件 \(c\)；</li>
+<li><b>动作专家：流匹配 Transformer（≈100M）</b>。<b>交错排列 cross-attention 与 causal self-attention 层</b>——前者读 VLM 条件，后者维持 chunk 内动作自洽；隐藏维度取 \(0.75\times d\)；\(\tau\) 采样自 Beta 分布；推理仅 10 步去噪；</li>
+<li><b>动作 chunk n=50</b>。一次推理产出 50 步动作，配合异步栈滚动执行；</li>
+<li><b>异步推理栈</b>。RobotClient 维护待执行队列，水位低于 \(g=0.7\) 阈值即提前请求下一 chunk，新旧队列重叠段聚合；关节空间相似度过滤近重复观测，避免无效推理。</li>
+</ul>
+<p>效率账本汇总：相比 π0，SmolVLA 训练快 <b>~40%</b>、显存省 <b>6×</b>；预训练 200k 步、batch 256、<b>4 卡 GPU</b> 即可完成（单卡亦可训练，只是更慢）。放进系列坐标系：它是 OpenVLA（<a href="openvla.html">第 76 篇</a>）「开源 VLA」精神在 1/15 参数上的延续，动作专家与流匹配继承 π0（<a href="pi0.html">第 77 篇</a>），交错注意力对照 GR00T N1（<a href="groot.html">第 84 篇</a>）的 cross-attention DiT，社区数据飞轮则是 Open X-Embodiment（<a href="rtx.html">第 74 篇</a>）学术跨本体数据的「群众路线」版本——481 个数据集的提供者不是实验室，而是全世界买了 SO-100 的普通人。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：异步推理客户端骨架</h2>
+<p>SmolVLA 已并入 LeRobot（github.com/huggingface/lerobot），权重在 huggingface.co/lerobot/smolvla_base。下面按论文 §4.6 与仓库结构重建异步推理客户端的最小骨架（示意精简版）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">smolvla_async.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch, queue, threading
+
+<span class="kw">class</span> <span class="fn">AsyncSmolVLA</span>:
+    <span class="cm"># 450M = SmolVLM-2 截半 (~350M) + 流匹配动作专家 (~100M)</span>
+    CHUNK, G = <span class="num">50</span>, <span class="num">0.7</span>                    <span class="cm"># chunk n=50，水位阈值 g=0.7</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, ckpt=<span class="st">"lerobot/smolvla_base"</span>):
+        self.vlm = SmolVLM2(ckpt, layers=<span class="num">16</span>)    <span class="cm"># 只用前 L/2 层</span>
+        self.expert = FlowMatchExpert(ckpt, hidden=<span class="num">0.75</span>)  <span class="cm"># 交错 CA/SA</span>
+        self.q = queue.deque()               <span class="cm"># 待执行动作队列</span>
+        self.prev_obs = <span class="kw">None</span>
+
+    <span class="kw">def</span> <span class="fn">infer_chunk</span>(self, obs):
+        <span class="cm"># 关节空间相似度过滤：近重复观测直接跳过推理</span>
+        <span class="kw">if</span> self.prev_obs <span class="kw">is not</span> <span class="kw">None and</span> sim(obs.joints, self.prev_obs.joints) &gt; <span class="num">0.99</span>:
+            <span class="kw">return None</span>
+        self.prev_obs = obs
+        c = self.vlm(obs.images, obs.instruction, obs.joints)  <span class="cm"># ≤64 token/图</span>
+        a = torch.randn(<span class="num">1</span>, self.CHUNK, <span class="num">6</span>)      <span class="cm"># SO-100 关节维度</span>
+        <span class="kw">for</span> t <span class="kw">in</span> torch.linspace(<span class="num">0</span>, <span class="num">1</span>, <span class="num">10</span>):        <span class="cm"># 仅 10 步流匹配积分</span>
+            a = a + self.expert(a, t, cond=c) * <span class="num">0.1</span>
+        <span class="kw">return</span> a[<span class="num">0</span>]
+
+    <span class="cm"># ---- 后台线程：水位低了就去「取货」 ----</span>
+    <span class="kw">def</span> <span class="fn">producer</span>(self, obs_src):
+        <span class="kw">while</span> <span class="kw">True</span>:
+            <span class="kw">if</span> len(self.q) &lt; self.G * self.CHUNK:      <span class="cm"># 水位 &lt; 0.7×50</span>
+                a = self.infer_chunk(obs_src.latest())
+                <span class="kw">if</span> a <span class="kw">is not</span> <span class="kw">None</span>: self.merge(a)
+    <span class="kw">def</span> <span class="fn">merge</span>(self, new):
+        ov = min(len(self.q), OVERLAP)             <span class="cm"># 新旧重叠段</span>
+        <span class="kw">for</span> i <span class="kw">in</span> range(ov):                        <span class="cm"># λ 加权聚合平滑衔接</span>
+            w = (i+<span class="num">1</span>)/(ov+<span class="num">1</span>)
+            self.q[-ov+i] = (<span class="num">1</span>-w)*self.q[-ov+i] + w*new[i]
+        self.q.extend(new[ov:])
+    <span class="cm"># ---- 主线程：只管以控制频率出栈执行 ----</span>
+    <span class="kw">def</span> <span class="fn">run</span>(self, robot):
+        <span class="kw">while</span> <span class="kw">True</span>: robot.step(self.q.popleft())   <span class="cm"># 执行永不等推理</span></code></pre></div>
+<p>三个工程细节决定这套骨架的收益。其一，<b>水位阈值 g=0.7</b>：设得太低（接近 1.0）则提前量不足、推理延迟仍会戳破执行；设得太高则旧 chunk 大量作废、条件过期。论文实测 0.7 在 SO-100 任务上是甜点。其二，<b>重叠段聚合</b>：新 chunk 基于更新的观测生成，直接丢弃旧尾部会引入跳变，加权混合让两个「世界快照」的推断平滑过渡——这是 Diffusion Policy（<a href="diffusionpolicy.html">第 82 篇</a>）receding-horizon 思想在异步设定下的自然延伸。其三，<b>相似度过滤</b>：静止或近静止场景下观测几乎不变，跳过推理直接把 GPU 让位给真正需要决策的时刻——省钱也省延迟。三者合力，才有 13.75s→9.7s 与 9→19 次的实测收益。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：LIBERO / Meta-World / SO-100 主结果</h2>
+<p>主结果分三个战场：LIBERO 仿真（1,693 episodes 评测集）、Meta-World 仿真（2,500 episodes）、SO-100 真机三任务。对照阵容涵盖开源旗舰（OpenVLA、π0）、通用策略（Octo）与经典基线（Diffusion Policy、ACT、TinyVLA）：</p>
+<div class="tblwrap"><table>
+<caption>表 · SmolVLA 主结果（arXiv:2506.01844 Table 2–3；加粗行为本页主角）</caption>
+<thead><tr><th>模型</th><th class="num">参数量</th><th class="num">LIBERO 平均</th><th class="num">Meta-World 平均</th><th class="num">SO-100 真机三任务</th></tr></thead>
+<tbody>
+<tr><td>Diffusion Policy（第 82 篇）</td><td class="num">—</td><td class="num">—</td><td class="num">10.5%</td><td class="num">—</td></tr>
+<tr><td>Octo（<a href="octo.html">第 75 篇</a>）</td><td class="num">93M</td><td class="num">75.1%</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td>OpenVLA（<a href="openvla.html">第 76 篇</a>）</td><td class="num">7B</td><td class="num">76.5%</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td>π0（VLM 初始化，<a href="pi0.html">第 77 篇</a>）</td><td class="num">3.3B</td><td class="num">71.8%</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td>π0（机器人数据预训练）</td><td class="num">3.3B</td><td class="num">86.0%</td><td class="num">47.9%</td><td class="num">61.7%</td></tr>
+<tr><td>TinyVLA</td><td class="num">~1B</td><td class="num">—</td><td class="num">31.6%</td><td class="num">—</td></tr>
+<tr><td>ACT</td><td class="num">~80M</td><td class="num">—</td><td class="num">—</td><td class="num">48.3%</td></tr>
+<tr class="hl"><td><b>SmolVLA（本篇）</b></td><td class="num"><b>450M</b></td><td class="num"><b>87.3%</b></td><td class="num"><b>57.3%</b></td><td class="num"><b>78.3%</b></td></tr>
+<tr><td>SmolVLA-2.25B（放大变体）</td><td class="num">2.25B</td><td class="num">88.75%</td><td class="num">68.24%</td><td class="num">—</td></tr>
+</tbody></table></div>
+<p>分项看 LIBERO：Spatial 90 / Object 96 / Goal 92 / <b>Long 71</b>——长程任务是唯一明显短板，这一点会在局限一节展开。Meta-World 上 Very Hard 难度仍达 60.0%。真机 SO-100 三任务：Pick-Place 75 / Stacking 90 / Sorting 70，平均 78.3%——对照 π0 的 61.7% 与 ACT 的 48.3%，<b>小 7 倍的模型在真机上反超旗舰 16.6 个百分点</b>。跨本体 SO101 Pick-Place-Lego：分布内 90% / 分布外 50%，对照 ACT 的 70%/40%——换一台手臂（不同连杆与舵机），性能不退反进的幅度说明社区数据的多样性在起作用。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 450M vs 7B：参数与成功率的剪刀差</div><div class="ds">左轴为参数量（对数刻度），柱高为成功率；切换 LIBERO / Meta-World / SO-100 三个战场（按论文 Table 2–3 读数）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="sc-btns">
+<button data-sc="0" class="on">LIBERO 平均</button><button data-sc="1">Meta-World 平均</button><button data-sc="2">SO-100 真机</button>
+</div>
+<canvas id="cv-scale" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>参数量（对数刻度，右侧标签）</span><span><i style="background:#b23b3b"></i>SmolVLA 450M</span><span><i style="background:#4a5168"></i>旗舰对照</span></div>
+<div class="demo-read" id="sc-read"></div>
+</div>
+</div>
+<p>剪刀差的读法：<b>横轴上 SmolVLA 站在最左侧（450M），柱高却站在最顶端</b>。OpenVLA 用 15.6 倍参数换来低 10.8 个点的 LIBERO；π0（VLM 初始化）用 7.3 倍参数换低 15.5 个点——参数不再是成功率的单调函数，数据配方与推理栈工程成为新的胜负手。唯一守住旗舰颜面的是「机器人数据预训练的 π0」：86.0% 对 87.3% 基本持平——而这正是 SmolVLA 论文自己的诚实注脚（见消融与局限）。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融与异步推理收益</h2>
+<p>论文 Table 4–5 与 §4.6 给出三组关键消融，分别回答「社区数据有没有用」「架构刀法掉不掉点」「异步栈值多少」：</p>
+<div class="tblwrap"><table>
+<caption>表 · SmolVLA 消融汇总（Table 4–5 与 §4.6）</caption>
+<thead><tr><th>消融维度</th><th>对照设置</th><th class="num">结果</th><th>结论</th></tr></thead>
+<tbody>
+<tr class="hl"><td>社区数据预训练</td><td>无预训练 → 481 社区数据集（&lt;30k episodes）预训练</td><td class="num">51.7% → 78.3%（SO-100 三任务）</td><td>社区众包数据带来 +26.6 个点的真机跃升——数据飞轮成立</td></tr>
+<tr><td>跨本体迁移</td><td>SO101 Pick-Place-Lego：分布内 / 分布外</td><td class="num">90% / 50%（ACT：70% / 40%）</td><td>低成本异构本体间可迁移，OOD 仍有 30 个点落差</td></tr>
+<tr class="hl"><td>动作专家注意力</td><td>交错 CA+SA vs 纯 SA vs 纯 CA</td><td class="num">交错最优</td><td>条件读取与 chunk 自洽需分层分工</td></tr>
+<tr><td>VLM 层数</td><td>全层 vs 前 16 层（N=L/2）</td><td class="num">截半不掉点</td><td>LLM 后半段对动作冗余，提速白捡</td></tr>
+<tr><td>参数放大</td><td>450M → 2.25B</td><td class="num">LIBERO 88.75% / Meta-World 68.24%</td><td>架构可放大，小模型不是上限而是甜点</td></tr>
+<tr class="hl"><td>异步推理</td><td>同步 vs 异步（g=0.7，重叠聚合）</td><td class="num">13.75s → 9.7s；9 → 19 次/60s</td><td>快 ~30%、吞吐 2×——与模型无关的系统收益</td></tr>
+</tbody></table></div>
+<p>最值得细读的是<b>社区数据消融</b>：51.7%→78.3% 的 +26.6 个点，来自 481 个数据集、不足 3 万条 episode——平均每个数据集只有 60 来条。这不是「数据越多越好」的粗暴叙事，而是「多样性密度」的胜利：同一任务在几十个家庭的客厅、几十种光照、几十双不同的手里被演示，模型学到的是任务的「不变量」而非某个实验室的「布景」。对照 Open X-Embodiment（<a href="rtx.html">第 74 篇</a>）的机构联盟路线，SmolVLA 证明众包长尾同样能撑起预训练。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 异步推理流水线：13.75s → 9.7s 从哪里来</div><div class="ds">同步模式「推理-执行」串行空转；异步模式在水位 &lt;0.7×50 时提前取货、重叠聚合——播放观察两种模式的任务进度差</div></div>
+<div class="demo-body">
+<div class="btn-row" id="as-btns">
+<button data-as="play">▶ 播放任务过程</button><button data-as="reset">↺ 重置</button>
+</div>
+<canvas id="cv-async" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>同步：推理期机器人僵住</span><span><i style="background:#b23b3b"></i>异步：执行中提前推理下一 chunk</span><span><i style="background:#1e7f4f"></i>任务进度</span></div>
+<div class="demo-read" id="as-read"></div>
+</div>
+</div>
+<p>异步收益的构成可以拆成两块：<b>消除空转</b>——同步模式下每次 chunk 切换机器人要停下等 300ms 级的推理，50 步 chunk 的任务要切换多次，累计浪费以秒计；<b>消灭起步延迟</b>——预取让下一个 chunk 在旧 chunk 耗尽前就位。论文实测的 2× 吞吐（9→19 次/60s）比单任务提速更惊人，因为限时场景下每次空转都被复利放大。把这一节与 Helix（<a href="helix.html">第 85 篇</a>）的 S1/S2 异步进程并排读，能看到 2025 年 VLA 工程的一个共识正在成形：<b>「推理时间轴」本身就是需要设计的对象，而不是模型的附属品</b>。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>本体局限于低成本单臂与仿真</b>。全部真机结果来自 SO-100/SO-101 单臂，无双臂、无灵巧手、无人形验证——450M 的「平民化」目前只在最亲民的本体上成立，能否迁移到高自由度平台（对照 Helix 的 35 DoF、GR00T N1 的全身）完全没有证据。</li>
+<li><b>真机统计强度有限</b>。每任务仅约 50 条演示微调、10 次量级的试验——78.3% 这类数字的置信区间很宽；与 π0 的 61.7% 之差（16.6 个点）是否稳健，需要更多试验才能确认。</li>
+<li><b>对「机器人数据预训练的 π0」并未真正反超</b>。LIBERO 上 87.3% 对 86.0% 只是持平量级；论文宣传中的大幅领先（对 71.8%）针对的是未做机器人数据预训练的 π0。读者应把 SmolVLA 定位为「以 1/7 参数打平旗舰」，而非「超越旗舰」。</li>
+<li><b>长程任务明显偏弱</b>。LIBERO-Long 仅 71%，比短任务低约 20 个点——chunk 级局部规划 + 无显式高层推理的结构短板，与 π0.5（<a href="pi05.html">第 79 篇</a>）的高低层分工、Gemini Robotics（<a href="geminirobotics.html">第 83 篇</a>）的 ER 编排相比差距清晰。</li>
+<li><b>数据管线未全自动</b>。依赖 VLM 重新标注任务文本、人工规范相机视角——社区数据的「野生」质量需要人工兜底，数据飞轮的自动化闭环尚未完成。</li>
+<li><b>异步栈的适用范围未充分探索</b>。g=0.7 与重叠聚合在 SO-100 慢速任务上调好，高动态任务（抛接、快速避障）中条件过期风险更大，论文未给出异步参数与任务动态性的关系消融。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本篇数字以 arXiv:2506.01844（Table 2–5、§4.6）为准：450M、87.3%/57.3%/78.3%、51.7%→78.3%、13.75s→9.7s、9→19 次、481 数据集/&lt;30k episodes、64 token/图、前 16 层、10 步去噪、chunk 50、g=0.7 均出自一手论文；LeRobot star 数（28,246）为 2026-10-17 GitHub API 实测；演示中的时序为按论文机制绘制的示意。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.03</div><div class="tl-title">Diffusion Policy：动作块与滚动视界</div></div><div class="tl-body"><p>动作 chunk + receding-horizon（<a href="diffusionpolicy.html">第 82 篇</a>）——异步重叠聚合的技术祖先。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.01–06</div><div class="tl-title">Octo 与 OpenVLA：开源通用策略两代</div></div><div class="tl-body"><p>Octo（<a href="octo.html">第 75 篇</a>）的开源通用策略与 OpenVLA（<a href="openvla.html">第 76 篇</a>）的 7B 开源标杆——SmolVLA 在 LIBERO 上把两者分别甩开 12.2 与 10.8 个点。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.10</div><div class="tl-title">Open X-Embodiment 与 π0</div></div><div class="tl-body"><p>跨本体数据联盟（<a href="rtx.html">第 74 篇</a>）与流匹配动作专家（<a href="pi0.html">第 77 篇</a>）——SmolVLA 的数据观与动作头的双重源头。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.04</div><div class="tl-title">π0.5：高低层分工与开放世界</div></div><div class="tl-body"><p>子任务语言 + 低层动作（<a href="pi05.html">第 79 篇</a>）——SmolVLA 刻意不做高层，把复杂度让给系统栈；长程短板由此而来。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.06</div><div class="tl-title">SmolVLA：450M 平民化 + 异步推理（本篇）</div></div><div class="tl-body"><p>SmolVLM-2 截半 + 交错注意力流匹配专家；481 社区数据集 &lt;30k episodes 预训练；异步栈提速 ~30%、吞吐 2×；代码并入 LeRobot 全开源。</p><div class="kv"><span>450M = 350M + 100M</span><span>LIBERO 87.3%</span><span>SO-100 78.3%</span><span>13.75s→9.7s · 9→19 次</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.07</div><div class="tl-title">GR-3：字节 Seed 的大模型回应</div></div><div class="tl-body"><p>学界旗舰继续沿「大数据+大模型」推进——SmolVLA 与 Helix（<a href="helix.html">第 85 篇</a>）、GR-3 构成同一年里平民/工业/学术三条路线的对照样本。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">对照</div><div class="tl-title">GR00T N1 与 Helix：异步思想的另一端</div></div><div class="tl-body"><p>N1 的 10/120Hz 双系统（<a href="groot.html">第 84 篇</a>）与 Helix 的 7–9/200Hz 双进程（<a href="helix.html">第 85 篇</a>）是系统级异步；SmolVLA 的 chunk 级预取是单模型异步——同一瓶药，三种剂型。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：数据飞轮与「单卡 VLA」时代</div></div><div class="tl-body"><p>SmolVLA-2.25B 的放大曲线（88.75/68.24）证明架构不是瓶颈；真正的赌注在社区数据飞轮能否持续增长——当 3 万条变成 300 万条，「平民 VLA」的天花板在哪里，是整个开源阵营接下来两年的核心问题。</p></div></div>
+</div>
+<p>在系列的机器人支线上，SmolVLA 补的是「普惠」这一块拼图：Diffusion Policy 给出动作块，OpenVLA 立下开源旗帜，π0 给出流匹配，GR00T N1 与 Helix 演示旗舰形态——SmolVLA 证明<b>这些成果可以被压缩进 450M、跑在 400 美元的机械臂上、用全世界爱好者贡献的数据训练</b>。VLA 的「PC 革命」时刻，从这篇开始。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Shukor, M., Aubakirova, D., Capuano, F., …, Wolf, T., Cadene, R., et al. <i>SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics</i>. arXiv:2506.01844, 2025.（本页主角；Table 2–5 与 §4.6 为全部数字的一手来源）</li>
+<li>Hugging Face. <i>SmolVLA: Efficient Vision-Language-Action Model</i>. 官方博客 https://huggingface.co/blog/smolvla；代码 github.com/huggingface/lerobot（28,246★，2026-10-17 实测）；权重 huggingface.co/lerobot/smolvla_base。</li>
+<li>Black, K., et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. 2024.（流匹配动作专家范式与主要对照，<a href="pi0.html">第 77 篇</a>）；<i>π0.5</i>, 2025.（高低层分工对照，<a href="pi05.html">第 79 篇</a>）</li>
+<li>Kim, M., et al. <i>OpenVLA: An Open-Source Vision-Language-Action Model</i>. CoRL 2024.（开源路线前作与 LIBERO 对照，<a href="openvla.html">第 76 篇</a>）</li>
+<li>Octo Model Team. <i>Octo: An Open-Source Generalist Robot Policy</i>. RSS 2024.（开源通用策略对照，<a href="octo.html">第 75 篇</a>）</li>
+<li>Chi, C., et al. <i>Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</i>. RSS 2023.（动作块与滚动视界，<a href="diffusionpolicy.html">第 82 篇</a>）</li>
+<li>Open X-Embodiment Collaboration. <i>Open X-Embodiment: Robotic Learning Datasets and RT-X Models</i>. ICRA 2024.（跨本体数据的机构路线对照，<a href="rtx.html">第 74 篇</a>）</li>
+<li>Marafioti, A., et al. <i>SmolVLM: Redefining Small and Efficient Multimodal Models</i>. Hugging Face, 2025.（VLM 主干 SmolVLM-2 / SmolLM2 谱系）</li>
+<li>Lipman, Y., et al. <i>Flow Matching for Generative Modeling</i>. ICLR 2023.（流匹配框架；Beta 采样 τ 与 10 步积分据此实现）</li>
+<li>Bjorck, J., …, Zhu, Y., et al. <i>GR00T N1</i>. arXiv:2503.14734, 2025（<a href="groot.html">第 84 篇</a>）；Figure AI. <i>Helix</i>. 官方博客 2025-02（<a href="helix.html">第 85 篇</a>）。（异步/双系统思想的对照样本）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：450M vs 7B 成功率对比 ---------- */
+(function(){
+  const cv=document.getElementById('cv-scale'); if(!cv) return;
+  const read=document.getElementById('sc-read');
+  let bench=0;
+  const SETS=[
+    {n:'LIBERO 平均成功率', rows:[
+      {m:'SmolVLA', p:0.45, v:87.3, hot:1},
+      {m:'Octo', p:0.093, v:75.1},
+      {m:'OpenVLA', p:7.0, v:76.5},
+      {m:'π0（VLM 初始化）', p:3.3, v:71.8},
+      {m:'π0（机器人预训练）', p:3.3, v:86.0}],
+     note:'450M 的 SmolVLA（87.3%）反超 7B OpenVLA +10.8 点、反超 VLM 初始化的 π0 +15.5 点；仅与「机器人数据预训练的 π0」（86.0%）持平。'},
+    {n:'Meta-World 平均成功率', rows:[
+      {m:'SmolVLA', p:0.45, v:57.3, hot:1},
+      {m:'Diffusion Policy', p:0.06, v:10.5},
+      {m:'TinyVLA', p:1.0, v:31.6},
+      {m:'π0（机器人预训练）', p:3.3, v:47.9}],
+     note:'57.3% 对 π0 的 47.9%：+9.4 点；Very Hard 难度仍 60.0%——Meta-World 是 SmolVLA 领先幅度最干净的战场。'},
+    {n:'SO-100 真机三任务平均', rows:[
+      {m:'SmolVLA', p:0.45, v:78.3, hot:1},
+      {m:'ACT', p:0.08, v:48.3},
+      {m:'π0（机器人预训练）', p:3.3, v:61.7}],
+     note:'Pick-Place 75 / Stacking 90 / Sorting 70 → 78.3%；对 π0（61.7%）反超 +16.6 点，对 ACT（48.3%）+30 点（每任务约 10 次试验，注意统计强度）。'}];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const S=SETS[bench], rows=S.rows.slice().sort(function(a,b){return b.v-a.v;});
+    const gx=W*0.05, gw=W*0.62, gy=H*0.14, gh=H*0.68;
+    const bw=gw/rows.length;
+    /* 右侧面板：参数量对数条 */
+    const px=W*0.72, pw=W*0.24;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle='#e6e1d4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(px,gy,pw,gh,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#1c2033'; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('参数量（log）', px+14, gy+24);
+    const pmin=Math.log10(0.05), pmax=Math.log10(8);
+    rows.forEach(function(r,i){
+      const y=gy+44+i*((gh-60)/rows.length), bh=Math.min(14,(gh-60)/rows.length-8);
+      const w=(Math.log10(r.p)-pmin)/(pmax-pmin)*(pw-90);
+      ctx.fillStyle='#8a90a3'; ctx.beginPath(); ctx.roundRect(px+14,y,w,bh,4); ctx.fill();
+      ctx.fillStyle='#4a5168'; ctx.font='10.5px ui-monospace,monospace';
+      ctx.fillText(r.p>=1? r.p.toFixed(1)+'B' : Math.round(r.p*1000)+'M', px+20+w, y+bh-3);
+      ctx.fillText(r.m.split('（')[0], px+14, y+bh+11);
+    });
+    /* 左侧柱图 */
+    ctx.fillStyle='#1c2033'; ctx.font='700 13px sans-serif';
+    ctx.fillText(S.n, gx, gy-16);
+    rows.forEach(function(r,i){
+      const x=gx+i*bw+bw*0.14, w=bw*0.72, h=gh*r.v/100;
+      ctx.fillStyle=r.hot?'#b23b3b':'#4a5168';
+      ctx.beginPath(); ctx.roundRect(x,gy+gh-h,w,h,6); ctx.fill();
+      if(r.hot){ ctx.strokeStyle='#b23b3b'; ctx.lineWidth=2; ctx.stroke(); }
+      ctx.fillStyle=r.hot?'#b23b3b':'#1c2033'; ctx.font='700 12.5px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(r.v.toFixed(1)+'%', x+w/2, gy+gh-h-8);
+      ctx.fillStyle='#4a5168'; ctx.font='11px sans-serif';
+      /* 名称换行 */
+      const nm=r.m, mid=Math.ceil(nm.length/2);
+      if(nm.length>7){ ctx.fillText(nm.slice(0,mid), x+w/2, gy+gh+16); ctx.fillText(nm.slice(mid), x+w/2, gy+gh+30); }
+      else ctx.fillText(nm, x+w/2, gy+gh+16);
+    });
+    ctx.strokeStyle='#1c2033'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(gx,gy+gh); ctx.lineTo(gx+gw,gy+gh); ctx.stroke();
+    ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('按 arXiv:2506.01844 Table 2–3 读数绘制', gx, H*0.96);
+  }
+  function upd(){ read.innerHTML='<b>'+SETS[bench].n+'</b>：'+SETS[bench].note; draw(); }
+  document.querySelectorAll('[data-sc]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-sc]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      bench=+b.dataset.sc; upd();
+    });
+  });
+  upd();
+})();
+/* ---------- 演示 2：异步推理流水线时序 ---------- */
+(function(){
+  const cv=document.getElementById('cv-async'); if(!cv) return;
+  const read=document.getElementById('as-read');
+  let t=0, playing=false, raf=null;
+  const TMAX=14;                        /* 14 秒窗口 */
+  const INF=0.30, CH=2.5;               /* 推理 0.3s（示意放大），chunk 执行 2.5s */
+  function lane(ctx,W,H,y,name,c){
+    const gx=W*0.16, gw=W*0.80;
+    ctx.fillStyle='#1c2033'; ctx.font='700 12px sans-serif'; ctx.textAlign='right';
+    ctx.fillText(name, gx-10, y+4);
+    ctx.strokeStyle='#e6e1d4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+    return [gx,gw];
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const s2x=function(gw,gx){ return function(s){ return gx+gw*s/TMAX; }; };
+    /* —— 同步泳道 —— */
+    const y1=H*0.24, y2=H*0.44;
+    const [gx1,gw1]=lane(ctx,W,H,y1,'同步 · 推理','#8a90a3');
+    lane(ctx,W,H,y2,'同步 · 执行','#8a90a3');
+    const X1=s2x(gw1,gx1);
+    let cur=0, prog1=0;
+    for(let k=0;k<8;k++){
+      const i0=cur, e0=cur+INF, e1=e0+CH;
+      if(e0>TMAX) break;
+      const done=e1<=t, act=i0<=t&&!done;
+      ctx.fillStyle=done?'#8a90a3':act?'rgba(138,144,163,0.5)':'rgba(138,144,163,0.18)';
+      ctx.beginPath(); ctx.roundRect(X1(i0),y1-9,X1(e0)-X1(i0)-1,18,4); ctx.fill();
+      ctx.fillStyle=done?'#1e7f4f':act?'rgba(30,127,79,0.5)':'rgba(30,127,79,0.15)';
+      ctx.beginPath(); ctx.roundRect(X1(e0),y2-9,Math.min(X1(Math.min(e1,t)),X1(e1))-X1(e0)-1,18,4); ctx.fill();
+      if(done) prog1=k+1;
+      cur=e1;
+    }
+    /* —— 异步泳道 —— */
+    const y3=H*0.68, y4=H*0.88;
+    const [gx2,gw2]=lane(ctx,W,H,y3,'异步 · 推理','#b23b3b');
+    lane(ctx,W,H,y4,'异步 · 执行','#1e7f4f');
+    const X2=s2x(gw2,gx2);
+    /* 执行链：连续不空转，chunk 切换点 */
+    const nchunks=Math.floor(TMAX/CH)+1;
+    let prog2=0;
+    for(let k=0;k<nchunks;k++){
+      const e0=k*CH, e1=e0+CH;
+      const done=e1<=t, act=e0<=t&&!done;
+      ctx.fillStyle=done?'#1e7f4f':act?'rgba(30,127,79,0.5)':'rgba(30,127,79,0.15)';
+      ctx.beginPath(); ctx.roundRect(X2(e0),y4-9,Math.min(X2(Math.min(e1,t)),X2(e1))-X2(e0)-1,18,4); ctx.fill();
+      if(done) prog2=k+1;
+      /* 预取推理：水位 <0.7×chunk 时启动 → 在执行段的 70% 处 */
+      const r0=e0+0.7*CH-INF, r1=r0+INF;
+      if(r0<TMAX){
+        const rdone=r1<=t, ract=r0<=t&&!rdone;
+        ctx.fillStyle=rdone?'#b23b3b':ract?'rgba(178,59,59,0.55)':'rgba(178,59,59,0.15)';
+        ctx.beginPath(); ctx.roundRect(X2(Math.max(r0,0)),y3-9,X2(Math.min(r1,t>TMAX?TMAX:r1))-X2(Math.max(r0,0))-1,18,4); ctx.fill();
+      }
+    }
+    /* 时间游标 */
+    ctx.strokeStyle='#1c2033'; ctx.lineWidth=1.6; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(X1(Math.min(t,TMAX)),H*0.06); ctx.lineTo(X1(Math.min(t,TMAX)),H*0.94); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#1c2033'; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('t = '+t.toFixed(1)+' s', X1(Math.min(t,TMAX)), H*0.045);
+    return [prog1,prog2];
+  }
+  function upd(){
+    const pr=draw();
+    const est1=(13.75*pr[1]/Math.max(pr[0]+pr[1],1));
+    read.innerHTML='<b>t='+t.toFixed(1)+'s</b>：同步模式每块「先想后走」，推理期机器人僵住（灰段空转）；异步模式在执行至 70% 水位时提前推理下一块（红段藏在绿段之下），执行链永不中断——实测单任务 13.75s → <b>9.7s（快 ~30%）</b>，60 秒吞吐 9 → <b>19 次（2×）</b>。';
+  }
+  function stop(){ playing=false; if(raf) cancelAnimationFrame(raf); raf=null;
+    document.querySelector('[data-as="play"]').textContent='▶ 播放任务过程'; }
+  document.querySelector('[data-as="play"]').addEventListener('click', function(){
+    if(playing){ stop(); return; }
+    playing=true; this.textContent='⏸ 暂停';
+    (function tick(){ if(!playing) return;
+      t+=0.08; if(t>=TMAX){ t=TMAX; upd(); stop(); return; }
+      upd(); raf=requestAnimationFrame(tick); })();
+  });
+  document.querySelector('[data-as="reset"]').addEventListener('click', function(){ stop(); t=0; upd(); });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEVFormer 深度解读 · Learning Bird's-Eye-View Representation via Spatiotemporal Transformers</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033;--ink-soft:#4a5168;--ink-faint:#8a90a3;
+  --paper:#faf8f3;--card:#ffffff;--line:#e6e1d4;
+  --accent:#c2185b;--accent-soft:#fbe4ee;
+  --warm:#c96a2b;--warm-soft:#fdf1e7;
+  --green:#1e7f4f;--green-soft:#e9f5ee;
+  --purple:#7b3fb8;--purple-soft:#f4edfb;
+  --blue:#2b4acb;--blue-soft:#eef1fd;
+  --teal:#0f7b6c;--teal-soft:#e6f4f1;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#f3c6da}
+
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:8px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 48px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:42px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:19px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .tag{font-size:12px;font-family:var(--sans);color:var(--accent);background:var(--accent-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-left:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+
+.callout{background:var(--accent-soft);border:1px solid #f0bfd4;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#5c1f38}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.blue{background:var(--blue-soft);border-color:#ccd6f8;color:#2c3557}
+.callout.teal{background:var(--teal-soft);border-color:#bfe3da;color:#173f38}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:300px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--ink-faint)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo svg{width:100%;height:auto}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#a11350;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.demo-note{font-size:14px;color:var(--ink-soft);margin-top:14px;line-height:1.8}
+.demo-note b{color:var(--accent)}
+.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.demo-grid .panel{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fcfaf5}
+.demo-grid .panel .pt{font-size:13px;color:var(--ink-faint);text-align:center;margin-top:8px}
+.camstrip{position:relative;height:52px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:linear-gradient(90deg,#efece2,#faf8f3,#efece2)}
+.camstrip .cl{position:absolute;left:8px;top:4px;font-size:11px;font-family:var(--mono);color:var(--ink-faint)}
+.camstrip .hitn{position:absolute;right:8px;top:4px;font-size:11px;font-family:var(--mono);font-weight:700}
+.camstrip.off{opacity:.42;background:#f2efe6}
+.camstrip.off .mk{display:none}
+.mk{position:absolute;width:9px;height:9px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
+.mkoff{position:absolute;width:5px;height:5px;border-radius:50%;background:#c2185b;opacity:.55;transform:translate(-50%,-50%)}
+
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.chartbox canvas{width:100%;display:block;cursor:crosshair}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.chart-note{font-size:13px;color:var(--ink-faint);margin-top:12px}
+
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(194,24,91,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:650px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:24px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:#c0392b}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+
+.cmp3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin:22px 0}
+.cmp3 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.cmp3 .card.hl{border-color:var(--accent);box-shadow:0 4px 16px rgba(194,24,91,.10)}
+.cmp3 .nm{font-family:var(--serif);font-weight:800;font-size:17px;margin-bottom:4px}
+.cmp3 .sub{font-size:12px;color:var(--warm);font-weight:700;margin-bottom:10px}
+.cmp3 p{font-size:13.5px;margin:6px 0}
+.cmp3 a{color:var(--accent);text-decoration:none;font-weight:700}
+.cmp3 a:hover{text-decoration:underline}
+
+.slider-row{display:flex;align-items:center;gap:16px;margin:18px 0 6px;flex-wrap:wrap}
+.slider-row input[type=range]{flex:1;min-width:180px;accent-color:var(--accent)}
+.slider-row .val{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:4px 14px;border-radius:8px;white-space:nowrap}
+.toggle-row{display:flex;gap:10px;margin:16px 0 4px;flex-wrap:wrap}
+.toggle-row .tbtn{border:1px solid var(--line);background:#fff;color:var(--ink-soft);font-size:13.5px;font-weight:600;padding:7px 18px;border-radius:8px;cursor:pointer;transition:.15s;font-family:var(--sans)}
+.toggle-row .tbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+
+@media(max-width:760px){
+  .hero h1{font-size:29px}
+  .hero h1 .en{font-size:14px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+  .demo-grid{grid-template-columns:1fr}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="bevformer">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<nav data-legacy-nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand"><a class="back" href="detr3d.html">← DETR3D 篇</a><a class="back" href="detr.html">DETR 篇</a>BEVFormer <em>深度解读</em><a class="back" href="uniad.html" style="margin-left:8px;margin-right:0">UniAD 篇 →</a><a class="back" href="streampetr.html" style="margin-left:6px;margin-right:0">StreamPETR 篇 →</a><a class="back" href="fbocc.html" style="margin-left:6px;margin-right:0">FB-OCC 篇 →</a></div>
+    <div class="navlinks">
+      <a href="#bg">背景</a>
+      <a href="#arch">架构</a>
+      <a href="#sca">SCA 空间交叉注意力</a>
+      <a href="#tsa">TSA 时序自注意力</a>
+      <a href="#head">任务头与训练</a>
+      <a href="#code">代码实现</a>
+      <a href="#exp">实验</a>
+      <a href="#follow">后续进展</a>
+      <a href="#end">总结</a>
+    </div>
+  </div>
+</nav>
+
+<div class="hero">
+  <span class="kicker">PAPER DEEP-DIVE · ECCV 2022 · 相机 BEV 感知</span>
+  <h1>BEVFormer：时空 Transformer 学习鸟瞰图表示
+    <span class="en">BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers</span>
+  </h1>
+  <div class="meta">
+    <span class="chip">作者：<b>Zhiqi Li, Wenhai Wang, Hongyang Li, Enze Xie 等</b></span>
+    <span class="chip">机构：<b>南京大学 · 上海人工智能实验室 · 香港大学</b></span>
+    <span class="chip">发表：<b>ECCV 2022</b></span>
+    <span class="chip">arXiv：<b><a href="https://arxiv.org/abs/2203.17270" style="color:var(--accent);text-decoration:none">2203.17270</a></b></span>
+    <span class="chip">代码：<b><a href="https://github.com/fundamentalvision/BEVFormer" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">github.com/fundamentalvision/BEVFormer</a></b></span>
+    <span class="chip">nuScenes test：<b>56.9 NDS / 48.1 mAP</b></span>
+  </div>
+  <div class="abstract">
+    <b>摘要导读。</b>纯视觉 3D 检测的核心难题是：如何把多相机 2D 特征"抬升"到 3D 世界。DETR3D 用稀疏查询的<b>点采样</b>，PETR 用<b>位置嵌入</b>，而 BEVFormer 给出了第三条路——预定义一组<b>网格状 BEV 查询</b>（200×200 个"格子"，每个格子认领现实世界 0.512m² 的一块地），让它们通过<b>空间交叉注意力（SCA）</b>主动到多相机图像中"按柱体采样"，再通过<b>时序自注意力（TSA）</b>与上一帧对齐后的 BEV 特征融合历史信息。结果是一套稠密、统一、可承载多任务的 BEV 表示：3D 检测 56.9 NDS 追平当时的 LiDAR 方法，还顺带能做地图分割，成为后续 UniAD 等端到端自动驾驶系统的感知基座。
+  </div>
+  
+  <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#bg">研究背景：从"点"到"面"的 BEV 之争</a></li>
+      <li><a href="#arch">整体架构：6 层 BEV Encoder 的循环时空机器</a></li>
+      <li><a href="#sca">BEV 查询与空间交叉注意力 SCA</a></li>
+      <li><a href="#tsa">时序自注意力 TSA 与自车运动对齐</a></li>
+      <li><a href="#head">任务头与训练策略</a></li>
+      <li><a href="#code">核心代码实现</a></li>
+      <li><a href="#exp">实验结果全览</a></li>
+      <li><a href="#follow">后续研究进展</a></li>
+      <li><a href="#end">总结与系列脉络</a></li>
+    </ol>
+  </div>
+  </div>
+
+<main>
+
+<!-- ============ 01 背景 ============ -->
+<section id="bg">
+  <div class="sec-no">SECTION 01</div>
+  <h2>研究背景：从"点"到"面"的 BEV 之争</h2>
+  <p>2021–2022 年，多相机 3D 检测出现了三条并行路线，目标相同——绕开昂贵的 LiDAR，用 6 个环视相机恢复 3D 场景；分歧在于<b>"3D 表示放在哪里"</b>：</p>
+  <div class="cmp3">
+    <div class="card">
+      <div class="nm">DETR3D · 稀疏"点"</div>
+      <div class="sub">自顶向下 · 查询驱动</div>
+      <p>900 个对象查询各自预测 3D 参考点，投影回图像采样特征。<b>只在"物体所在之处"计算</b>，没有显式 BEV 图。</p>
+      <p>✅ 高效、无需深度；❌ 无法做地图分割等稠密任务，远距离小物体召回受限。</p>
+      <p><a href="detr3d.html">→ 阅读 DETR3D 专篇</a></p>
+    </div>
+    <div class="card">
+      <div class="nm">PETR · 位置嵌入</div>
+      <div class="sub">隐式 3D 感知 · 全局注意力</div>
+      <p>把视锥点云编码为 3D 位置嵌入加到 2D 特征上，让 DETR 解码器"感知"3D。<b>几何隐式地藏在注意力里</b>。</p>
+      <p>✅ 改动最小；❌ 全局注意力昂贵，仍无显式 BEV 表示。</p>
+      <p><a href="petr.html">→ 阅读 PETR 专篇</a></p>
+    </div>
+    <div class="card hl">
+      <div class="nm">BEVFormer · 稠密"面"</div>
+      <div class="sub">本篇 · 时空 Transformer</div>
+      <p>显式维护一张 200×200 的 BEV 特征图：每个格子是查询，用<b>可变形注意力</b>沿柱体去图像里采样（SCA），再与历史 BEV 融合（TSA）。</p>
+      <p>✅ 统一稠密表示，检测/分割多任务，时序融合大幅提升速度估计；❌ 计算量需精心设计控制。</p>
+    </div>
+  </div>
+  <p>与另一条自底向上路线（LSS/Lift-Splat：预测每像素深度再"拍扁"到 BEV）相比，BEVFormer 的自顶向下方案<b>不依赖深度监督</b>，且查询是端到端学习的；消融实验（见 <a href="#exp">第 7 节</a>）显示其精度显著优于 VPN 与 Lift-Splat 两种经典 BEV 生成方式。</p>
+  <div class="callout">
+    <span class="t">为什么稠密 BEV 表示重要？</span>
+    自动驾驶下游任务（预测、规划、占据栅格、地图构建）需要的是"整张场景的完整描述"，而不是少数检测框。BEVFormer 的 BEV 特征图是一张<b>场景级张量</b>：检测头读它出框，分割头读它出车道线，后来的 UniAD 更是直接把它当作预测与规划的统一接口——这正是 BEVFormer 影响深远的原因。
+  </div>
+</section>
+
+<!-- ============ 02 架构 ============ -->
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">BEVFormer：BEV 查询的空间交叉注意力 + 时序自注意力</text><rect x="20" y="190" width="110" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="75.0" y="222.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">6 相机图像</text><rect x="160" y="190" width="120" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="220.0" y="214.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">共享骨干+FPN</text><text x="220.0" y="229.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多尺度特征</text><rect x="320" y="60" width="430" height="320" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/><text x="334" y="82" text-anchor="start" font-size="12" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">BEV 编码器层 ×6</text><rect x="350" y="110" width="160" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="430.0" y="134.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">BEV 查询网格</text><text x="430.0" y="149.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">200×200，可学习</text><rect x="350" y="220" width="160" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="430.0" y="246.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">时序自注意力</text><text x="430.0" y="261.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">与历史 BEV 交互</text><rect x="560" y="150" width="170" height="70" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="645.0" y="175.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">空间交叉注意力</text><text x="645.0" y="190.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">每格取预定义高度</text><text x="645.0" y="205.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">投影到 6 相机采样</text><rect x="350" y="310" width="160" height="48" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="430.0" y="330.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">对齐的历史 BEV</text><text x="430.0" y="345.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">t−1 帧</text><rect x="785" y="170" width="75" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="822.5" y="202.5" text-anchor="middle" font-size="12" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">BEV 特征</text><rect x="880" y="120" width="65" height="44" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="912.5" y="146.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">检测头</text><rect x="880" y="220" width="65" height="44" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="912.5" y="246.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">分割头</text><polyline points="130,218 160,218" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="280,218 300,218 300,185 560,185" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="430,166 430,220" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="510,250 540,250 540,200 560,200" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="645,150 645,95 430,95 430,110" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="730,185 785,185" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="430,310 430,280" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="860,185 870,185 870,142 880,142" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="860,212 870,212 870,242 880,242" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><text x="540" y="88" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">×6 循环</text><text x="645" y="240" text-anchor="middle" font-size="11" fill="#4a5168" font-family="ui-monospace,monospace">N=4 高度层</text></svg>
+<figcaption>图 · BEVFormer 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="arch">
+  <div class="sec-no">SECTION 02</div>
+  <h2>整体架构：6 层 BEV Encoder 的循环时空机器</h2>
+  <p>时刻 \(t\) 的 6 张相机图像经骨干网络（R101-DCN / VoVNet-99）+ FPN 得到多尺度特征 \(F_t\)（1/16、1/32、1/64 三档）。核心部件是 <b>BEV Encoder</b>：堆叠 6 层，每层包含三个模块——</p>
+  <ol>
+    <li><b>TSA（时序自注意力）</b>：当前 BEV 查询 \(Q\) 与<b>自车运动对齐后</b>的上一帧 BEV 特征 \(B'_{t-1}\) 做可变形注意力，注入历史信息；</li>
+    <li><b>SCA（空间交叉注意力）</b>：每个 BEV 格子沿竖直方向举成一根"柱体"，取 4 个高度锚点投影到各相机图像，用可变形注意力采样 2D 特征；</li>
+    <li><b>FFN + 残差/LayerNorm</b>：标准 Transformer 前馈。</li>
+  </ol>
+  <p>6 层之后得到当前帧 BEV 特征 \(B_t\)：一方面送给<b>检测头</b>（Deformable DETR 变体，输出 3D 框+速度，无 NMS）与<b>地图分割头</b>（Panoptic SegFormer 解码器，输出车辆/道路/车道）；另一方面<b>回传给下一帧</b>（不带梯度），形成跨帧循环。悬停下图节点查看说明：</p>
+
+  <div class="diagram">
+    <svg id="arch-svg" viewBox="0 0 1060 480" font-family="-apple-system,'PingFang SC','Noto Sans SC',sans-serif">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a90a3"/></marker>
+        <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2185b"/></marker>
+        <marker id="arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b3fb8"/></marker>
+      </defs>
+      <!-- cameras -->
+      <g class="arch-node" data-tip="6 个环视相机：前视、前左、前右、后视、后左、后右。原始分辨率 900×1600。">
+        <rect x="20" y="60" width="130" height="170" rx="10" fill="#eef1fd" stroke="#2b4acb"/>
+        <text x="85" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#2b4acb">多相机图像</text>
+        <rect x="38" y="98" width="94" height="26" rx="4" fill="#fff" stroke="#b9c4ef"/><text x="85" y="115" text-anchor="middle" font-size="10.5" fill="#4a5168">CAM_FRONT</text>
+        <rect x="38" y="130" width="94" height="26" rx="4" fill="#fff" stroke="#b9c4ef"/><text x="85" y="147" text-anchor="middle" font-size="10.5" fill="#4a5168">CAM_FRONT_L/R</text>
+        <rect x="38" y="162" width="94" height="26" rx="4" fill="#fff" stroke="#b9c4ef"/><text x="85" y="179" text-anchor="middle" font-size="10.5" fill="#4a5168">CAM_BACK 系列</text>
+        <text x="85" y="212" text-anchor="middle" font-size="10.5" fill="#8a90a3">900×1600 ×6</text>
+      </g>
+      <!-- backbone -->
+      <g class="arch-node" data-tip="骨干网络提取多尺度特征：R101-DCN（FCOS3D 预训练）或 VoVNet-99（DD3D 预训练）；FPN 输出 1/16、1/32、1/64 三个尺度，通道统一 256。延迟分析表明骨干占总耗时约 3/4，是整个系统的瓶颈。">
+        <rect x="195" y="70" width="140" height="150" rx="10" fill="#f4f4f0" stroke="#6b7280"/>
+        <text x="265" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#374151">Backbone + FPN</text>
+        <text x="265" y="118" text-anchor="middle" font-size="10.5" fill="#6b7280">R101-DCN / V2-99</text>
+        <rect x="213" y="132" width="104" height="20" rx="4" fill="#fff" stroke="#d1d5db"/><text x="265" y="146" text-anchor="middle" font-size="10" fill="#4a5168">1/16 特征</text>
+        <rect x="213" y="158" width="104" height="20" rx="4" fill="#fff" stroke="#d1d5db"/><text x="265" y="172" text-anchor="middle" font-size="10" fill="#4a5168">1/32 特征</text>
+        <rect x="213" y="184" width="104" height="20" rx="4" fill="#fff" stroke="#d1d5db"/><text x="265" y="198" text-anchor="middle" font-size="10" fill="#4a5168">1/64 特征</text>
+      </g>
+      <!-- BEV encoder -->
+      <g class="arch-node" data-tip="BEV Encoder ×6 层。每层依次：TSA 融合历史 → SCA 采集图像 → FFN。输出当前帧稠密 BEV 特征 B_t（200×200×256）。参数 68.7M，FLOPs 1303.5G（默认配置）。">
+        <rect x="390" y="40" width="330" height="250" rx="12" fill="#fbe4ee" stroke="#c2185b" stroke-width="1.5"/>
+        <text x="555" y="64" text-anchor="middle" font-size="14" font-weight="800" fill="#c2185b">BEV Encoder × 6</text>
+        <!-- TSA -->
+        <g class="arch-node" data-tip="TSA（时序自注意力）：BEV 查询 Q 先与自身、再与对齐后的历史 B_t−1 做可变形注意力。每个查询只看附近 4 个采样点（每参考点），代价远小于全局注意力。历史帧以 ego-motion 对齐，且不反传梯度。">
+          <rect x="410" y="80" width="290" height="56" rx="8" fill="#fff" stroke="#c2185b"/>
+          <text x="555" y="102" text-anchor="middle" font-size="12.5" font-weight="700" fill="#a11350">① TSA 时序自注意力</text>
+          <text x="555" y="122" text-anchor="middle" font-size="10.5" fill="#8a90a3">Q ← DeformAttn(Q, {Q, B'ₜ₋₁})</text>
+        </g>
+        <!-- SCA -->
+        <g class="arch-node" data-tip="SCA（空间交叉注意力）：每个 BEV 格子 (x,y) 沿 z 轴举出 4 个等距高度锚点（−5m~3m），用相机内外参投影到各相机图像平面，可变形注意力在投影点附近采 4 个点加权聚合；对多个命中相机的结果取平均。">
+          <rect x="410" y="148" width="290" height="56" rx="8" fill="#fff" stroke="#c2185b"/>
+          <text x="555" y="170" text-anchor="middle" font-size="12.5" font-weight="700" fill="#a11350">② SCA 空间交叉注意力</text>
+          <text x="555" y="190" text-anchor="middle" font-size="10.5" fill="#8a90a3">柱体 4 高度 → 投影 → DeformAttn</text>
+        </g>
+        <!-- FFN -->
+        <g class="arch-node" data-tip="标准 FFN（两层 MLP）+ 残差连接 + LayerNorm，与 DETR 系列一致。">
+          <rect x="410" y="216" width="290" height="44" rx="8" fill="#fff" stroke="#d8a4bc"/>
+          <text x="555" y="243" text-anchor="middle" font-size="12.5" font-weight="700" fill="#a11350">③ FFN + Add &amp; Norm</text>
+        </g>
+      </g>
+      <!-- BEV queries -->
+      <g class="arch-node" data-tip="BEV 查询 Q ∈ R^{H×W×C}，默认 200×200×256。每个查询 p=(x,y) 负责现实世界 s×s = 0.512m×0.512m 的一块地；X/Y 感知范围 ±51.2m，自车位于 BEV 图中心。Q 是可学习参数，另加可学习位置嵌入。">
+        <rect x="390" y="330" width="330" height="86" rx="10" fill="#fdf6ee" stroke="#c96a2b"/>
+        <text x="555" y="356" text-anchor="middle" font-size="13" font-weight="700" fill="#c96a2b">BEV 查询 Q（可学习网格）</text>
+        <text x="555" y="378" text-anchor="middle" font-size="11" fill="#8a90a3">200×200×256 · 每格 0.512m² · 范围 ±51.2m</text>
+        <text x="555" y="398" text-anchor="middle" font-size="11" fill="#8a90a3">+ 可学习位置嵌入</text>
+      </g>
+      <!-- prev BEV -->
+      <g class="arch-node" data-tip="上一帧 BEV 特征 B_{t−1}：先按自车位移/旋转做刚体对齐得到 B'_{t−1}，再参与 TSA。训练时历史帧不回传梯度（recurrent，节省显存）；首帧退化为纯自注意力。">
+        <rect x="790" y="330" width="250" height="86" rx="10" fill="#f4edfb" stroke="#7b3fb8"/>
+        <text x="915" y="356" text-anchor="middle" font-size="13" font-weight="700" fill="#7b3fb8">历史 BEV B'ₜ₋₁</text>
+        <text x="915" y="378" text-anchor="middle" font-size="11" fill="#8a90a3">ego-motion 对齐 · 无梯度</text>
+        <text x="915" y="398" text-anchor="middle" font-size="11" fill="#8a90a3">t−3, t−2, t−1 循环传递</text>
+      </g>
+      <!-- heads -->
+      <g class="arch-node" data-tip="3D 检测头：Deformable DETR 的变体——单尺度 BEV 输入、900 个对象查询、预测 3D 框中心/尺寸/朝向/速度，L1 损失，无需 NMS。">
+        <rect x="790" y="60" width="250" height="80" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/>
+        <text x="915" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#1e7f4f">3D 检测头</text>
+        <text x="915" y="110" text-anchor="middle" font-size="11" fill="#4a5168">Deformable DETR 变体</text>
+        <text x="915" y="128" text-anchor="middle" font-size="10.5" fill="#8a90a3">3D box + velocity · L1 · 无 NMS</text>
+      </g>
+      <g class="arch-node" data-tip="地图分割头：沿用 Panoptic SegFormer 的掩码解码器，类别固定的查询（car / vehicles / road / lane），从同一张 BEV 特征读出矢量语义地图。">
+        <rect x="790" y="160" width="250" height="80" rx="10" fill="#e6f4f1" stroke="#0f7b6c"/>
+        <text x="915" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="#0f7b6c">BEV 地图分割头</text>
+        <text x="915" y="210" text-anchor="middle" font-size="11" fill="#4a5168">Panoptic SegFormer 解码器</text>
+        <text x="915" y="228" text-anchor="middle" font-size="10.5" fill="#8a90a3">car / vehicles / road / lane</text>
+      </g>
+      <!-- arrows -->
+      <line x1="150" y1="145" x2="190" y2="145" stroke="#8a90a3" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="335" y1="145" x2="385" y2="165" stroke="#8a90a3" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="352" y="136" font-size="10.5" fill="#8a90a3">F_t</text>
+      <line x1="555" y1="330" x2="555" y2="295" stroke="#c2185b" stroke-width="2" marker-end="url(#arrA)"/>
+      <line x1="720" y1="165" x2="785" y2="105" stroke="#8a90a3" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="720" y1="180" x2="785" y2="200" stroke="#8a90a3" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="745" y="152" font-size="10.5" fill="#8a90a3">B_t</text>
+      <!-- recurrent -->
+      <path d="M 720 260 C 780 290 800 320 810 330" stroke="#7b3fb8" stroke-width="2" fill="none" stroke-dasharray="5,4" marker-end="url(#arrP)"/>
+      <path d="M 790 350 C 760 340 745 320 735 260" stroke="#7b3fb8" stroke-width="2" fill="none" stroke-dasharray="5,4" marker-end="url(#arrP)"/>
+      <text x="782" y="300" font-size="10.5" fill="#7b3fb8">循环（detach）</text>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#eef1fd;border:1px solid #2b4acb"></i>图像输入</span>
+      <span><i style="background:#fbe4ee;border:1px solid #c2185b"></i>BEV Encoder（核心）</span>
+      <span><i style="background:#fdf6ee;border:1px solid #c96a2b"></i>可学习 BEV 查询</span>
+      <span><i style="background:#f4edfb;border:1px solid #7b3fb8"></i>历史信息</span>
+      <span><i style="background:#e9f5ee;border:1px solid #1e7f4f"></i>下游任务头</span>
+    </div>
+  </div>
+  <div id="arch-tip"></div>
+
+  <div class="callout warm">
+    <span class="t">与 DETR3D / PETR 的关键区别</span>
+    DETR3D 的查询是 900 个<b>对象</b>查询（"哪里可能有车"）；PETR 在 2D 特征上加 3D 位置嵌入后让查询做全局注意力；BEVFormer 的 40,000 个 BEV 查询是<b>空间</b>查询（"这块地里有什么"）——先把场景装满，再让任务头从稠密表示中读取。代价是必须用可变形注意力（每查询仅采 4 点）替代全局注意力，否则 40,000 查询 × 6 相机全分辨率特征的注意力将无法承受。
+  </div>
+</section>
+<!-- ============ 03 SCA ============ -->
+<section id="sca">
+  <div class="sec-no">SECTION 03</div>
+  <h2>BEV 查询与空间交叉注意力 SCA</h2>
+  <p>BEVFormer 的地基是<b>可变形注意力</b>（Deformable DETR 提出）：查询不做全局注意力，而是为每个注意力头预测若干<b>采样偏移</b>与<b>注意力权重</b>，只在参考点邻域采样聚合：</p>
+  <div class="formula">
+    <div class="cap">公式 1 · 可变形注意力（DeformAttn）</div>
+    $$\text{DeformAttn}(q, p, x) = \sum_{m=1}^{M} W_m \left[ \sum_{k=1}^{K} A_{mqk} \cdot W'_m \, x\big(p + \Delta p_{mqk}\big) \right]$$
+    <div class="formula-note">
+      <p>\(q\)：查询特征；\(p\)：参考点（2D/3D 坐标）；\(x\)：被采样的特征图；\(M\)：注意力头数；\(K\)：每头采样点数（BEVFormer 取 4）。偏移 \(\Delta p_{mqk}\) 与权重 \(A_{mqk}\)（softmax 归一化）均由查询线性预测，采样用双线性插值，全程可微。</p>
+    </div>
+  </div>
+
+  <h3>SCA：把 BEV 格子"举成柱体"去图像里采样<span class="tag">核心创新 ①</span></h3>
+  <p>每个 BEV 查询 \(Q_p\)（位于网格 \(p=(x,y)\)）只负责现实世界一小块地。SCA 沿竖直 \(z\) 轴把它<b>提升为一根柱体</b>，在 \([-5\text{m}, 3\text{m}]\) 区间均匀取 \(N_{ref}=4\) 个高度锚点，再用相机参数把每个 3D 点投影到各相机图像平面，在投影点周围做可变形注意力采样：</p>
+  <div class="formula">
+    <div class="cap">公式 2 · 空间交叉注意力（SCA）</div>
+    $$\text{SCA}(Q_p, F_t) = \frac{1}{|\mathcal{V}_{hit}|} \sum_{i \in \mathcal{V}_{hit}} \sum_{j=1}^{N_{ref}} \text{DeformAttn}\big(Q_p,\; \mathcal{P}(p, i, j),\; F_t^i\big)$$
+    <div class="formula-note">
+      <p>\(\mathcal{V}_{hit}\)：该柱体投影后<b>实际命中</b>的相机集合（BEV 边缘区域可能只被 1–2 个相机看到）；\(F_t^i\)：第 \(i\) 个相机的多尺度特征；\(\mathcal{P}(p,i,j)\)：第 \(j\) 个高度锚点在第 \(i\) 个相机中的投影函数。多相机结果取平均——视野重叠区自然获得多视角融合。</p>
+    </div>
+  </div>
+  <p>投影函数 \(\mathcal{P}\) 分两步：先把 BEV 网格坐标换算到自车系真实坐标（\(s\) 为每格边长，\(W,H\) 为 BEV 宽高）：</p>
+  <div class="formula">
+    <div class="cap">公式 3 · BEV 网格 → 自车系坐标</div>
+    $$x' = (x - \tfrac{W}{2}) \times s, \qquad y' = (y - \tfrac{H}{2}) \times s$$
+    <div class="formula-note">
+      <p>自车位于 BEV 图正中心 \((W/2, H/2)\)。默认 \(s = 0.512\) m/格，故 200×200 网格覆盖 ±51.2 m。Waymo 配置为 300×220、\(s=0.5\) m、自车偏心放置。</p>
+    </div>
+  </div>
+  <div class="formula">
+    <div class="cap">公式 4 · 自车系 3D 点 → 第 i 个相机像素坐标</div>
+    $$z_{ij} \cdot \begin{bmatrix} x_{ij} & y_{ij} & 1 \end{bmatrix}^{\top} = T_i \cdot \begin{bmatrix} x' & y' & z'_j & 1 \end{bmatrix}^{\top}, \qquad T_i \in \mathbb{R}^{3 \times 4}$$
+    <div class="formula-note">
+      <p>\(T_i\)：第 \(i\) 个相机的"内参 × 外参"复合投影矩阵；\(z'_j\)：第 \(j\) 个高度锚点；\((x_{ij}, y_{ij})\)：像素坐标。命中判定：投影落在图像范围内则该相机计入 \(\mathcal{V}_{hit}\)。</p>
+    </div>
+  </div>
+  <div class="callout">
+    <span class="t">为什么是"柱体"而不是"点"？</span>
+    BEV 格子压扁了高度维：一辆车、一个人、一块路面可能落在同一 \((x,y)\)。柱体在 −5m~3m 取 4 个高度锚点，让注意力自己去"发现"目标位于哪个高度——无需深度估计，几何歧义由可变形注意力的数据驱动采样来消解。这正是 DETR3D"点采样"思想在稠密网格上的推广。
+  </div>
+
+  <h3>交互演示：点击 BEV 格子，看 SCA 如何工作</h3>
+  <p>下方左侧是自车周围的 BEV 网格（示意 10×10，自车居中），右侧是 6 个相机的视野条。<b>点击任意格子</b>：该格子的柱体 4 个高度锚点将投影到各相机，命中相机的视野条上会出现彩色投影点（颜色区分高度），其周围的深色小点即<b>可变形注意力预测的 4 个偏移采样点</b>。</p>
+  <div class="demo">
+    <div class="demo-grid">
+      <div class="panel">
+        <svg id="sca-bev" viewBox="0 0 340 340"></svg>
+        <div class="pt">BEV 网格（自车 ▲ 居中，点击选格）</div>
+      </div>
+      <div class="panel" id="sca-cams"></div>
+    </div>
+    <div class="demo-btns">
+      <button class="btn" id="sca-rand">随机选一个格子</button>
+      <span style="font-size:13.5px;color:var(--ink-faint)" id="sca-status">尚未选择格子</span>
+    </div>
+    <div class="demo-note">
+      图例：<span style="display:inline-flex;gap:6px;vertical-align:middle;margin:0 6px">
+      <i class="mk" style="position:static;transform:none;background:#c2185b"></i>
+      <i class="mk" style="position:static;transform:none;background:#e0709c"></i>
+      <i class="mk" style="position:static;transform:none;background:#7b3fb8"></i>
+      <i class="mk" style="position:static;transform:none;background:#2b4acb"></i></span>四个高度锚点 z = −5m / −1.67m / 1.67m / 3m 的投影；<span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#c2185b;vertical-align:middle;margin:0 4px"></span>可变形偏移采样点（K=4/头）。
+      相机重叠区（前左+前+前右交界等）的格子会命中 <b>2–3 个相机</b>，SCA 对命中相机取平均；BEV 四角远处的格子往往只命中单个相机——<b>相机标定参数直接定义了"每个格子能向谁求助"</b>。
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 TSA ============ -->
+<section id="tsa">
+  <div class="sec-no">SECTION 04</div>
+  <h2>时序自注意力 TSA 与自车运动对齐</h2>
+  <p>单帧感知有两大死穴：<b>遮挡</b>与<b>速度估计</b>（单张图像没有运动信息）。BEVFormer 的解法是循环时序融合——让当前 BEV 查询 \(Q\) 同时关注自身与<b>上一帧 BEV 特征</b> \(B_{t-1}\)：</p>
+  <div class="formula">
+    <div class="cap">公式 5 · 时序自注意力（TSA）</div>
+    $$\text{TSA}\big(Q_p, \{Q, B'_{t-1}\}\big) = \sum_{V \in \{Q,\, B'_{t-1}\}} \text{DeformAttn}(Q_p,\; p,\; V)$$
+    <div class="formula-note">
+      <p>关键细节有三：① <b>对齐</b>——先用 ego-motion（自车位移+旋转）把 \(B_{t-1}\) 刚体变换到当前坐标系得到 \(B'_{t-1}\)，使同一个<b>静态</b>物体在两帧 BEV 中落在同一格子；② <b>条件偏移</b>——可变形注意力的采样偏移由 \(Q\) 与 \(B'_{t-1}\) 拼接后共同预测，让查询"看着历史"决定去哪采；③ <b>退化</b>——每个片段的首帧没有历史，TSA 退化为纯自注意力。训练时历史帧<b>不回传梯度</b>。</p>
+    </div>
+  </div>
+  <p>为何对齐至关重要：自车 2 秒内可开出 20 余米，若不对齐，同一根电线杆在两帧 BEV 中相差 40 多个格子，时序注意力将"张冠李戴"。而<b>对齐之后，静态世界严丝合缝，只有运动物体产生残差位移</b>——这恰恰把"运动信息"凸显出来，速度估计由此变得容易：BEVFormer 的 mAVE（平均速度误差）从 BEVFormer-S 单帧风格的 0.842 m/s 暴降至 <b>0.394 m/s</b>，是 NDS 提升的最大功臣。</p>
+
+  <h3>交互演示：对齐 vs 不对齐</h3>
+  <p>拖动滑杆让自车向前行驶，观察三种对象（静止建筑、同向慢车、对向来车）在"上一帧 BEV（半透明）"与"当前帧 BEV（实心）"中的位置关系。切换<b>对齐开关</b>，体会 ego-motion 补偿的作用：</p>
+  <div class="demo">
+    <div class="panel" style="border:1px solid var(--line);border-radius:12px;padding:16px;background:#fcfaf5">
+      <svg id="tsa-svg" viewBox="0 0 640 400"></svg>
+      <div class="pt" style="font-size:13px;color:var(--ink-faint);text-align:center;margin-top:8px">俯视 BEV：上半部分为场景。半透明残影 = 历史帧 B'ₜ₋₁（或对齐后）；实心 = 当前帧</div>
+    </div>
+    <div class="slider-row">
+      <span style="font-size:13.5px;color:var(--ink-soft);white-space:nowrap">自车前进距离</span>
+      <input type="range" id="tsa-dist" min="0" max="30" value="12" step="0.5">
+      <span class="val" id="tsa-dist-val">12.0 m</span>
+    </div>
+    <div class="toggle-row">
+      <button class="tbtn on" id="tsa-align-on">✓ 开启 ego-motion 对齐</button>
+      <button class="tbtn" id="tsa-align-off">✗ 关闭对齐（直接拼接历史）</button>
+    </div>
+    <div class="demo-note" id="tsa-note"></div>
+  </div>
+
+  <div class="callout purple">
+    <span class="t">训练时的时序策略</span>
+    为模拟部署时的循环推理，训练每个 \(t\) 时刻样本时，从该片段前 2 秒内<b>随机采 3 个历史帧</b>（\(t-3, t-2, t-1\)）依次前向产生 \(B'_{t-1}\)（全部不带梯度），损失只在时刻 \(t\) 计算。随机采样避免了模型对固定时间间隔过拟合，也节省了显存。
+  </div>
+</section>
+<!-- ============ 05 任务头与训练 ============ -->
+<section id="head">
+  <div class="sec-no">SECTION 05</div>
+  <h2>任务头与训练策略</h2>
+  <h3>3D 检测头：Deformable DETR 的 BEV 变体</h3>
+  <p>建立在稠密 BEV 特征 \(B_t\) 之上，检测头做了三处改造：① 输入为<b>单尺度</b> BEV（无需多尺度特征）；② 900 个对象查询直接回归 <b>3D 框</b>（中心、尺寸、朝向）与<b>速度</b>；③ 仅使用 L1 损失，端到端二分匹配，<b>无 NMS</b> 后处理。</p>
+  <h3>BEV 地图分割头：Panoptic SegFormer 解码器</h3>
+  <p>沿用 Panoptic SegFormer 的掩码解码器设计，但查询是<b>类别固定</b>的（things：car、vehicles；stuff：road、lane），从同一张 \(B_t\) 中直接读出 BEV 语义地图——这正是稠密 BEV 表示相对 DETR3D 稀疏查询的独有红利。</p>
+  <h3>训练配置</h3>
+  <div class="callout teal">
+    <span class="t">默认训练设置（nuScenes）</span>
+    骨干 R101-DCN（FCOS3D 权重初始化）或 VoVNet-99（DD3D 权重初始化）；FPN 输出 1/16、1/32、1/64 三尺度，通道 \(C=256\)；BEV 网格 200×200，\(s=0.512\) m，范围 ±51.2 m；BEV Encoder 6 层，每层 8 头、每参考点采 4 点；训练 24 epoch，AdamW，初始学习率 \(2\times10^{-4}\)。Waymo 实验使用 300×220 BEV（X∈[−35,75]m，Y∈[−75,75]m，\(s=0.5\) m，自车位于 (70,150)）。
+  </div>
+</section>
+
+<!-- ============ 06 代码实现 ============ -->
+<section id="code">
+  <div class="sec-no">SECTION 06</div>
+  <h2>核心代码实现</h2>
+  <p>以下代码基于官方实现（github.com/fundamentalvision/BEVFormer，Apache-2.0）精简改写，保留核心逻辑，注释为中文导读。</p>
+
+  <h3>6.1 BEV 柱体参考点与相机投影（SCA 的几何准备）</h3>
+  <div class="codeblock">
+    <div class="codehead"><div class="dots"><span></span><span></span><span></span></div><span class="fname">spatial_cross_attention.py · 参考点生成与投影</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def get_reference_points(H, W, Z=8, num_points_in_pillar=4, dim='3d',
+                         bs=1, device='cuda', dtype=torch.float):
+    """生成 BEV 每个格子的柱体 3D 参考点（归一化坐标）。
+
+    BEV 网格 H×W，每个格子沿 z 轴均匀取 num_points_in_pillar 个高度，
+    返回形状 (bs, H*W*num_points_in_pillar, 3) 的 (x, y, z) 参考点。
+    """
+    # 每个格子在 z 方向取 4 个等距高度（实现中 z 区间均匀划分）
+    zs = torch.linspace(0.5, Z - 0.5, num_points_in_pillar,
+                        dtype=dtype, device=device)
+    zs = zs.view(num_points_in_pillar, 1, 1).expand(num_points_in_pillar, H, W) / Z
+    xs = torch.linspace(0.5, W - 0.5, W, dtype=dtype, device=device)
+    xs = xs.view(1, 1, W).expand(num_points_in_pillar, H, W) / W
+    ys = torch.linspace(0.5, H - 0.5, H, dtype=dtype, device=device)
+    ys = ys.view(1, H, 1).expand(num_points_in_pillar, H, W) / H
+    # (num_points_in_pillar, H, W, 3) -> 展平为参考点集合
+    ref_3d = torch.stack((xs, ys, zs), dim=-1)
+    ref_3d = ref_3d.permute(0, 3, 1, 2).flatten(2).permute(0, 2, 1)
+    ref_3d = ref_3d[None].repeat(bs, 1, 1, 1)          # (bs, N_ref, H*W, 3)
+    return ref_3d
+
+
+def project_reference_to_cameras(ref_3d, lidar2img, img_metas):
+    """将 BEV 柱体 3D 参考点投影到各相机像素平面（对应论文公式 4）。
+
+    lidar2img: (bs, num_cam, 4, 4)，自车/激光系 -> 像素系的复合矩阵 T_i。
+    返回每张图的归一化像素坐标与命中掩码 bev_mask（对应 V_hit）。
+    """
+    reference_points = ref_3d.clone()
+    # 归一化坐标 -> 自车系真实坐标（对应公式 3 的反过程）
+    reference_points[..., 0:1] = reference_points[..., 0:1] * (pc_range[3] - pc_range[0]) + pc_range[0]
+    reference_points[..., 1:2] = reference_points[..., 1:2] * (pc_range[4] - pc_range[1]) + pc_range[1]
+    reference_points[..., 2:3] = reference_points[..., 2:3] * (pc_range[5] - pc_range[2]) + pc_range[2]
+    reference_points = torch.cat(
+        (reference_points, torch.ones_like(reference_points[..., :1])), dim=-1)  # 齐次坐标
+
+    bs, num_cam = lidar2img.size(0), lidar2img.size(1)
+    # (bs, num_cam, N, 4) @ (4, 4) -> (bs, num_cam, N, 4)
+    reference_points_cam = torch.matmul(
+        lidar2img.to(dtype).unsqueeze(2),
+        reference_points.permute(0, 2, 1, 3).unsqueeze(-1)).squeeze(-1)
+    eps = 1e-5
+    # 命中掩码：深度为正（点在相机前方）
+    bev_mask = reference_points_cam[..., 2:3] > eps
+    # 透视除法 -> 像素坐标，再按图像宽高归一化到 [0, 1]
+    reference_points_cam = reference_points_cam[..., 0:2] / torch.maximum(
+        reference_points_cam[..., 2:3], torch.ones_like(reference_points_cam[..., 2:3]) * eps)
+    reference_points_cam[..., 0] /= img_metas['img_shape'][0][1]
+    reference_points_cam[..., 1] /= img_metas['img_shape'][0][0]
+    # 投影落在图像边界内的才算真正命中该相机
+    bev_mask = (bev_mask
+                & (reference_points_cam[..., 1:2] > 0.0) & (reference_points_cam[..., 1:2] < 1.0)
+                & (reference_points_cam[..., 0:1] < 1.0) & (reference_points_cam[..., 0:1] > 0.0))
+    return reference_points_cam, bev_mask
+</code></pre>
+  </div>
+
+  <h3>6.2 空间交叉注意力（SCA）前向逻辑</h3>
+  <div class="codeblock">
+    <div class="codehead"><div class="dots"><span></span><span></span><span></span></div><span class="fname">spatial_cross_attention.py · forward</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def forward(self, query, key, value, spatial_shapes, level_start_index,
+            reference_points_cam, bev_mask, **kwargs):
+    """SCA：每个 BEV 查询只与命中相机的图像特征做可变形注意力（公式 2）。
+
+    query:    (bs, H*W, C)          BEV 查询
+    key/value:(num_cam, bs, L, C)   多相机多尺度图像特征
+    reference_points_cam: (num_cam, bs, H*W, N_ref, 2)
+    bev_mask: (num_cam, bs, H*W, N_ref)  各相机命中掩码
+    """
+    bs, num_query, _ = query.size()
+    num_cam, _, num_value, _ = key.size()
+
+    # 按命中掩码收集每个相机实际可见的查询索引（V_hit 的稀疏化实现）
+    indexes = []
+    for i, mask_per_img in enumerate(bev_mask):            # 遍历 6 个相机
+        index_query_per_img = mask_per_img[0].sum(-1).nonzero().squeeze(-1)
+        indexes.append(index_query_per_img)
+    max_len = max([len(each) for each in indexes])
+
+    # 每个相机只重建其可见的 BEV 槽位，其余补零
+    queries_rebatch = query.new_zeros([bs, num_cam, max_len, self.embed_dims])
+    reference_points_rebatch = query.new_zeros([bs, num_cam, max_len, D, 2])
+    for j in range(bs):
+        for i, index_query_per_img in enumerate(indexes):
+            n = index_query_per_img.shape[0]
+            queries_rebatch[j, i, :n] = query[j, index_query_per_img]
+            reference_points_rebatch[j, i, :n] = reference_points_cam[i, j, index_query_per_img]
+
+    # 采样偏移与注意力权重由查询线性预测
+    sampling_offsets = self.sampling_offsets(query).view(
+        bs, num_query, self.num_heads, self.num_levels, self.num_points, 2)
+    attention_weights = self.attention_weights(query).view(
+        bs, num_query, self.num_heads, self.num_levels * self.num_points)
+    attention_weights = attention_weights.softmax(-1)
+
+    # 可变形注意力：在投影参考点附近采样多尺度图像特征
+    output = self.deformable_attention(
+        queries_rebatch, key, value, spatial_shapes, level_start_index,
+        sampling_offsets, attention_weights, reference_points_rebatch)
+
+    # 对命中相机取平均（1 / |V_hit|），未命中槽位保持为零
+    output = output.permute(1, 2, 0, 3)                    # (num_cam, max_len, bs, C)
+    slots = query.new_zeros([num_cam, bs, num_query, self.embed_dims])
+    for j in range(bs):
+        for i, index_query_per_img in enumerate(indexes):
+            slots[i, j, index_query_per_img] = output[i, :len(index_query_per_img), j]
+    count = bev_mask.sum(-1) > 0                           # 每个查询命中几台相机
+    count = count.permute(1, 2, 0).sum(-1).clamp(min=1.0)
+    slots = slots.sum(0) / count[..., None]                # 平均融合多视角
+    return self.output_proj(slots)
+</code></pre>
+  </div>
+
+  <h3>6.3 时序自注意力（TSA）与自车运动对齐</h3>
+  <div class="codeblock">
+    <div class="codehead"><div class="dots"><span></span><span></span><span></span></div><span class="fname">temporal_self_attention.py · 对齐 + forward</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def warp_prev_bev(prev_bev, grid_length_y, grid_length_x, delta_x, delta_y):
+    """按自车位移对上一帧 BEV 做刚体对齐（公式 5 中 B'_{t-1} 的来源）。
+
+    delta_x, delta_y: 两帧间自车在 x/y 方向的位移（米）。
+    思路：构造平移后的采样网格，用 grid_sample 双线性重采样历史 BEV。
+    """
+    bs, hw, c = prev_bev.shape
+    H = W = int(hw ** 0.5)
+    prev_bev = prev_bev.permute(0, 2, 1).reshape(bs, c, H, W)
+    # 归一化网格 [-1, 1]，叠加位移量换算成的网格偏移
+    ys, xs = torch.meshgrid(torch.linspace(-1, 1, H), torch.linspace(-1, 1, W))
+    grid = torch.stack((xs, ys), dim=-1)[None].repeat(bs, 1, 1, 1)
+    grid[..., 0] += delta_x / (W * grid_length_x) * 2     # 米 -> 归一化坐标
+    grid[..., 1] += delta_y / (H * grid_length_y) * 2
+    prev_bev = F.grid_sample(prev_bev, grid.to(prev_bev.dtype),
+                             align_corners=True)          # B'_{t-1}
+    return prev_bev.reshape(bs, c, hw).permute(0, 2, 1)
+
+
+def forward(self, query, prev_bev, **kwargs):
+    """TSA：当前 BEV 查询同时关注 Q 与对齐后的 B'_{t-1}（公式 5）。"""
+    if prev_bev is None:                                  # 片段首帧：退化为自注意力
+        prev_bev = query
+    prev_bev = warp_prev_bev(prev_bev, ...)               # ego-motion 对齐
+
+    # 参考点：Q 自身网格 + 对齐后的历史网格（共享同一空间网格）
+    ref_2d = get_reference_points(H, W, dim='2d', bs=bs)  # (bs, H*W, 2)
+    hybrid_ref_2d = torch.stack([ref_2d, ref_2d], dim=1)  # 两份：Q / B'
+    hybrid_ref_2d = hybrid_ref_2d.reshape(bs, 2, hw, 2).permute(0, 2, 1, 3)
+
+    # 采样偏移由 [Q, B'_{t-1}] 拼接共同预测（"看着历史找特征"）
+    query_cat = torch.cat([query, prev_bev], dim=-1)      # (bs, hw, 2C)
+    sampling_offsets = self.sampling_offsets(query_cat).view(
+        bs, hw, self.num_heads, 2, self.num_points, 2)
+    attention_weights = self.attention_weights(query_cat).view(
+        bs, hw, self.num_heads, 2 * self.num_points).softmax(-1)
+
+    value = torch.stack([query, prev_bev], dim=2)         # V ∈ {Q, B'_{t-1}}
+    output = self.deformable_attention(
+        query, value, value, spatial_shapes, level_start_index,
+        sampling_offsets, attention_weights, hybrid_ref_2d)
+    return self.output_proj(output)
+</code></pre>
+  </div>
+</section>
+
+<!-- ============ 07 实验 ============ -->
+<section id="exp">
+  <div class="sec-no">SECTION 07</div>
+  <h2>实验结果全览</h2>
+
+  <h3>7.1 主结果：nuScenes 验证集与测试集</h3>
+  <div class="tblwrap"><table>
+    <caption>表 1 · nuScenes <b>测试集</b> 3D 检测（相机模态；* 测试时增强）。单位：%</caption>
+    <thead><tr><th>方法</th><th>骨干</th><th class="num">NDS↑</th><th class="num">mAP↑</th><th class="num">mATE↓</th><th class="num">mASE↓</th><th class="num">mAOE↓</th><th class="num">mAVE↓</th><th class="num">mAAE↓</th></tr></thead>
+    <tbody>
+      <tr><td>DETR3D</td><td>V2-99</td><td class="num">47.9</td><td class="num">41.2</td><td class="num">0.641</td><td class="num">0.255</td><td class="num">0.394</td><td class="num">0.845</td><td class="num">0.133</td></tr>
+      <tr><td>PETR</td><td>V2-99</td><td class="num">50.4</td><td class="num">44.1</td><td class="num">0.593</td><td class="num">0.249</td><td class="num">0.383</td><td class="num">0.808</td><td class="num">0.132</td></tr>
+      <tr class="hl"><td>BEVFormer</td><td>R101-DCN</td><td class="num">53.5</td><td class="num">44.5</td><td class="num">0.582</td><td class="num">0.256</td><td class="num">0.375</td><td class="num">0.435</td><td class="num">0.128</td></tr>
+      <tr class="hl"><td>BEVFormer*</td><td>V2-99</td><td class="num">56.9</td><td class="num">48.1</td><td class="num">0.582</td><td class="num">0.256</td><td class="num">0.377</td><td class="num">0.378</td><td class="num">0.125</td></tr>
+      <tr><td>SSN（LiDAR，对照）</td><td>—</td><td class="num">56.9</td><td class="num">46.3</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+    </tbody>
+  </table></div>
+  <p>比 DETR3D 高 <b>9.0 NDS</b>，与当时 LiDAR 方法 SSN 的 NDS 持平。最惊人的是 <b>mAVE 0.378</b>：纯视觉速度估计误差首次压到 LiDAR 级别，直接验证了时序融合的价值。</p>
+
+  <div class="tblwrap"><table>
+    <caption>表 2 · nuScenes <b>验证集</b> 3D 检测（相机模态）。BEVFormer-S 为无时序的小模型。单位：%</caption>
+    <thead><tr><th>方法</th><th>骨干</th><th class="num">NDS↑</th><th class="num">mAP↑</th><th class="num">mATE↓</th><th class="num">mAOE↓</th><th class="num">mAVE↓</th></tr></thead>
+    <tbody>
+      <tr><td>FCOS3D</td><td>R101-DCN</td><td class="num">41.5</td><td class="num">34.3</td><td class="num">0.725</td><td class="num">0.263</td><td class="num">1.215</td></tr>
+      <tr><td>PGD</td><td>R101-DCN</td><td class="num">42.8</td><td class="num">36.9</td><td class="num">0.626</td><td class="num">0.245</td><td class="num">1.128</td></tr>
+      <tr><td>DETR3D</td><td>R101-DCN</td><td class="num">42.5</td><td class="num">34.6</td><td class="num">0.773</td><td class="num">0.268</td><td class="num">0.842</td></tr>
+      <tr><td>BEVFormer-S（无时序）</td><td>R101-DCN</td><td class="num">44.8</td><td class="num">37.5</td><td class="num">0.665</td><td class="num">0.251</td><td class="num">0.802</td></tr>
+      <tr class="hl"><td>BEVFormer（完整）</td><td>R101-DCN</td><td class="num">51.7</td><td class="num">41.6</td><td class="num">0.673</td><td class="num">0.274</td><td class="num">0.394</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>7.2 时空融合的收益拆解</h3>
+  <p>对比 BEVFormer-S（仅空间、无时序）与完整 BEVFormer：<b>NDS +6.9、mAP +4.1</b>，而速度误差从 0.802 → 0.394 m/s，近乎减半。下方图表直观展示时序融合对各项误差的影响（悬停查看数值）：</p>
+  <div class="chartbox">
+    <canvas id="chart-metrics" height="300"></canvas>
+    <div class="chart-note">图 1 · 时序融合前后关键指标对比（nuScenes 验证集，R101-DCN）。NDS/mAP 为百分制；误差类指标为论文原值（m/s、m²、° 等，已按表中数值归一显示，悬停见原值）。</div>
+  </div>
+
+  <h3>7.3 Waymo 验证集（车辆类，LEVEL_1 / APH）</h3>
+  <div class="tblwrap"><table>
+    <caption>表 3 · Waymo val 车辆 3D 检测（L1/APH 越高越好）</caption>
+    <thead><tr><th>方法</th><th class="num">IoU=0.5</th><th class="num">IoU=0.7</th></tr></thead>
+    <tbody>
+      <tr><td>DETR3D（复现）</td><td class="num">0.220</td><td class="num">0.022</td></tr>
+      <tr class="hl"><td>BEVFormer（环视）</td><td class="num">0.280</td><td class="num">0.035</td></tr>
+      <tr><td>BEVFormer（仅前视 3 相机）</td><td class="num">0.308</td><td class="num">0.036</td></tr>
+      <tr><td>PointPillars-L（LiDAR 对照）</td><td class="num">0.866</td><td class="num">0.561</td></tr>
+    </tbody>
+  </table></div>
+  <p>相机方法在 Waymo 上与 LiDAR 仍有明显差距（0.280 vs 0.866）——作者分析原因在于 Waymo 相机视野重叠少、精度指标更苛刻；但相对 DETR3D 仍有 +0.06 的稳定提升。有意思的是<b>仅前视 3 相机反而更好</b>：后视相机覆盖区域远处物体过多、监督信号弱，提示 BEV 方法对相机布局敏感。</p>
+
+  <h3>7.4 多任务：检测 + 地图分割联合训练</h3>
+  <div class="tblwrap"><table>
+    <caption>表 4 · 联合训练结果（nuScenes val）。IoU 为分割指标；* 为带时序的 Lift-Splat 复现</caption>
+    <thead><tr><th>方法</th><th class="num">NDS↑</th><th class="num">IoU car↑</th><th class="num">IoU vehicles↑</th><th class="num">IoU road↑</th><th class="num">IoU lane↑</th></tr></thead>
+    <tbody>
+      <tr><td>Lift-Splat*（多任务）</td><td class="num">41.0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">18.3</td></tr>
+      <tr class="hl"><td>BEVFormer（多任务）</td><td class="num">52.0</td><td class="num">46.8</td><td class="num">46.7</td><td class="num">77.5</td><td class="num">23.9</td></tr>
+    </tbody>
+  </table></div>
+  <p>同一张 BEV 特征同时支撑两项任务，NDS 反而比单任务略升（52.0 vs 51.7）；但也观察到 road/lane 分割存在<b>负迁移</b>——两类任务对特征的需求不完全一致，这正是后续多任务平衡研究的切入点。</p>
+
+  <h3>7.5 BEV 生成方式与注意力设计消融（验证集，BEVFormer-S）</h3>
+  <div class="abla">
+    <div class="card"><div class="delta down">33.4 NDS</div><div class="lbl">VPN 风格（2D 特征直接全连接映射到 BEV），显存约 20G —— 无几何先验，效果垫底</div></div>
+    <div class="card"><div class="delta down">39.7 NDS</div><div class="lbl">Lift-Splat 风格（深度分布 + 外积抬升），约 20G —— 依赖深度质量</div></div>
+    <div class="card"><div class="delta down">40.4 NDS</div><div class="lbl">全局注意力（单尺度、100×100、fp16 仍约 36G）—— 精度与显存双输</div></div>
+    <div class="card"><div class="delta down">42.3 NDS</div><div class="lbl">柱体仅取 1 个高度点（约 20G）—— 高度维信息不足</div></div>
+    <div class="card"><div class="delta up">44.8 NDS</div><div class="lbl">局部可变形注意力（完整设计）：4 高度锚点 + 4 采样点，约 20G，68.7M 参数 / 1303.5G FLOPs —— <b>精度效率双优</b></div></div>
+  </div>
+
+  <h3>7.6 延迟拆解：瓶颈在骨干，不在 BEVFormer</h3>
+  <div class="tblwrap"><table>
+    <caption>表 5 · 延迟分析（V100，R101-DCN，900×1600×6 输入；默认 = 6 层、200×200、多尺度）</caption>
+    <thead><tr><th>配置</th><th class="num">Backbone+FPN</th><th class="num">BEVFormer</th><th class="num">val NDS</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>默认（6 层 / 200×200 / 多尺度）</td><td class="num">391 ms</td><td class="num">130 ms</td><td class="num">51.7</td></tr>
+      <tr><td>A：去掉多尺度（仅 1/16）</td><td class="num">391 ms</td><td class="num">87 ms</td><td class="num">51.1</td></tr>
+      <tr><td>B：BEV 降为 100×100</td><td class="num">391 ms</td><td class="num">53 ms</td><td class="num">50.4</td></tr>
+      <tr><td>C：仅 1 层 Encoder</td><td class="num">391 ms</td><td class="num">25 ms</td><td class="num">50.1</td></tr>
+      <tr><td>D：A+B+C 全叠加</td><td class="num">391 ms</td><td class="num">7 ms</td><td class="num">47.8</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout green">
+    <span class="t">工程启示</span>
+    BEVFormer 核心只占约 25% 的延迟；即使砍到 1 层、100×100、单尺度，BEVFormer 仅需 7 ms 仍有 47.8 NDS——超过 DETR3D 的完整精度。<b>真正的瓶颈是高分辨率 6 相机骨干</b>（391 ms），这为后续工作指明了方向：BEV 表示本身已经便宜，省算力要从图像编码器下手。
+  </div>
+
+  <h3>7.7 遮挡与低可见度分析</h3>
+  <p>在 nuScenes 标注的可见度子集上，对<b>可见度 0–40%（严重遮挡）</b>的目标，BEVFormer 的召回率比 BEVFormer-S / DETR3D 高约 <b>6 个百分点</b>——时序记忆让模型"记得"被短暂遮挡的物体。误差分解还显示：时序信息主要改善<b>平移（mATE）、朝向（mAOE）、速度（mAVE）</b>，对<b>尺寸（mASE）几乎无帮助</b>——物体大小是静态属性，历史帧提供不了新信息，符合直觉。</p>
+</section>
+<!-- ============ 08 后续进展 ============ -->
+<section id="follow">
+  <div class="sec-no">SECTION 08</div>
+  <h2>后续研究进展</h2>
+  <p>BEVFormer 之后，"稠密 BEV + 时空融合"成为纯视觉感知的主流范式，并沿三条线索演化：<b>更强更快的 BEV 编码</b>、<b>作为基座走向占据栅格与端到端驾驶</b>、<b>与稀疏路线（StreamPETR / Sparse4D）的合流</b>。点击时间线条目展开详情：</p>
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2022.06</span><span class="tl-name">PolarFormer</span><span class="tl-brief">极坐标 BEV</span></div>
+      <div class="tl-body"><p>把笛卡尔 BEV 网格换成<b>极坐标</b>（近密远疏，贴合透视成像的先验），配合极射线对齐的柱体采样，nuScenes test 达 <b>57.2 NDS</b>。启示：BEV 网格的几何排布本身值得设计。</p>
+      <div class="kv"><span>arXiv:2206.15398</span><span>test 57.2 NDS</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2022.06–09</span><span class="tl-name">BEVDepth / BEVStereo</span><span class="tl-brief">LSS 路线的深度革命</span></div>
+      <div class="tl-body"><p>与 BEVFormer 相对的自底向上路线也在进化：BEVDepth 用点云渲染深度做<b>显式深度监督</b>（test 60.0 NDS / 50.3 mAP），BEVStereo 引入<b>多帧立体匹配</b>进一步压深度噪声（test 61.0 NDS / 52.5 mAP）。两条路线的精度差距迅速收窄，最终在 BEVFusion 等工作中汇合。</p>
+      <div class="kv"><span>深度监督</span><span>时序立体</span><span>test 61.0 NDS</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2022.10</span><span class="tl-name">SOLOFusion</span><span class="tl-brief">长时程立体</span></div>
+      <div class="tl-body"><p>指出 BEVFormer 式"只融前一帧"的局限：<b>短期高分辨率时序 + 长期低分辨率时序</b>双管齐下，验证集较此前最佳 +5.2 mAP / +3.7 NDS，test 达 <b>61.9 NDS / 54.0 mAP</b>（ConvNeXt-B）。长时序记忆成为新的军备竞赛方向。</p>
+      <div class="kv"><span>arXiv:2210.02443</span><span>test 61.9 NDS / 54.0 mAP</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2022.11</span><span class="tl-name">BEVFormer v2</span><span class="tl-brief">官方续作 · CVPR 2023</span></div>
+      <div class="tl-body"><p>诊断出 BEVFormer 的隐性短板：仅靠 BEV 侧监督，<b>图像骨干学不好 3D</b>。v2 增加<b>透视视角辅助监督</b>（在图像上加一个 3D 检测头）+ 两阶段混合对象查询 + 双向时序编码，各骨干普涨约 3 NDS 且收敛更快：InternImage-XL（仅 COCO 预训练）test <b>63.4 NDS / 55.6 mAP</b>，InternImage-B 62.0 / 54.0。</p>
+      <div class="kv"><span>arXiv:2211.10439</span><span>透视监督</span><span>test 63.4 NDS</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2022.12</span><span class="tl-name">UniAD</span><span class="tl-brief">CVPR 2023 最佳论文</span></div>
+      <div class="tl-body"><p>把 BEVFormer 的 BEV 特征当作<b>全栈接口</b>：检测、跟踪、地图、预测、规划全部建立在同一 BEV 之上，以"规划"为终极目标统一训练。nuScenes 规划平均 L2 <b>0.73 m</b>（1s/2s/3s：0.45/0.70/1.04）、碰撞率 <b>0.61%</b>，A100 上 1.8 FPS。BEVFormer 由此从"检测器"升格为"自动驾驶系统的感知底座"。</p>
+      <div class="kv"><span>arXiv:2212.10156</span><span>CVPR 2023 Best Paper</span><span>端到端规划</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2023.03</span><span class="tl-name">VAD → SparseDrive</span><span class="tl-brief">矢量化端到端提速</span></div>
+      <div class="tl-body"><p>VAD 用<b>矢量化场景表示</b>替代稠密 BEV 栅格做规划：平均 L2 0.72 m、碰撞率 0.21%、3090 上 4.5 FPS——精度持平 UniAD 而大幅提速；SparseDrive 进一步全稀疏化（L2 0.61 m、碰撞 0.10%、6.1 FPS）。端到端系统开始摆脱稠密 BEV 的算力负担。</p>
+      <div class="kv"><span>arXiv:2303.12077</span><span>矢量地图</span><span>4.5→6.1 FPS</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2023.06</span><span class="tl-name">FB-OCC / OccWorld</span><span class="tl-brief">从 BEV 到占据栅格</span></div>
+      <div class="tl-body"><p>占据栅格（Occupancy）把 BEV"立起来"成 3D 体素语义场。FB-OCC 以 BEVFormer 式时空编码器 + 前向-反向投影夺得 CVPRW 2023 占据栅格挑战赛冠军；OccWorld 进一步把占据栅格当作<b>世界模型</b>做 4D 预测。BEVFormer 的"场景级稠密表示"思想在 3D 体素空间延续。</p>
+      <div class="kv"><span>CVPRW 2023 冠军</span><span>占据世界模型</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2023.12</span><span class="tl-name">StreamPETR / Sparse4D</span><span class="tl-brief">稀疏路线的时序回应</span></div>
+      <div class="tl-body"><p>稀疏查询路线补上时序短板：StreamPETR 以对象查询为记忆做流式传播，Sparse4D 用 4D 锚点+多帧采样，test 达 59.5 NDS（较 DETR3D +11.6）。稠密 BEV 与稀疏查询两条路线在"时序融合"这一点上最终殊途同归。</p>
+      <div class="kv"><span>对象级记忆</span><span>test 59.5 NDS</span></div></div></div></div>
+    <div class="tl-item"><div class="tl-card"><div class="tl-head"><span class="tl-date">2025.07</span><span class="tl-name">OnlineBEV</span><span class="tl-brief">循环时序的极致简化</span></div>
+      <div class="tl-body"><p>回到 BEVFormer 的循环思想并推到极致：<b>只保留单帧历史</b>的极简循环 BEV 编码器，配合更强的训练策略，V2-99 上 test 达 <b>63.9 NDS</b>。说明 BEVFormer 奠定的"稠密 BEV + 循环时序"框架在三年后仍是性能天花板的有力竞争者。</p>
+      <div class="kv"><span>arXiv:2507.08644</span><span>test 63.9 NDS</span></div></div></div></div>
+  </div>
+</section>
+
+<!-- ============ 09 总结 ============ -->
+<section id="end">
+  <div class="sec-no">SECTION 09</div>
+  <h2>总结与系列脉络</h2>
+  <p>BEVFormer 的贡献可以概括为三句话：</p>
+  <ol>
+    <li><b>统一稠密表示</b>——网格状 BEV 查询 + 柱体可变形采样（SCA），无需深度监督即可端到端构建场景级 BEV 特征，检测与地图分割共用一张图；</li>
+    <li><b>优雅时序融合</b>——ego-motion 对齐 + 循环无梯度传递（TSA），把"历史"压缩进一张 BEV，速度误差近乎减半，严重遮挡召回 +6%；</li>
+    <li><b>平台化影响</b>——它不再只是一个检测器，而是 UniAD、占据栅格、端到端驾驶共同的感知底座；其延迟分析（BEV 编码仅 130 ms，瓶颈在骨干）也重塑了后续研究的优化方向。</li>
+  </ol>
+  <div class="callout blue">
+    <span class="t">五篇系列脉络回顾</span>
+    <a href="detr.html">DETR</a>（查询式检测的原点）→ <a href="dino.html">DINO</a>（把 DETR 修成 SOTA 通用检测器）→ <a href="petr.html">PETR</a>（3D 位置嵌入让 DETR 走进多相机）→ <a href="detr3d.html">DETR3D</a>（稀疏 3D 参考点采样）→ <b>BEVFormer</b>（稠密 BEV 时空基座）。一条清晰的主线：<b>从 2D 到 3D、从稀疏到稠密、从单帧到时空、从检测到系统</b>——Transformer 感知范式的完整进化史。
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <ol class="refs">
+    <li>[1] Li Z, Wang W, Li H, Xie E, Sima C, Lu T, Qiao Y, Dai J. <i>BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers.</i> ECCV 2022. arXiv:2203.17270.</li>
+    <li>[2] Zhu X, Su W, Lu L, Li B, Wang X, Dai J. <i>Deformable DETR: Deformable Transformers for End-to-End Object Detection.</i> ICLR 2021.</li>
+    <li>[3] Wang Y, Guizilini V, Zhang T, Wang Y, Zhao H, Solomon J. <i>DETR3D: 3D Object Detection from Multi-view Images via 3D-to-2D Queries.</i> CoRL 2021.</li>
+    <li>[4] Li Y, et al. <i>BEVFormer v2: Adapting Modern Image Backbones to Bird's-Eye-View Recognition via Perspective Supervision.</i> CVPR 2023. arXiv:2211.10439.</li>
+    <li>[5] Hu Y, et al. <i>Planning-oriented Autonomous Driving (UniAD).</i> CVPR 2023 Best Paper. arXiv:2212.10156.</li>
+    <li>[6] Park J, et al. <i>Time Will Tell: New Outlooks and A Baseline for Temporal Multi-View 3D Object Detection (SOLOFusion).</i> ICLR 2023. arXiv:2210.02443.</li>
+    <li>论文原文：<a href="https://arxiv.org/abs/2203.17270">arxiv.org/abs/2203.17270</a> · 官方代码：<a href="https://github.com/fundamentalvision/BEVFormer">github.com/fundamentalvision/BEVFormer</a></li>
+  </ol>
+  <div>Paper Deep-Dive 系列 · BEVFormer 篇 · 公式以 KaTeX 渲染 · 代码基于官方实现精简改写（Apache-2.0）· 演示为教学示意</div>
+</footer>
+
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script src="assets/vendor/highlight.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '\\(', right: '\\)', display: false}
+    ],
+    throwOnError: false
+  });
+  document.querySelectorAll('.codeblock pre code').forEach(function(el){ hljs.highlightElement(el); });
+});
+
+/* ---- 进度条 & 导航高亮 ---- */
+(function(){
+  var bar = document.getElementById('progress');
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = [];
+  links.forEach(function(a){
+    var s = document.querySelector(a.getAttribute('href'));
+    if (s) secs.push({a: a, s: s});
+  });
+  function onScroll(){
+    var h = document.documentElement;
+    var p = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.width = (p * 100) + '%';
+    var cur = null;
+    secs.forEach(function(o){ if (o.s.getBoundingClientRect().top <= 120) cur = o; });
+    links.forEach(function(a){ a.classList.remove('active'); });
+    if (cur) cur.a.classList.add('active');
+  }
+  window.addEventListener('scroll', onScroll, {passive: true});
+  onScroll();
+})();
+
+/* ---- 复制按钮 ---- */
+document.querySelectorAll('.copybtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var code = btn.closest('.codeblock').querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(function(){
+      btn.textContent = '已复制 ✓';
+      setTimeout(function(){ btn.textContent = '复制'; }, 1500);
+    });
+  });
+});
+
+/* ---- 架构图 tooltip ---- */
+(function(){
+  var tip = document.getElementById('arch-tip');
+  document.querySelectorAll('#arch-svg .arch-node').forEach(function(n){
+    n.addEventListener('mousemove', function(e){
+      tip.textContent = n.getAttribute('data-tip');
+      tip.style.opacity = 1;
+      tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 320) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    n.addEventListener('mouseleave', function(){ tip.style.opacity = 0; });
+  });
+})();
+
+/* ---- 时间线折叠 ---- */
+document.querySelectorAll('.tl-card').forEach(function(card){
+  card.addEventListener('click', function(){
+    card.parentElement.classList.toggle('open');
+  });
+});
+
+/* ================= SCA 演示 ================= */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('sca-bev');
+  var N = 10, SZ = 340, CELL = SZ / N;
+  var selected = null;
+  var CAMS = [
+    {name: 'CAM_FRONT',      c: 0,    half: 35,  col: '#c2185b'},
+    {name: 'CAM_FRONT_LEFT', c: -55,  half: 35,  col: '#e0709c'},
+    {name: 'CAM_FRONT_RIGHT',c: 55,   half: 35,  col: '#7b3fb8'},
+    {name: 'CAM_BACK',       c: 180,  half: 35,  col: '#2b4acb'},
+    {name: 'CAM_BACK_LEFT',  c: -125, half: 35,  col: '#0f7b6c'},
+    {name: 'CAM_BACK_RIGHT', c: 125,  half: 35,  col: '#c96a2b'}
+  ];
+  var HEIGHTS = [
+    {z: -5,    col: '#c2185b'},
+    {z: -1.67, col: '#e0709c'},
+    {z: 1.67,  col: '#7b3fb8'},
+    {z: 3,     col: '#2b4acb'}
+  ];
+  /* 伪随机（确定性，便于复现） */
+  function rnd(seed){ var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  /* 绘制 BEV 网格 */
+  for (var y = 0; y < N; y++){
+    for (var x = 0; x < N; x++){
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', x * CELL + 1); r.setAttribute('y', y * CELL + 1);
+      r.setAttribute('width', CELL - 2); r.setAttribute('height', CELL - 2);
+      r.setAttribute('rx', 4);
+      r.setAttribute('fill', '#f4f1e8'); r.setAttribute('stroke', '#e0dac8');
+      r.style.cursor = 'pointer';
+      r.dataset.gx = x; r.dataset.gy = y;
+      r.addEventListener('click', function(){ pick(parseInt(this.dataset.gx), parseInt(this.dataset.gy)); });
+      svg.appendChild(r);
+    }
+  }
+  /* 自车 */
+  var ego = document.createElementNS(NS, 'polygon');
+  ego.setAttribute('points', '170,158 160,182 180,182');
+  ego.setAttribute('fill', '#1c2033');
+  svg.appendChild(ego);
+  var et = document.createElementNS(NS, 'text');
+  et.setAttribute('x', 170); et.setAttribute('y', 198);
+  et.setAttribute('text-anchor', 'middle'); et.setAttribute('font-size', 11);
+  et.setAttribute('fill', '#8a90a3'); et.textContent = '自车';
+  svg.appendChild(et);
+
+  /* 相机条 */
+  var camBox = document.getElementById('sca-cams');
+  var strips = [];
+  CAMS.forEach(function(cam, i){
+    var d = document.createElement('div');
+    d.className = 'camstrip off';
+    d.innerHTML = '<span class="cl">' + cam.name + '</span><span class="hitn" style="color:' + cam.col + '"></span>';
+    camBox.appendChild(d);
+    strips.push(d);
+  });
+
+  var selRect = null;
+  function pick(gx, gy){
+    if (selRect) selRect.remove();
+    selRect = document.createElementNS(NS, 'rect');
+    selRect.setAttribute('x', gx * CELL + 1); selRect.setAttribute('y', gy * CELL + 1);
+    selRect.setAttribute('width', CELL - 2); selRect.setAttribute('height', CELL - 2);
+    selRect.setAttribute('rx', 4); selRect.setAttribute('fill', 'none');
+    selRect.setAttribute('stroke', '#c2185b'); selRect.setAttribute('stroke-width', 2.5);
+    svg.appendChild(selRect);
+
+    /* BEV 世界坐标：±51.2m，自车居中 */
+    var wx = (gx - N / 2 + 0.5) / N * 102.4;   /* 前方为正 */
+    var wy = (gy - N / 2 + 0.5) / N * 102.4;   /* 左为正 */
+    var dist = Math.sqrt(wx * wx + wy * wy);
+    var ang = Math.atan2(-wy, wx) * 180 / Math.PI;  /* 0=正前，左正右负 */
+    var hitCount = 0;
+
+    CAMS.forEach(function(cam, ci){
+      var strip = strips[ci];
+      strip.querySelectorAll('.mk,.mkoff').forEach(function(m){ m.remove(); });
+      /* 视野重叠：允许格子落在相邻相机重叠区 -> 每相机独立判定 */
+      var dAng = ((ang - cam.c + 540) % 360) - 180;
+      var inFov = Math.abs(dAng) <= cam.half && dist > 4 && dist <= 51.2 * Math.SQRT2;
+      var hit = inFov;
+      if (hit){
+        hitCount++;
+        strip.classList.remove('off');
+        strip.querySelector('.hitn').textContent = '命中 ✓';
+        HEIGHTS.forEach(function(h, hi){
+          /* 高度越高，透视投影越偏离本征位置（近高远低示意） */
+          var persp = 1 + (h.z / 30) * (60 / Math.max(dist, 8));
+          var u = 0.5 + Math.tan(dAng * Math.PI / 180) / Math.tan(cam.half * Math.PI / 180) / 2;
+          u = Math.min(Math.max(u * persp + 0.5 - 0.5 * persp, 0.03), 0.97);
+          var mk = document.createElement('span');
+          mk.className = 'mk';
+          mk.style.left = (u * 100) + '%';
+          mk.style.top = (18 + hi * 8) + 'px';
+          mk.style.background = h.col;
+          strip.appendChild(mk);
+          /* 4 个可变形偏移采样点 */
+          for (var k = 0; k < 4; k++){
+            var seed = gx * 71 + gy * 131 + ci * 17 + hi * 7 + k * 3;
+            var off = document.createElement('span');
+            off.className = 'mkoff';
+            var ou = u + (rnd(seed) - 0.5) * 0.14;
+            var ov = (18 + hi * 8) + (rnd(seed + 1) - 0.5) * 22;
+            off.style.left = (Math.min(Math.max(ou, 0.02), 0.98) * 100) + '%';
+            off.style.top = Math.min(Math.max(ov, 6), 46) + 'px';
+            strip.appendChild(off);
+          }
+        });
+      } else {
+        strip.classList.add('off');
+        strip.querySelector('.hitn').textContent = '';
+      }
+    });
+    document.getElementById('sca-status').innerHTML =
+      '格子 (' + gx + ', ' + gy + ') · 世界坐标 (' + wx.toFixed(1) + 'm, ' + wy.toFixed(1) + 'm) · 距离 ' + dist.toFixed(1) + 'm · 命中 <b style="color:var(--accent)">' + hitCount + '</b>/6 相机';
+  }
+  document.getElementById('sca-rand').addEventListener('click', function(){
+    pick(Math.floor(Math.random() * N), Math.floor(Math.random() * N));
+  });
+  pick(7, 3);
+})();
+
+/* ================= TSA 对齐演示 ================= */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('tsa-svg');
+  var slider = document.getElementById('tsa-dist');
+  var valEl = document.getElementById('tsa-dist-val');
+  var btnOn = document.getElementById('tsa-align-on');
+  var btnOff = document.getElementById('tsa-align-off');
+  var note = document.getElementById('tsa-note');
+  var aligned = true;
+  var SCALE = 5; /* px per meter */
+
+  /* 对象：静止建筑、同向慢车、对向来车（世界坐标，x 前向） */
+  var OBJS = [
+    {name: '静止建筑', type: 'static', wx: 40, wy: -14, col: '#8a90a3', shape: 'rect'},
+    {name: '同向慢车', type: 'same',   wx: 26, wy: 4,   col: '#1e7f4f', shape: 'rect', v: 0.35},
+    {name: '对向来车', type: 'oncome', wx: 55, wy: 9,   col: '#c96a2b', shape: 'rect', v: -0.6}
+  ];
+
+  function render(){
+    var d = parseFloat(slider.value);
+    valEl.textContent = d.toFixed(1) + ' m';
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var CX = 320, CY = 330; /* 自车当前位置（像素） */
+
+    /* 地面网格 */
+    for (var gx = 0; gx < 640; gx += 40){
+      var ln = document.createElementNS(NS, 'line');
+      ln.setAttribute('x1', gx); ln.setAttribute('y1', 0); ln.setAttribute('x2', gx); ln.setAttribute('y2', 400);
+      ln.setAttribute('stroke', '#efeadd'); svg.appendChild(ln);
+    }
+    for (var gy = 0; gy < 400; gy += 40){
+      var ln2 = document.createElementNS(NS, 'line');
+      ln2.setAttribute('x1', 0); ln2.setAttribute('y1', gy); ln2.setAttribute('x2', 640); ln2.setAttribute('y2', gy);
+      ln2.setAttribute('stroke', '#efeadd'); svg.appendChild(ln2);
+    }
+    /* 车道线（纵向，前方为画面上方） */
+    [-10, 0, 10].forEach(function(lwy){
+      var ln3 = document.createElementNS(NS, 'line');
+      ln3.setAttribute('y1', 0); ln3.setAttribute('y2', 400);
+      ln3.setAttribute('x1', CX + lwy * SCALE); ln3.setAttribute('x2', CX + lwy * SCALE);
+      ln3.setAttribute('stroke', lwy === 0 ? '#ddd5c0' : '#e6e0cf');
+      ln3.setAttribute('stroke-width', lwy === 0 ? 2.5 : 1.5);
+      ln3.setAttribute('stroke-dasharray', lwy === 0 ? 'none' : '10,8');
+      svg.appendChild(ln3);
+    });
+
+    /* 历史帧残影：自车当时在后方 d 米处 */
+    OBJS.forEach(function(o, oi){
+      /* 世界系：当前自车在 x=0（前向为 +x，画面向上），横向为 wy。
+         物体世界速度 o.v（正=前向），故物体过去位置 = wx - v*d。 */
+      var pastObjX = o.wx - (o.v ? o.v * d : 0);
+      var pastWX = aligned ? pastObjX : pastObjX + d;
+      /* 像素坐标：x = CX + wy*SCALE（横向），y = CY - wx*SCALE（前向向上） */
+      var px = CX + o.wy * SCALE, py = CY - pastWX * SCALE;
+      var curX = CX + o.wy * SCALE, curY = CY - o.wx * SCALE;
+      /* 历史残影（纵向车体） */
+      var hg = document.createElementNS(NS, 'rect');
+      hg.setAttribute('x', px - 9); hg.setAttribute('y', py - 16);
+      hg.setAttribute('width', 18); hg.setAttribute('height', 32);
+      hg.setAttribute('rx', 4);
+      hg.setAttribute('fill', o.col); hg.setAttribute('opacity', 0.28);
+      hg.setAttribute('stroke', o.col); hg.setAttribute('stroke-dasharray', '4,3');
+      svg.appendChild(hg);
+      /* 当前实体 */
+      var cg = document.createElementNS(NS, 'rect');
+      cg.setAttribute('x', curX - 9); cg.setAttribute('y', curY - 16);
+      cg.setAttribute('width', 18); cg.setAttribute('height', 32);
+      cg.setAttribute('rx', 4); cg.setAttribute('fill', o.col);
+      svg.appendChild(cg);
+      var lb = document.createElementNS(NS, 'text');
+      lb.setAttribute('x', curX); lb.setAttribute('y', curY - 22);
+      lb.setAttribute('text-anchor', 'middle'); lb.setAttribute('font-size', 12);
+      lb.setAttribute('fill', '#4a5168'); lb.textContent = o.name;
+      svg.appendChild(lb);
+      /* 偏移连线（历史残影 -> 当前位置） */
+      var dd = Math.sqrt((px - curX) * (px - curX) + (py - curY) * (py - curY));
+      if (dd > 4){
+        var ln4 = document.createElementNS(NS, 'line');
+        ln4.setAttribute('x1', px); ln4.setAttribute('y1', py);
+        ln4.setAttribute('x2', curX); ln4.setAttribute('y2', curY);
+        ln4.setAttribute('stroke', '#c2185b'); ln4.setAttribute('stroke-width', 1.8);
+        ln4.setAttribute('stroke-dasharray', '5,4');
+        svg.appendChild(ln4);
+        var et = document.createElementNS(NS, 'text');
+        et.setAttribute('x', (px + curX) / 2 + 26); et.setAttribute('y', (py + curY) / 2 + 4);
+        et.setAttribute('text-anchor', 'start'); et.setAttribute('font-size', 10.5);
+        et.setAttribute('fill', '#c2185b');
+        et.textContent = '偏移 ' + (dd / SCALE).toFixed(1) + ' m';
+        svg.appendChild(et);
+      }
+    });
+    /* 自车（车头朝上） */
+    var eg = document.createElementNS(NS, 'rect');
+    eg.setAttribute('x', CX - 8); eg.setAttribute('y', CY - 15);
+    eg.setAttribute('width', 16); eg.setAttribute('height', 30);
+    eg.setAttribute('rx', 4); eg.setAttribute('fill', '#1c2033');
+    svg.appendChild(eg);
+    var el = document.createElementNS(NS, 'text');
+    el.setAttribute('x', CX); el.setAttribute('y', CY + 30);
+    el.setAttribute('text-anchor', 'middle'); el.setAttribute('font-size', 12);
+    el.setAttribute('fill', '#8a90a3'); el.textContent = '自车（当前，车头朝上）';
+    svg.appendChild(el);
+
+    /* 说明文字 */
+    var d = parseFloat(slider.value);
+    if (aligned){
+      note.innerHTML = '✓ <b>对齐模式</b>：历史 BEV 已按 ego-motion 刚体变换。<b style="color:var(--green)">静止建筑</b>的残影与当前帧完全重合（TSA 可放心聚合历史特征）；<b style="color:var(--green)">同向慢车</b>仅剩少量残差偏移；<b style="color:var(--warm)">对向来车</b>仍有明显残差——<b>残差 = 运动信息</b>，可变形注意力据此学习速度。当前自车已前进 ' + d.toFixed(1) + ' m。';
+    } else {
+      note.innerHTML = '✗ <b>未对齐模式</b>：历史 BEV 直接拼接。<b style="color:#c0392b">所有物体（包括静止建筑）都整体偏移 ' + d.toFixed(1) + ' m</b>——TSA 在同一格子看到的是"不同的东西"，时序特征错位、互相污染。这就是 ego-motion 对齐不可或缺的原因。';
+    }
+  }
+  btnOn.addEventListener('click', function(){
+    aligned = true; btnOn.classList.add('on'); btnOff.classList.remove('on'); render();
+  });
+  btnOff.addEventListener('click', function(){
+    aligned = false; btnOff.classList.add('on'); btnOn.classList.remove('on'); render();
+  });
+  slider.addEventListener('input', render);
+  render();
+})();
+
+/* ================= 指标对比图 ================= */
+(function(){
+  var canvas = document.getElementById('chart-metrics');
+  var tip = document.createElement('div');
+  tip.id = 'chart-tip'; document.body.appendChild(tip);
+
+  var DATA = {
+    labels: ['NDS↑', 'mAP↑', 'mATE↓', 'mAOE↓', 'mAVE↓'],
+    raw: [
+      [44.8, 51.7], [37.5, 41.6], [0.665, 0.673], [0.251, 0.274], [0.802, 0.394]
+    ],
+    disp: [ /* 归一化显示值（误差类放大便于可视） */
+      [44.8, 51.7], [37.5, 41.6], [66.5, 67.3], [25.1, 27.4], [80.2, 39.4]
+    ],
+    rawfmt: [
+      ['44.8%', '51.7%'], ['37.5%', '41.6%'], ['0.665 m', '0.673 m'], ['0.251°', '0.274°'], ['0.802 m/s', '0.394 m/s']
+    ]
+  };
+
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var W = canvas.clientWidth, H = 300;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.height = H + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, W, H);
+    var padL = 44, padR = 20, padT = 34, padB = 40;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var ymax = 100;
+    /* 网格 */
+    ctx.strokeStyle = '#e6e1d4'; ctx.fillStyle = '#8a90a3';
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    for (var i = 0; i <= 4; i++){
+      var y = padT + plotH * (1 - i / 4);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.fillText(String(i * 25), padL - 8, y + 4);
+    }
+    var groups = DATA.labels.length, gw = plotW / groups, bw = Math.min(gw * 0.26, 52);
+    var geos = [];
+    for (var g = 0; g < groups; g++){
+      var cx = padL + gw * g + gw / 2;
+      var vS = DATA.disp[g][0], vF = DATA.disp[g][1];
+      var bars = [
+        {x: cx - bw - 5, v: vS, col: '#c9c2ae', name: 'BEVFormer-S（无时序）'},
+        {x: cx + 5, v: vF, col: '#c2185b', name: 'BEVFormer（时空融合）'}
+      ];
+      bars.forEach(function(b){
+        var bh = plotH * b.v / ymax;
+        ctx.fillStyle = b.col;
+        ctx.beginPath();
+        var y0 = padT + plotH - bh;
+        ctx.roundRect(b.x, y0, bw, bh, 5);
+        ctx.fill();
+        geos.push({x: b.x, y: y0, w: bw, h: bh, g: g, name: b.name});
+      });
+      ctx.fillStyle = '#4a5168'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(DATA.labels[g], cx, H - 18);
+    }
+    /* 图例 */
+    ctx.textAlign = 'left'; ctx.font = '12px sans-serif';
+    ctx.fillStyle = '#c9c2ae'; ctx.fillRect(padL, 12, 12, 12);
+    ctx.fillStyle = '#4a5168'; ctx.fillText('BEVFormer-S（无时序）', padL + 18, 22);
+    ctx.fillStyle = '#c2185b'; ctx.fillRect(padL + 180, 12, 12, 12);
+    ctx.fillStyle = '#4a5168'; ctx.fillText('BEVFormer（时空融合）', padL + 198, 22);
+    canvas._geos = geos;
+  }
+  canvas.addEventListener('mousemove', function(e){
+    var rect = canvas.getBoundingClientRect();
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    var hit = null;
+    (canvas._geos || []).forEach(function(b){
+      if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) hit = b;
+    });
+    if (hit){
+      var idx = hit.name.indexOf('S（') >= 0 ? 0 : 1;
+      tip.innerHTML = '<b>' + hit.name + '</b><br>' + DATA.labels[hit.g] + '：' + DATA.rawfmt[hit.g][idx];
+      tip.style.opacity = 1;
+      tip.style.left = (e.clientX + 14) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    } else tip.style.opacity = 0;
+  });
+  canvas.addEventListener('mouseleave', function(){ tip.style.opacity = 0; });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+  
+<footer id="site-footer"></footer>
+</body>
+</html>

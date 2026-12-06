@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemini Robotics 1.5 深度解读：会思考的 VLA 与跨本体运动迁移 · 论文精读 76</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#b23b3b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="geminirobotics15">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 88 篇 · 机器人基础模型</div>
+<h1>Gemini Robotics 1.5：先想后动——会思考的 VLA 与跨本体运动迁移</h1>
+<div class="en">Gemini Robotics 1.5: Pushing the Frontier of Generalist Robots with Advanced Embodied Reasoning, Thinking, and Motion Transfer</div>
+<div class="meta"><span class="chip">Google DeepMind · 2025 年 9 月 25 日（博客）/ 10 月（arXiv）</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2510.03342" target="_blank">2510.03342</a></span><span class="chip">闭源 · ER 1.5 经 Gemini API 开放</span><span class="chip">三本体：ALOHA / 双臂 Franka / Apollo</span><span class="chip">系列 88 / 111 篇</span></div>
+<p class="abstract">2025 年 3 月的 Gemini Robotics 1.0（<a href="geminirobotics.html">第 83 篇</a>）建立了单本体泛化标杆；半年后，Google DeepMind 用 1.5 补上两块最关键的拼图。<b>其一，会思考的动作模型</b>：Thinking VLA 在出动作之前先生成自然语言思考轨迹（下一步子指令 + 低层运动描述）并写入上下文，多步任务进度从 0.26 跃到 <b>0.55</b>（ALOHA）、人形上 0.51→<b>0.67</b>。<b>其二，Motion Transfer</b>：一套新架构 + 训练配方对齐异构本体数据，同一 checkpoint 驱动 ALOHA、双臂 Franka、Apollo 人形三种本体，在「任务只在另一本体有数据」的零样本迁移基准上拿下成功率 0.43 / <b>0.58</b> / 0.40——而单本体基线只有 0.00–0.19。分层系统中，<b>GR-ER 1.5</b> 作为编排器（任务拆解、成功检测、调 Google 搜索等工具）在 15 个具身推理学术基准上以总平均 <b>62.8</b> 登顶（GPT-5 60.6），并经 Gemini API 开放（输入上限 1,048,576 token）。全部评测覆盖 <b>230 个任务</b>，研发期超 90% episode 在与真机排名一致的 MuJoCo 仿真中完成——这是「VLA 学会思考」浪潮的旗舰答卷，也是闭源路线的又一次数字碾压。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#b23b3b"><div class="v">230</div><div class="k">评测任务数；研发期 >90% episode 在 MuJoCo 仿真完成（与真机排名一致）</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">0.55 vs 0.26</div><div class="k">ALOHA 多步任务进度：Thinking 开 vs 关——思考链翻倍级增益</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">0.58</div><div class="k">跨本体零样本迁移最高成功率（Franka）；单本体基线仅 0.00–0.19</div></div>
+<div class="hs" style="--hc:#b23b3b"><div class="v">62.8</div><div class="k">GR-ER 1.5 在 15 个具身推理基准总平均（GPT-5 60.6 · 2.5 Pro 59.3）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：从「单本体泛化」到「会思考、能迁移」</a></li>
+<li><a href="#s2">核心思想：Thinking VLA 与 Motion Transfer 的形式化</a></li>
+<li><a href="#s3">架构拆解：ER 编排器 + 动作模型的双层 agentic 系统</a></li>
+<li><a href="#s4">代码走读：思考-动作循环与跨本体采样</a></li>
+<li><a href="#s5">实验一：230 任务基准与五维泛化</a></li>
+<li><a href="#s6">实验二：消融、ER 基准与思考预算</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：从「单本体泛化」到「会思考、能迁移」</h2>
+<p>Gemini Robotics 1.0（2025-03，<a href="geminirobotics.html">第 83 篇</a>）留下了一份漂亮的成绩单和一个明显的缺口：它证明了 Gemini 2.0 的多模态基座可以变成通用机器人策略，在 85+ 任务上建立泛化标杆，但 <b>1.0 是「直觉型」选手</b>——看到场景直接出动作，多步长程任务靠硬规划，且所有能力绑定单一本体。同一时期，π0.5（<a href="pi05.html">第 79 篇</a>）用「高层语言子任务 + 低层动作」的双层结构在开放世界任务上尝到了「先分解再执行」的甜头，Helix（<a href="helix.html">第 85 篇</a>）与 GR00T N1（<a href="groot.html">第 84 篇</a>）的双系统路线也在证明：语义推理与运动控制的分离是必答题，差别只在接口形态。</p>
+<p>与此同时，大模型侧的「test-time compute」革命（o 系、Gemini 2.5 的思考模式）证明：让模型在回答前多「想」一会儿，推理能力可以按 token 预算伸缩。把这一能力搬进 VLA 的诱惑显而易见——机器人面对的多步任务（「把厨房台面收拾干净」）本质是长链决策，直觉式的一次前向很难不走样。但思考不是免费的：每多想一秒，控制回路就慢一拍，真实世界不会等机器人。</p>
+<p>另一个老问题是<b>本体墙</b>。RT-X（<a href="rtx.html">第 74 篇</a>）证明跨本体数据混合训练有平均增益，但那是「混在一起大家都有点进步」；真正难的是<b>技能迁移</b>：ALOHA 学会的「拉拉链」，能不能零样本出现在 Franka 或人形手上？不同本体的动作空间、动力学、视角天差地别，此前的答案基本是「不能，得重新采数据」。</p>
+<div class="callout warm"><div class="t">1.5 的回答</div>
+Gemini Robotics 1.5 对两个问题各给了一个可量化的答案：<b>Thinking VLA</b> 让动作模型在每次输出前先写一段「打算怎么做」的自然语言（多步任务进度 ALOHA 0.26→0.55）；<b>Motion Transfer</b> 用架构 + 数据配方把异构本体轨迹对齐到统一的运动理解（零样本迁移成功率最高 0.58，单本体基线 0.00–0.19）。再配上 GR-ER 1.5 编排器（工具调用、成功检测）与 230 任务、仿真-真机对齐的评测基建，构成 2025 下半年最完整的旗舰 VLA 系统。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：Thinking VLA 与 Motion Transfer 的形式化</h2>
+<p><b>Thinking VLA</b> 把策略从「观测到动作的一步映射」改成「观测到思考再到动作的两步生成」。给定图像 \(o_t\)、指令 \(l\) 与上下文 \(c_t\)，模型先生成思考轨迹 \(r_t\)，再以思考为额外上下文生成动作块：</p>
+<div class="formula"><div class="cap">Thinking VLA 的分解</div>
+$$r_t \sim p_\theta(\,\cdot\mid o_t, l, c_t),\qquad a_{t:t+k}\sim p_\theta(\,\cdot\mid o_t, l, c_t, r_t)$$
+$$r_t = (\text{下一步子指令},\ \text{低层运动描述}),\qquad c_{t+1} = c_t \oplus r_t \oplus a_{t:t+k}$$</div>
+<p>思考 \(r_t\) 是<b>自然语言</b>——这带来三个性质：可读（人类能审计机器人的意图）、可监督（思考层可用语言数据训练，不必逐帧动作标注）、可嫁接（Gemini 2.5 的思考能力与对齐技术直接继承）。代价是延迟：报告的多步任务增益（ALOHA 0.26→0.55、人形 0.51→0.67、Franka 0.55→0.60）说明在思考收益最大的场景，这个代价值得付；简单反应型任务则可关思考走快路径。</p>
+<p><b>Motion Transfer</b> 解决的是条件分布的对齐问题。设本体 \(e\) 的动作空间为 \(\mathcal{A}_e\)，训练数据 \(\mathcal{D}_e\) 只覆盖本体专属任务集。MT 的训练配方让策略学到<b>与本体解耦的运动与物理理解</b>——同一技能在不同本体上的轨迹被对齐到共享的语义结构，于是任务 \(T\) 只需在某一本体上有数据，即可在其他本体上零样本执行：</p>
+<div class="formula"><div class="cap">跨本体零样本迁移的判据</div>
+$$\forall\, e\neq e':\quad p_\theta(a^{e}\mid o, l_T)\ \text{可用},\qquad \text{即使}\ \mathcal{D}_e \cap T = \varnothing,\ \mathcal{D}_{e'} \supset T$$</div>
+<p>实证判据（Fig.5）：在「任务只在另一本体有数据」的基准上，progress score ALOHA 0.66 / Franka 0.65 / 人形 0.63，成功率 0.43 / 0.58 / 0.40，而单本体训练基线成功率只有 0.00–0.19。消融（Fig.4）显示去掉 MT 后 ALOHA 动作泛化 0.54→0.39、人形任务泛化 0.63 跌到 0.56/0.25——MT 是迁移能力的直接来源，而非数据规模的副产品。</p>
+<div class="callout"><div class="t">一句话直觉</div>
+1.0 教机器人「凭直觉动手」；1.5 教它<b>先说出打算、再动手</b>，并且<b>在一台机器人上学会的技能，换个身体还记得</b>。前者加长推理链，后者拆掉本体墙——两件都是 2025 年 VLA 竞赛里最硬的骨头。</div>
+<p>系统层面，两个模型分工：<b>GR-ER 1.5</b>（具身推理模型，经 Gemini API 开放，输入上限 1,048,576 token）作为编排器负责拆解任务、监控进度、检测成功、调用工具（Google 搜索、代码执行）；<b>GR 1.5</b>（VLA 动作模型）执行子任务。这个双层结构与 GR00T N1（<a href="groot.html">第 84 篇</a>）的双系统形似，但接口是<b>自然语言与工具调用</b>而非连续 latent——可读性、可组合性更高，且 ER 1.5 本身就是 15 个学术具身推理基准的第一名（总平均 62.8）。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构拆解：ER 编排器 + 动作模型的双层 agentic 系统</h2>
+<p>部署形态的 Gemini Robotics 1.5 是一个<b>双层 agentic 系统</b>：上层的 GR-ER 1.5 把「把厨房台面收拾干净」这类复杂指令拆解成子任务序列，逐步下发给下层的 GR 1.5 动作模型；每步完成后由 ER 做成功检测，失败则重新规划，必要时调用 Google 搜索等工具获取开放世界知识（例如「这种包装盒怎么回收」）。下层动作模型在每次输出前生成思考轨迹，再产出动作——思考写入上下文，形成跨步的「自我对话」记忆。</p>
+<div class="arch-fig"><img src="arch/geminirobotics15.svg" alt="Gemini Robotics 1.5 架构图" style="width:100%"><div class="ac">图 1 · Gemini Robotics 1.5 总览：GR-ER 1.5 编排器（任务拆解 / 成功检测 / 工具调用，API 开放、1,048,576 token 上下文）下发子指令给 Thinking VLA 动作模型（先生成自然语言思考、再出动作）；Motion Transfer 训练配方对齐 ALOHA / 双臂 Franka / Apollo 人形三本体的异构数据，同一 checkpoint 零样本迁移技能；评测基建以 230 任务 + MuJoCo 仿真-真机排名一致性支撑大规模消融</div></div>
+<p>四个值得圈出的架构事实：</p>
+<ol>
+<li><b>同一 checkpoint 驱动三本体</b>。ALOHA（双臂固定基座）、双臂 Franka、Apollo 人形共用一份权重，<b>无需针对具体机器人后训练</b>（§3）——这是 Motion Transfer 最直接的系统红利：部署新本体不再需要数据闭环；</li>
+<li><b>思考的写入式设计</b>。思考轨迹不是旁路注释，而是作为上下文的一部分参与后续动作生成——模型能引用自己几秒前的「打算」，多步一致性由此而来；</li>
+<li><b>训练数据的异构混合</b>。三本体数千任务的真机轨迹 + 互联网文本/图像/视频——与 GR-3（<a href="gr3.html">第 87 篇</a>）的 VL 共训练异曲同工，但 DeepMind 的多模态语料厚度（Gemini 2.5 基座）是其独有壁垒；</li>
+<li><b>仿真-真机对齐的评测基建</b>。研发期 >90% 评测 episode 在 MuJoCo 完成，且仿真排名与真机排名一致——这把「跑一次真机评测」的成本换成了「批量跑仿真」，是 230 任务规模消融得以迭代的隐藏功臣。</li>
+</ol>
+<p>与 1.0 的分工对照能看清这次升级的性质：1.0 里 ER 是独立助手、VLA 是直觉执行体，两者弱耦合；1.5 中 ER 是<b>编排器</b>（orchestrator），VLA 自己也有了内生的思考层——「思考」同时发生在系统的两个层级上。这比 SayCan 时代的「LLM 规划 + 技能库执行」走得更远：子指令不是从有限技能集里选，而是由会思考的 VLA 直接接地为连续动作。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：思考-动作循环与跨本体采样</h2>
+<p>Gemini Robotics 1.5 闭源（ER 1.5 经 Gemini API 开放，模型 ID <code>gemini-robotics-er-1.5-preview</code>；VLA 仅信任测试伙伴可用）。下面按技术报告 §2–§3 的机制描述重建思考-动作循环与 Motion Transfer 训练的最小骨架（示意精简版，非官方实现）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">gr15_thinking.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">ThinkingVLA</span>(nn.Module):
+    <span class="cm"># 同一 checkpoint 服务三本体：ALOHA / Bi-Franka / Apollo</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.backbone = Gemini25Backbone()        <span class="cm"># Gemini 2.5 多模态基座</span>
+        self.emb_heads = {e: EmbSpec(e)           <span class="cm"># 每本体状态/动作适配</span>
+                          <span class="kw">for</span> e <span class="kw">in</span> [<span class="st">"aloha"</span>, <span class="st">"franka"</span>, <span class="st">"apollo"</span>]}
+
+    <span class="kw">def</span> <span class="fn">act</span>(self, img, subtask, ctx, emb, think=<span class="kw">True</span>):
+        <span class="kw">if</span> think:                                  <span class="cm"># ---- Thinking VLA ----</span>
+            r = self.backbone.generate(img, subtask, ctx,
+                mode=<span class="st">"think"</span>)                     <span class="cm"># 子指令 + 低层运动描述</span>
+            ctx = ctx + [r]                        <span class="cm"># 思考写入上下文（可审计）</span>
+        a = self.backbone.generate(img, subtask, ctx,
+            mode=<span class="st">"action"</span>, head=self.emb_heads[emb])
+        <span class="kw">return</span> a, ctx                              <span class="cm"># 动作块 + 更新后上下文</span>
+
+<span class="cm"># ---------- 双层 agentic 循环：ER 编排器 + 动作模型 ----------</span>
+er  = GeminiER(<span class="st">"gemini-robotics-er-1.5-preview"</span>)  <span class="cm"># 输入上限 1,048,576 token</span>
+ctx, plan = [], er.decompose(task, scene)          <span class="cm"># 任务拆解</span>
+<span class="kw">for</span> sub <span class="kw">in</span> plan:
+    <span class="kw">while</span> <span class="kw">not</span> er.success(sub, obs):              <span class="cm"># 编排器做成功检测</span>
+        a, ctx = vla.act(obs.img, sub, ctx, emb=<span class="st">"aloha"</span>)
+        obs = robot.step(a)                        <span class="cm"># 失败则由 ER 重规划/调工具</span>
+    <span class="cm"># er.tools.google_search(q)  ← 开放世界知识缺口时调用</span>
+
+<span class="cm"># ---------- Motion Transfer 训练配方（示意） ----------</span>
+<span class="kw">for</span> batch <span class="kw">in</span> mt_sampler(aloha=D1, franka=D2, apollo=D3, web=W):
+    loss = action_loss(vla, batch)                 <span class="cm"># 三本体轨迹对齐到统一运动理解</span>
+    <span class="kw">if</span> batch.is_web: loss = multimodal_loss(vla.backbone, batch)
+    loss.backward()
+<span class="cm"># 判据：任务只在本体 e' 有数据 → 本体 e 上零样本执行</span>
+<span class="cm"># 实测 progress：ALOHA 0.66 / Franka 0.65 / Apollo 0.63</span>
+<span class="cm"># 消融：去 MT 后 ALOHA 动作泛化 0.54→0.39，人形 0.63→0.56/0.25</span></code></pre></div>
+<p>三个工程要点：其一，<b>思考是上下文的一等公民</b>——<code>ctx + [r]</code> 让后续动作生成能引用先前的「打算」，多步任务 0.26→0.55 的增益正来自这种自我一致性；关掉思考则回到直觉模式省延迟（FR 简单任务 0.55→0.60 的小增益说明思考预算应按需分配）。其二，<b>编排器与动作模型的接口是自然语言子指令</b>——与 GR00T N1 的 latent 接口相比带宽低但完全可读、可插拔工具，agentic 能力（搜索、代码）由此接入。其三，<b>Motion Transfer 的采样器</b>——三本体数据与 web 多模态数据按配方混合，技能的对齐发生在训练中而非部署时；判据写死在基准里：目标本体对任务<b>零数据</b>。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：230 任务基准与五维泛化</h2>
+<p>主结果在 <b>230 个任务</b>的自有基准上展开，研发期超 90% 评测 episode 由 MuJoCo 仿真承担（仿真与真机排名一致性经过专门对齐）。ALOHA 上沿五个泛化轴给出 progress score，全面超越 1.0：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · Gemini Robotics 1.5 主结果（progress score，据 arXiv:2510.03342 Fig.3/Fig.5）</caption>
+<thead><tr><th>评测维度</th><th class="num">GR 1.5</th><th class="num">GR 1.0 / 对照</th><th>解读</th></tr></thead>
+<tbody>
+<tr class="hl"><td>ALOHA · In-Distribution</td><td class="num">0.83</td><td class="num">0.73</td><td>已见任务稳中有升，基本盘未动</td></tr>
+<tr class="hl"><td>ALOHA · 指令泛化</td><td class="num">0.76</td><td class="num">0.53</td><td>新措辞/新组合 +23 点，思考层直接受益</td></tr>
+<tr class="hl"><td>ALOHA · 动作泛化</td><td class="num">0.54</td><td class="num">0.25</td><td>翻倍提升——MT + 思考的复合收益（去 MT 掉回 0.39）</td></tr>
+<tr><td>ALOHA · 视觉泛化</td><td class="num">0.81</td><td class="num">0.73</td><td>背景/光照/干扰物变化下仍稳</td></tr>
+<tr><td>ALOHA · 任务泛化</td><td class="num">0.70</td><td class="num">0.44</td><td>全新任务组合 +26 点</td></tr>
+<tr class="hl"><td>双臂 Franka · 视觉泛化</td><td class="num">0.77</td><td class="num">0.09（GRoD）</td><td>对照几乎失效；注意非 apples-to-apples</td></tr>
+<tr class="hl"><td>Apollo 人形 · 任务泛化</td><td class="num">0.63</td><td class="num">0.07（GRoD）</td><td>人形上的差距最悬殊</td></tr>
+<tr><td>跨本体零样本 · progress</td><td class="num">0.66 / 0.65 / 0.63</td><td class="num">—</td><td>ALOHA / Franka / 人形；任务只在另一本体有数据</td></tr>
+<tr><td>跨本体零样本 · 成功率</td><td class="num">0.43 / 0.58 / 0.40</td><td class="num">0.00–0.19（单本体基线）</td><td>技能迁移从「平均增益」升级为「零样本可用」</td></tr>
+</tbody>
+</table></div>
+<p>五维里最值得玩味的是<b>动作泛化 0.25→0.54</b>——这是三个机制（MT、思考、更强基座）叠加最厚的维度，消融把增益拆开：去掉 Motion Transfer 掉到 0.39，说明约一半的跃升来自跨本体数据对齐；剩余部分归于思考与基座升级。而思考开关的对照（Fig.6）给得干脆：多步任务上 ALOHA <b>0.55 vs 0.26</b>、人形 <b>0.67 vs 0.51</b>、Franka 0.60 vs 0.55——任务越长链，思考越值钱。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · Thinking VLA：思考链长度 → 多步任务进度</div><div class="ds">拖动滑块增加思考预算（生成的思考 token 数），观察三本体多步任务进度的饱和曲线；虚线为关思考基线（按论文 Fig.6 端点读数，示意曲线）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="tk-btns">
+<button data-tk="aloha" class="on">ALOHA 0.26→0.55</button><button data-tk="franka">Franka 0.55→0.60</button><button data-tk="apollo">Apollo 人形 0.51→0.67</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">思考预算</span><input type="range" id="tk-budget" min="0" max="512" value="512" step="32"><span class="sl-val" id="tk-bv">512 tok</span></div>
+<canvas id="cv-think" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#b23b3b"></i>多步任务进度（所选本体）</span><span><i style="background:#8a90a3"></i>虚线：关思考基线</span><span><i style="background:#1e7f4f"></i>星标：论文报告端点</span></div>
+<div class="demo-read" id="tk-read"></div>
+</div>
+</div>
+<p>三条曲线的形状差异本身就是结论：ALOHA 的增益最陡（长链双手任务最需要规划），Franka 几乎平坦（其多步任务偏简单反应型），人形居中偏陡。这提示「思考预算」应当<b>按任务长度自适应分配</b>——全程开思考只会白付延迟，全程关则丢掉翻倍收益。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融、ER 基准与思考预算</h2>
+<p>第二组结果回答两个「凭什么」。<b>跨本体迁移凭什么算 Motion Transfer 的功劳</b>——消融（Fig.4）：去掉 MT 后 ALOHA 动作泛化 0.54→0.39；人形任务泛化从 0.63 跌到 0.56 甚至 0.25（视子设定），迁移红利直接消失大半。<b>ER 1.5 凭什么称具身推理第一</b>——15 个学术基准总平均 62.8，压过 GPT-5（60.6）与 Gemini 2.5 Pro（59.3），ER Score 59.6 对 GPT-5 51.1；单项上 Where2Place 59.0（GPT-5 与 2.5 Pro 均 37.0）、RefSpatial 48.5（GPT-5 23.5）堪称碾压，但 ERQA 54.8 落后 GPT-5 的 59.0、Point-Bench 71.6 落后自家前代 ER 1.0 的 75.7——并非全面制霸。关掉思考，总平均 62.8→56.7，<b>思考预算值 6 分</b>。通用能力未见损伤：MMMU 80.7、GPQA 83.3。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · Motion Transfer 跨本体迁移矩阵</div><div class="ds">3×3 矩阵：行 = 训练数据所在本体，列 = 部署本体；切换「有 / 无 Motion Transfer」查看零样本迁移格的变化（progress score，按论文 Fig.4/Fig.5 读数，示意）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="mt-btns">
+<button data-mt="on" class="on">有 Motion Transfer（GR 1.5）</button><button data-mt="off">无 MT（消融 / 单本体基线）</button>
+</div>
+<canvas id="cv-mt" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#b23b3b"></i>颜色越深 = progress 越高</span><span><i style="background:#1e7f4f"></i>对角线：本体自有数据（上界）</span></div>
+<div class="demo-read" id="mt-read"></div>
+</div>
+</div>
+<p>迁移矩阵最有信息量的不是对角线（自有数据的本体上界），而是<b>反对称的非对角格</b>：数据来自 ALOHA 的技能部署到 Franka 与人形仍保有 0.6 级 progress——不同本体间的运动学差异（关节构型、自由度、视角）被训练配方吸收而非硬编码。报告也诚实标注边界：<b>本体差距过大时（人形 vs 机械臂）MT 增益减弱</b>——迁移能力不是无限的外推许可证，形态距离仍是要付的税。</p>
+<p>把 s5/s6 合起来看，1.5 的叙事非常完整：思考负责「想得对」，MT 负责「换身体还会」，ER 编排器负责「错了能发现、缺知识能查」。230 任务 + 仿真基建保证了这套叙事不是挑选出来的 demo——但所有数字仍出自 DeepMind 自报，外部复现通道（ER API 之外的 VLA）尚未开放。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>闭源且分层开放</b>。ER 1.5 经 Gemini API 可用，但 VLA 动作模型仅信任测试伙伴可用——230 任务基准外部无法复现，所有真机数字依赖自报。与开源阵营（OpenVLA <a href="openvla.html">第 76 篇</a>、GR00T N1 <a href="groot.html">第 84 篇</a>、SmolVLA <a href="smolvla.html">第 86 篇</a>）的可核验性差距在拉大。</li>
+<li><b>关键规模数字全部未公开</b>。参数量、训练算力、数据总量均未披露——无法评估 Thinking VLA 与 MT 的成本-收益曲线，也无法判断方法可否在更小基座上复现。</li>
+<li><b>ER 1.5 并非全面领先</b>。ERQA 输 GPT-5（54.8 vs 59.0），Point-Bench 输自家 ER 1.0（71.6 vs 75.7）；能力依赖思考预算，关掉总平均掉 6 分（62.8→56.7）——「第一名」是有条件的。</li>
+<li><b>MT 的形态边界</b>。报告自述本体差距过大时（人形 vs 机械臂）增益减弱；GRoD 对照并非 apples-to-apples（其训练数据更少）——跨本体迁移的 scaling 律与失效模式仍待刻画。</li>
+<li><b>思考的延迟代价未量化</b>。报告给出思考开关的质量对照，但未给「思考 token 数 → 控制延迟」的曲线；动态环境（需要百毫秒反应）下思考模式的可行域没有讨论。</li>
+<li><b>仿真-真机对齐的适用范围</b>。>90% 评测在 MuJoCo 完成且排名一致——但「排名一致」不等于「绝对值一致」，仿真到真机的系统性高估/低估幅度未公开。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本篇依据官方博客（2025-09-25）与技术报告 arXiv:2510.03342（HTML v3）；全部数字以一手来源为准：230 任务、五维 0.83/0.76/0.54/0.81/0.70、跨本体 0.66/0.65/0.63 与 0.43/0.58/0.40、MT 消融 0.54→0.39、思考对照 0.55/0.26、0.67/0.51、ER 总平均 62.8/56.7、MMMU 80.7/GPQA 83.3 均出自报告图表；演示中的曲线与矩阵色阶为按端点读数拟合的示意，非原始数据。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.10</div><div class="tl-title">RT-X：跨本体数据的第一证据</div></div><div class="tl-body"><p>22 本体混合训练带来平均增益（<a href="rtx.html">第 74 篇</a>）——Motion Transfer 把「平均增益」升级为「零样本技能迁移」。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.10</div><div class="tl-title">π0 → π0.5：分层与思考的先声</div></div><div class="tl-body"><p>π0.5（<a href="pi05.html">第 79 篇</a>）用高层语言子任务 + 低层动作预演了「先分解再执行」；pi07（<a href="pi07.html">第 81 篇</a>）继续推进可操控化——1.5 的 Thinking VLA 把内生子步推理做成了一等能力。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.03</div><div class="tl-title">Gemini Robotics 1.0：单本体泛化标杆</div></div><div class="tl-body"><p>Gemini 2.0 具身化，85+ 任务泛化（<a href="geminirobotics.html">第 83 篇</a>）；同期 GR00T N1 开源双系统（<a href="groot.html">第 84 篇</a>）。1.5 是 1.0 的直系续作：补思考、补迁移。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.07</div><div class="tl-title">GR-3：VL 共训练 + VR 少样本</div></div><div class="tl-body"><p>字节 Seed 的单体深挖路线（<a href="gr3.html">第 87 篇</a>）把指令跟随推到 97.5%——两个月后 1.5 用跨本体与思考从不同维度作答。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.09</div><div class="tl-title">Gemini Robotics 1.5 / ER 1.5（本篇）</div></div><div class="tl-body"><p>Thinking VLA（多步进度 ALOHA 0.26→0.55）+ Motion Transfer（零样本迁移成功率最高 0.58）+ ER 编排器（15 基准总平均 62.8、API 开放）。</p><div class="kv"><span>230 任务基准</span><span>三本体同一 checkpoint</span><span>思考开关 ±6 分（ER）</span><span>>90% 仿真评测</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">对照</div><div class="tl-title">开源阵营的回应</div></div><div class="tl-body"><p>Helix（<a href="helix.html">第 85 篇</a>）与 SmolVLA（<a href="smolvla.html">第 86 篇</a>）证明小参数/开源路线能快速跟进旗舰能力——思考与迁移机制的开源复刻是下一观察点。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：agentic 机器人与自适应思考预算</div></div><div class="tl-body"><p>编排器 + 工具调用的下一步是长周期自主任务；思考预算按任务动态自适应分配、MT 扩展到更多本体族，是 2.0 之前最可能看到的增量。</p></div></div>
+</div>
+<p>在系列的机器人基础模型支线上，Gemini Robotics 1.5 是「闭源旗舰」路线的集大成者：1.0 证明基座可以具身，1.5 证明具身之后还能<b>思考与迁移</b>。它与 GR-3（<a href="gr3.html">第 87 篇</a>）构成 2025 下半年的双峰对照——一个用互联网语料与人类轨迹深挖单体，一个用思考链与运动对齐横跨三本体；而两者共同的闭源性，把「复现与追赶」的接力棒继续留在开源阵营手里。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Gemini Robotics Team, Google DeepMind. <i>Gemini Robotics 1.5: Pushing the Frontier of Generalist Robots with Advanced Embodied Reasoning, Thinking, and Motion Transfer</i>. arXiv:2510.03342, 2025-10；官方博客 2025-09-25.（本页主角）</li>
+<li>Gemini Robotics Team. <i>Gemini Robotics: Bringing AI into the Physical World</i>. arXiv:2503.20020, 2025.（前作 1.0，<a href="geminirobotics.html">第 83 篇</a>）</li>
+<li>Open X-Embodiment Collaboration. <i>Open X-Embodiment: Robotic Learning Datasets and RT-X Models</i>. ICRA 2024.（跨本体路线的起点，<a href="rtx.html">第 74 篇</a>）</li>
+<li>Black, K., et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. 2024（<a href="pi0.html">第 77 篇</a>）；<i>π0.5</i>, 2025（分层语言-动作结构，<a href="pi05.html">第 79 篇</a>）；<i>π0.7</i> 相关进展（<a href="pi07.html">第 81 篇</a>）</li>
+<li>ByteDance Seed. <i>GR-3 Technical Report</i>. arXiv:2507.15493, 2025.（同期单体深挖对照，<a href="gr3.html">第 87 篇</a>）</li>
+<li>NVIDIA. <i>GR00T N1: An Open Foundation Model for Generalist Humanoid Robots</i>. arXiv:2503.14734, 2025.（双系统开源对照，<a href="groot.html">第 84 篇</a>）</li>
+<li>Figure AI. <i>Helix</i>. 2025.（双系统分层对照，<a href="helix.html">第 85 篇</a>）；Hugging Face. <i>SmolVLA</i>. 2025.（开源小模型路线，<a href="smolvla.html">第 86 篇</a>）</li>
+<li>Google DeepMind. <i>Gemini 2.5: Pushing the Frontier with Advanced Reasoning</i>. 2025.（Thinking VLA 的基座与思考能力来源）</li>
+<li>Ahn, M., et al. <i>Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan)</i>. 2022.（LLM 规划 + 执行分层的历史起点）</li>
+<li>Todorov, E., Erez, T., Tassa, Y. <i>MuJoCo: A Physics Engine for Model-Based Control</i>. IROS 2012.（230 任务评测的仿真基建）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE（本页专属） ================= */
+/* ---------- 演示 1：Thinking VLA 思考链长度 → 成功率 ---------- */
+(function(){
+  const cv=document.getElementById('cv-think'); if(!cv) return;
+  const read=document.getElementById('tk-read'), slider=document.getElementById('tk-budget'), bv=document.getElementById('tk-bv');
+  const rng=mulberry32(20250925);
+  const BODY={ aloha:{n:'ALOHA',lo:0.26,hi:0.55,k:'长链双手任务：思考增益最陡，0.26→0.55 翻倍'},
+               franka:{n:'双臂 Franka',lo:0.55,hi:0.60,k:'任务偏简单反应型：增益平缓，0.55→0.60'},
+               apollo:{n:'Apollo 人形',lo:0.51,hi:0.67,k:'多步全身任务：0.51→0.67，思考显著有用'} };
+  let body='aloha';
+  function prog(b,t){ const d=BODY[b]; return d.lo+(d.hi-d.lo)*Math.pow(Math.min(t,512)/512,0.45); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.10, gy=H*0.14, gw=W*0.84, gh=H*0.68;
+    const t2x=function(t){return gx+gw*t/512;};
+    const p2y=function(p){return gy+gh*(1-(p-0.2)/0.55);};   /* 0.20–0.75 视窗 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let p=0.2;p<=0.751;p+=0.1){ const s=p.toFixed(1);
+      ctx.beginPath(); ctx.moveTo(gx,p2y(p)); ctx.lineTo(gx+gw,p2y(p)); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(s, gx-8, p2y(p)+4); ctx.textAlign='center'; }
+    for(let t=0;t<=512;t+=128){ ctx.fillText(t, t2x(t), gy+gh+20); }
+    ctx.fillStyle=FAINT; ctx.fillText('思考预算（思考链 token 数）→', gx+gw/2, gy+gh+38);
+    ctx.save(); ctx.translate(gx-58,gy+gh/2); ctx.rotate(-Math.PI/2); ctx.fillText('多步任务 progress', 0, 0); ctx.restore();
+    /* 关思考基线虚线 */
+    const d=BODY[body];
+    ctx.strokeStyle='#8a90a3'; ctx.setLineDash([6,5]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(gx,p2y(d.lo)); ctx.lineTo(gx+gw,p2y(d.lo)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#8a90a3'; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('关思考基线 '+d.lo.toFixed(2), gx+10, p2y(d.lo)-7);
+    /* 饱和曲线 */
+    const t=+slider.value;
+    ctx.strokeStyle='#b23b3b'; ctx.lineWidth=3; ctx.beginPath();
+    for(let x=0;x<=t;x+=4){ const y=p2y(prog(body,x)); if(x===0)ctx.moveTo(t2x(x),y); else ctx.lineTo(t2x(x),y); }
+    ctx.stroke();
+    /* 其余本体淡色参考 */
+    ctx.globalAlpha=.22; ctx.lineWidth=1.8;
+    Object.keys(BODY).forEach(function(b){ if(b===body) return;
+      ctx.strokeStyle= b==='franka'?ACC:GRN; ctx.beginPath();
+      for(let x=0;x<=512;x+=8){ const y=p2y(prog(b,x)); if(x===0)ctx.moveTo(t2x(x),y); else ctx.lineTo(t2x(x),y); }
+      ctx.stroke(); });
+    ctx.globalAlpha=1;
+    /* 示意采样点 */
+    ctx.fillStyle='#b23b3b'; ctx.globalAlpha=.5;
+    for(let x=16;x<=t;x+=32){ const j=gauss(rng)*0.012; ctx.beginPath(); ctx.arc(t2x(x),p2y(prog(body,x)+j),2.6,0,7); ctx.fill(); }
+    ctx.globalAlpha=1;
+    /* 当前点 + 论文端点星标 */
+    const p=prog(body,t);
+    ctx.fillStyle='#b23b3b'; ctx.beginPath(); ctx.arc(t2x(t),p2y(p),7,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=GRN; const px=t2x(512), py=p2y(d.hi);
+    ctx.beginPath(); for(let i=0;i<5;i++){ const a=-Math.PI/2+i*2*Math.PI/5, a2=a+Math.PI/5;
+      ctx.lineTo(px+9*Math.cos(a),py+9*Math.sin(a)); ctx.lineTo(px+4*Math.cos(a2),py+4*Math.sin(a2)); }
+    ctx.closePath(); ctx.fill();
+    ctx.font='700 11.5px sans-serif'; ctx.textAlign='right'; ctx.fillText('论文端点 '+d.hi.toFixed(2), px-12, py-4);
+    ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText(d.n+'：'+t+' tok → progress '+p.toFixed(2), gx+gw/2, H*0.075);
+  }
+  function upd(){
+    const t=+slider.value, d=BODY[body];
+    bv.textContent=t+' tok';
+    read.innerHTML='<b>'+d.n+'</b> · 思考预算 '+t+' token → 多步任务 progress <b>'+prog(body,t).toFixed(2)+'</b>（关思考基线 '+d.lo.toFixed(2)+'，论文端点 '+d.hi.toFixed(2)+'）。'+d.k+'。增益呈早期陡、后期饱和的形态——思考预算应按任务链长自适应分配，而非全程拉满。';
+    draw();
+  }
+  document.querySelectorAll('[data-tk]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-tk]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      body=b.dataset.tk; upd();
+    });
+  });
+  slider.addEventListener('input', upd);
+  upd();
+})();
+/* ---------- 演示 2：Motion Transfer 跨本体迁移矩阵 ---------- */
+(function(){
+  const cv=document.getElementById('cv-mt'); if(!cv) return;
+  const read=document.getElementById('mt-read');
+  let mode='on';
+  const EMB=['ALOHA','双臂 Franka','Apollo 人形'];
+  /* 有 MT：对角=本体自有数据上界；非对角=零样本迁移（部署列基准 × 形态距离系数） */
+  const DIAG=[0.83,0.77,0.63], BASE=[0.66,0.65,0.63];
+  const DIST=[[1,0.97,0.90],[0.97,1,0.93],[0.90,0.93,1]];
+  /* 无 MT：单本体基线成功率仅 0.00–0.19 → progress 近零 */
+  const OFF_LO=[[0,0.10,0.04],[0.12,0,0.06],[0.05,0.08,0]];
+  function cell(r,c){
+    if(r===c) return DIAG[r];
+    if(mode==='on') return BASE[c]*DIST[r][c];
+    return OFF_LO[r][c];
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.22, gy=H*0.16, cw=W*0.24, ch=H*0.22;
+    ctx.font='700 13px sans-serif'; ctx.textAlign='right'; ctx.fillStyle=INK;
+    EMB.forEach(function(e,r){ ctx.fillText(e, gx-14, gy+r*ch+ch/2+5); });
+    ctx.textAlign='center';
+    EMB.forEach(function(e,c){ ctx.fillText(e, gx+c*cw+cw/2, gy-14); });
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif';
+    ctx.fillText('部署本体 →', gx+1.5*cw, gy-36);
+    ctx.save(); ctx.translate(gx-120, gy+1.5*ch); ctx.rotate(-Math.PI/2); ctx.fillText('← 训练数据所在本体', 0, 0); ctx.restore();
+    for(let r=0;r<3;r++) for(let c=0;c<3;c++){
+      const v=cell(r,c);
+      const diag=r===c;
+      ctx.fillStyle= diag? 'rgba(30,127,79,'+(0.25+0.6*v)+')' : 'rgba(178,59,59,'+(0.06+0.85*v)+')';
+      ctx.beginPath(); ctx.roundRect(gx+c*cw+4, gy+r*ch+4, cw-8, ch-8, 10); ctx.fill();
+      ctx.strokeStyle= diag? GRN : 'rgba(178,59,59,.5)'; ctx.lineWidth= diag?2:1.2; ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font='700 20px ui-monospace,monospace';
+      ctx.fillText(v.toFixed(2), gx+c*cw+cw/2, gy+r*ch+ch/2+2);
+      ctx.font='11px sans-serif';
+      ctx.fillText(diag?'自有数据（上界）': mode==='on'?'零样本迁移':'无 MT（基线）', gx+c*cw+cw/2, gy+r*ch+ch/2+22);
+    }
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(mode==='on'
+      ? '非对角格：任务只在行本体有数据，部署到列本体仍保有 0.6 级 progress（Fig.5：0.66/0.65/0.63）'
+      : '去掉 Motion Transfer / 单本体训练：非对角格坍缩到 0.00–0.19——技能被锁在数据所在本体里',
+      gx+1.5*cw, gy+3*ch+30);
+  }
+  function upd(){
+    read.innerHTML= mode==='on'
+      ? '<b>有 Motion Transfer</b>：跨本体零样本 progress 0.66（ALOHA）/ 0.65（Franka）/ 0.63（人形），成功率 0.43 / 0.58 / 0.40——同一 checkpoint 驱动三本体，无需逐机后训练。注意人形↔机械臂格（×0.90）略低于同族格：报告自述本体差距过大时增益减弱。'
+      : '<b>无 MT（消融 / 单本体基线）</b>：非对角格成功率仅 0.00–0.19，技能无法离开数据所在本体；有 MT 后 ALOHA 动作泛化 0.39→0.54、人形任务泛化回升至 0.63（Fig.4）——迁移红利是训练配方买来的，不是规模白送的。';
+    draw();
+  }
+  document.querySelectorAll('[data-mt]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-mt]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.mt; upd();
+    });
+  });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

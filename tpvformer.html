@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TPVFormer 深度解读 · 三面「镜子」照出 3D 占据</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="tpvformer">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 25 篇 · 3D 感知与 BEV 表示</div>
+<h1>TPVFormer：三面「镜子」照出 3D 占据</h1>
+<div class="en">TPVFormer: Tri-Perspective View for Vision-Based 3D Semantic Occupancy Prediction</div>
+<div class="meta"><span class="chip">清华叉院 MARS Lab · CVPR 2023</span><span class="chip"><a href="https://arxiv.org/abs/2302.07817" target="_blank">arXiv 2302.07817</a></span><span class="chip">三视角平面 · 语义占据预测 · 轻量表示</span><span class="chip">系列 25 / 111 篇</span></div>
+<p class="abstract">语义占据预测要求把车身周围的世界表示成<b>稠密 3D 体素</b>，存储与计算随分辨率呈 \(O(H^3)\) 爆炸，而单张 BEV 平面图又把高度信息一压了之。TPVFormer（Yuanhui Huang、Wenzhao Zheng、Yunpeng Zhang、Jie Zhou、Jiwen Lu）提出<b>三视角平面</b>（Tri-Perspective View, TPV）：在 BEV 顶视之外补上前视、侧视两个正交平面，任意 3D 点的特征用它在<b>三个平面上投影的双线性采样之和</b>来近似，表示复杂度降到 \(O(3H^2)\)。配合图像骨干与两类注意力——图像跨注意力（ICA）把 2D 特征「举」上三平面、跨视角混合注意力（CVHA）让三平面彼此交流——仅凭<b>稀疏 LiDAR 点级监督</b>即可预测全部体素的语义占据。纯视觉的它在 SemanticKITTI 上拿下 <b>34.25 IoU / 11.26 mIoU</b>（测试集），并首次证明相机能在 nuScenes LiDAR 分割上比肩激光方法，与 SurroundOcc、VoxFormer 一起开启了 2023 年的占据预测热潮（本系列 <a href="fbocc.html">FB-OCC 页</a>是其后续）。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">3 个</div><div class="k">H×W 平面近似 H×W×H 体素</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">O(1/H)</div><div class="k">表示复杂度的量级下降（相对体素）</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">11.36 mIoU</div><div class="k">SemanticKITTI 验证集 · 图像输入领先</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">2023</div><div class="k">占据预测「元年」的开启者之一</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：占据预测兴起与体素表示之痛</a></li>
+      <li><a href="#s2">TPV 表示：三个正交平面，点特征 = 三平面采样相加</a></li>
+      <li><a href="#s3">TPVFormer 架构：图像骨干、跨注意力三平面、平面混合注意力</a></li>
+      <li><a href="#s4">训练：稀疏点级监督与 Lovász + CE 损失</a></li>
+      <li><a href="#s5">代码实现：三平面双线性采样核心片段</a></li>
+      <li><a href="#s6">实验：SemanticKITTI 主表、nuScenes 分割迁移与消融</a></li>
+      <li><a href="#s7">局限：细长结构断裂与平面混叠</a></li>
+      <li><a href="#s8">后续进展与总结：从三面镜子到占据世界模型</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：占据预测兴起与体素表示之痛</h2>
+<p>2022 年 Tesla AI Day 把<b>占据网络（Occupancy Network）</b>推上舞台：感知不再只回答「那里有没有一个框」，而是回答「空间里<b>每一个体素</b>被什么占据」。对规划而言，异形车辆、翻倒的锥桶、伸出的吊臂从来不是长方体——只有稠密的 3D 占据栅格才能忠实地描述它们。学术界对应的问题是<b>语义场景补全</b>（Semantic Scene Completion, SSC）与<b>3D 语义占据预测</b>（3D Semantic Occupancy Prediction）：给每个体素同时预测「占不占」和「是什么类」。</p>
+<p>最直接的表示是<b>稠密体素</b>：把自车周围划成 \(H\times W\times D\) 的栅格，每个体素存一个 \(C\) 维特征，再堆 3D 卷积加工。痛点一目了然——SemanticKITTI 的标准输出是 \(256\times256\times32\)，即 <b>210 万个体素</b>，特征存储与 3D 卷积计算都随分辨率呈 \(O(H^3)\) 增长；想把栅格加密一倍，代价是八倍。SSCNet、LMSCNet、MonoScene 这条线都被这堵「立方墙」压着：MonoScene 用 EfficientNet-B7 把整模型推到约 1.5 亿参数，推理只有 1.7 FPS。</p>
+<p>另一条路是 BEVFormer 一脉的<b>鸟瞰表示</b>（Bird's-Eye View, BEV）：沿高度轴压扁，只维护一张 \(H\times W\) 的特征图，复杂度降到 \(O(H^2)\)。检测任务吃这一套——车的标注本来就是粗粒度框，高度信息丢了不痛不痒。但占据预测要的是<b>细粒度 3D 结构</b>：一棵树的树冠与树干在同一 BEV 格子里却高度迥异，单平面根本无从区分。<b>体素太贵、BEV 太扁</b>——这就是 TPVFormer 出场时的两难。</p>
+<table>
+<tr><th style="width:16%">表示</th><th style="width:20%">参数量级</th><th style="width:30%">优点</th><th>痛点</th></tr>
+<tr><td>稠密体素 Voxel</td><td>\(O(H^3)\)</td><td>3D 结构完整、各向同性</td><td>存储与 3D 卷积爆炸，分辨率受限</td></tr>
+<tr><td>鸟瞰 BEV</td><td>\(O(H^2)\)</td><td>高效、与检测/规划接口顺滑</td><td>高度信息丢失，细粒度 3D 结构无从表达</td></tr>
+<tr class="hl"><td><b>三视角平面 TPV</b></td><td>\(O(3H^2)\)</td><td>接近体素的表达力、平面的开销</td><td>沿投影轴存在混叠（见第 7 节）</td></tr>
+</table>
+<div class="callout"><span class="t">三面「镜子」的直觉</span>把一个 3D 点分别投到顶视、前视、侧视三面「镜子」上，把三次投影「看到」的特征加起来，就当作这个点的完整特征。单面镜子（BEV）看不见高度，三面正交的镜子合起来，足以拼凑出点的 3D 身份——这正是 TPV 的核心隐喻，也与同期图形学里的 tri-plane 表示（如 EG3D 之于 NeRF）遥相呼应。</div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">TPVFormer：三正交平面的占据/语义预测</text><rect x="30" y="150" width="130" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="95.0" y="177.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">多目图像</text><text x="95.0" y="194.0" font-size="11" fill="#4a5168" text-anchor="middle">6 路环视</text><rect x="200" y="150" width="140" height="60" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="270.0" y="177.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">图像主干</text><text x="270.0" y="194.0" font-size="11" fill="#4a5168" text-anchor="middle">ResNet + FPN 特征</text><line x1="162" y1="180" x2="198" y2="180" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><rect x="400" y="60" width="240" height="250" rx="12" fill="#f1eaf9" stroke="#e6e1d4" stroke-width="1.2"/><text x="412" y="80" font-size="11" font-weight="bold" fill="#7b3fb8">三正交特征平面（TPV）</text><rect x="440" y="94" width="160" height="50" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="520.0" y="116.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">BEV 平面</text><text x="520.0" y="133.0" font-size="11" fill="#4a5168" text-anchor="middle">H×W×C</text><rect x="440" y="160" width="160" height="50" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="520.0" y="182.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">前视平面</text><text x="520.0" y="199.0" font-size="11" fill="#4a5168" text-anchor="middle">D×H×C</text><rect x="440" y="226" width="160" height="50" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="520.0" y="248.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">侧视平面</text><text x="520.0" y="265.0" font-size="11" fill="#4a5168" text-anchor="middle">W×D×C</text><line x1="342" y1="180" x2="438" y2="119" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><line x1="342" y1="180" x2="438" y2="185" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><line x1="342" y1="180" x2="438" y2="251" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><text x="352" y="132" font-size="11" fill="#7b3fb8" text-anchor="middle">跨视图注意力注入</text><rect x="700" y="100" width="150" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="775.0" y="125.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">任意 3D 体素点</text><text x="775.0" y="142.0" font-size="11" fill="#4a5168" text-anchor="middle">投影到三平面取特征</text><line x1="642" y1="119" x2="698" y2="128" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="642" y1="185" x2="698" y2="128" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="642" y1="251" x2="698" y2="128" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><rect x="700" y="190" width="150" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="775.0" y="215.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">三平面特征求和</text><text x="775.0" y="232.0" font-size="11" fill="#4a5168" text-anchor="middle">f_bev+f_front+f_side</text><line x1="775" y1="158" x2="775" y2="188" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><rect x="700" y="280" width="150" height="60" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="775.0" y="307.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">占据/语义头</text><text x="775.0" y="324.0" font-size="11" fill="#4a5168" text-anchor="middle">每体素语义标签</text><line x1="775" y1="248" x2="775" y2="278" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><text x="480" y="360" font-size="11" fill="#4a5168" text-anchor="middle">点级查询：无需体素池化，显存友好的稀疏表示</text></svg>
+<figcaption>图 · TPVFormer 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>TPV 表示：三个正交平面，点特征 = 三平面采样相加</h2>
+<p>TPV（Tri-Perspective View）用三张两两正交的特征平面建模 3D 空间：顶视平面 \(P^{HW}\in\mathbb{R}^{H\times W\times C}\)（即 BEV）、前视平面 \(P^{ZH}\in\mathbb{R}^{D\times H\times C}\) 与侧视平面 \(P^{WZ}\in\mathbb{R}^{W\times D\times C}\)。每个平面格点对应一个 \(s\times s\) 平方米的 2D 区域，并沿垂直方向延展成一根<b>柱体</b>（pillar）——这一点与 BEV 查询的几何含义完全同构，只是把「柱体」推广到了三个方向。</p>
+<div class="formula"><div class="cap">核心式 · 点特征 = 三平面投影采样之和（论文式 (1)）</div>
+$$f_p \;=\; \underbrace{\mathcal{S}\big(P^{HW},\,(x,y)\big)}_{\text{顶视 BEV}} \;+\; \underbrace{\mathcal{S}\big(P^{ZH},\,(z,x)\big)}_{\text{前视}} \;+\; \underbrace{\mathcal{S}\big(P^{WZ},\,(w,y)\big)}_{\text{侧视}} \tag{1}$$
+<div class="cap">其中 \(\mathcal{S}\) 为双线性采样：把 3D 点 \(p=(x,y,z)\) 分别投影到三个平面、在邻域 4 个格点间线性插值。三次采样都是 \(O(1)\)，于是任意点的特征查询是常数时间——这正是 TPV「连续、可微、任意分辨率」性质的来源。</div></div>
+<p>点查询是<b>被动采样</b>：哪里有点（如 LiDAR 点）就查哪里。而当任务需要<b>稠密体素输出</b>（SSC / 占据预测）时，TPVFormer 改用<b>主动广播</b>（active broadcasting）：把三张平面分别沿缺失的轴广播复制到 \(H\times W\times D\times C\) 后相加，一次得到完整体素特征，再进轻量预测头。两条路径共享同一个式 (1)，只是「逐点查」与「整块铺」的区别——前者服务点级监督与 LiDAR 分割，后者服务稠密体素预测。</p>
+<p>复杂度账很好算：体素要存 \(HWD\) 个特征，TPV 只存 \(HW+ZH+WZ\) 个。取各向同性 \(H=W=D=n\)，比值恰为 \(n/3\)——<b>分辨率越高，TPV 省得越狠</b>：</p>
+<div class="formula"><div class="cap">复杂度对比（各向同性分辨率 n，fp32）</div>
+$$\frac{\#\text{Voxel}}{\#\text{TPV}} \;=\; \frac{n^3}{3n^2} \;=\; \frac{n}{3}\;\xrightarrow{\;n=200\;}\;66.7\times \tag{2}$$
+<div class="cap">n=200 时体素要 800 万个特征向量（32 MB），TPV 三平面合计仅 12 万个（0.48 MB）。下面的演示把这条账画了出来。</div></div>
+<div class="demo"><div class="demo-t">演示 1 · H³ vs 3H²：体素与 TPV 的复杂度赛跑</div><div class="demo-s">拖动滑杆改变空间分辨率 H（假设各向同性 H×W×H）。左图（对数/线性可切换）是两种表示的特征参数量曲线（fp32 换算 MB），竖线为当前 H；右图是 TPV 三平面与一个 3D 点的投影关系示意。切换到线性坐标看 TPV 曲线「贴着地面」，冲击感最强。</div>
+<canvas id="cv-tpv" width="960" height="430"></canvas>
+<div class="demo-btns">
+<span class="dslider">分辨率 H <input type="range" id="sl-h" min="50" max="400" step="10" value="200"><span class="dv" id="dv-h">200</span></span>
+<button class="btn on" data-ax="log">对数轴</button><button class="btn" data-ax="lin">线性轴</button>
+</div>
+<div class="demo-read" id="read-tpv"></div>
+<div class="demo-note">理想化估算：假设三轴等分辨率且特征维度相同，参数量 = 格点数 × 4 字节（fp32）。实际 TPVFormer 采用各向异性平面（nuScenes 上 200×200 / 200×16 / 200×16，SemanticKITTI 上 256×256 / 256×32 / 256×32），因为户外场景高度维度变化远少于水平面——真实收益比演示更可观。</div></div>
+<p>TPV 还有一个近乎免费的福利：<b>测试时任意分辨率</b>。平面特征图可以像图像一样双线性插值放大，推理时直接查询更密的点云就能得到更细的结果——论文演示了不重训网络、仅提高查询分辨率即可恢复更多小物体细节。这一性质承袭自 NeRF 系的连续场景表示思想，是离散体素表示难以企及的。</p>
+</section>
+<section id="s3"><h2><span>03</span>TPVFormer 架构：图像骨干、跨注意力三平面、平面混合注意力</h2>
+<p>TPVFormer 的任务是把 6 路相机图像「举」成三张 TPV 特征平面。整体流水线：<b>图像骨干 → TPV 查询 → TPV 编码器（ICA + CVHA 堆叠）→ 轻量预测头</b>。三张平面的特征先初始化为可学习参数（learnable queries），随后由编码器逐层注入图像证据。</p>
+<h3><span class="no">3.1</span>图像跨注意力（ICA）：把 2D 特征「举」上三平面</h3>
+<p>ICA（Image Cross-Attention）是 BEVFormer 空间跨注意力向三平面的推广。对某个平面上的每个查询格点 \(q\)：把它沿垂直轴展开成一根柱体，在柱体上<b>均匀采样若干 3D 参考点</b>，用相机内外参投影到各路图像上，再以可变形注意力（deformable attention）聚合命中视角的图像特征——只计算投影视锥内的相机，控制开销。顶视、前视、侧视三张平面各自独立做一遍，2D 语义便沿三个方向被同时「举」起：</p>
+<div class="formula"><div class="cap">图像跨注意力（可变形注意力实现，论文式 (2) 的意涵）</div>
+$$\mathrm{ICA}(Q_p, F)\;=\;\frac{1}{|\mathcal{V}_{\text{hit}}|}\sum_{V\in\mathcal{V}_{\text{hit}}}\mathrm{DeformAttn}\big(Q_p,\;\mathcal{P}(p, V),\;F_V\big) \tag{3}$$
+<div class="cap">\(Q_p\) 是 TPV 查询，\(\mathcal{P}(p,V)\) 把柱体参考点投影到第 \(V\) 路相机，\(\mathcal{V}_{\text{hit}}\) 为命中的视角集合。同一几何参考点机制在三个平面上复用，这是 TPVFormer 对 BEVFormer 最简洁的推广。</div></div>
+<h3><span class="no">3.2</span>跨视角混合注意力（CVHA）：三面镜子互相照镜子</h3>
+<p>ICA 只解决了「图像 → 平面」，三张平面之间仍是信息孤岛——顶视平面里一辆车的高度线索，应该流向前视与侧视平面。CVHA（Cross-View Hybrid Attention）让每个查询同时与<b>三个平面</b>交互：在同平面内取邻域参考点（自注意力成分），并把它升到不同高度后向另两张正交平面投影取参考点（交叉注意力成分），三路注意力输出融合为增强后的查询特征。后续工作（S2TPVFormer）点破：CVHA 本质上是<b>以三平面并集为键值集合的自注意力</b>，隐含地完成了跨平面的几何信息交换。</p>
+<p>编码器由若干「混合跨注意力块」（HCAB = ICA + CVHA）与「混合注意力块」（HAB = 仅 CVHA）堆叠而成，默认 3 个 HCAB + 2 个 HAB（消融见第 6 节：图像证据与平面间交互需要交替进行，纯 CVHA 反而掉点）。</p>
+<h3><span class="no">3.3</span>预测头与两个官方配置</h3>
+<p>预测头刻意保持轻量：点查询时把式 (1) 的点特征过一个小 MLP 分类；稠密体素时把广播相加的体素特征直接过 1×1×1 卷积/MLP 输出 20 类（SemanticKITTI）或 17 类（nuScenes 空类另计）语义。<b>头部越轻，功劳越归于表示本身</b>——这是作者的刻意设计。两个官方配置：</p>
+<table>
+<tr><th style="width:26%">配置项</th><th style="width:37%">TPVFormer-Base</th><th>TPVFormer-Small</th></tr>
+<tr><td>图像骨干</td><td>ResNet-101 + DCN（FCOS3D 权重初始化）</td><td>ResNet-50（ImageNet 预训练）</td></tr>
+<tr><td>输入分辨率 / 特征</td><td>1600×900，多尺度 FPN</td><td>800×450，单尺度</td></tr>
+<tr><td>TPV 分辨率（nuScenes）</td><td>200×200×16</td><td>100×100×8（平面上采样 ×2 做细监督）</td></tr>
+<tr><td>特征维度</td><td colspan="2">128（LiDAR 分割对照实验中 BEVFormer 调至 256 以持平参数量）</td></tr>
+<tr><td>训练</td><td colspan="2">AdamW，lr 2e-4 + cosine + 500 步 warmup，24 epochs，batch 8，8×A100</td></tr>
+</table>
+</section>
+<section id="s4"><h2><span>04</span>训练：稀疏点级监督与 Lovász + CE 损失</h2>
+<p>TPVFormer 设定的任务有一个尖锐的不对称：<b>训练信号是稀疏的，预测要求是稠密的</b>。nuScenes 每帧 LiDAR 只有约 3 万个带语义标签的点，而测试时要求给空间里<b>全部体素</b>赋语义。TPV 的连续点查询让这件事自然成立：训练时，把每个带标签的 LiDAR 点坐标代入式 (1) 采样点特征、算分类损失，梯度沿双线性采样反传回三张平面上的相关格点；测试时，同一个式 (1) 在任意位置查询——<b>监督落在点上，知识铺在面上</b>。</p>
+<div class="formula"><div class="cap">损失函数：交叉熵 + Lovász-softmax（论文式 (5)）</div>
+$$\mathcal{L} \;=\; \mathcal{L}_{\text{CE}} \;+\; \mathcal{L}_{\text{lov}}\;,\qquad \mathcal{L}_{\text{CE}}=-\frac{1}{N}\sum_{i=1}^{N}\log p_i(y_i) \tag{4}$$
+<div class="cap">\(\mathcal{L}_{\text{lov}}\) 是 IoU 的 Lovász 扩展，直接对 mIoU 这个评测指标本身做可微优化，显著缓解类别极不均衡（路面上亿个点、摩托手寥寥几个）下 CE「只顾大类」的问题。</div></div>
+<p>「损失加在哪个输出上」本身就是一道设计题。论文在 nuScenes LiDAR 分割上做了 2×2 消融（CE/Lovász 分别作用于点预测还是体素预测），结论颇反直觉：</p>
+<table>
+<caption>损失监督位置消融（nuScenes LiDAR 分割验证集，%）</caption>
+<tr><th>CE 作用于</th><th>Lovász 作用于</th><th class="num">点 mIoU</th><th class="num">体素 mIoU</th></tr>
+<tr><td>体素</td><td>体素</td><td class="num">63.17</td><td class="num">50.66</td></tr>
+<tr><td>体素</td><td>点</td><td class="num">63.37</td><td class="num">64.80</td></tr>
+<tr class="hl"><td>点</td><td>体素</td><td class="num">64.87</td><td class="num">64.46</td></tr>
+<tr><td>点</td><td>点</td><td class="num">49.94</td><td class="num">64.02</td></tr>
+</table>
+<p>点 mIoU 与体素 mIoU 的最优组合并不重合（CE→点 + Lovász→体素取得最佳点精度 64.87，且体素精度几乎无损）；两类损失都压在点预测上时，点 mIoU 反而崩到 49.94。论文据此在 3D 占据预测中采用「体素预测用 Lovász、点预测用 CE」，LiDAR 分割则反过来——这个「错位监督」的小配方后来被 S2TPVFormer 等后续工作原样沿用。</p>
+<div class="callout warm"><span class="t">为什么这件事重要</span>「稀疏训练、稠密测试」正是 TPVFormer 对任务定义的立场性贡献：它第一次证明<b>不依赖稠密占据真值</b>、只用现成的 LiDAR 点语义标签，视觉模型也能输出全空间语义占据。SurroundOcc 后来补齐了「稠密真值怎么造」的另一半（见第 8 节）。</div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：三平面双线性采样核心片段</h2>
+<p>TPV 表示的全部精华，落地代码不过是一次归一化加三次 <code>grid_sample</code>。下面的片段对应式 (1)：给定一批 3D 物理坐标，从三张平面双线性采样并相加得到点特征——它同时服务训练（对 LiDAR 点算损失）与推理（对任意查询点出语义）。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">tpv_sampler.py · TPV 三平面点特征采样（式 1）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+class TPVSampler:
+    """把 3D 点投影到三张正交平面，双线性采样后相加得到点特征。
+
+    平面张量形状（与官方实现一致的 channels-last 约定）：
+        tpv_hw: (B, C, W, H)  顶视 BEV 平面，坐标轴 (x, y)
+        tpv_zh: (B, C, H, D)  前视平面，      坐标轴 (z, x)
+        tpv_wz: (B, C, D, W)  侧视平面，      坐标轴 (y, z)
+    """
+    def __init__(self, pc_range):
+        # 点云物理范围 [x_min, y_min, z_min, x_max, y_max, z_max]（米）
+        self.pc_range = pc_range
+
+    def normalize(self, points):
+        # (B, N, 3) 物理坐标 -> 各轴独立归一化到 grid_sample 要求的 [-1, 1]
+        lo = torch.tensor(self.pc_range[:3], device=points.device)
+        hi = torch.tensor(self.pc_range[3:], device=points.device)
+        return (points - lo) / (hi - lo) * 2.0 - 1.0
+
+    def sample(self, plane, grid):
+        # grid: (B, 1, N, 2)，align_corners=False 与平面插值约定一致
+        return F.grid_sample(plane, grid, mode='bilinear',
+                             padding_mode='zeros', align_corners=False)
+
+    def __call__(self, points, tpv_hw, tpv_zh, tpv_wz):
+        B, N, _ = points.shape
+        pts = self.normalize(points)               # (B, N, 3)，各分量 ∈ [-1, 1]
+        x, y, z = pts[..., 0], pts[..., 1], pts[..., 2]
+
+        # 同一批点在三张平面上的 2D 投影坐标（最后一维是 grid 的 x/y 轴）
+        grid_xy = torch.stack([x, y], dim=-1).view(B, 1, N, 2)   # 投到顶视
+        grid_zx = torch.stack([z, x], dim=-1).view(B, 1, N, 2)   # 投到前视
+        grid_yz = torch.stack([y, z], dim=-1).view(B, 1, N, 2)   # 投到侧视
+
+        # 三次 O(1) 双线性采样 -> 相加，即式 (1) 的点特征 (B, C, N)
+        f = (self.sample(tpv_hw, grid_xy).squeeze(2)
+           + self.sample(tpv_zh, grid_zx).squeeze(2)
+           + self.sample(tpv_wz, grid_yz).squeeze(2))
+        return f
+
+# ---- 用法：训练时对带标签 LiDAR 点采样算损失；稠密输出时把三张平面
+# ---- 沿缺失轴 broadcast 成 H*W*D 的网格点坐标再过同一个采样器即可
+sampler = TPVSampler(pc_range=[-51.2, -51.2, -5.0, 51.2, 51.2, 3.0])
+# feats = sampler(lidar_points, tpv_hw, tpv_zh, tpv_wz)   # (B, C, N)
+# logits = head(feats)                                    # 轻量 MLP 分类头</code></pre></div>
+<p>三个细节值得对照原文体会：其一，<b>三张平面的张量排布不同</b>（官方实现用 channels-last 把平面「立」在不同轴对上），采样前要按坐标轴顺序组装 grid；其二，<code>padding_mode='zeros'</code> 让落在感知范围外的点自动得到零特征，等价于「无信息」；其三，稠密体素输出不需要循环逐点查询——把规则体素中心坐标整网格代入同一函数，或更省地直接把平面 <code>unsqueeze + expand</code> 后相加，就是论文的「主动广播」路径。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：SemanticKITTI 主表、nuScenes 分割迁移与消融</h2>
+<p>论文在三个任务上验证，<b>全部只用 RGB 图像输入</b>：nuScenes 上的 3D 语义占据预测（稀疏训练、稠密测试，定性展示——当时尚无公开稠密真值基准）、nuScenes LiDAR 分割（点查询，定量）、SemanticKITTI 语义场景补全（稠密体素，定量）。</p>
+<h3><span class="no">6.1</span>SemanticKITTI 语义场景补全：全面超过 MonoScene</h3>
+<table>
+<caption>SemanticKITTI 测试集 SSC 结果（相机输入；SC IoU 测几何、SSC mIoU 测语义，%）</caption>
+<tr><th>方法</th><th>来源</th><th class="num">SC IoU ↑</th><th class="num">SSC mIoU ↑</th></tr>
+<tr><td>LMSCNet*</td><td>3DV 2020</td><td class="num">31.38</td><td class="num">7.07</td></tr>
+<tr><td>3DSketch*</td><td>CVPR 2020</td><td class="num">26.85</td><td class="num">6.23</td></tr>
+<tr><td>AICNet*</td><td>CVPR 2020</td><td class="num">23.93</td><td class="num">7.09</td></tr>
+<tr><td>JS3C-Net*</td><td>NeurIPS 2021</td><td class="num">34.00</td><td class="num">8.97</td></tr>
+<tr><td>MonoScene（3D 卷积）</td><td>CVPR 2022</td><td class="num">34.16</td><td class="num">11.08</td></tr>
+<tr class="hl"><td><b>TPVFormer</b></td><td><b>CVPR 2023</b></td><td class="num"><b>34.25</b></td><td class="num"><b>11.26</b></td></tr>
+</table>
+<p>（* 为 MonoScene 复现的 RGB 输入版本。）验证集上 TPVFormer 为 <b>35.61 SC IoU / 11.36 mIoU</b>。两点解读：其一，TPVFormer 不靠任何 3D 卷积，仅「三平面 + 注意力 + 轻量头」就在几何与语义两项指标上同时登顶；其二，绝对数字都不高——11 mIoU 量级说明 2023 年初纯视觉占据仍是难啃的硬任务，这正是后续一年该赛道爆发的空间。</p>
+<h3><span class="no">6.2</span>nuScenes LiDAR 分割：相机首次比肩激光</h3>
+<p>LiDAR 分割任务里图像只用于构建 TPV 特征，LiDAR 点仅作查询与监督。为公平起见，作者把 BEVFormer 的时间模块换成自注意力、特征维度提到 256，使两者参数量相当。验证集结果：</p>
+<table>
+<caption>nuScenes LiDAR 分割验证集（%）。相机方法需要「从 2D 重建高分辨率 3D 场景」，先天吃亏</caption>
+<tr><th>方法</th><th>输入</th><th class="num">mIoU ↑</th><th>备注</th></tr>
+<tr><td>BEVFormer-Base（改）</td><td>相机</td><td class="num">56.2</td><td>单平面，高度信息缺失</td></tr>
+<tr><td>TPVFormer-Small</td><td>相机</td><td class="num">59.3</td><td>ResNet-50，100×100×8</td></tr>
+<tr class="hl"><td><b>TPVFormer-Base</b></td><td>相机</td><td class="num"><b>68.9</b></td><td>比 BEVFormer-Base 高 <b>12.7</b> 个点</td></tr>
+<tr><td>Cylinder3D</td><td>LiDAR</td><td class="num">76.1</td><td>激光方法参考线（测试集 DRINet++ 80.4 / LidarMultiNet 81.4）</td></tr>
+</table>
+<p>+12.7 mIoU 的差距几乎完全来自表示本身——同骨干、同注意力机制、同训练配方，只把单平面换成三平面。论文由此成为<b>第一个在 nuScenes LiDAR 分割榜单上以纯相机比肩激光方法</b>的工作（测试集 69.4，与 PolarNet 等激光方法同档）。弱项同样诚实：自行车、摩托车、行人等小类明显落后于激光方法——视觉特征对小目标与远目标的区分度是天花板所在。</p>
+<h3><span class="no">6.3</span>消融：分辨率、注意力配比</h3>
+<div class="abla">
+<div class="card"><div class="delta up">+12.5</div><div class="lbl">同分辨率（200×200）、同维度下查询形式对比：BEV 单平面 56.21 → TPV 三平面 68.86 点 mIoU。三面镜子的价值被单独隔离出来。</div></div>
+<div class="card"><div class="delta up">+5.8</div><div class="lbl">分辨率翻倍（100×100×8 → 200×200×16）：TPV 点 mIoU 64.15 → 68.86。论文观察到 TPV 对分辨率的收益大于对特征维度的收益。</div></div>
+<div class="card"><div class="delta down">−0.54</div><div class="lbl">注意力配比（SSC mIoU）：3 HCAB + 2 HAB = 11.36 最优；2+4 掉到 10.49，4+0（无平面间交互块）10.82——图像注入与平面交流须交替进行。</div></div>
+<div class="card"><div class="delta up">66.7×</div><div class="lbl">表示压缩比（H=200 各向同性估算）：800 万 vs 12 万特征向量。TPV 把省下的算力换成了可负担的更高分辨率。</div></div>
+</div>
+<p>另有损失位置消融（见第 4 节）与测试时分辨率自由插值的定性展示：不重新训练，仅加密查询点即可恢复更多小物体细节——三平面特征的「连续性」在此兑现。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：细长结构断裂与平面混叠</h2>
+<ul>
+<li><b>平面混叠（aliasing）</b>：三平面近似的代价是同一投影线上的所有点共享同一个平面格点特征——式 (1) 无法区分「顶视同一格、前后叠放的两辆车」。特征相加只是线性混合，当投影线上存在多个目标时，彼此的特征会互相「串味」，表现为鬼影与错误填充。这是所有 tri-plane 类表示的结构性短板。</li>
+<li><b>细长与小物体断裂</b>：SemanticKITTI 测试集上，自行车（1.00）、摩托车（0.50）、摩托手（0.30）、树干（2.60）等类别 mIoU 趋近于零。这些目标在图像上占像素少、在 BEV 上占格点少，而 nuScenes 配置的高度分辨率仅 16 层，电线杆、树干这类「一根细线」的结构在三张平面上都难以留下可分辨的痕迹，预测结果常常断裂。</li>
+<li><b>各向异性是假设也是束缚</b>：TPV 把「高度变化少」编码进表示（200×200×16），这在结构化道路上成立，但对立交桥、陡坡、飞行物等垂直结构丰富的场景会系统性失真——表示的归纳偏置决定了它擅长什么。</li>
+<li><b>仍依赖 LiDAR 监督与精确标定</b>：训练需要带语义标签的 LiDAR 点云（虽稀疏），ICA 的参考点投影依赖准确的相机内外参；跨注意力对遮挡、夜间、雨雾等图像退化同样敏感。「纯视觉」指的是推理输入，而非训练管线。</li>
+<li><b>无时序建模</b>：本篇是单帧方法。运动物体的拖影、被遮挡区域的不确定性都留给了后续工作——S2TPVFormer 把 CVHA 扩展为时空注意力，FB-OCC 则引入前向-后向时序与联合 BEV 预测（见下节与本系列 <a href="fbocc.html">FB-OCC 页</a>）。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：从三面镜子到占据世界模型</h2>
+<p>TPVFormer 发表于 2023 年 2 月，恰好踩在占据预测爆发的前夜。之后的一年多里，这条赛道沿「更稠密的监督、更强的表示、加入时间维度、走向预测与世界模型」四条线疾行：</p>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · MonoScene（CVPR 2022）</div>
+      <div class="tl-title">前驱：首个单目 3D 语义场景补全框架</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2112.00726" target="_blank">arXiv 2112.00726</a>：用 2D-3D UNet 与 FLoSP 模块把单张图像补全成稠密体素，确立了 SemanticKITTI 纯视觉 SSC 基准。TPVFormer 的主表正是以它为主要对手——并用「三平面替代 3D 卷积」实现了反超。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.02 · 本篇 TPVFormer + 同期 VoxFormer（CVPR 2023）</div>
+      <div class="tl-title">轻量表示与两阶段稠密化的并立</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2302.07817" target="_blank">arXiv 2302.07817</a>（本篇）与 <a href="https://arxiv.org/abs/2302.12251" target="_blank">VoxFormer（arXiv 2302.12251）</a>同月出现：后者走「深度估计生成稀疏体素查询 → 两阶段稠密化」路线，SemanticKITTI 几何 IoU 更高（44.02）；TPV 则赢在表示的简洁与可插值性。S2TPVFormer（2024.01）随后给 TPV 补上时空注意力，nuScenes 占据预测再涨 4.1 mIoU。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · SurroundOcc（ICCV 2023）</div>
+      <div class="tl-title">补齐另一半：自动造稠密占据真值</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2303.09551" target="_blank">arXiv 2303.09551</a>：TPVFormer 证明了「稀疏点监督可行」，SurroundOcc 则用多帧 LiDAR 拼接 + Poisson 重建自动生成稠密占据标签，并以 2D-3D UNet 逐级上采样预测，把 nuScenes 占据预测推向定量可比的时代。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.09 · OccFormer（ICCV 2023）</div>
+      <div class="tl-title">表示继续改良：局部-全局双通道</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2305.18143" target="_blank">arXiv 2305.18143</a>：把 3D 编码器分解为「局部窗口 + 全局平面」双通道，局部捕捉细节、全局用类 TPV 的平面注意力保效率，SemanticKITTI 验证集 mIoU 升至 13.46——平面思想与体素思想开始合流。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.11 → 2024 · OccWorld × FB-OCC</div>
+      <div class="tl-title">占据成为「世界模型」的语汇</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2311.16038" target="_blank">OccWorld（arXiv 2311.16038）</a>把占据栅格当作自回归世界模型的状态空间，直接面向规划学习「未来世界如何演化」；FB-OCC（CVPRW 2023 最佳论文候选）则引入前向-后向时序与联合 BEV-OCC 预测。占据从感知任务升格为自动驾驶的统一中间表示——详见本系列 <a href="fbocc.html">FB-OCC × OccWorld 页</a>。</div>
+    </div>
+  </div>
+<h3><span class="no">8.1</span>总结</h3>
+<p>TPVFormer 的贡献可以用一句话概括：<b>用三张正交平面图，换回了体素表示的表达力与 BEV 表示的开销</b>。式 (1) 的三平面采样相加是整个方法的全部核心——它让任意 3D 点的特征查询变成三次 O(1) 双线性插值，让「稀疏点监督 → 稠密占据预测」第一次闭环，也让复杂度从 \(O(H^3)\) 降到 \(O(3H^2)\) 且压缩比随分辨率线性扩大。TPVFormer 与同期的 VoxFormer、SurroundOcc 共同把「占据」从 Tesla 的内部概念变成了学术社区的公共战场：后续一年里 mIoU 从 11 量级一路攀升，表示之争（体素 vs 平面 vs 混合）、监督之争（稀疏点 vs 稠密重建 vs 自监督）至今未歇。作为占据预测「元年」的开启者之一，它的三平面思想仍在今天的占据网络与驾驶世界模型里反复显形——三面镜子照出的，是整个 3D 感知范式的转向。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Yuanhui Huang, Wenzhao Zheng, Yunpeng Zhang, Jie Zhou, Jiwen Lu. <a href="https://arxiv.org/abs/2302.07817" target="_blank">Tri-Perspective View for Vision-Based 3D Semantic Occupancy Prediction（本篇 TPVFormer）</a>. CVPR 2023 · <a href="https://github.com/wzzheng/TPVFormer" target="_blank">官方代码</a>.</li>
+      <li>Anh-Quan Cao, Raoul de Charette. <a href="https://arxiv.org/abs/2112.00726" target="_blank">MonoScene: Monocular 3D Semantic Scene Completion</a>. CVPR 2022.</li>
+      <li>Yi Wei et al. <a href="https://arxiv.org/abs/2303.09551" target="_blank">SurroundOcc: Multi-Camera 3D Occupancy Prediction for Autonomous Driving</a>. ICCV 2023.</li>
+      <li>Yiming Li et al. <a href="https://arxiv.org/abs/2302.12251" target="_blank">VoxFormer: Sparse Voxel Transformer for Camera-based 3D Semantic Scene Completion</a>. CVPR 2023.</li>
+      <li>Wenzhao Zheng et al. <a href="https://arxiv.org/abs/2311.16038" target="_blank">OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving</a>. ECCV 2024（呼应本系列 <a href="fbocc.html">FB-OCC 页</a>）.</li>
+      <li>Zhiqi Li et al. <a href="https://arxiv.org/abs/2203.17270" target="_blank">BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers</a>. ECCV 2022.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · H³ vs 3H² 复杂度赛跑 ================= */
+(function(){
+  const cv=document.getElementById('cv-tpv'); if(!cv) return;
+  const sl=document.getElementById('sl-h'), dv=document.getElementById('dv-h'), read=document.getElementById('read-tpv');
+  let H=200, mode='log';
+  const voxMB=function(h){ return h*h*h*4/1e6; }, tpvMB=function(h){ return 3*h*h*4/1e6; };
+  /* 轴范围（MB） */
+  const LO=-2.1, HI=2.6;                       /* 对数轴: 10^-2.1 ≈ 0.008MB → 10^2.6 ≈ 400MB */
+  const LMAX=270;                              /* 线性轴上限 */
+  function yOf(v, ih, t){
+    if(mode==='log'){ return t+ih*(1-(Math.log10(Math.max(v,1e-3))-LO)/(HI-LO)); }
+    return t+ih*(1-v/LMAX);
+  }
+  function fmtMB(v){ return v>=100 ? v.toFixed(0) : (v>=1 ? v.toFixed(1) : v.toFixed(3)); }
+  function draw(){
+    const c=fitCanvas(cv), ctx=c[0], W=c[1], Hh=c[2];
+    ctx.clearRect(0,0,W,Hh);
+    const split=Math.round(W*0.64);            /* 左侧曲线区 | 右侧三平面示意 */
+    const M={l:58,r:16,t:26,b:44}, iw=split-M.l-M.r, ih=Hh-M.t-M.b;
+    const X=function(h){ return M.l+iw*(h-50)/350; };
+    const Y=function(v){ return yOf(v, ih, M.t); };
+    /* 网格与刻度 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let h=50;h<=400;h+=70){ ctx.fillText(String(h), X(h), M.t+ih+17); }
+    ctx.textAlign='right';
+    if(mode==='log'){
+      for(let e=-2;e<=2;e++){
+        const v=Math.pow(10,e), y=Y(v);
+        ctx.fillText(v>=1?String(v):(v.toFixed(Math.abs(e))), M.l-8, y+4);
+        ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,y); ctx.lineTo(M.l+iw,y); ctx.stroke();
+      }
+    }else{
+      for(let v=0;v<=LMAX;v+=45){
+        const y=Y(v);
+        ctx.fillText(String(v), M.l-8, y+4);
+        ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,y); ctx.lineTo(M.l+iw,y); ctx.stroke();
+      }
+    }
+    ctx.textAlign='left';
+    ctx.fillText('分辨率 H →', M.l+iw-70, M.t+ih+36);
+    ctx.fillText('特征存储（MB, fp32'+(mode==='log'?', 对数':'')+'）', M.l+2, M.t-9);
+    /* 两条曲线 */
+    function curve(fn, col, dash){
+      ctx.strokeStyle=col; ctx.lineWidth=2.6; ctx.setLineDash(dash||[]);
+      ctx.beginPath();
+      for(let h=50;h<=400;h+=2){
+        const y=Y(fn(h));
+        if(h===50) ctx.moveTo(X(h),y); else ctx.lineTo(X(h),y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    curve(voxMB, RED); curve(tpvMB, ACC);
+    /* 图例 */
+    ctx.font='12px sans-serif';
+    const lg=[[RED,'稠密体素 H³'],[ACC,'TPV 3H²']];
+    lg.forEach(function(g,i){
+      const x=M.l+14, y=M.t+18+i*21;
+      ctx.strokeStyle=g[0]; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,y-4); ctx.lineTo(x+22,y-4); ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.fillText(g[1], x+28, y);
+    });
+    /* 当前 H 标记 */
+    const mx=X(H);
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(mx,M.t); ctx.lineTo(mx,M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+    [[voxMB(H),RED],[tpvMB(H),ACC]].forEach(function(pt){
+      const y=Y(pt[0]);
+      ctx.fillStyle=pt[1]; ctx.beginPath(); ctx.arc(mx,y,5,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    });
+    /* 压缩比标注 */
+    ctx.fillStyle=PUR; ctx.font='700 13px monospace'; ctx.textAlign='center';
+    ctx.fillText((H/3).toFixed(1)+'×', mx+6, Math.min(Y(voxMB(H)), Y(tpvMB(H)))-10);
+    /* ---- 右侧：TPV 三平面示意（工程三视图风格） ---- */
+    const px0=split+34, py0=M.t+52, s=104, gap=46;      /* 面板原点与方形尺寸 */
+    const P=[0.62,0.30,0.72];                            /* 归一化的 3D 点 p=(x,y,z) */
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('点 p=(x,y,z) 的三次投影（式 1）', split+24, M.t+16);
+    function view(x0,y0,col,label,axes,pu,pv){
+      /* 方框 + 淡网格 */
+      ctx.strokeStyle=col; ctx.lineWidth=1.8;
+      ctx.fillStyle=col; ctx.globalAlpha=.08;
+      ctx.fillRect(x0,y0,s,s); ctx.globalAlpha=1;
+      ctx.strokeRect(x0,y0,s,s);
+      ctx.strokeStyle=col; ctx.lineWidth=.6; ctx.globalAlpha=.35;
+      for(let i=1;i<4;i++){
+        ctx.beginPath(); ctx.moveTo(x0+s*i/4,y0); ctx.lineTo(x0+s*i/4,y0+s); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0,y0+s*i/4); ctx.lineTo(x0+s,y0+s*i/4); ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+      /* 投影点 */
+      const dx=x0+pu*s, dy=y0+(1-pv)*s;
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(dx,dy,4.5,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.stroke();
+      /* 标签 */
+      ctx.fillStyle=col; ctx.font='700 11.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(label, x0+s/2, y0+s+15);
+      ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+      ctx.fillText(axes, x0+s/2, y0+s+29);
+    }
+    view(px0,           py0,      WARM, '前视平面 ZH', '格点坐标 (z, x)', P[0], P[2]);
+    view(px0+s+gap,     py0,      GRN,  '侧视平面 WZ', '格点坐标 (y, z)', P[1], P[2]);
+    view(px0,           py0+s+gap,ACC,  '顶视平面 HW（BEV）', '格点坐标 (x, y)', P[0], P[1]);
+    /* 结论文字 */
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('f(p) = 三个投影位置', px0+s+gap, py0+s+gap+s*0.42);
+    ctx.fillText('双线性采样之和', px0+s+gap+22, py0+s+gap+s*0.42+19);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('查询 O(1) · 平面可插值', px0+s+gap, py0+s+gap+s*0.42+44);
+    ctx.fillText('→ 测试时任意分辨率', px0+s+gap, py0+s+gap+s*0.42+61);
+  }
+  function upd(){
+    dv.textContent=String(H);
+    const v=voxMB(H), t=tpvMB(H);
+    read.innerHTML='H = <b>'+H+'</b>：体素 <b style="color:'+RED+'">'+(H*H*H/1e6).toFixed(2)+'M</b>（'+fmtMB(v)+' MB）vs TPV <b style="color:'+ACC+'">'+(3*H*H/1e3).toFixed(0)+'k</b>（'+fmtMB(t)+' MB）· 压缩比 <b>'+(H/3).toFixed(1)+'×</b>（= H/3，随分辨率线性扩大）';
+    draw();
+  }
+  sl.addEventListener('input', function(){ H=+sl.value; upd(); });
+  document.querySelectorAll('[data-ax]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-ax]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.ax; draw();
+    });
+  });
+  window.addEventListener('resize', draw);
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

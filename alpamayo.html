@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alpamayo-R1 深度解读：会推理的 10B 开源 VLA · 论文精读 44</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="alpamayo">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 50 篇 · 端到端自动驾驶</div>
+<h1>Alpamayo-R1——会「讲道理」的 10B 推理 VLA，NVIDIA 全量开源</h1>
+<div class="en">Alpamayo-R1: Bridging Reasoning and Action Prediction for Generalizable Autonomous Driving in the Long Tail（arXiv 2511.00088；CES 2026 发布为 Alpamayo 1）</div>
+<div class="meta"><span class="chip">NVIDIA · 40+ 作者 · arXiv 2025-10 / v2 2026-01</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2511.00088" target="_blank">2511.00088</a></span><span class="chip">开源 · NVlabs/alpamayo ★2038 · AlpaSim ★1269</span><span class="chip">系列 50 / 111 篇</span></div>
+<p class="abstract">端到端驾驶最难的不是「常见路况怎么开」，而是<b>长尾</b>：施工改道、交警手势、前车掉货——这些场景在训练集里稀疏到近乎没有，模仿学习只能靠「背最近邻」硬猜。Alpamayo-R1 给出的路线是把<b>显式推理</b>引进驾驶策略：以 Cosmos-Reason 为骨干构建 10B 模块化 VLA（骨干 8.2B + 扩散动作专家 2.3B），输入多相机视频、自车运动历史与文本指令，模型先自回归生成一条<b>因果链（Chain-of-Causation, CoC）</b>——「看见了什么证据 → 这些证据如何因果地约束决策 → 因此应该怎么开」——再以这条推理链为条件，用 flow-matching 扩散动作专家解码 <b>6.4s 视野、64 路点 @10Hz</b> 的连续轨迹。效果：困难样本上规划精度较无推理轨迹基线<b>最高 +12%</b>，闭环仿真近距遭遇率<b>-35%</b>，RL 后训练再让推理质量 <b>+45%</b>、推理-动作一致性 <b>+37%</b>；实车路测做到 <b>99ms 延迟</b>。更关键的是姿态：权重（OpenMDW-1.1）、代码、PhysicalAI-AV 数据、AlpaSim 仿真器<b>全量开源</b>——工业界第一个把「推理 VLA」整套生态摊开的工作，承接 DriveVLM（<a href="drivevlm.html">第 44 篇</a>）的慢思考路线并推向单系统、可审计、可复现。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#c96a2b"><div class="v">+12 %</div><div class="k">困难样本规划精度提升（vs 无推理轨迹基线，最高值）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">-35 %</div><div class="k">闭环仿真近距遭遇率下降（AlpaSim 评测）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">99 ms</div><div class="k">实车路测端到端延迟，完成城市部署演示</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">10B</div><div class="k">模型总量 = Cosmos-Reason 8.2B + 扩散动作专家 2.3B，单卡 24GB 可推理</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：长尾困局与「不会解释」的驾驶策略</a></li>
+<li><a href="#s2">核心思想：因果链（CoC）把推理与动作显式对齐</a></li>
+<li><a href="#s3">架构：模块化 VLA = VLM 骨干 × 扩散动作专家</a></li>
+<li><a href="#s4">代码走读：CoC 推理条件化轨迹生成</a></li>
+<li><a href="#s5">实验一：开环精度与闭环安全主结果</a></li>
+<li><a href="#s6">实验二：RL 后训练、规模律与延迟剖析</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线：推理 VLA 开源生态的起点</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：长尾困局与「不会解释」的驾驶策略</h2>
+<p>本系列的端到端驾驶脉络（从 <a href="e2edrive.html">第 45 篇</a>行为克隆开山，到 UniAD <a href="uniad.html">第 39 篇</a>、VAD <a href="vad.html">第 40 篇</a>的全栈可微，再到 DiffusionDrive <a href="diffusiondrive.html">第 47 篇</a>的多模态生成）有一个共同的隐含假设：<b>测试分布大体被训练分布覆盖</b>。在 NAVSIM、nuScenes 这类基准上这个假设勉强成立；但真实道路的「长尾」——罕见施工、异形车辆、交警指挥、突发遗撒——恰恰是事故的高发区，也是模仿学习最无能为力的地方：没有相近样本可模仿，策略只能输出统计意义上的「平均驾驶」，而这在长尾场景里往往就是错误驾驶。</p>
+<p>另一条线索来自 VLM 进入驾驶：DriveVLM（<a href="drivevlm.html">第 44 篇</a>）用「快慢双系统」让 VLM 低频输出语言推理、小模型高频执行——证明了语言推理对场景理解的价值，但推理与动作之间隔着一层「语言接口」，信息有损且不可微。随后的 ReCogDrive（<a href="recogdrive.html">第 49 篇</a>）把 VLM 认知 token 直接注入扩散规划器，打通了特征级条件化，但 VLM 的「思考过程」仍然是隐式的隐藏态，外部无法审计它「为什么这样开」。</p>
+<p>Alpamayo-R1 站在这两条线索的交汇点，提出一个更激进的命题：<b>推理本身应该成为驾驶策略的一等输出</b>——可读的、结构化的、与动作因果对齐的推理链。这不是锦上添花的产品功能，而是直指三个工程刚需：</p>
+<ul>
+<li><b>长尾泛化</b>：见过的场景可以靠模式匹配，没见过的只能靠推理——「前方卡车遮挡了路口 → 路口可能有行人穿出 → 应该减速备刹」这种链条不依赖该场景在训练集出现过；</li>
+<li><b>可审计与安全论证</b>：车企要向监管与用户解释每一次决策，黑盒轨迹无法支撑责任链，因果链可以；</li>
+<li><b>数据效率</b>：结构化推理标注把「这一条驾驶片段为什么这样开」显式编码进监督信号，比纯轨迹模仿的信息密度高得多。</li>
+</ul>
+<div class="callout warm"><div class="t">为什么是 NVIDIA 做这件事</div>
+NVIDIA 手里握着三块别人难以同时拥有的拼图：Cosmos-Reason 推理 VLM（在 370 万 VQA 样本上后训练，含 2.47 万条驾驶视频 VQA，推理轨迹由 DeepSeek-R1 蒸馏）、百万级车队的驾驶数据（另增 10 万条驾驶关键目标+推理标注；官方 recipes 透露 Alpamayo 1 Nano 训练用 8 万小时驾驶、超过 10 亿图像）、以及自研的 AlpaSim 神经渲染闭环仿真器。Alpamayo-R1 本质上是把这三者焊成一条「推理 → 动作 → 评测」的闭环流水线，然后全部开源——这是它与前述学术工作的本质差别。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：因果链（CoC）把推理与动作显式对齐</h2>
+<p>形式上，Alpamayo-R1 把驾驶策略分解为两个耦合的生成过程。给定观测 \(o\)（多相机视频、自车运动历史、文本指令），策略不直接输出轨迹 \(\tau\)，而是先生成推理链 \(r\)（CoC 文本 token 序列），再以 \(r\) 为条件生成轨迹：</p>
+<div class="formula"><div class="cap">推理-动作分解（Chain-of-Causation 条件化）</div>
+$$p(r,\tau \mid o) = p_\theta(r \mid o) \cdot p_\psi(\tau \mid o, r)$$</div>
+<p>其中 \(p_\theta\) 是 Cosmos-Reason 骨干的自回归推理生成，\(p_\psi\) 是扩散动作专家的条件轨迹解码。这个分解的关键在于 \(r\) 是<b>显式且可读</b>的：它被强制组织成「场景证据 → 因果分析 → 决策意图」的结构（这就是 Chain-of-Causation 与普通 Chain-of-Thought 的区别——不是自由联想，而是每条结论必须挂在前述证据上）。推理链一旦作为条件注入动作专家，「想得对」和「开得对」就被绑进了同一个优化问题。</p>
+<p>动作侧，扩散动作专家用 <b>flow-matching</b>（整流流）学习从噪声轨迹到专家轨迹的连续传输：设 \(\tau_0\) 为专家轨迹、\(\epsilon\sim\mathcal N(0,I)\)，插值路径 \(\tau_t=(1-t)\tau_0+t\epsilon\)，训练目标是让条件速度场回归该路径的速度：</p>
+<div class="formula"><div class="cap">条件 flow-matching 目标（动作专家）</div>
+$$\mathcal L_{\mathrm{FM}} = \mathbb{E}_{t,\,\tau_0,\,\epsilon}\big\| v_\psi(\tau_t, t \mid c) - (\epsilon - \tau_0) \big\|^2, \qquad c = \mathrm{Cond}(o, r)$$</div>
+<p>条件 \(c\) 里既包含场景特征，也包含推理链 \(r\) 的表示——这条「推理 → 连续控制」的可微通路，正是相对 DriveVLM 双系统（语言输出轨迹、接口有损）的核心升级。训练分两个阶段：先做<b>驾驶域 SFT</b> 激发骨干的推理能力（用 CoC 标注数据教它「按因果结构讲道理」），再做 <b>RL 后训练</b>，用奖励同时优化推理质量与推理-动作一致性：</p>
+<div class="formula"><div class="cap">RL 后训练的双目标奖励（示意）</div>
+$$R = \lambda_q\, R_{\text{推理质量}} + \lambda_c\, R_{\text{推理-动作一致性}}$$</div>
+<p>论文报告这一 RL 阶段带来推理质量 <b>+45%</b>、推理-动作一致性 <b>+37%</b>——后者尤其重要：没有一致性约束，推理链会退化成「事后编造的解释」（rationalization），说一套做一套；有了它，轨迹必须真的「听从」推理。</p>
+<div class="callout"><div class="t">一句话直觉</div>
+传统模仿学习是「看一万遍教练开车，照猫画虎」；Alpamayo-R1 是「教练边开边讲解为什么，学员既要开得对、也要讲得对，且讲出来的理由必须真的是开车的理由」。因果链不是解释的装饰品，而是泛化的载体——长尾场景里没有可照的猫，只有可推的理。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构：模块化 VLA = VLM 骨干 × 扩散动作专家</h2>
+<p>Alpamayo-R1 在架构上的自我定位是<b>模块化 VLA</b>：骨干可替换为任意 VLM（默认 Cosmos-Reason），前端是领域视觉编码（把多相机视频 token 化后接入 VLM 嵌入空间），后端是扩散（flow-matching）动作专家。前向通路非常清晰：多相机视频 + 自车运动历史 + 文本指令 → 视觉/状态/指令编码 → VLM 骨干自回归生成 CoC 推理链 → 推理链条件化动作专家 → 解码 6.4s、64 路点 @10Hz 的连续轨迹。参数分布上，Cosmos-Reason 骨干占 8.2B、动作专家占 2.3B，合计约 10B。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<img src="arch/alpamayo.svg" alt="Alpamayo-R1 架构图" loading="lazy">
+<figcaption>图 · Alpamayo-R1 方法总览——据论文 §3–§5（模块化 VLA / CoC 标注管线 / 多阶段训练）重绘的示意图（arch/alpamayo.svg），非官方复刻。</figcaption>
+</div>
+<p>三个值得展开的设计决策：</p>
+<ul>
+<li><b>为什么是「模块化」而非「整体式」</b>：VLM 骨干负责理解与推理（语义空间），动作专家负责连续控制（数值空间），二者用推理链作为接口。这与 ReCogDrive（<a href="recogdrive.html">第 49 篇</a>）用隐藏态直通 DiT 的「紧耦合」路线形成对照——模块化牺牲了一定的端到端梯度流通，换来骨干可独立升级（论文 scaling 实验从 0.5B 一路换到 7B/10B 持续改善）、动作专家可独立复用的工程自由度；</li>
+<li><b>为什么动作侧用扩散/flow-matching</b>：驾驶动作空间的多模态问题在本系列已被反复确认（DiffusionDrive <a href="diffusiondrive.html">第 47 篇</a>用截断扩散、π 系机器人用流匹配，<a href="pi07.html">第 81 篇</a>）；Alpamayo-R1 的动作专家与 DiffusionDrive 的生成式规划一脉，但条件里多了一份结构化推理；</li>
+<li><b>CoC 标注管线是真正的壁垒</b>：模型可以开源，但「场景证据→决策」因果对齐的结构化标注难以复制。论文采用人在环 + 自动标注的混合管线：自动系统先做关键目标检测与初稿生成，人工校验因果对齐性。Cosmos-Reason 侧此前已在 370 万 VQA 上后训练（含 2.47 万驾驶视频 VQA，推理轨迹由 DeepSeek-R1 蒸馏），Alpamayo 再叠加 10 万条驾驶关键目标+推理标注。</li>
+</ul>
+<p>闭环评测侧，NVIDIA 同步开源了 <b>AlpaSim</b>——神经渲染仿真器（GitHub ★1269），用于在逼真合成观测下做闭环 rollout。论文的主要闭环结论（近距遭遇率、冲出道路率、AlpaSim Score）都基于它。这意味着 Alpamayo-R1 交付的不是一个模型，而是<b>「数据（PhysicalAI-AV）+ 模型（权重）+ 仿真（AlpaSim）+ 代码」的完整栈</b>，OpenMDW-1.1 许可——开源程度超过本系列此前所有 drive 篇目。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：CoC 推理条件化轨迹生成</h2>
+<p>官方仓库 NVlabs/alpamayo 提供了完整推理示例（transformers 接口）。下面按论文描述重构核心链路（示意代码，细节以官方实现为准）——重点看三件事：CoC 推理链如何被自回归生成、如何条件化扩散动作专家、以及 flow-matching 采样如何解码轨迹：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">alpamayo_coc.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ---------- Alpamayo-R1 推理链路（示意重构） ----------</span>
+model = AlpamayoR1.from_pretrained(<span class="str">"nvidia/Alpamayo-R1-10B"</span>)  <span class="cm"># 单卡 ≥24GB VRAM</span>
+
+<span class="kw">class</span> <span class="fn">AlpamayoR1</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.vision_enc = DomainVisualEncoder()      <span class="cm"># 多相机视频 → 视觉 token</span>
+        self.backbone   = CosmosReason()             <span class="cm"># 8.2B VLM，自回归推理</span>
+        self.action_expert = FlowMatchingExpert()    <span class="cm"># 2.3B 扩散动作专家</span>
+
+    <span class="kw">def</span> <span class="fn">reason</span>(self, frames, ego_hist, instruction):
+        v_tok = self.vision_enc(frames)              <span class="cm"># 领域视觉 token</span>
+        prompt = pack(v_tok, ego_hist, instruction,
+                      schema=CoC_SCHEMA)             <span class="cm"># 「证据→因果→决策」结构</span>
+        coc_ids = self.backbone.generate(prompt,     <span class="cm"># 自回归生成 CoC 推理链</span>
+                                         max_new_tokens=<span class="num">256</span>)
+        <span class="kw">return</span> coc_ids, decode_text(coc_ids)        <span class="cm"># 可读推理文本（可审计）</span>
+
+    <span class="kw">def</span> <span class="fn">act</span>(self, coc_ids, ctx, steps=<span class="num">10</span>):
+        c = self.backbone.encode_condition(coc_ids, ctx) <span class="cm"># 推理链 → 条件 c</span>
+        tau = randn(<span class="num">1</span>, <span class="num">64</span>, <span class="num">2</span>)                          <span class="cm"># 纯噪声轨迹，64 路点</span>
+        <span class="kw">for</span> t <span class="kw">in</span> linspace(<span class="num">1</span>, <span class="num">0</span>, steps):              <span class="cm"># flow-matching 反向积分</span>
+            v = self.action_expert(tau, t, c)        <span class="cm"># 条件速度场 v_ψ(τ_t,t|c)</span>
+            tau = tau - v * (<span class="num">1</span> / steps)              <span class="cm"># Euler 步进 → 专家流形</span>
+        <span class="kw">return</span> tau                                   <span class="cm"># 6.4s 视野 @10Hz</span>
+
+<span class="cm"># ---------- 实车部署循环（99ms 端到端） ----------</span>
+<span class="kw">for</span> obs <span class="kw">in</span> vehicle_stream():
+    coc_ids, reasoning = model.reason(obs.frames, obs.ego, obs.cmd)
+    traj = model.act(coc_ids, obs.ctx)               <span class="cm"># 推理条件化轨迹</span>
+    log(reasoning)                                   <span class="cm"># 落盘：决策理由可回放审计</span>
+    vehicle.execute(traj)</code></pre></div>
+<p>对照 <a href="drivevlm.html">第 44 篇</a> DriveVLM 的代码结构最能看清演进：DriveVLM 里 VLM 的输出就是终点——语言描述的「减速、让行」由下游小模型再翻译成控制量，推理与动作之间是<b>有损的文本接口</b>；而这里 <code>coc_ids</code> 同时承担两个角色——对外是<b>可读的审计文本</b>（<code>decode_text</code> 落盘），对内是<b>动作专家的连续条件</b>（<code>encode_condition</code>），一份推理，两个用途，接口不再丢信息。这正是标题里 "Bridging Reasoning and Action Prediction" 的代码级含义。</p>
+<p>另一个细节是 <code>CoC_SCHEMA</code>：推理链不是自由文本，而是被模板约束为「场景证据 → 因果分析 → 决策意图」的固定结构。训练时的 CoC 标注（人在环 + 自动标注混合管线）按同一 schema 监督——<b>结构先于内容</b>：先保证每条结论挂在证据上，再谈推理的对错。RL 阶段的「推理-动作一致性」奖励（+37%）也依赖这个结构：只有显式声明了「决策意图」，才能度量轨迹与意图是否一致。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：开环精度与闭环安全主结果</h2>
+<p>论文的评测体系分三层：<b>公开基准开环</b>（PhysicalAI-AV 留出 644 条，minADE6@6.4s）、<b>闭环仿真</b>（AlpaSim 神经渲染环境）、<b>实车部署</b>（99ms 延迟的城市路测演示）。核心结论围绕一个问题展开：<b>显式推理到底给驾驶带来了什么？</b></p>
+<div class="tblwrap"><table>
+<caption>Alpamayo-R1 主结果（据论文 §6 与 GitHub README）</caption>
+<thead><tr><th>评测</th><th>指标</th><th class="num">Alpamayo-R1 10B</th><th class="num">对照</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>困难样本规划精度</td><td>较无推理轨迹基线</td><td class="num">最高 +12%</td><td class="num">基线</td><td>推理链在长尾场景收益最大</td></tr>
+<tr><td>闭环仿真（AlpaSim）</td><td>近距遭遇率</td><td class="num">-35%</td><td class="num">基线</td><td>推理条件化降低危险接近</td></tr>
+<tr class="hl"><td>开环（PhysicalAI-AV 644 条）</td><td>minADE6@6.4s</td><td class="num">0.849 m</td><td class="num">0.913 m（0.5B）</td><td>10B 比 0.5B 提升 7.0%</td></tr>
+<tr><td>闭环（AlpaSim）</td><td>近距遭遇率</td><td class="num">4.0%</td><td class="num">9.0%（0.5B）</td><td>规模扩大减半有余</td></tr>
+<tr><td>闭环（AlpaSim）</td><td>冲出道路率</td><td class="num">16.0%</td><td class="num">19.0%（0.5B）</td><td>规模持续改善</td></tr>
+<tr><td>闭环（AlpaSim）</td><td>AlpaSim Score</td><td class="num">0.72</td><td class="num">0.35（0.5B）</td><td>综合分翻倍</td></tr>
+<tr><td>实车路测</td><td>端到端延迟</td><td class="num">99 ms</td><td class="num">—</td><td>完成城市部署演示</td></tr>
+</tbody>
+</table></div>
+<p>读表要点：其一，<b>推理的收益集中在困难样本</b>——「最高 +12%」的措辞表明平均提升温和，收益集中在长尾切片，这恰好符合「常见路况靠模式匹配就够、长尾才需要推理」的理论预期；其二，<b>规模律真实存在</b>——0.5B→10B 几乎在每个闭环指标上大幅改善（论文另报告 0.5B→7B 的 scaling 曲线持续向好），说明「推理 VLA」不是小模型的游戏；其三，<b>99ms 实车延迟</b>是工程亮点——一个 10B VLM + 扩散专家的组合做到 10Hz 级响应，反驳了「VLM 上车必慢」的直觉（对比 <a href="recogdrive.html">第 49 篇</a> ReCogDrive 整机 13.3Hz，量级相当）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 因果链（CoC）推理步骤可视化：模型「怎么想的」</div><div class="ds">点击「下一步」逐段展开推理链，观察画布中的场景证据如何被逐一点名、最终收敛为决策与轨迹（内容为示意场景）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="coc-prev">← 上一步</button><button id="coc-next" class="on">下一步 →</button><button id="coc-auto">▶ 自动播放</button><button id="coc-reset">↺ 重置</button>
+</div>
+<canvas id="cv-coc" width="1040" height="430" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>当前证据/决策高亮</span><span><i style="background:#8a90a3"></i>尚未涉及的要素</span><span><i style="background:#1e7f4f"></i>最终输出轨迹（64 路点）</span></div>
+<div class="demo-read" id="coc-read"></div>
+<div class="demo-note">示意演示：场景与推理文本为教学化虚构，结构遵循论文 CoC「场景证据 → 因果分析 → 决策意图」三层 schema；RL 后训练的「推理-动作一致性 +37%」保证轨迹真的听从最后一步的决策。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：RL 后训练、规模律与延迟剖析</h2>
+<p>第二组实验回答两个工程问题：<b>RL 后训练增益多少？10B 模型如何做到 99ms？</b></p>
+<ul>
+<li><b>RL 后训练</b>：在 SFT 之后用奖励同时优化推理质量与推理-动作一致性，论文报告推理质量 <b>+45%</b>、一致性 <b>+37%</b>。一致性指标的存在本身就意味着作者严肃对待「rationalization」风险——如果推理只是事后编故事，那 CoC 的全部卖点都会坍塌；</li>
+<li><b>规模律</b>：0.5B → 7B → 10B 持续改善（开环 minADE6 从 0.913m 降到 0.849m，闭环 AlpaSim Score 从 0.35 翻倍到 0.72），且论文明确没有观察到饱和——这给后续 34B 的 Alpamayo 2 Super 埋了伏笔；</li>
+<li><b>数据配方</b>：Cosmos-Reason 骨干先吃 370 万 VQA（2.47 万驾驶视频 VQA，DeepSeek-R1 蒸馏推理轨迹）建立通用推理能力，再用 10 万条驾驶关键目标+推理标注做领域对齐；官方 recipes 进一步披露 Alpamayo 1 Nano 使用 8 万小时驾驶、超 10 亿图像——数据规模是工业界路线的护城河；</li>
+<li><b>部署门槛</b>：单卡 ≥24GB VRAM（RTX 3090/4090、A100、H100 实测）即可推理——研究可复现性显著好于多数 10B 级 VLA。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 10B VLA 推理时延分解：99ms 花在了哪</div><div class="ds">拖动 CoC 生成长度，观察自回归解码如何吃掉时延大头；点击阶段条查看细节（数据为 99ms 总量的示意分解）</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">CoC 生成长度</span><input type="range" id="sl-coclen" min="16" max="256" value="96" step="8"><span class="sl-val" id="sv-coclen">96 token</span></div>
+<canvas id="cv-lat" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="lat-read"></div>
+<div class="demo-note">示意模型：总延迟锚定论文报告的实车 99ms（CoC≈96 token 时）；各阶段占比为教学化分解——自回归 CoC 解码随长度线性增长，是 10B VLA 时延的主要来源，扩散动作专家步数固定、开销稳定。</div>
+</div>
+</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>官方自己划了边界：这不是完整驾驶栈</b>。仓库明示无导航/路线条件输入、无冗余安全机制、未经车规验证——它是一层「会推理的规划脑」，不是可上路的产品系统。99ms 路测演示的兴奋不应掩盖这一点。</li>
+<li><b>开源权重未经 RL 后训练</b>。v1.0 放出的权重只到 SFT 阶段，论文最强的数字（推理质量 +45%、一致性 +37%）对应的 RL 版权重未随首发放出——社区复现论文上限存在结构性差距。官方时间表里 RL 后训练随 2026 年 3 月的 Alpamayo 1.5 落地。</li>
+<li><b>强依赖 CoC 自动标注管线质量</b>。因果链标注由「人在环 + 自动标注」混合管线产出，自动部分（含 DeepSeek-R1 蒸馏轨迹）的系统性偏差会被 SFT 放大；CoC 的「因果对齐」目前主要靠人审抽查保证，规模化后的噪声水平难以外部核实。</li>
+<li><b>推理成本高于传统规划器</b>。10B VLM 骨干 + 自回归解码即便压到 99ms，功耗与硬件门槛仍远高于 DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>，21.8M 参数）一类轻量规划器；「推理值不值这个价」要按长尾场景的实际占比算。</li>
+<li><b>主评测是自家闭环</b>。PhysicalAI-AV 留出集与 AlpaSim 都是 NVIDIA 自建，与 NAVSIM 系公共榜单（DiffusionDriveV2 的 PDMS 91.2 / EPDMS 85.5 所在战场）不直接可比；「-35% 近距遭遇率」的分量依赖 AlpaSim 仿真保真度，存在评测方与作者同体的利益绑定。</li>
+<li><b>推理链的「忠实性」仍是开放问题</b>。RL 一致性奖励 +37% 是缓解而非解决——大模型的解释与其真实决策机制是否同构，在可解释性研究里尚无定论；把 CoC 当作安全审计依据需要更严格的忠实性证据。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+评价 Alpamayo-R1 要分开两层：<b>作为论文</b>，它把「推理 VLA」从概念做成了有数据、有消融、有闭环证据的系统，CoC 的「证据→因果→决策」结构是对驾驶可解释性的实质贡献；<b>作为生态事件</b>，它的权重+代码+数据+仿真全开源是工业界第一次把推理 VLA 的入场券发给所有人——即便 v1.0 权重不含 RL、评测口径私有，这套基础设施（尤其 AlpaSim 与 CoC 标注 schema）很可能会被后续大量工作复用。它对标的不只是某篇论文，而是「推理 VLA 时代的 Linux 发行版」雏形。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线：推理 VLA 开源生态的起点</h2>
+<p>把 Alpamayo-R1 放回端到端驾驶的演进脉络：从行为克隆的「端到端 1.0」，到全栈可微的「2.0」，再到 VLM 与生成式规划汇入后的「推理化 3.0」——本篇是 3.0 时代开源阵营的旗手。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">行为克隆端到端开山</div></div><div class="tl-body"><p>NVIDIA 单 CNN 直接从像素到转向角（<a href="e2edrive.html">第 45 篇</a>）——「端到端」一词进入驾驶，长尾问题从第一天起就伴随左右。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022–2023</div><div class="tl-title">ST-P3 / UniAD / VAD：全栈可微</div></div><div class="tl-body"><p>可解释一体框架（<a href="stp3.html">第 46 篇</a>）、规划导向统一栈（<a href="uniad.html">第 39 篇</a>）、向量化提速（<a href="vad.html">第 40 篇</a>）——模块化误差累积被消灭，但决策仍是黑盒。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">DriveVLM：VLM 慢思考进驾驶</div></div><div class="tl-body"><p>快慢双系统，VLM 低频输出语言推理（<a href="drivevlm.html">第 44 篇</a>）——证明了「推理」的价值，也暴露了双系统接口的损耗。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">生成式规划与 RL 后训练浪潮</div></div><div class="tl-body"><p>DiffusionDrive 截断扩散实时化多模态规划（<a href="diffusiondrive.html">第 47 篇</a>）；ReCogDrive（<a href="recogdrive.html">第 49 篇</a>）把 VLM 认知先验注入扩散规划并做 DiffGRPO；DiffusionDriveV2（<a href="diffusiondrivev2.html">第 51 篇</a>）把 GRPO 约束引进截断扩散——「生成 + RL」成为后训练标配。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.10</div><div class="tl-title">Alpamayo-R1：首个开源推理 VLA（本篇）</div></div><div class="tl-body"><p>Cosmos-Reason 8.2B + 扩散动作专家 2.3B，CoC 因果链把推理与动作显式对齐；困难样本精度 +12%、闭环近距遭遇 -35%、实车 99ms；权重/代码/数据/仿真全开源。</p><div class="kv"><span>10B 推理 VLA</span><span>CoC 因果链</span><span>99ms 实车延迟</span><span>全栈开源（OpenMDW-1.1）</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.01→</div><div class="tl-title">Alpamayo 1 / 1.5 / 2 Super：生态滚动</div></div><div class="tl-body"><p>CES 2026 更名 Alpamayo 1 发布；3 月 1.5 补齐 RL 后训练 + 导航 + VQA；其后 34B Alpamayo 2 Super——「推理 VLA 开源生态」进入版本化滚动时代。</p></div></div>
+</div>
+<p>对本系列的呼应：Alpamayo-R1 的扩散动作专家与 DiffusionDrive 谱系（<a href="diffusiondrive.html">第 47 篇</a>→<a href="diffusiondrivev2.html">第 51 篇</a>）共享「生成式动作空间」世界观；它的推理链接口则是 DriveVLM（<a href="drivevlm.html">第 44 篇</a>）语言接口的无损化；而机器人栏目里 π0.7（<a href="pi07.html">第 81 篇</a>）「把怎么做写进提示」的可操控性，与 CoC 的「把为什么写进输出」互为镜像——<b>可解释的条件化，正在成为 VLA 大模型共同的设计语言</b>。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Wang, Y., Luo, W., Ivanovic, B., Pavone, M., et al. <i>Alpamayo-R1: Bridging Reasoning and Action Prediction for Generalizable Autonomous Driving in the Long Tail</i>. arXiv:2511.00088（v1 2025-10-30 / v2 2026-01-07）.（本页主角；代码 github.com/NVlabs/alpamayo，权重 nvidia/Alpamayo-R1-10B，OpenMDW-1.1）</li>
+<li>NVIDIA. <i>Cosmos-Reason: 推理 VLM 后训练体系</i>（370 万 VQA 后训练，含 2.47 万驾驶视频 VQA，DeepSeek-R1 蒸馏推理轨迹）——Alpamayo-R1 的骨干与推理能力来源。</li>
+<li>NVIDIA. <i>AlpaSim: 神经渲染闭环仿真器</i>. github.com/NVlabs/alpasim（★1269）——本文全部闭环指标的评测环境。</li>
+<li>NVIDIA. <i>PhysicalAI-AV 数据集与 alpamayo-recipes</i>（8 万小时驾驶、超 10 亿图像训练配方）——工业级数据配方参考。</li>
+<li>Liao, B., Chen, S., et al. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025.（生成式规划前作，<a href="diffusiondrive.html">第 47 篇</a>）</li>
+<li>Zou, J., Chen, S., Liao, B., et al. <i>DiffusionDriveV2: RL-Constrained Truncated Diffusion Modeling in E2E Autonomous Driving</i>. arXiv:2512.07745.（RL × 扩散规划同期工作，<a href="diffusiondrivev2.html">第 51 篇</a>）</li>
+<li>Li, Y., Xiong, K., et al. <i>ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving</i>. ICLR 2026.（VLM 认知先验 × 扩散规划的平行路线，<a href="recogdrive.html">第 49 篇</a>）</li>
+<li>DriveVLM 团队. <i>DriveVLM: 自动驾驶与视觉语言模型的融合</i>. CoRL 2024.（慢思考双系统前作，<a href="drivevlm.html">第 44 篇</a>）</li>
+<li>Hu, Y., et al. <i>Planning-oriented Autonomous Driving</i>（UniAD）. CVPR 2023 Best Paper.（<a href="uniad.html">第 39 篇</a>）· Jiang, B., et al. <i>VAD</i>. ICCV 2023.（<a href="vad.html">第 40 篇</a>）——端到端 2.0 范式基线。</li>
+<li>Lipman, Y., Chen, R. T. Q., Ben-Hamu, H., Nickel, M., Le, M. <i>Flow Matching for Generative Modeling</i>. ICLR 2023.（动作专家 flow-matching 训练目标的理论基础，参见 <a href="cmfmdit.html">第 61 篇</a>）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：CoC 因果链推理步骤可视化 ---------- */
+(function(){
+  const cv=document.getElementById('cv-coc'); if(!cv) return;
+  const read=document.getElementById('coc-read');
+  const STEPS=[
+    {t:'① 场景证据 A', txt:'「右前方一辆大型厢式货车停靠/缓行，遮挡了斑马线右半段视野。」', hi:'truck'},
+    {t:'② 场景证据 B', txt:'「当前位置为无灯控人行横道，路侧有「学校」标志；本车道畅通，车速 42 km/h。」', hi:'zebra'},
+    {t:'③ 因果分析', txt:'「货车遮挡区恰在斑马线入口——若有行人（尤其儿童）从车前穿出，可见时间将 < 1s，42 km/h 下制动距离不足。证据 A+B 因果地约束决策：必须假设遮挡区内存在行人。」', hi:'cone'},
+    {t:'④ 决策意图', txt:'「决策：防御性减速至 20 km/h 并向车道左侧微偏，扩大对遮挡区的可见角；通过斑马线后再恢复巡航。」', hi:'decide'},
+    {t:'⑤ 动作输出', txt:'「扩散动作专家以推理链为条件解码 64 路点 @10Hz（6.4s 视野）：速度剖面前段平滑下压、横向上抬——轨迹形状就是第四步决策的连续化。」', hi:'traj'}];
+  let step=0, timer=null;
+  function car(ctx,x,y,w,h,col,label){
+    ctx.fillStyle=col; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(x-w/2,y-h/2,w,h,5); ctx.fill(); ctx.stroke();
+    if(label){ ctx.fillStyle='#fff'; ctx.font='700 10px sans-serif'; ctx.textAlign='center'; ctx.fillText(label,x,y+3.5); }
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#f3efe4'; ctx.fillRect(0,0,W,H);
+    const roadY=H*0.42, roadH=H*0.34;
+    /* 道路与斑马线 */
+    ctx.fillStyle='#ddd7c6'; ctx.fillRect(W*0.04,roadY,W*0.60,roadH);
+    ctx.strokeStyle='#bdb6a2'; ctx.setLineDash([10,8]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(W*0.04,roadY+roadH/2); ctx.lineTo(W*0.64,roadY+roadH/2); ctx.stroke(); ctx.setLineDash([]);
+    const zx=W*0.50;
+    ctx.fillStyle= step>=1?'rgba(201,106,43,.85)':'rgba(255,255,255,.75)';
+    for(let i=0;i<6;i++) ctx.fillRect(zx, roadY+4+i*(roadH-8)/6, W*0.028, (roadH-8)/12);
+    if(step>=1){ ctx.strokeStyle=WARM; ctx.setLineDash([5,4]); ctx.lineWidth=2;
+      ctx.strokeRect(zx-6,roadY+2,W*0.028+12,roadH-4); ctx.setLineDash([]); }
+    /* 学校标志 */
+    ctx.fillStyle= step>=1?WARM:FAINT; ctx.beginPath(); ctx.arc(zx+W*0.02,roadY-16,11,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='700 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('学',zx+W*0.02,roadY-12);
+    /* 货车（遮挡源） */
+    const tkx=W*0.545, tky=roadY+roadH*0.26;
+    const truckCol = step===0?WARM:(step>=2?'rgba(201,106,43,.9)':'#a8adbd');
+    ctx.fillStyle=truckCol; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(tkx,tky-16,W*0.075,32,4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='700 9.5px sans-serif'; ctx.textAlign='center'; ctx.fillText('货车',tkx+W*0.0375,tky+3.5);
+    /* 遮挡锥（因果分析） */
+    if(step>=2){
+      ctx.fillStyle='rgba(201,106,43,.18)';
+      ctx.beginPath(); ctx.moveTo(tkx,tky-16); ctx.lineTo(tkx-W*0.02,roadY+roadH); ctx.lineTo(tkx+W*0.075+W*0.01,roadY+roadH); ctx.lineTo(tkx+W*0.075,tky+16); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=WARM; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=WARM; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('遮挡区：行人不可见', tkx-W*0.02, roadY+roadH+16);
+      /* 隐藏的行人 */
+      const rng=mulberry32(7);
+      ctx.fillStyle= step>=3?'rgba(192,57,43,.9)':'rgba(140,145,160,.6)';
+      ctx.beginPath(); ctx.arc(tkx+W*0.02, roadY+roadH-8, 6,0,7); ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.font='10px sans-serif'; ctx.fillText('潜在行人', tkx+W*0.055, roadY+roadH-6);
+    }
+    /* 自车 */
+    const ex=W*0.13, ey=roadY+roadH*0.72;
+    car(ctx,ex,ey,42,20,WARM,'ego');
+    /* 轨迹 */
+    if(step>=4){
+      ctx.strokeStyle=GRN; ctx.lineWidth=3.5; ctx.beginPath();
+      for(let k=0;k<=64;k++){ const t=k/64;
+        const x=ex+ t*(zx-ex-30) + (t>0.75? (t-0.75)*W*0.10:0);
+        const y=ey - t*roadH*0.16 - Math.sin(t*Math.PI)*roadH*0.10;
+        k?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+      ctx.stroke();
+      /* 减速刻度 */
+      ctx.fillStyle=GRN;
+      for(let k=8;k<=40;k+=8){ const t=k/64;
+        const x=ex+ t*(zx-ex-30), y=ey - t*roadH*0.16 - Math.sin(t*Math.PI)*roadH*0.10;
+        ctx.beginPath(); ctx.arc(x,y,3.4,0,7); ctx.fill(); }
+      ctx.fillStyle=GRN; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('42 → 20 km/h 平滑减速', ex+W*0.10, ey+34);
+    } else if(step>=3){
+      /* 决策箭头：减速预告 */
+      ctx.strokeStyle=RED; ctx.lineWidth=3; ctx.setLineDash([6,5]); ctx.beginPath();
+      ctx.moveTo(ex+30,ey); ctx.lineTo(ex+W*0.16,ey-roadH*0.10); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=RED; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('减速备刹 + 左偏扩大视野', ex+34, ey-16);
+    } else {
+      ctx.strokeStyle=FAINT; ctx.lineWidth=2.5; ctx.setLineDash([6,5]); ctx.beginPath();
+      ctx.moveTo(ex+26,ey); ctx.lineTo(ex+W*0.24,ey); ctx.stroke(); ctx.setLineDash([]);
+    }
+    /* 右侧推理面板 */
+    const px=W*0.68, pw=W*0.30;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(px,H*0.06,pw,H*0.86,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=WARM; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('CoC 推理链（'+Math.min(step+1,5)+' / 5）', px+16, H*0.06+24);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    const lines=wrap(STEPS[step].txt, 22);
+    lines.forEach(function(l,i){ ctx.fillText(l, px+16, H*0.06+50+i*20); });
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif';
+    ctx.fillText(STEPS[step].t, px+16, H*0.06+34+ (lines.length+1)*0);
+    function wrap(s,n){ const out=[]; for(let i=0;i<s.length;i+=n) out.push(s.slice(i,i+n)); return out; }
+    read.innerHTML='<b>'+STEPS[step].t+'</b>：'+STEPS[step].txt+(step===4?'<br>链条闭环：证据→因果→决策→轨迹，每一步都可回放审计——这就是 CoC 相对「隐式 VLM 条件」的核心差异。':'');
+  }
+  function setStep(s){ step=Math.max(0,Math.min(4,s)); draw(); }
+  document.getElementById('coc-prev').addEventListener('click',function(){ setStep(step-1); });
+  document.getElementById('coc-next').addEventListener('click',function(){ setStep(step+1); });
+  document.getElementById('coc-reset').addEventListener('click',function(){ setStep(0); });
+  document.getElementById('coc-auto').addEventListener('click',function(){
+    if(timer){ clearInterval(timer); timer=null; this.textContent='▶ 自动播放'; return; }
+    this.textContent='⏸ 暂停';
+    timer=setInterval(function(){ if(step>=4){ clearInterval(timer); timer=null; document.getElementById('coc-auto').textContent='▶ 自动播放'; return;} setStep(step+1); },1600);
+  });
+  setStep(0);
+})();
+/* ---------- 演示 2：10B VLA 推理时延分解 ---------- */
+(function(){
+  const cv=document.getElementById('cv-lat'); if(!cv) return;
+  const read=document.getElementById('lat-read');
+  const sl=document.getElementById('sl-coclen'), sv=document.getElementById('sv-coclen');
+  /* 固定开销（ms，示意分解）：视觉编码 12 / VLM prefill 18 / 动作专家 14 / 其他 5 = 49；
+     CoC 自回归解码 ≈0.52 ms/token → 96 token 时总延迟 ≈99ms（论文实测锚点） */
+  const FIXED=[['视觉编码（多相机）',12,ACC],['VLM prefill（场景+指令）',18,'#5a6fd0'],['扩散动作专家（FM 采样）',14,GRN],['通信与后处理',5,FAINT]];
+  const PER_TOK=0.52;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const ntok=+sl.value;
+    const decode=PER_TOK*ntok;
+    const total=49+decode;
+    const segs=FIXED.slice(); segs.splice(2,0,['CoC 自回归解码（'+ntok+' tok）',decode,WARM]);
+    const gx=W*0.07, gy=H*0.30, gw=W*0.86, gh=H*0.16;
+    const scale=gw/140; /* 140ms 满刻度 */
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('单次推理流水线时延（横向堆叠，满刻度 140ms）', gx, gy-14);
+    /* 10Hz 预算线 */
+    ctx.strokeStyle=RED; ctx.setLineDash([6,5]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(gx+100*scale,gy-8); ctx.lineTo(gx+100*scale,gy+gh+8); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.font='700 11px sans-serif'; ctx.fillText('10Hz 预算 100ms', gx+100*scale-44, gy-16);
+    let x=gx;
+    segs.forEach(function(sg){
+      const w=sg[1]*scale;
+      ctx.fillStyle=sg[2]; ctx.globalAlpha=.88;
+      ctx.beginPath(); ctx.roundRect(x,gy,Math.max(w,2),gh,5); ctx.fill(); ctx.globalAlpha=1;
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+      if(w>44){ ctx.fillStyle='#fff'; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(sg[1].toFixed(0)+'ms', x+w/2, gy+gh/2+4); }
+      x+=w;
+    });
+    /* 图例 */
+    let ly=gy+gh+30;
+    segs.forEach(function(sg,i){
+      const lx=gx+(i%3)*W*0.30, yy=ly+Math.floor(i/3)*22;
+      ctx.fillStyle=sg[2]; ctx.fillRect(lx,yy-9,12,12);
+      ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(sg[0]+' — '+sg[1].toFixed(1)+' ms（'+(sg[1]/total*100).toFixed(0)+'%）', lx+18, yy+2);
+    });
+    /* 总延迟面板 */
+    const bx=W*0.07, by=H*0.66;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(bx,by,W*0.40,H*0.24,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('端到端总延迟', bx+W*0.20, by+24);
+    ctx.fillStyle= total<=100?GRN:RED; ctx.font='800 30px serif';
+    ctx.fillText(total.toFixed(0)+' ms', bx+W*0.20, by+58);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText(total<=100?'✓ 落在 10Hz 实时预算内（论文实测 99ms @96tok）':'✗ 超出 10Hz 预算——长推理链需截断或投机解码', bx+W*0.20, by+78);
+    /* 解码占比提示 */
+    const bx2=W*0.53;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(bx2,by,W*0.40,H*0.24,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('CoC 解码占比', bx2+W*0.20, by+24);
+    ctx.fillStyle=WARM; ctx.font='800 30px serif';
+    ctx.fillText((decode/total*100).toFixed(0)+'%', bx2+W*0.20, by+58);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('自回归生成是 10B VLA 的时延大头', bx2+W*0.20, by+78);
+    read.innerHTML='CoC 长度 <b>'+ntok+' token</b>：总延迟 <b>'+total.toFixed(0)+' ms</b>（固定开销 49ms + 解码 '+decode.toFixed(0)+'ms）。论文实车报告 <b>99ms</b> 达成城市部署——但对 10B 骨干而言，推理链每长一分，时延就线性上涨一分，「想得多」与「反应快」是推理 VLA 的核心张力。';
+  }
+  sl.addEventListener('input',function(){ sv.textContent=sl.value+' token'; draw(); });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

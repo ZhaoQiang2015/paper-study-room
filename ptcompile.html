@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · torch.compile 编译栈</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* ===== 演示窄屏适配（本组五篇统一附加） ===== */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="ptcompile">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 9 篇 · 进阶篇</div>
+<h1>torch.compile 编译栈——从 Python 字节码到融合 kernel 的四级火箭</h1>
+<div class="en">The torch.compile Stack: TorchDynamo, Guards, AOTAutograd and TorchInductor in PyTorch 2.x</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch._dynamo / torch._inductor</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/torch.compile.html" target="_blank">torch.compile</a></span><span class="chip">上承 <a href="ddp.html">第 8 篇 · 分布式训练与部署</a></span><span class="chip">PyTorch 9 / 13 篇</span></div>
+<p class="abstract">第 8 篇结尾说「大量零散小 kernel 说明算子融合不足，该试 <code>torch.compile</code>」——本篇拆开这行代码背后的整机。它不是单一编译器，而是四级接力：<b>TorchDynamo</b> 在字节码层安全地「抠」出计算图（抓不了就 graph break 回退 eager）；<b>guards（守卫）</b>给每份编译产物上锁，输入形态越界就重编译；<b>AOTAutograd</b> 把训练提前展开成前向+反向两张图；<b>TorchInductor</b> 融合算子并生成代码——GPU 出 Triton，CPU 出 C++/OpenMP。看懂这条链，三个常见困惑就有答案：为什么首次调用特别慢（编译开销）、为什么改 batch 会卡住（guard miss）、为什么 fullgraph=True 的报错恰好指出改造位置（graph break）。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">4 级</div><div class="k">Dynamo 捕获 → guards 校验 → AOTAutograd 双图 → Inductor 代码生成</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">0 行</div><div class="k">改造量：@torch.compile 装饰原函数；graph break 处自动回退 eager，正确性不受影响</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">8 次</div><div class="k">torch._dynamo 默认重编译上限（recompile_limit），超出后该代码点永久回退 eager</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 张</div><div class="k">AOTAutograd 产物：fw_graph + bw_graph，训练场景前反向都被编译</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：eager 的开销从哪来，编译栈解决什么</a></li>
+<li><a href="#s2">核心机制：Dynamo 捕获、guards 与 graph break</a></li>
+<li><a href="#s3">四级架构：FX Graph、AOTAutograd 与 Inductor</a></li>
+<li><a href="#s4">代码实战：编译、观察与排障四件套</a></li>
+<li><a href="#s5">交互演示：specialization → guard miss → recompile 状态机</a></li>
+<li><a href="#s6">常见坑：编译不如不编的六种场景</a></li>
+<li><a href="#s7">模式与边界：mode、backend、dynamic 与适用范围</a></li>
+<li><a href="#s8">小结与时间线：从 TorchScript 到 PyTorch 2.x 编译栈</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：eager 的开销从哪来，编译栈解决什么</h2>
+<p>回看第 2 篇 <a href="autograd.html">Autograd</a>：eager 模式下每个算子都是「Python 调一次 → C++ 派发一次 → CUDA 启动一个 kernel」。对小算子密集的模型，真正计算可能只有几十微秒，而 <b>Python 解释、算子派发、kernel 启动</b> 的固定开销逐个叠加——第 8 篇 profiler 看到的「大量零散小 kernel」正是这种模式的指纹。</p>
+<p>torch.compile 的对策是<b>把「一串算子」变成「一张图」，再把「一张图」变成「少数几个大 kernel」</b>。收益来自三层：</p>
+<ul>
+<li><b>消 Python/派发开销</b>：整段前向由编译产物一次执行，不再逐算子过解释器；</li>
+<li><b>算子融合</b>：Inductor 把「GEMM + bias + 激活」、LayerNorm 这类「reduce + 逐元素」链融合成单个 Triton kernel，中间结果不落显存——内存带宽是逐元素算子的真实瓶颈；</li>
+<li><b>特化（specialization）</b>：编译时输入的形状、dtype、步长都被当作常量，生成的 kernel 比通用实现更精简。</li>
+</ul>
+<p>但特化是双刃剑：<b>它是速度的来源，也是 guard miss 与重编译的来源</b>——产物只对「和捕获时长得一样」的输入有效，形态一变就重新编译。理解 torch.compile，本质就是理解「<b>何时命中、何时重编译、如何把重编译压到最少</b>」。</p>
+<div class="callout warm"><div class="t">本篇地图</div>
+§2 捕获端：Dynamo 抠图、guards 守门、graph break 回退。§3 后端：FX Graph、AOTAutograd 双图、Inductor 融合生成 Triton。§4 代码四件套，§5 状态机演示，§6–§7 排障与边界。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心机制：Dynamo 捕获、guards 与 graph break</h2>
+<p><b>TorchDynamo 的捕获发生在字节码层，而不是源码或 AST 层</b>。CPython 允许注册帧求值回调（PEP 523 的 frame evaluation API），Dynamo 借此在每个 Python 函数帧执行前介入：逐条符号化执行字节码，遇到张量运算就翻译成 FX 图节点，遇到 Python 控制流（if/while/try）、C 扩展调用、打印、数据依赖的分支，就在该点切开——<b>切开点之前是一段可编译的图，切开点本身交还给普通解释器执行</b>，这就是 graph break。因此 Dynamo 的关键性质是<b>安全回退</b>：抓不了就不抓，绝不改变程序语义。这与 TorchScript 形成鲜明对照——script 要求源码落在受支持的子集内，否则直接报错；Dynamo 则是「能编多少编多少」。</p>
+<p><b>guards（守卫）是缓存命用的判据</b>。每次捕获产出一个编译产物（compiled artifact）和一组守卫条件：每个输入张量的 shape、dtype、device、stride，每个 Python 标量的值与类型，全局开关状态，甚至 nn.Module 的 id 与属性版本。再次调用时，Dynamo 先<b>逐项检查守卫</b>（廉价的 C 实现检查），全部通过则直接执行缓存产物；任何一项失败即 <b>guard miss</b>——重新捕获编译，新产物与旧产物并列挂缓存。一个代码对象上可挂的产物数量有上限：<code>torch._dynamo</code> 的 <code>recompile_limit</code> 默认 8，打满后该点永久回退 eager（这是防止「编译爆炸」的保险丝）。</p>
+<div class="formula"><div class="cap">一次调用的时间构成：命中与未命中天壤之别</div>
+$$T_{\text{call}} \;=\; \underbrace{T_{\text{guard}}}_{\text{微秒级}} \;+\; \begin{cases} T_{\text{compiled}} & \text{guards 全部命中} \\[2pt] T_{\text{capture}} + T_{\text{backend}} + T_{\text{compiled}} & \text{guard miss（重编译，秒级）} \end{cases}$$</div>
+<p>其中 \(T_{\text{guard}}\) 是守卫检查开销，\(T_{\text{compiled}}\) 是产物执行时间，\(T_{\text{capture}} + T_{\text{backend}}\) 是一次性编译成本。「编译是否值得」的数学形式：编译次数 × 编译成本 < 调用次数 × 每次节省的时间。</p>
+<p><b>动态形状（dynamic shapes）是把「一形态一编译」松绑的官方解法</b>。默认模式下 Dynamo 对每个新 shape 做<b>静态特化</b>：batch=8 编一份，batch=16 再编一份。开启动态形状（<code>dynamic=True</code> 或 <code>torch._dynamo.mark_dynamic(x, 0)</code>）后，被标记维度变成符号变量 \(s_0\)，产物带「\(s_0 \ge 2\)」之类约束服务整个形状区间——代价是 kernel 必须处理任意步长，通常比特化略慢，但重编译次数塌缩。这正是 §5 演示的状态机。</p>
+<div class="callout green"><div class="t">一句话直觉</div>
+Dynamo 是「保安 + 档案室」：来访者（输入）对照档案（guards）验明正身，见过走快速通道（缓存产物），没见过现场建档（重编译）；格子有限（8 格），爆满一律走普通通道（eager）——动态形状相当于「一类人的通行证」，一证通行整个区间。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>四级架构：FX Graph、AOTAutograd 与 Inductor</h2>
+<p>把一次 <code>torch.compile</code> 调用拆到最细，是四级接力（下图）。每一级的输入输出都公开可检查——这是与旧 TorchScript「黑盒」体验的最大区别：</p>
+<div class="arch-fig"><div class="af-t">torch.compile 四级流水线（训练场景）</div>
+<svg viewBox="0 0 980 300" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<defs><marker id="ar9" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#a16207"/></marker></defs>
+<rect x="14" y="60" width="150" height="120" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="89" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">Python 函数</text>
+<text x="89" y="106" text-anchor="middle" font-size="11.5" fill="#4a5168">CPython 字节码</text>
+<text x="89" y="124" text-anchor="middle" font-size="11.5" fill="#4a5168">（frame eval 钩子）</text>
+<text x="89" y="150" text-anchor="middle" font-size="11" fill="#8a90a3">遇到抓不了的代码</text>
+<text x="89" y="166" text-anchor="middle" font-size="11" fill="#8a90a3">→ graph break 回退</text>
+<rect x="206" y="60" width="170" height="120" rx="12" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="291" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="#a16207">TorchDynamo</text>
+<text x="291" y="106" text-anchor="middle" font-size="11.5" fill="#4a5168">字节码 → FX Graph</text>
+<text x="291" y="124" text-anchor="middle" font-size="11.5" fill="#4a5168">aten 算子 + 占位符</text>
+<text x="291" y="150" text-anchor="middle" font-size="11" fill="#8a90a3">产物：图 + guards</text>
+<text x="291" y="166" text-anchor="middle" font-size="11" fill="#8a90a3">缓存按代码对象挂载</text>
+<rect x="418" y="60" width="180" height="120" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="508" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">AOTAutograd</text>
+<text x="508" y="106" text-anchor="middle" font-size="11.5" fill="#4a5168">提前追踪 autograd</text>
+<text x="508" y="124" text-anchor="middle" font-size="11.5" fill="#4a5168">拆成 fw_graph + bw_graph</text>
+<text x="508" y="150" text-anchor="middle" font-size="11" fill="#8a90a3">函数化：去 inplace/视图歧义</text>
+<text x="508" y="166" text-anchor="middle" font-size="11" fill="#8a90a3">推理则跳过此级</text>
+<rect x="640" y="60" width="160" height="120" rx="12" fill="#fbfaf6" stroke="#1c2033" stroke-width="1.4"/>
+<text x="720" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">TorchInductor</text>
+<text x="720" y="106" text-anchor="middle" font-size="11.5" fill="#4a5168">降级 decomposition</text>
+<text x="720" y="124" text-anchor="middle" font-size="11.5" fill="#4a5168">调度 + 算子融合</text>
+<text x="720" y="150" text-anchor="middle" font-size="11" fill="#8a90a3">GPU → Triton kernel</text>
+<text x="720" y="166" text-anchor="middle" font-size="11" fill="#8a90a3">CPU → C++/OpenMP</text>
+<rect x="842" y="60" width="124" height="120" rx="12" fill="#f7efdd" stroke="#a16207" stroke-width="1.8"/>
+<text x="904" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="#a16207">编译产物</text>
+<text x="904" y="106" text-anchor="middle" font-size="11.5" fill="#4a5168">少量大 kernel</text>
+<text x="904" y="124" text-anchor="middle" font-size="11.5" fill="#4a5168">+ guards 列表</text>
+<text x="904" y="150" text-anchor="middle" font-size="11" fill="#8a90a3">命中即直接执行</text>
+<text x="904" y="166" text-anchor="middle" font-size="11" fill="#8a90a3">失败则重编译</text>
+<line x1="164" y1="120" x2="200" y2="120" stroke="#a16207" stroke-width="2" marker-end="url(#ar9)"/>
+<line x1="376" y1="120" x2="412" y2="120" stroke="#a16207" stroke-width="2" marker-end="url(#ar9)"/>
+<line x1="598" y1="120" x2="634" y2="120" stroke="#a16207" stroke-width="2" marker-end="url(#ar9)"/>
+<line x1="800" y1="120" x2="836" y2="120" stroke="#a16207" stroke-width="2" marker-end="url(#ar9)"/>
+<path d="M 904 180 C 904 250, 291 250, 291 186" fill="none" stroke="#8a90a3" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar9)"/>
+<text x="600" y="272" text-anchor="middle" font-size="12" fill="#8a90a3">再次调用：guards 命中 → 直接执行；guard miss → 回到 Dynamo 重编译（≤ recompile_limit 次）</text>
+<text x="490" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="#1c2033">eager 代码进，融合 kernel 出；正确性由「抓不了就回退」保证</text>
+</svg>
+<figcaption>图 1：torch.compile 的四级接力。Dynamo 在字节码层捕获 FX 图并安装 guards；AOTAutograd 把训练图拆成前向/反向两张；Inductor 降级、调度、融合后生成 Triton（GPU）或 C++（CPU）；编译产物与 guards 一起缓存，虚线为守卫校验回路。</figcaption>
+</div>
+<p><b>FX Graph 是整条链的共同语言</b>：<code>torch.fx</code> 定义的图 IR，节点只有四类——<code>placeholder</code>（输入）、<code>call_function / call_module / call_method</code>（计算）、<code>output</code>、<code>get_attr</code>（参数与 buffer 引用）。Dynamo 产出的算子已规范化为 <b>aten 算子集</b>，Python 语法糖全部消失；§4 演示如何把它打印出来读。</p>
+<p><b>AOTAutograd 解决「训练也要编译」的问题</b>。eager 的反向是运行时逐节点动态生成的（第 2 篇的图是边算边建的）；编译器需要一张静态反向图。AOTAutograd <b>提前用 autograd 追一遍前向</b>，把求导过程展开成 aten 图：进去一张联合图，出来 <code>fw_graph</code> 与 <code>bw_graph</code> 两张。同时做「函数化」：把 inplace 写、视图与别名语义消歧成纯函数形式，后端优化可以放心做代数变换。推理场景此级退化。</p>
+<p><b>Inductor 是「把图变成 kernel」的后端</b>，三步走：</p>
+<ul>
+<li><b>降级（decomposition）</b>：把 aten 大算子拆成小原语——LayerNorm 拆成 mean/var 归约 + 逐元素归一化，GELU 拆成逐元素近似式。算子集合越小，融合与生成越好做；</li>
+<li><b>调度与融合</b>：在 loop-level IR 上做依赖分析，把相邻的逐元素/归约算子合并进同一 kernel 循环体，中间张量只存在于寄存器，不写回显存；</li>
+<li><b>代码生成</b>：GPU 生成 <b>Triton</b>（第 13 篇专讲），自动调 BLOCK_SIZE 等参数；CPU 生成 OpenMP + 向量化 C++。GEMM/卷积默认仍调 cuBLAS/cuDNN，max-autotune 模式可换 autotune 出的 Triton GEMM 模板。</li>
+</ul>
+<p>三级合看：Dynamo「<b>把 Python 变成图</b>」，AOTAutograd「<b>把训练变成两张纯函数图</b>」，Inductor「<b>把图变成少而大的 kernel</b>」。<code>backend=</code> 接受任何「吃 FX 图、吐可调用」的编译器——这也是第 12 篇 AOTInductor 能复用同一条链做部署的原因。</p>
+<div class="tblwrap"><table>
+<caption>torch.compile 关键 API / 机制对照（PyTorch 2.x）</caption>
+<thead><tr><th>API / 开关</th><th>位置</th><th>作用</th><th>要点 / 易错</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>torch.compile(model)</code></td><td>入口</td><td>包装 nn.Module/函数，返回编译版可调用</td><td>惰性：首次真实调用才编译；原对象不被原地修改</td></tr>
+<tr><td><code>mode="default" / "reduce-overhead" / "max-autotune"</code></td><td>入口</td><td>优化档位</td><td>reduce-overhead 启用 CUDA Graphs；max-autotune 加大 autotune 搜索</td></tr>
+<tr class="hl"><td><code>fullgraph=True</code></td><td>入口</td><td>禁止 graph break，一处断图即报错</td><td>排障与性能验证利器：报错位置就是要改造的位置</td></tr>
+<tr><td><code>dynamic=True</code></td><td>入口</td><td>优先按动态形状编译</td><td>形状多变的输入（变长序列、多分辨率）必开，否则反复重编译</td></tr>
+<tr class="hl"><td><code>backend="inductor" / "eager" / "aot_eager" / "cudagraphs"</code></td><td>入口</td><td>换后端</td><td>eager/aot_eager 只走捕获不优化，用于隔离「是 Dynamo 错还是 Inductor 错」</td></tr>
+<tr><td><code>torch._dynamo.mark_dynamic(x, dim)</code></td><td>数据侧</td><td>把某维标记为符号形状</td><td>比 dynamic=True 更精细的逐维控制</td></tr>
+<tr><td><code>torch._dynamo.config.recompile_limit</code></td><td>配置</td><td>单代码对象最大重编译次数（默认 8）</td><td>打满后回退 eager；日志出现该提示就要查形状来源</td></tr>
+<tr class="hl"><td><code>torch._dynamo.explain(fn)</code></td><td>诊断</td><td>报告 graph 数、graph break 位置与原因</td><td>第一排障工具：break 原因列表直接对应改造建议</td></tr>
+<tr><td><code>TORCH_LOGS="graph_breaks,recompiles"</code></td><td>诊断</td><td>打开编译日志</td><td>看 guard 哪一项失败的最快路径</td></tr>
+<tr><td><code>torch.compiler.reset()</code></td><td>诊断</td><td>清空 Dynamo/Inductor 缓存</td><td>排障时排除旧缓存干扰；benchmark 前重置冷启动</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：编译、观察与排障四件套</h2>
+<p>四段最小代码，覆盖「编、看、拆、修」全流程。第一段是标准用法——编译一个训练步骤并确认数值一致：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">compile_basics.py —— 编译 + 数值对齐</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch
+
+model = MyModel().cuda()
+opt = torch.optim.AdamW(model.parameters(), lr=<span class="num">3e-4</span>)
+compiled = torch.compile(model)                 <span class="cm"># ① 包装即可；首次调用才真正编译</span>
+
+<span class="cm"># ② 数值对齐：同一输入、同一权重，eager 与编译版输出应 bitwise 接近</span>
+x = torch.randn(<span class="num">32</span>, <span class="num">3</span>, <span class="num">224</span>, <span class="num">224</span>, device=<span class="str">'cuda'</span>)
+ref = model(x)                                   <span class="cm"># eager 参照</span>
+out = compiled(x)                                <span class="cm"># 触发编译（这次调用很慢，属正常）</span>
+<span class="kw">assert</span> torch.allclose(ref, out, atol=<span class="num">1e-5</span>), <span class="str">'编译结果与 eager 不一致'</span>
+
+<span class="cm"># ③ 训练循环原样保留（AMP 与第 7 篇完全一致，可叠加）</span>
+<span class="kw">for</span> x, y <span class="kw">in</span> train_loader:
+    x, y = x.cuda(non_blocking=<span class="kw">True</span>), y.cuda(non_blocking=<span class="kw">True</span>)
+    <span class="kw">with</span> torch.autocast(<span class="str">'cuda'</span>, dtype=torch.bfloat16):
+        loss = loss_fn(compiled(x), y)
+    loss.backward()                              <span class="cm"># AOTAutograd 已生成编译版反向图</span>
+    opt.step(); opt.zero_grad(set_to_none=<span class="kw">True</span>)</code></pre></div>
+<p>第二段「看」：把 Dynamo 捕获到的 FX 图打印出来，确认编译器眼中的模型长什么样：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">inspect_graph.py —— 导出并阅读 FX Graph</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">def</span> <span class="fn">fn</span>(x, w, b):
+    h = torch.nn.functional.linear(x, w, b)     <span class="cm"># x @ w.T + b</span>
+    h = torch.nn.functional.gelu(h)             <span class="cm"># 逐元素激活</span>
+    <span class="kw">return</span> h.mean()                            <span class="cm"># 归约成标量</span>
+
+<span class="cm"># dynamo export：拿到 (图模块, guards)——图即 Dynamo 捕获的 aten 图</span>
+gm, guards = torch._dynamo.export(fn)(torch.randn(<span class="num">4</span>, <span class="num">8</span>),
+                                      torch.randn(<span class="num">16</span>, <span class="num">8</span>), torch.randn(<span class="num">16</span>))
+<span class="fn">print</span>(gm.graph)       <span class="cm"># placeholder ×3 → linear → gelu → mean → output</span>
+<span class="fn">print</span>(<span class="fn">len</span>(guards), <span class="str">'条 guards'</span>)  <span class="cm"># 形状/dtype/设备/全局状态等守卫条件</span>
+
+<span class="cm"># 拆开看编译后的前反向图（AOTAutograd 的产物）</span>
+<span class="kw">from</span> torch._functorch.aot_autograd <span class="kw">import</span> aot_module_simplified
+<span class="cm"># 生产上直接用 torch.compile 即可；这里仅演示「两张图」的存在性</span></code></pre></div>
+<p>第三段「拆」：编译出问题时，用后端二分法定位故障级——</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">bisect_backend.py —— 后端二分定位</span><button class="copybtn">复制</button></div><pre><code class="language-python">c1 = torch.compile(model, backend=<span class="str">'eager'</span>)      <span class="cm"># 只捕获不优化：验证 Dynamo 正确性</span>
+c2 = torch.compile(model, backend=<span class="str">'aot_eager'</span>)  <span class="cm"># 过 AOTAutograd 但不进 Inductor</span>
+c3 = torch.compile(model, backend=<span class="str">'inductor'</span>)   <span class="cm"># 完整链路</span>
+<span class="cm"># c1 挂 → 问题在捕获（graph break 误切/不支持的字节码）</span>
+<span class="cm"># c1 好 c2 挂 → 问题在 AOTAutograd（inplace/视图/autograd 边界）</span>
+<span class="cm"># c2 好 c3 挂 → 问题在 Inductor 代码生成（可开 inductor config 关 fusion 再二分）</span>
+torch.compiler.reset()                          <span class="cm"># 换后端前先清缓存</span></code></pre></div>
+<p>第四段「修」：消断图与重编译的两个高频改造——</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">fix_breaks.py —— 消断图 + 消重编译</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># 反例 1：数据依赖控制流造成 graph break（甚至静默错结果的风险）</span>
+<span class="kw">def</span> <span class="fn">bad</span>(x, thr):
+    <span class="kw">if</span> x.max().item() &gt; thr:     <span class="cm"># .item() 把张量拉回 Python：图在此断开</span>
+        <span class="kw">return</span> x * <span class="num">2</span>
+    <span class="kw">return</span> x + <span class="num">1</span>
+<span class="cm"># 修法：用 torch.where(cond, a, b) 写成纯张量分支，图保持完整</span>
+<span class="kw">def</span> <span class="fn">good</span>(x, thr):
+    <span class="kw">return</span> torch.where(x.max() &gt; thr, x * <span class="num">2</span>, x + <span class="num">1</span>)
+
+<span class="cm"># 反例 2：变长输入导致每步重编译</span>
+model = torch.compile(MyModel())               <span class="cm"># 静态形状模式</span>
+<span class="kw">for</span> x <span class="kw">in</span> varlen_loader:                       <span class="cm"># 每个长度编一份，很快打满 recompile_limit</span>
+    model(x)
+<span class="cm"># 修法：开启动态形状（或只标记变化维）</span>
+model = torch.compile(MyModel(), dynamic=<span class="kw">True</span>)
+<span class="cm"># 或：torch._dynamo.mark_dynamic(x, 1)   # 仅第 1 维按符号处理，其余维仍特化</span></code></pre></div>
+<p>经验法则：<b>先「能编」（无意外断图），再「编一次」（dynamic 消重编译），最后「编得好」（mode 升档）</b>——在重编译风暴的模型上调 max-autotune 只会拉长编译时间。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：specialization → guard miss → recompile 状态机</h2>
+<p>下面把 §2 的机制做成确定性状态机：左侧是 Dynamo 的「档案柜」（最多 8 格 = recompile_limit，每格存一份「形状签名 → 编译产物」），中间是待送入的输入队列。依次送入 batch=8/16/8/24…，观察首个输入<b>建档编译</b>、新形状 <b>guard miss 重编译</b>、旧形状<b>守卫命中</b>走缓存；切换「动态形状」再重放，所有新 batch 被符号形状 \(s_0\) 的通行证一次覆盖；把 8 格打满则可见「回退 eager」保险丝熔断。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · Dynamo 档案柜：guards 命中、重编译与动态形状</div><div class="ds">点「送入输入」按序列送入 batch=8/16/8/24/32/12/20/28/4/40；观察档案格建档与命中；切换动态形状再重放，对比建档次数</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="gd-play">▶ 自动送入</button>
+<button id="gd-step">送入下一个输入 →</button>
+<button id="gd-reset">↺ 重置</button>
+<button id="gd-dyn" class="ghost">动态形状：关</button>
+</div>
+<canvas id="cv-gd" width="1040" height="460" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>本次使用的档案格</span><span><i style="background:#1e7f4f"></i>守卫命中（走缓存）</span><span><i style="background:#c0392b"></i>guard miss（重编译）</span><span><i style="background:#7b3fb8"></i>符号形状通行证 s₀</span></div>
+<div class="demo-read" id="gd-read"></div>
+<div class="demo-note">机制示意／确定性仿真：输入序列与守卫判定均为确定性演示逻辑，非真实编译计时；recompile_limit=8 为 torch._dynamo 默认值。动态形状格标注 s₀≥2 表示带约束的符号 batch 维。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：编译不如不编的六种场景</h2>
+<p>torch.compile 的事故几乎都落在两个范畴：<b>重编译风暴</b>（前三个）与<b>静默的语义陷阱</b>（后三个）：</p>
+<div class="callout red"><div class="t">坑 1 · 变长输入 + 静态形状 = 重编译风暴</div>
+<b>现象</b>：越跑越慢，日志反复 "hit config.recompile_limit"。<b>根因</b>：默认模式对每个新 shape 特化一次编译，变长输入很快打满 8 次上限后永久回退 eager，编译成本全部沉没。<b>最佳实践</b>：形状多变的维度一开始就 <code>dynamic=True</code> 或 <code>mark_dynamic</code>；能归桶的配合 padding 归桶（回看第 5 篇 <a href="dataloader.html">数据管道</a> 的 collate_fn）。</div>
+<div class="callout red"><div class="t">坑 2 · 把 Python 标量当超参传进编译区</div>
+<b>现象</b>：循环里 <code>model(x, temperature=t)</code>，t 每步微调，结果每步重编译。<b>根因</b>：Python float/int 是 guards 的特化对象，值变即 miss。<b>最佳实践</b>：会变的量包成 0 维张量传入（张量的值不进 guards，只有元数据进）；固定超参才用 Python 标量。</div>
+<div class="callout red"><div class="t">坑 3 · 在编译区里做日志/保存/.item()</div>
+<b>现象</b>：每步打印 <code>loss.item()</code>，编译收益被吃光。<b>根因</b>：<code>.item()</code> 是图到 Python 的逃逸口：强制同步 + graph break，每步都付「出图再入图」的过路费。<b>最佳实践</b>：指标在图内累计、每 N 步取一次；逐样本分支移到编译区外或用 <code>torch.where</code>/<code>torch.cond</code> 改写。</div>
+<div class="callout warm"><div class="t">坑 4 · 模型里有「训练态才走」的分支，编译后忘了 eval</div>
+<b>现象</b>：编译后推理结果与 eager 不一致。<b>根因</b>：产物按捕获时的 <code>training</code> 标志特化，Dropout/BN 行为被烘进图里；混用模式还会产生两份产物、双倍编译成本。<b>最佳实践</b>：训练与推理分别编译；推理侧 <code>model.eval()</code> 先于首次编译调用。</div>
+<div class="callout warm"><div class="t">坑 5 · 期望编译修好自己的算法问题</div>
+<b>现象</b>：显存爆了，开 torch.compile「优化显存」结果更糟。<b>根因</b>：编译优化的是<b>时间</b>不是<b>空间</b>；缓冲区规划与 cudagraphs 静态内存池有时反而抬高峰值。<b>最佳实践</b>：显存问题去<a href="ptmemory.html">第 11 篇</a>（激活重算、梯度累积），编译解决吞吐与延迟。</div>
+<div class="callout purple"><div class="t">坑 6 · 第三方库回调/自定义 autograd 里的暗断图</div>
+<b>现象</b>：fullgraph=True 报在深度集成库内部（数据结构操作、旧版 autograd.Function 里的打印）。<b>根因</b>：Dynamo 对部分 C 扩展、容器操作的支持仍在补齐。<b>最佳实践</b>：先 fullgraph=False 跑通，用 <code>torch._dynamo.explain</code> 逐段「收编」；自定义算子按第 13 篇 <a href="pttriton.html">torch.library</a> 注册后天然与编译栈兼容。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>模式与边界：mode、backend、dynamic 与适用范围</h2>
+<ul>
+<li><b>mode="default"</b>：平衡档，绝大多数训练的起点；</li>
+<li><b>mode="reduce-overhead"</b>：叠加 CUDA Graphs，把编译产物录成一次图回放，专消 kernel launch 固定开销——小模型/小 batch/推理收益最明显；代价是输入输出地址被固定，与某些 inplace 语义有边界；</li>
+<li><b>mode="max-autotune"</b>：对 GEMM/卷积做大规模 autotune（含 Triton GEMM 模板），编译时间数倍，收益多见于计算密集的静态负载；<b>先把重编译清零再升档</b>；</li>
+<li><b>backend 生态</b>：<code>cudagraphs</code>（只录图不融合）、<code>onnxrt</code>、<code>tensorrt</code> 等都可作 backend——同一张 FX 图、不同执行器，「捕获与执行解耦」在此体现；</li>
+<li><b>适用边界（诚实清单）</b>：① 数据依赖控制流密集的模型（动态图结构、递归解码）收益有限；② 编译本身吃 CPU 内存与时间，超大模型首次编译可达数十分钟（FX graph cache 可跨进程复用，仍需预算）；③ 融合改变浮点归约顺序，与 eager 存在容许范围内数值差异，需自行验收容差；④ 断图太多收益被切碎，无法改造的模型 eager 更省心。</li>
+</ul>
+<div class="callout"><div class="t">选型速查</div>
+训练吞吐 → default + 消重编译；小 batch 推理延迟 → reduce-overhead；静态大模型压榨极限 → max-autotune；验证捕获正确性 → backend="eager"；形状多变 → dynamic=True 先行。进阶篇的分工：<a href="ptfsdp2.html">第 10 篇</a>解决「装不下」、<a href="ptmemory.html">第 11 篇</a>解决「跑得下」、本篇解决「跑得快」、<a href="ptexport.html">第 12 篇</a>解决「带得走」。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与时间线：从 TorchScript 到 PyTorch 2.x 编译栈</h2>
+<p>本篇把 <code>torch.compile</code> 还原成四级确定性流水线：<b>Dynamo 安全抠图，guards 守住缓存，AOTAutograd 拆双图，Inductor 融合生成 Triton/C++</b>。三句话：编译是「一次成本换每次收益」的摊销；重编译是头号敌人，dynamic shapes 是解药；排障先 explain 列断点、再后端二分定位。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018–2021</div><div class="tl-title">TorchScript 时代：trace 与 script 的静态图路线</div></div><div class="tl-body"><p>torch.jit.trace/script 提供去 Python 化的静态图，但源码子集限制与弱动态形状让覆盖面受限。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2022</div><div class="tl-title">functorch 与 TorchDynamo：捕获技术换道</div></div><div class="tl-body"><p>functorch 验证「函数式变换 + AOT」可行性（AOTAutograd 前身）；TorchDynamo 提出字节码捕获 + guards 缓存，「抓不了就断图、安全回退 eager」成为新路线基石。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023-03</div><div class="tl-title">PyTorch 2.0：torch.compile 正式发布</div></div><div class="tl-body"><p>Dynamo + AOTAutograd + Inductor 三级合流为默认编译栈，GPU 代码生成切换到 Triton；一行 <code>torch.compile</code> 成为标准性能开关。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">动态形状、CUDA Graphs 与缓存体系成熟</div></div><div class="tl-body"><p>automatic dynamic shapes 默认化（先静态、miss 后自动转符号）、reduce-overhead 模式普及、FX graph cache 跨进程复用编译产物；编译时间从「首次慢」走向「跨任务复用」。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–至今</div><div class="tl-title">编译栈成为基础设施：export、AOTI 与算子生态</div></div><div class="tl-body"><p>torch.export 复用 Dynamo 捕获给出稳定图规格（<a href="ptexport.html">第 12 篇</a>）；AOTInductor 把编译产物打成部署工件；<code>torch.library</code> 自定义算子与 FakeTensor 注册成为编译兼容的标准姿势（<a href="pttriton.html">第 13 篇</a>）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇 · L9</div><div class="tl-title">编译栈：进阶篇的速度引擎</div></div><div class="tl-body"><p>Dynamo/guards/graph break 三概念 + AOTAutograd 双图 + Inductor 融合生成；模式选型与重编译排障清单。</p><div class="kv"><span>guards 缓存命中</span><span>recompile_limit=8</span><span>fw/bw 双图</span><span>Triton 代码生成</span></div></div></div>
+</div>
+<p>下一篇 <a href="ptfsdp2.html">FSDP2 与 DTensor</a>：模型大到单卡装不下时，问题从「跑得快」变成「放得下」——per-parameter 分片复用第 8 篇的 all-gather/reduce-scatter 世界观。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/torch.compile.html" target="_blank">torch.compile</a>（mode / fullgraph / dynamic / backend 完整参数表）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/torch.compiler_dynamo_overview.html" target="_blank">TorchDynamo Overview</a> 与 <a href="https://pytorch.org/docs/stable/torch.compiler_troubleshooting.html" target="_blank">Troubleshooting</a>（断图与重编译排障）。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/torch.compiler_dynamic_shapes.html" target="_blank">Dynamic Shapes</a>（mark_dynamic / 符号形状与约束）。</li>
+<li>PyTorch 官方博客：<a href="https://pytorch.org/get-started/pytorch-2.0/" target="_blank">PyTorch 2.0 Release</a>（编译栈整体介绍与 Triton 代码生成）。</li>
+<li>PyTorch 源码：<a href="https://github.com/pytorch/pytorch/tree/main/torch/_dynamo" target="_blank">torch/_dynamo</a>、<a href="https://github.com/pytorch/pytorch/tree/main/torch/_inductor" target="_blank">torch/_inductor</a>、<a href="https://github.com/pytorch/pytorch/tree/main/torch/_functorch" target="_blank">torch/_functorch（AOTAutograd）</a>。</li>
+<li>Triton 官方：<a href="https://triton-lang.org/" target="_blank">Triton Language</a>——Inductor GPU 代码生成的目标 DSL。</li>
+<li>本系列前置：<a href="autograd.html">第 2 篇 · Autograd</a>（反向图的 eager 语义）、<a href="ddp.html">第 8 篇 · 分布式与部署</a>（profiler 视角的 kernel 粒度问题）。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script><script>
+/* ================= 演示：Dynamo 档案柜 —— guards / 重编译 / 动态形状 ================= */
+(function(){
+  const cv=document.getElementById('cv-gd'); if(!cv) return;
+  const read=document.getElementById('gd-read');
+  const btnPlay=document.getElementById('gd-play'), btnStep=document.getElementById('gd-step'),
+        btnReset=document.getElementById('gd-reset'), btnDyn=document.getElementById('gd-dyn');
+  const SEQ=[8,16,8,24,32,12,20,28,4,40];   /* 确定性输入序列 */
+  const LIMIT=8;
+  let slots=[], idx=0, dynamic=false, playing=false, timer=null, last=null;
+  /* slot: {sig:'B=8' | 's0', hits, n} ; 动态模式下编译一次后槽位签名为 s0 */
+  function reset(){ slots=[]; idx=0; last=null; pause(); draw(); }
+  function hasDyn(){ return slots.some(s=>s.sig==='s0'); }
+  function feed(){
+    if(idx>=SEQ.length){ pause(); return; }
+    const b=SEQ[idx]; idx++;
+    let ev;
+    if(dynamic && hasDyn()){
+      const s=slots.find(s=>s.sig==='s0'); s.hits++; last={slot:s,kind:'hit',b:b};
+      ev='hit';
+    }else{
+      const hit=slots.find(s=>s.sig==='B='+b);
+      if(hit && !dynamic){ hit.hits++; last={slot:hit,kind:'hit',b:b}; ev='hit'; }
+      else if(hit && dynamic){ /* 静态档仍在，但动态模式新输入优先通行证 */
+        if(hasDyn()){ const s=slots.find(s=>s.sig==='s0'); s.hits++; last={slot:s,kind:'hit',b:b}; ev='hit'; }
+        else { hit.hits++; last={slot:hit,kind:'hit',b:b}; ev='hit'; }
+      }
+      else{
+        if(slots.length<LIMIT){
+          const s={sig: dynamic?'s0':('B='+b), hits:0, n:slots.length};
+          if(dynamic && b===SEQ[0]) s.sig='s0';
+          slots.push(s); last={slot:s,kind: dynamic?'dyncompile':'compile', b:b}; ev=last.kind;
+        }else{ last={slot:null,kind:'eager',b:b}; ev='eager'; }
+      }
+    }
+    draw();
+  }
+  function evText(){
+    if(!last) return '就绪：点击下方按钮送入第一个输入（batch=8）';
+    const b=last.b;
+    if(last.kind==='hit') return 'batch='+b+' → 守卫命中「'+last.slot.sig+'」：跳过编译，直接执行缓存产物（微秒级守卫检查）';
+    if(last.kind==='compile') return 'batch='+b+' → guard miss：shape 守卫失败，Dynamo 重编译并建档「'+last.slot.sig+'」（秒级一次性成本）';
+    if(last.kind==='dyncompile') return 'batch='+b+' → 首次编译：按符号 batch 维 s₀ 建档（约束 s₀≥2），一份产物覆盖所有取值';
+    return 'batch='+b+' → guard miss，但档案柜已满（recompile_limit='+LIMIT+'）：该代码对象永久回退 eager 执行';
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    /* 左：档案柜 */
+    const bx=W*0.04, bw=W*0.40, top=H*0.16, slotH=Math.min(H*0.085,34), gap=6;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('Dynamo 档案柜（每格：形状签名 → 编译产物）', bx, top-14);
+    for(let i=0;i<LIMIT;i++){
+      const y=top+i*(slotH+gap), s=slots[i];
+      const active=last&&last.slot===s;
+      ctx.fillStyle=s?(active?(last.kind==='hit'?'#e9f5ee':(last.kind==='eager'?'#fdecea':'#f7efdd')):'#fff'):'#faf8f3';
+      ctx.strokeStyle=s?(active?(last.kind==='hit'?GRN:ACC):LINE):'rgba(74,81,104,.3)';
+      ctx.lineWidth=active?2.4:1.2;
+      ctx.beginPath(); ctx.roundRect(bx,y,bw,slotH,7); ctx.fill(); ctx.stroke();
+      if(s){
+        ctx.fillStyle=s.sig==='s0'?PUR:ACC; ctx.font='700 12.5px monospace'; ctx.textAlign='left';
+        ctx.fillText(s.sig==='s0'?'s₀ (≥2)':s.sig, bx+12, y+slotH/2+4);
+        ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+        ctx.fillText(s.sig==='s0'?'符号形状通行证 · 任意 batch':'静态特化产物', bx+86, y+slotH/2+4);
+        ctx.fillStyle=GRN; ctx.font='700 11.5px monospace'; ctx.textAlign='right';
+        ctx.fillText('命中×'+s.hits, bx+bw-10, y+slotH/2+4);
+      }else{
+        ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif'; ctx.textAlign='center';
+        ctx.fillText('（空档案格 '+(i+1)+'/'+LIMIT+'）', bx+bw/2, y+slotH/2+4);
+      }
+    }
+    /* 中：输入队列 */
+    const qx=W*0.50;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('输入队列（batch 维）', qx, top-14);
+    for(let k=0;k<SEQ.length;k++){
+      const col=k%2, row=(k-col)/2;
+      const x=qx+col*W*0.11, y=top+row*(slotH+gap);
+      const done=k<idx, cur=k===idx-1&&last;
+      ctx.fillStyle=done?(cur&&last?(last.kind==='hit'?'#e9f5ee':(last.kind==='eager'?'#fdecea':'#f7efdd')):'#efede4'):'#fff';
+      ctx.strokeStyle=cur&&last?(last.kind==='hit'?GRN:(last.kind==='eager'?RED:ACC)):'rgba(74,81,104,.45)';
+      ctx.lineWidth=cur&&last?2.2:1.1;
+      ctx.beginPath(); ctx.roundRect(x,y,W*0.09,slotH,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=done?INKSOFT:INK; ctx.font='700 12px monospace'; ctx.textAlign='center';
+      ctx.fillText('B='+SEQ[k], x+W*0.045, y+slotH/2+4);
+    }
+    /* 右下：计数读数 */
+    const rx=W*0.50, ry=H*0.66;
+    const compiles=slots.length, hits=slots.reduce((a,s)=>a+s.hits,0);
+    const eagerN=last&&last.kind==='eager'?1:0;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('统计（本次会话）', rx, ry);
+    ctx.font='12px sans-serif'; ctx.fillStyle=INKSOFT;
+    ctx.fillText('编译建档：'+compiles+' 次（上限 '+LIMIT+'）', rx, ry+24);
+    ctx.fillText('守卫命中：'+hits+' 次（零编译成本）', rx, ry+44);
+    ctx.fillText('模式：'+(dynamic?'动态形状（符号 s₀）':'静态特化（默认）'), rx, ry+64);
+    /* 底部事件条 */
+    ctx.fillStyle=last?(last.kind==='hit'?GRN:(last.kind==='eager'?RED:ACC)):FAINT;
+    ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    wrapText(ctx, evText(), W*0.04, H-58, W*0.92, 19);
+    read.innerHTML='已送入 <b>'+idx+' / '+SEQ.length+'</b> 个输入 · 建档 <b>'+compiles+'</b> 次 · 命中 <b>'+hits+'</b> 次'+(slots.length>=LIMIT?' · <b style="color:#c0392b">档案柜已满，后续新形状回退 eager</b>':'')+'<br>要点：静态模式「一形状一档」；动态模式「一档通行」——重编译次数从 O(形状数) 降为 1。';
+  }
+  function wrapText(ctx,text,x,y,maxW,lh){
+    const words=text.split(''); let line='',yy=y;
+    for(const ch of words){ if(ctx.measureText(line+ch).width>maxW){ ctx.fillText(line,x,yy); line=ch; yy+=lh; } else line+=ch; }
+    if(line) ctx.fillText(line,x,yy);
+  }
+  function pause(){ playing=false; btnPlay.textContent='▶ 自动送入'; clearInterval(timer); }
+  btnPlay.addEventListener('click',function(){
+    if(playing){ pause(); return; }
+    if(idx>=SEQ.length) reset();
+    playing=true; btnPlay.textContent='⏸ 暂停'; timer=setInterval(function(){ if(idx>=SEQ.length) pause(); else feed(); },900);
+  });
+  btnStep.addEventListener('click',function(){ pause(); feed(); });
+  btnReset.addEventListener('click',reset);
+  btnDyn.addEventListener('click',function(){
+    dynamic=!dynamic; btnDyn.textContent='动态形状：'+(dynamic?'开':'关');
+    btnDyn.classList.toggle('on',dynamic); reset();
+  });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

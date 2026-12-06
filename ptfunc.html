@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>torch.func 与向量化微分 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="ptfunc">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>torch.func 与向量化微分</h1><p><a href="topic.html?track=pt">PyTorch 专题</a></p></noscript>
+<section id="products">
+  <h2>先看雅可比矩阵的两种乘法</h2>
+  <p>令 \(f:\mathbb R^n\rightarrow\mathbb R^m\)，雅可比矩阵 \(J\in\mathbb R^{m\times n}\) 的一行对应一个输出。前向模式的 JVP 把输入方向 \(v\) 推到输出空间。反向模式的 VJP 把输出权重 \(u\) 拉回输入空间。若正在求标量损失对参数的梯度，损失的反向传播可看作多次 VJP。</p>
+  <div class="compute-math">\[f(x,y)=(x^2+3y,xy),\quad J(2,1)=\begin{bmatrix}4&3\\1&2\end{bmatrix},\quad J(1,-1)^\top=(1,-1)^\top,\quad J^\top(1,2)^\top=(6,7)^\top.\]</div>
+  <p>这两次计算可以交叉核对。两侧点积 \(u^\top(Jv)\) 与 \(v^\top(J^\top u)\) 都等于 −1。从直觉看，若输入的第一维增加一点，第二维等量减小，第一输出上升，第二输出下降。</p>
+</section>
+<section id="choice">
+  <h2>按所需结果选择变换</h2>
+  <div class="layout-table table-scroll">
+    <table><caption>torch.func 变换对照</caption><thead><tr><th scope="col">接口</th><th scope="col">输入种子</th><th scope="col">回收的量</th></tr></thead><tbody>
+      <tr><th scope="row"><code>jvp</code></th><td>一个输入空间方向 v</td><td>前向传播 Jv</td></tr>
+      <tr><th scope="row"><code>vjp</code></th><td>一个输出空间方向 u</td><td>反向传播 Jᵀu</td></tr>
+      <tr><th scope="row"><code>jacfwd</code></th><td>输入空间的基向量</td><td>按列组合 J，常从输入数较少时尝试</td></tr>
+      <tr><th scope="row"><code>jacrev</code></th><td>输出空间的基向量</td><td>按行组合 J，常从输出数较少时尝试</td></tr>
+    </tbody></table>
+  </div>
+  <p>PyTorch v2.8.0 的 <code>eager_transforms.py</code> 里，<code>jacrev</code> 借助内部 VJP 闭包和批量基向量组织各行。<code>jacfwd</code> 组合 JVP 并重排行列。当某个算子缺少 forward AD 规则，可先尝试 <code>jacrev</code>。内存紧张时，<code>jacrev(chunk_size=...)</code> 控制一次处理多少输出基向量。最终成本也由算子规则和中间张量决定。</p>
+</section>
+<section id="code">
+  <h2>读代码 · 独立样本雅可比与整批雅可比</h2>
+  <pre data-filename="pytorch_checks.py"><code class="language-python">def function_transforms():
+    def f(point):
+        x, y = point.unbind()
+        return torch.stack((x.square() + 3 * y, x * y))
+
+    point = torch.tensor([2., 1.])
+    direction = torch.tensor([1., -1.])
+    cotangent = torch.tensor([1., 2.])
+    output, forward = jvp(f, (point,), (direction,))
+    _, pullback = vjp(f, point)
+    backward, = pullback(cotangent)
+    jacobian = jacrev(f)(point)
+    torch.testing.assert_close(output, torch.tensor([7., 2.]))
+    torch.testing.assert_close(jacobian, torch.tensor([[4., 3.], [1., 2.]]))
+    torch.testing.assert_close(jacfwd(f)(point), jacobian)
+    torch.testing.assert_close(forward, torch.tensor([1., -1.]))
+    torch.testing.assert_close(backward, torch.tensor([6., 7.]))
+    torch.testing.assert_close(cotangent @ forward, direction @ backward)
+    points = torch.stack((point, point * 2))
+    independent = vmap(jacrev(f))(points)
+    joint = jacrev(vmap(f))(points)
+    assert independent.shape == (2, 2, 2) and joint.shape == (2, 2, 2, 2)
+    torch.testing.assert_close(independent[0], joint[0, :, 0, :])
+    torch.testing.assert_close(joint[0, :, 1, :], torch.zeros((2, 2)))
+    print("Jv", forward.tolist(), "Jᵀu", backward.tolist())</code></pre>
+  <ol class="compute-steps">
+    <li><code>jvp</code> 返回原函数的值和 Jv，<code>vjp</code> 返回原函数的值和可反复调用的 pullback。元组分别对应输入张量的位置。</li>
+    <li><code>vmap(jacrev(f))(points)</code> 在每个独立样本求雅可比，结果是 <code>[B,m,n]</code>。这个案例取 <code>B=2</code>。</li>
+    <li><code>jacrev(vmap(f))(points)</code> 对整个批输入求导，结果是 <code>[B,m,B,n]</code>。本例样本独立，所以交叉块为 0。批均值一类跨样本计算可能产生非零交叉块。</li>
+  </ol>
+  <p>被变换的函数适合以张量进出，避免把计算结果通过 Python 副作用保存。若函数里有随机算子，用 <code>vmap</code> 的 <code>randomness</code> 参数显式指定每个样本共用、独立或报错的行为。</p>
+</section>
+<section id="practice">
+  <h2>定位算例 · 给每个投影点保留自己的导数</h2>
+  <p>下一次写重投影残差时，可以把 \(f\) 换成单点残差 \([u-u_{\mathrm{obs}},v-v_{\mathrm{obs}}]\)。若自变量是六维位姿扰动，逐点的结果是 <code>[N,2,6]</code>。验证位姿扰动前要先固定左乘或右乘约定。遮挡、裁切和深度有效性的离散掩码可以先在正深度、远离边界的样本上冻结，再用中心差分核对 Jv。</p>
+  <p class="compute-actions"><a href="experiments/compute/pytorch_checks.py" download>下载 PyTorch 算例</a><a href="experiments/compute/math_checks.py" download>下载手算核对脚本</a><a href="experiments/compute/layout-data.js" download>下载核对脚本所用布局数据</a><a href="multiview.html">回看多相机几何</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

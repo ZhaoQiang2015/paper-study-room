@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenAI Agents SDK · Runner 与工具调用 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/agent.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" class="agent-article" data-entry="agentsdk">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>OpenAI Agents SDK · Runner 与工具调用</h1><p><a href="topic.html?track=harness">Agent 工程专题</a></p></noscript>
+<section id="contract">
+  <h2>从文档读清 Agent 和 Runner 的职责</h2>
+  <p>一个 <code>Agent</code> 配置模型、指令、工具和交接选择。<code>Runner</code> 接受起始 Agent 与用户输入，反复向模型请求响应，将可执行的请求派发给宿主，再把执行结果加入后续模型输入。一次运行可能得到最终输出、等待处理的中断或异常。<a href="https://openai.github.io/openai-agents-python/running_agents/">Running agents</a></p>
+  <p>读接口时先定三个量。<code>max_turns</code> 约束模型轮数，一个模型响应可以提出多个工具调用。<code>RunResult.final_output</code> 是最终输出。<code>new_items</code> 携带可用于复查的本轮条目。另设宿主侧的工具时限和调用预算，才能约束整次运行的资源。</p>
+  <div class="agent-note"><strong>可检查的例子</strong><p>用户问两篇文章各需 20 和 35 分钟，合计多久。模型请求 <code>sum_minutes</code>，宿主验证参数并执行，模型把结果写成回答。运行预算设为两个模型轮次时，这条最短正常路径恰好用完预算。</p></div>
+</section>
+<section id="source">
+  <h2>从 v0.7.0 的 Runner 追到工具执行</h2>
+  <p>源码固定在 OpenAI Agents SDK Python <code>v0.7.0</code>。从公开入口跳进默认 Runner，再观察同一轮如何从模型输出转换成下一步状态。</p>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>沿一条消息追四个源码断点</caption>
+    <thead><tr><th scope="col">断点</th><th scope="col">看什么</th><th scope="col">固定源码</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Runner.run</th><td>把 Agent、输入和运行配置交给运行器</td><td><a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/run.py#L312">run.py · 公开入口</a></td></tr>
+      <tr><th scope="row">记录模型轮次</th><td>递增 current_turn，超限时在继续请求前结束</td><td><a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/run.py#L639">run.py · 轮数判断</a></td></tr>
+      <tr><th scope="row">process_model_response</th><td>区分消息、函数工具与 handoff 请求</td><td><a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/_run_impl.py#L492">_run_impl.py · 分类</a></td></tr>
+      <tr><th scope="row">execute_function_tool_calls</th><td>执行工具并构造输出条目。代码中有并行等待</td><td><a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/_run_impl.py#L936">_run_impl.py · 派发结果</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>最后回到 <code>run.py</code> 的下一步分支，跟踪 <code>NextStepFinalOutput</code>、<code>NextStepHandoff</code> 和 <code>NextStepRunAgain</code>。三个分支分别对应结束、切换当前 Agent 和带着新条目继续。<a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/run.py#L737">下一步分派</a></p>
+</section>
+<section id="payload">
+  <h2>把请求和返回用 call_id 对齐</h2>
+  <p>在 Responses API 的函数调用里，模型输出包含工具名和 JSON 字符串形式的 <code>arguments</code>。宿主另发 <code>function_call_output</code>，用同一个 <code>call_id</code> 挂回原请求。输出条目的 <code>id</code> 用来标识该条目。<a href="https://developers.openai.com/api/docs/guides/function-calling">Function calling</a></p>
+  <pre><code class="language-json">[
+  {
+    "type": "function_call",
+    "id": "fc_demo",
+    "call_id": "call_01",
+    "name": "sum_minutes",
+    "arguments": "{\"minutes\":[20,35]}"
+  },
+  {
+    "type": "function_call_output",
+    "call_id": "call_01",
+    "output": "{\"minutes\":55}"
+  }
+]</code></pre>
+  <p>流式显示可以逐步展示工具参数片段。派发工具前先拿到完整参数并按 schema 校验。若收到多个调用，分别追各自的 ID。对于本地纯函数示例，参数错误返回一条结构化错误。模型若修正参数，应发出新的调用。</p>
+</section>
+<section id="host">
+  <h2>宿主怎样把异常变成可调试的状态</h2>
+  <p>工具描述和 JSON Schema 给模型和宿主一份参数契约。宿主还负责根据应用策略决定工具是否可用，以及如何处理超时、取消和需要审批的动作。并行工具的输出到达顺序可能变化，因此回填时按 <code>call_id</code> 关联。</p>
+  <p>测试重复送达时，先明确去重范围。本站算例在单次运行中缓存同一 ID、工具名和参数字符串，重播时复用结果。跨进程恢复需要由应用持久记录业务操作标识与已提交结果。<a href="langgraph.html#checkpoint">到 LangGraph 篇对照恢复边界</a></p>
+  <p>回放中的两对消息是宿主侧的收发记录。组装下一次模型输入时，按模型仍在等待的调用整理对应输出。</p>
+  <details class="agent-review"><summary>工具已经算出 55，但模型没回到最终答案，先看哪里？</summary><p>先在轨迹里确认结果携带正确的 call_id，且下一次请求确实消费了该输出。再查是否达到模型轮数限制、进入待审批状态或发生取消。</p></details>
+</section>
+<section id="replay">
+  <h2>离线跑一遍完整事件</h2>
+  <p>从站点 <code>app</code> 目录运行下面的命令。Python 版用固定响应和一个本地加法工具，网页回放由同一份脚本生成。</p>
+  <pre><code class="language-bash">python3 experiments/agent_replay.py --scenario normal
+python3 experiments/agent_replay.py --scenario bad-args
+python3 experiments/agent_replay.py --scenario duplicate</code></pre>
+  <p><a href="agent-lab.html" class="study-button secondary">打开工具调用回放</a> <a href="experiments/agent_replay.py" download>下载完整 Python 算例</a></p>
+  <details class="agent-review"><summary>查看可复制的完整离线回放源码</summary>
+    <pre><code class="language-python">"""Replay synthetic tool calls and grade the trace using only the standard library."""
+
+import argparse
+from collections import Counter
+import json
+
+
+EXPECTED_MINUTES = 55
+CASES = {
+    "normal": ("正常工具调用", "请求、结果与最后答案都配对。"),
+    "bad-args": ("参数错误后修正", "第一次给出字符串时长，新调用修正为整数。"),
+    "duplicate": ("同一调用重复送达", "重复记录使用已有结果，工具只执行一次。"),
+    "wrong-answer": ("工具正确，回答写错", "工具算出 55，最后回答却写成了 54。"),
+}
+
+
+def make_call(call_id, minutes):
+    return {
+        "type": "function_call",
+        "name": "sum_minutes",
+        "call_id": call_id,
+        "arguments": json.dumps({"minutes": minutes}),
+    }
+
+
+def execute(call, cache):
+    """Run the local fixture's one pure tool and preserve the model call ID."""
+    call_id = call["call_id"]
+    signature = call["name"], call["arguments"]
+    if call_id in cache:
+        previous_signature, result = cache[call_id]
+        if previous_signature == signature:
+            return "reused", result
+        error = {"error": "call_id_conflict"}
+        return "rejected", pack_output(call_id, error)
+
+    try:
+        arguments = json.loads(call["arguments"])
+    except json.JSONDecodeError:
+        arguments = None
+    minutes = arguments.get("minutes") if isinstance(arguments, dict) else None
+    valid = (
+        isinstance(arguments, dict) and set(arguments) == {"minutes"}
+        and isinstance(minutes, list) and 1 &lt;= len(minutes) &lt;= 8
+        and all(type(item) is int and 0 &lt;= item &lt;= 180 for item in minutes)
+    )
+    if call["name"] != "sum_minutes":
+        kind, data = "rejected", {"error": "unknown_tool"}
+    elif not valid:
+        kind, data = "rejected", {"error": "invalid_arguments", "field": "minutes"}
+    else:
+        kind, data = "executed", {"minutes": sum(minutes)}
+    result = pack_output(call_id, data)
+    cache[call_id] = (signature, result)
+    return kind, result
+
+
+def pack_output(call_id, data):
+    return {
+        "type": "function_call_output",
+        "call_id": call_id,
+        "output": json.dumps(data, ensure_ascii=False),
+    }
+
+
+def grade_trace(events):
+    pending = Counter()
+    ordered = True
+    executions = []
+    answers = []
+    for event in events:
+        kind, payload = event["kind"], event["payload"]
+        if kind == "call":
+            pending[payload["call_id"]] += 1
+        elif kind in {"executed", "rejected", "reused"}:
+            call_id = payload["call_id"]
+            if not pending[call_id]:
+                ordered = False
+            else:
+                pending[call_id] -= 1
+            if kind == "executed":
+                executions.append(json.loads(payload["output"]))
+        elif kind == "answer":
+            answers.append(payload["minutes"])
+
+    return {
+        "call_ids_matched": ordered and bool(pending) and not any(pending.values()),
+        "one_correct_execution": executions == [{"minutes": EXPECTED_MINUTES}],
+        "answer_correct": answers == [EXPECTED_MINUTES],
+        "expected_minutes": EXPECTED_MINUTES,
+        "answered_minutes": answers[-1] if answers else None,
+    }
+
+
+def replay(scenario):
+    name, description = CASES[scenario]
+    events = []
+    cache = {}
+
+    def add(kind, title, note, payload):
+        events.append({"kind": kind, "title": title, "note": note, "payload": payload})
+
+    def dispatch(call, title):
+        add("call", title, "宿主从完整工具请求读出名称、参数和 call_id。", call)
+        kind, result = execute(call, cache)
+        labels = {
+            "executed": ("执行并回填结果", "参数通过校验。计算结果带着原 call_id 回到模型输入。"),
+            "rejected": ("拒绝参数并回填错误", "这一步没有调用计算函数。错误也与原请求对应。"),
+            "reused": ("复用已记录的结果", "同一运行收到相同调用，返回缓存结果。"),
+        }
+        title, note = labels[kind]
+        add(kind, title, note, result)
+
+    add("input", "用户输入", "离线使用固定的用户消息与模型响应。", {
+        "role": "user", "content": "两篇文章需要 20 和 35 分钟，合计多久？",
+    })
+    if scenario == "bad-args":
+        dispatch(make_call("call_01", [20, "35"]), "第一次工具请求")
+        dispatch(make_call("call_02", [20, 35]), "修正后的新请求")
+    else:
+        request = make_call("call_01", [20, 35])
+        dispatch(request, "模型发出工具请求")
+        if scenario == "duplicate":
+            dispatch(request, "原请求重复送达")
+
+    result_minutes = 54 if scenario == "wrong-answer" else EXPECTED_MINUTES
+    add("answer", "最终回答", "模型示例读取结果，然后结束本轮。", {
+        "role": "assistant", "minutes": result_minutes, "content": f"合计 {result_minutes} 分钟。",
+    })
+    grade = grade_trace(events)
+    add("grade", "评估轨迹与答案", "过程检查和任务正确性分别记录。", grade)
+    return {"scenario": scenario, "name": name, "description": description, "events": events}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", choices=tuple(CASES) + ("all",), default="normal")
+    parser.add_argument("--browser-data", action="store_true", help="emit all fixtures as a local browser script")
+    args = parser.parse_args()
+    if args.browser_data:
+        data = {name: replay(name) for name in CASES}
+        payload = json.dumps(data, ensure_ascii=False, indent=2)
+        print("// Generated by python3 experiments/agent_replay.py --browser-data")
+        print(f"window.AGENT_REPLAY_DATA = {payload};")
+    else:
+        data = {name: replay(name) for name in CASES} if args.scenario == "all" else replay(args.scenario)
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+  </details>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

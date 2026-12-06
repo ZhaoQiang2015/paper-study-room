@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>分布型 RL 与分位数价值 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rldist">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>分布型 RL 与分位数价值</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="why-distribution">
+      <h2>同样的均值，可能来自不同回报</h2>
+      <p>动作甲稳定获得 2。动作乙各以一半概率获得 0 和 4。它们的 \(Q\) 都是 2，训练样本的终局分布却不同。分布型 RL 学的是随机回报 \(Z^\pi(s,a)\)，标量 \(Q^\pi(s,a)\) 是其期望。</p>
+      <p>\[Z^\pi(s,a)\ \overset{D}{=}\ R(s,a)+\gamma Z^\pi(S',A'),\qquad A'\sim\pi(\cdot\mid S').\]</p>
+      <p>固定策略的分布 Bellman 算子在合适的分布距离下有收缩性质。贪心控制还会切换动作。阅读 C51 原文时，把策略评估的性质与控制近似分开看。</p>
+      <div class="rl-worked"><strong>回报随机性与估计不确定性</strong><p>分布头可以表达给定状态动作后的随机结果。换种子得到的模型分歧、训练数据覆盖不足带来的估计偏差，需要另外检查。</p></div>
+    </section>
+    <section id="c51">
+      <h2>C51 在固定横坐标上移动概率</h2>
+      <p>每个动作输出 \(N\) 个原子上的概率，张量布局为 <code>[B,A,N]</code>。取 \(Q=\sum_j z_j p_j\) 选动作。终止掩码为 \(b\) 时，后续分布原子经 \(y_j=\mathrm{clip}(r+\gamma b z_j,v_{\min},v_{\max})\) 移到新位置。按相邻原子的距离把质量分回固定支持集。</p>
+      <p>线性投影守恒总质量。若点正好落在一个原子上，把它的质量完整放进该格。支持集边界压缩了区间外的尾部，读图时可记录被截到两端的质量。</p>
+      <pre><code class="language-python">from math import floor, ceil, isclose
+
+def project(probabilities, reward, discount, terminal, lo=0.0, hi=2.0):
+    n = len(probabilities)
+    spacing = (hi - lo) / (n - 1)
+    target = [0.0] * n
+    for j, mass in enumerate(probabilities):
+        z = lo + j * spacing
+        moved = min(hi, max(lo, reward + discount * (not terminal) * z))
+        position = min(n - 1, max(0, (moved - lo) / spacing))
+        lower, upper = floor(position), ceil(position)
+        if lower == upper:
+            target[lower] += mass
+        else:
+            target[lower] += mass * (upper - position)
+            target[upper] += mass * (position - lower)
+    return target
+
+assert project([0.25, 0.5, 0.25], 0.5, 0.5, False) == [0.125, 0.75, 0.125]
+assert isclose(project([0.25, 0.5, 0.25], 1.2, 0.9, True)[1], 0.8)</code></pre>
+      <p>训练时用投影后的目标概率和选中动作的 <code>log_softmax</code> 算交叉熵。批内选动作与取分布都以动作轴索引。若实现采用 Double DQN，在线网络选后继动作，目标网络给所选动作的概率。</p>
+    </section>
+    <section id="quantiles">
+      <h2>QR-DQN 固定概率位置，学习分位数的值</h2>
+      <p>取一组固定的 \(\tau_i=(i+0.5)/N\)，网络学习对应的回报分位数 \(q_i\)。设 \(u_{ij}\) 是目标样本 \(j\) 减预测分位数 \(i\)，损失用 \(\lvert \tau_i-\mathbf{1}[u_{ij}&lt;0]\rvert\) 加权 Huber 项。对高分位数来说，预测低于目标时权重更大。</p>
+      <p>常见实现将预测展开为 <code>[B,N,1]</code>、目标展开为 <code>[B,1,N′]</code>，得到 <code>[B,N,N′]</code> 的两两残差。固定目标分支的梯度。确认最终的求和与均值约定，改变 \(N\) 时梯度尺度也可能变化。</p>
+      <div class="rl-scroll table-scroll"><table>
+        <caption>比较两个分布头</caption>
+        <thead><tr><th scope="col">方法</th><th scope="col">固定量</th><th scope="col">学习量</th></tr></thead>
+        <tbody><tr><th scope="row">C51</th><td>回报支持点</td><td>每个点的概率</td></tr><tr><th scope="row">QR-DQN</th><td>分位水平</td><td>每个分位对应的回报值</td></tr></tbody>
+      </table></div>
+    </section>
+    <section id="verify">
+      <h2>先验证均值，再检查尾部是否可信</h2>
+      <p>可写一个单步两动作环境，比较经验直方图和预测分布。先查质量总和、终止样本和边界投影。再给动作乙增加罕见低回报，检验下分位数能否跟上。若还按均值贪心，策略的目标仍是期望回报。</p>
+      <details class="rl-review"><summary>C51 的终止转移必然落在一个格子里吗？</summary><p>当返回值恰在固定原子上才只占一格。示例中终止奖励 1.2 落在 1 和 2 之间，因此给两格 0.8 与 0.2 的质量。</p></details>
+      <p>结合 <a href="rldqn.html">DQN 的目标网络与回放</a>跟踪训练链路。若问题有明确的预算或风险指标，接着阅读 <a href="rlconstraints.html">约束与风险</a>。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

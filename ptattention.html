@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDPA 注意力与掩码 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="ptattention">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>SDPA 注意力与掩码</h1><p><a href="topic.html?track=pt">PyTorch 专题</a></p></noscript>
+<section id="shapes">
+  <h2>从每个 Query 对 Key 的比分说起</h2>
+  <p>缩放点积注意力先在 Key 的特征维上求内积，再沿 Key 的序列维归一化。设有 B 个批次、H 个头、L 个 Query 和 S 个 Key。在每头中允许值维度 \(d_v\) 与 Query、Key 的 \(d_k\) 不同。</p>
+  <div class="compute-math">\[A=QK^\top/\sqrt{d_k}+M,\qquad Y=\mathrm{softmax}_{S}(A)\,V.\]</div>
+  <div class="layout-table table-scroll">
+    <table><caption>SDPA 轴和形状</caption><thead><tr><th scope="col">张量</th><th scope="col">本篇形状</th><th scope="col">解释</th></tr></thead><tbody>
+      <tr><th scope="row">Q</th><td>[B,H,L,dₖ]</td><td>L 个发起查询的位置</td></tr>
+      <tr><th scope="row">K、V</th><td>[B,H,S,dₖ] / [B,H,S,dᵥ]</td><td>S 个被读取的位置</td></tr>
+      <tr><th scope="row">logits</th><td>[B,H,L,S]</td><td>最后一轴归一化</td></tr>
+      <tr><th scope="row">Y</th><td>[B,H,L,dᵥ]</td><td>每个 Query 的匹配结果</td></tr>
+    </tbody></table>
+  </div>
+</section>
+<section id="masks">
+  <h2>掩码、因果关系与训练开关</h2>
+  <p>SDPA 的布尔掩码中 <code>True</code> 让该位置参与注意力。浮点掩码按分数偏置加到 logits，可用 <code>−∞</code> 屏蔽位置。<code>nn.MultiheadAttention</code> 的布尔 <code>key_padding_mask</code> 则用 <code>True</code> 标识需忽略的 Key。从接口迁移时先以两个 Query 和三个 Key 验证语义。</p>
+  <p>因果自注意力可以单独设置 <code>is_causal=True</code>，其方形情形只允许当前和过去位置。Q 与 K 长度不等或带 KV cache 时，核对绝对位置与因果偏置的对齐方式。在这页的掩码算例里每一行至少有一个有效 Key。遇到一整行无效时，在模型里定义预期输出并为实际版本和后端单独测边界。</p>
+  <p><code>scaled_dot_product_attention</code> 根据入参 <code>dropout_p</code> 应用 dropout。把它包装成一个模块时，评估分支可用 <code>dropout_p=self.p if self.training else 0.0</code>。</p>
+</section>
+<section id="code">
+  <h2>读代码 · 用双精度和手算同时核对</h2>
+  <pre data-filename="pytorch_checks.py"><code class="language-python">def attention_mask():
+    # B=1, H=1, L=2, S=3, d_k=2, d_v=1.
+    kwargs = {"dtype": torch.float64}
+    q = torch.tensor([[[[1., 0.], [0., 1.]]]], **kwargs)
+    k = torch.tensor([[[[1., 0.], [0., 1.], [1., 1.]]]], **kwargs)
+    v = torch.tensor([[[[2.], [4.], [8.]]]], **kwargs)
+    keep = torch.tensor([[True, True, False], [False, True, True]])
+    logits = (q @ k.transpose(-1, -2)) / q.shape[-1] ** 0.5
+    reference = logits.masked_fill(~keep, -torch.inf).softmax(dim=-1) @ v
+    actual = F.scaled_dot_product_attention(q, k, v, attn_mask=keep, dropout_p=0.0)
+    torch.testing.assert_close(actual, reference)
+    assert actual.shape == (1, 1, 2, 1)
+    torch.testing.assert_close(actual[0, 0, 1, 0], torch.tensor(6., **kwargs))
+    print("SDPA", actual.flatten().tolist())</code></pre>
+  <p>第二个 Query 是 <code>[0,1]</code>，其两个允许的 Key 是 <code>[0,1]</code> 和 <code>[1,1]</code>。分数相同，各占一半，所以输出为 <code>(4+8)/2=6</code>。第一个 Query 把第三个 Key 屏蔽，输出约 <code>2.66048</code>。对照实现最重要的三个位置是缩放、布尔掩码取反与 <code>dim=-1</code>。</p>
+</section>
+<section id="backends">
+  <h2>沿 ATen 代码查看后端选择</h2>
+  <p>在 PyTorch v2.8.0 的 <code>attention.cpp</code> 找 <code>scaled_dot_product_attention</code>。它根据输入调用选择器，再进入相应的数学实现或设备优化实现。支持的融合后端依赖设备、dtype、维度、掩码与构建版本。<code>torch.nn.attention.sdpa_kernel</code> 可约束尝试的后端，以检查某份输入的可用性。</p>
+  <p>数学参考显式构造 <code>[B,H,L,S]</code> 中间量。融合内核可以分块维护 softmax 状态和输出分子，减少中间量读写。横向比较时先对齐 mask、scale、dropout 和误差容限，再定输入大小验证延迟与峰值显存。现代 GPU 的实现细节可和分块教学公式一起读。</p>
+  <p class="compute-actions"><a href="experiments/compute/pytorch_checks.py" download>下载 PyTorch 算例</a><a href="cudaonline.html">读在线 Softmax 与 FlashAttention</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SimVTA 深度解读：渲染即监督的世界动作模型后训练 · 论文精读 第 53 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#fdf1e7;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="simvta">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 53 篇 · 端到端自动驾驶</div>
+<h1>SimVTA：渲染即监督——用 3DGS 世界引擎给世界动作模型「对答案」</h1>
+<div class="en">SimVTA: Simulation-Grounded Video-Trajectory Alignment for Driving World Action Models</div>
+<div class="meta"><span class="chip">上海创智学院 / HKU OpenDriveLab / 理想汽车 / 同济 / 清华 · Jing Changhui / Tian Haochen / Zhao Hao 等 · arXiv 2026.10</span><span class="chip"><a href="https://arxiv.org/abs/2610.13781" target="_blank">arXiv 2610.13781</a></span><span class="chip">世界动作模型 · 3DGS 渲染监督 · GRPO 后训练</span><span class="chip">系列 53 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">端到端自动驾驶方向 · v1 2026-10-09 · 代码与 checkpoint 已开源（github.com/OpenDriveLab/SimVTA，2026-10-23）</div>
+<p class="abstract">世界动作模型（WAM）后训练有个绕不开的痛点：驾驶日志只记录「已执行轨迹」对应的未来视频，强化学习探索出的<b>替代轨迹没有配对的视觉监督</b>——模型永远不知道自己没走的那条路「看起来对不对」。SimVTA 的答案是<b>渲染即监督</b>：用 World Engine（3DGS 重建的真实场景）沿高分候选轨迹的执行路径渲染匹配的未来视频，给模型一个「与自身预测无关」的外部监督目标；渲染预算受限时，先按奖励选高分候选、再优先监督预测误差更高的未来帧。轨迹侧 GRPO + BC 正则防漂移，视频侧 flow-matching 损失且梯度回流共享编码器。NAVSIM v1 PDMS <b>86.2→91.3（+5.1）</b>、v2 EPDMS <b>85.0→88.2</b>，HUGSIM 闭环 HD-Score 38.8；最锋利的一笔消融是<b>打乱轨迹-视频配对，分数从 91.3 暴跌到 83.1</b>——证明收益来自「对齐」本身，而非更多数据。推理时直接出轨迹，不调模拟器、不生成视频。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#c96a2b"><div class="v">91.3</div><div class="k">NAVSIM v1 PDMS：86.2 → 91.3（+5.1），EP/TTC/DAC 分量全面上涨</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">-8.2</div><div class="k">打乱轨迹-视频配对：91.3 → 83.1——「对齐」本身才是收益来源</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">+3.2</div><div class="k">NAVSIM v2 EPDMS：85.0 → 88.2，结论跨基准复现</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">38.8</div><div class="k">HUGSIM 闭环平均 HD-Score；推理零额外开销（不出视频、不调仿真）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：WAM 后训练的「监督盲区」</a></li>
+<li><a href="#s2">核心思想：沿候选轨迹渲染监督目标</a></li>
+<li><a href="#s3">方法细节：视频-轨迹对齐与两侧损失</a></li>
+<li><a href="#s4">代码走读：simvta_align.py 最小骨架</a></li>
+<li><a href="#s5">实验：NAVSIM / HUGSIM 主结果与演示</a></li>
+<li><a href="#s6">消融与工程细节</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：WAM 后训练的「监督盲区」</h2>
+<p>驾驶世界模型这条线近年走得很顺：<a href="unisim.html">UniSim（第 97 篇）</a>证明了交互式神经仿真的可行性，<a href="drivewm.html">Drive-WM（第 100 篇）</a>把视频扩散做成可条件的驾驶世界模型——输入轨迹、输出未来。顺理成章的下一步是<b>世界动作模型（WAM）</b>：视频生成器与规划器共享场景表征，模型一边想象未来、一边输出轨迹，再像 LLM 后训练那样用 RL 打磨。但一上手就撞见一个结构性盲区：</p>
+<div class="callout"><div class="t">反事实监督缺失</div>
+驾驶日志是「单线程」的：每个场景只记录了人类司机<b>实际执行</b>的那条轨迹及其未来视频。RL 的价值恰恰在于探索替代动作——变道、减速、绕行——可这些反事实轨迹在日志里<b>没有对应的未来画面</b>。轨迹侧还能用 PDMS 类规则奖励打分，视频侧却完全没有监督：模型为一条它「想象」的轨迹生成的未来视频，既没有真值可比对，也没有外部信号告诉它想象得对不对。WAM 的视觉分支在后训练中事实上处于「自说自话」状态。</div>
+<p>两条既有路线都绕开了这个问题而不是解决它。<a href="rad.html">RAD（第 48 篇）</a>的 3DGS 孪生只用作 RL 的<b>打分环境</b>（碰撞/合规奖励），渲染画面本身不参与监督；<a href="recogdrive.html">ReCogDrive（第 49 篇）</a>、<a href="diffusiondrivev2.html">DiffusionDriveV2（第 51 篇）</a>的 GRPO 后训练只优化轨迹分布，视觉表征靠预训练惯性维持。SimVTA 的关键观察是：<b>3DGS 引擎既然能沿任意轨迹渲染，它就不是一个打分器，而是一个监督信号发生器</b>——为 RL 探索出的高分候选轨迹渲染「应有的未来」，正好填上反事实监督的空缺。这与同批 <a href="plannerrft.html">PlannerRFT（第 52 篇）</a>把仿真器当闭环驾校形成有趣的互补：一个用仿真打分，一个用仿真教书。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：沿候选轨迹渲染监督目标</h2>
+<p>SimVTA 的训练循环分四步：①WAM 对当前观测 \(o\) 采样多条候选轨迹 \(\tilde{\tau}_i\)，规则奖励（PDMS 分量聚合）打分排序；②<b>World Engine</b>（3DGS 重建的真实场景）沿高分候选的执行路径渲染匹配的未来视频——这是「外部真值」，与模型自身预测无关；③视频侧以 flow-matching 损失把模型预测的未来视频拉向渲染视频，且<b>梯度回流共享编码器</b>，让规划所用的场景表征也被视觉监督塑形；④轨迹侧 GRPO（组内相对优势来自聚合奖励）+ BC 正则（冻结初始 TrajDiT 作 teacher）防止 RL 把 imitation 先验冲散。渲染是昂贵操作，预算受限时用 <b>Q2 选择策略</b>：先按奖励选高分候选轨迹，再优先监督<b>预测误差更高的未来帧</b>——好钢用在刀刃上。</p>
+<div class="formula"><div class="cap">渲染目标与视频预测共享同一执行路径条件</div>
+$$V^{sim}_i = \mathcal{S}(o,\, \tilde{\tau}_i),\qquad V^{pred}_i = W_\varphi\big(h_\theta(o),\, \tilde{\tau}_i\big)$$</div>
+<p>其中 \(\mathcal{S}\) 是 World Engine 渲染算子，\(W_\varphi\) 是视频扩散分支，\(h_\theta\) 是共享场景编码器。两条路径吃<b>同一个 \(\tilde{\tau}_i\)</b>：渲染视频告诉模型「沿这条轨迹开，世界应该长这样」，预测视频是模型「以为的样子」——两者之差就是可反传的视觉监督。这正是「对齐（alignment）」一词的含义，也是打乱配对后分数崩塌的原因（第 6 节）。</p>
+<div class="callout warm"><div class="t">与「再标一批数据」的本质区别</div>
+渲染监督的标签空间是<b>动作条件化</b>的：它不是给已有视频贴轨迹，而是给模型自己想走的轨迹配视频。监督目标随策略进化——RL 探索到哪里，World Engine 就把「答案」渲染到哪里。这是一种可扩展的 self-play 式监督，而非静态数据增广。</div>
+<p>推理侧则干脆利落：训练好的 WAM 直接输出轨迹，<b>不调用模拟器、不生成视频</b>——World Engine 与视频分支都只是训练期的「脚手架」，部署零额外开销。这一点与 <a href="plannerrft.html">PlannerRFT（第 52 篇）</a>「训完即弃辅助模块」的哲学完全一致。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：视频-轨迹对齐与两侧损失</h2>
+<h3><span class="no">3.1</span>总目标：轨迹 GRPO + 视频 flow-matching + BC 锚</h3>
+<div class="formula"><div class="cap">SimVTA 联合训练目标</div>
+$$\mathcal{L} = \mathcal{L}_{traj}^{GRPO} \;+\; \lambda_v\, \mathcal{L}_{video}^{FM} \;+\; \lambda_{BC}\, \mathcal{L}_{anchor}$$</div>
+<p>三项各管一件事：\(\mathcal{L}_{traj}^{GRPO}\) 按组内相对优势微调轨迹分布（奖励为 PDMS 分量聚合，机制同 <a href="plannerrft.html">PlannerRFT（第 52 篇）</a>的 GRPO）；\(\mathcal{L}_{video}^{FM}\) 是视频分支的 flow-matching 损失，把 \(V^{pred}\) 拉向渲染目标 \(V^{sim}\)，且<b>梯度回流共享编码器 \(h_\theta\)</b>——这是 SimVTA 与普通「双头各练各的」的分水岭；\(\mathcal{L}_{anchor}\) 以冻结的初始 TrajDiT 为 teacher 做行为克隆正则，防止 RL 把轨迹先验带崩。</p>
+<h3><span class="no">3.2</span>World Engine：3DGS 重建场景的可控渲染</h3>
+<p>World Engine 以 3D Gaussian Splatting 重建真实驾驶场景（技术谱系可回看 <a href="rad.html">RAD（第 48 篇）</a>的 3DGS 孪生与 <a href="unisim.html">UniSim（第 97 篇）</a>），给定候选轨迹 \(\tilde{\tau}_i\) 即沿其执行路径合成 ego 视角的未来帧序列。与 RAD 的区别在用途：RAD 的孪生环境输出<b>标量奖励</b>，SimVTA 的 World Engine 输出<b>稠密像素监督</b>——渲染质量的要求也因此更高，重建瑕疵会直接变成监督噪声（第 7 节）。</p>
+<h3><span class="no">3.3</span>Q2 选择策略：渲染预算的分配学</h3>
+<p>逐轨迹逐帧渲染全部候选成本不可承受。Q2 策略两级筛选：<b>轨迹级</b>，先按规则奖励选高分候选——低分轨迹本就会被 GRPO 压掉，为其渲染监督是浪费；<b>帧级</b>，在同一条轨迹的未来帧里，优先监督模型预测误差更高的帧——误差小的帧模型已经「会了」，误差大的帧才是信息增量。这与课程学习的「按损失选课」同源，只不过课程是空间（哪条轨迹）与时间（哪一帧）二维的。</p>
+<h3><span class="no">3.4</span>初始化与训练稳定性</h3>
+<p>模型初始化自 NAVSIM 适配的 Epona checkpoint（视频-轨迹联合预训练的 WAM），冻结初始 TrajDiT 作 BC teacher；GRPO 的组内优势用聚合奖励归一化，与视频损失通过共享编码器耦合——视频监督因此间接塑造了「规划所见的场景表征」，这是消融中 +2.2（89.1→91.3）的来源。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：simvta_align.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现已开源 github.com/OpenDriveLab/SimVTA）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">simvta_align.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">SimVTA</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, epona_ckpt, G=<span class="num">8</span>):
+        self.enc   = SceneEncoder()                    <span class="cm"># 共享编码器 h_θ</span>
+        self.traj  = TrajDiT.load(epona_ckpt)          <span class="cm"># 轨迹分支（NAVSIM 适配 Epona）</span>
+        self.video = VideoDiT.load(epona_ckpt)         <span class="cm"># 视频分支 W_φ</span>
+        self.teacher = TrajDiT.load(epona_ckpt)        <span class="cm"># 冻结 BC teacher 防漂移</span>
+        self.teacher.requires_grad_(<span class="kw">False</span>)
+        self.engine = WorldEngine3DGS()                <span class="cm"># World Engine：3DGS 渲染</span>
+        self.G = G
+
+    <span class="kw">def</span> <span class="fn">q2_select</span>(self, cands, rewards, pred_err):
+        keep = rewards.topk(k=<span class="num">2</span>).indices              <span class="cm"># 轨迹级：先选高分候选</span>
+        frames = pred_err[keep].topk(k=<span class="num">4</span>, dim=<span class="num">1</span>).indices  <span class="cm"># 帧级：先监督高误差帧</span>
+        <span class="kw">return</span> cands[keep], frames
+
+<span class="kw">for</span> obs <span class="kw">in</span> loader:
+    h = model.enc(obs)                                 <span class="cm"># 共享场景表征</span>
+    cands = model.traj.sample(h, n=model.G)            <span class="cm"># 采 G 条候选轨迹</span>
+    R = pdms_reward.rollout(cands)                     <span class="cm"># PDMS 分量聚合奖励</span>
+    A = (R - R.mean()) / (R.std() + <span class="num">1e-8</span>)              <span class="cm"># GRPO 组内相对优势</span>
+    sel, fr = model.q2_select(cands, R, model.video.err)
+    V_sim  = model.engine.render(obs, sel)             <span class="cm"># S(o, τ̃)：外部监督目标</span>
+    V_pred = model.video(h, sel)                       <span class="cm"># W_φ(h_θ(o), τ̃)</span>
+    loss  = -(A * logprob(model.traj, cands)).mean()   <span class="cm"># 轨迹 GRPO</span>
+    loss += λ_v * fm_loss(V_pred[:, fr], V_sim[:, fr]) <span class="cm"># 视频 FM，梯度回流 h_θ</span>
+    loss += λ_bc * bc_loss(model.traj, model.teacher)  <span class="cm"># BC 锚定防漂移</span>
+<span class="cm"># 推理：traj = model.traj.sample(enc(obs)) —— 不调 engine、不生成视频</span></code></pre></div>
+<p>三处结构值得细读：其一，<code>WorldEngine3DGS.render</code> 只出现在训练循环里——它是监督信号发生器而非推理依赖；其二，<code>fm_loss</code> 的梯度同时更新 <code>video</code> 与 <code>enc</code>，视频监督因此穿透到规划所用的场景表征，这正是消融 89.1→91.3 的开关；其三，<code>teacher</code> 是初始化时刻的 TrajDiT 快照，BC 项把 RL 后的轨迹分布锚在 imitation 先验附近，角色相当于 <a href="plannerrft.html">PlannerRFT（第 52 篇）</a>的冻结 Reference DiT。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：NAVSIM / HUGSIM 主结果与演示</h2>
+<p>主结果一句话：<b>渲染监督让 WAM 在 NAVSIM v1 上从 86.2 涨到 91.3（+5.1 PDMS），且增量由「对齐」而非「数据量」贡献</b>。主表（论文口径，v1 PDMS 及其分量，EP=ego progress、TTC=碰撞时间、DAC=可行驶区域合规）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · SimVTA vs 后训练前基线：NAVSIM v1 / v2 与 HUGSIM（据论文主表整理）</caption>
+<tr><th>基准</th><th>指标</th><th class="num">基线</th><th class="num">SimVTA</th><th class="num">Δ</th></tr>
+<tr class="hl"><td>NAVSIM v1</td><td>PDMS</td><td class="num">86.2</td><td class="num">91.3</td><td class="num">+5.1</td></tr>
+<tr><td>NAVSIM v1</td><td>EP</td><td class="num">80.3</td><td class="num">86.7</td><td class="num">+6.4</td></tr>
+<tr><td>NAVSIM v1</td><td>TTC</td><td class="num">93.9</td><td class="num">97.0</td><td class="num">+3.1</td></tr>
+<tr><td>NAVSIM v1</td><td>DAC</td><td class="num">95.0</td><td class="num">97.2</td><td class="num">+2.2</td></tr>
+<tr class="hl"><td>NAVSIM v2</td><td>EPDMS</td><td class="num">85.0</td><td class="num">88.2</td><td class="num">+3.2</td></tr>
+<tr class="hl"><td>HUGSIM</td><td>HD-Score（闭环）</td><td class="num">—</td><td class="num">38.8（平均）</td><td class="num">—</td></tr>
+</table></div>
+<p>读数三点：分量上 <b>EP 涨得最猛</b>（+6.4）——视频监督让模型对「沿轨迹开下去会看到什么」更有数，敢于推进；TTC/DAC 同步上涨说明推进不是以安全换来的；v2 EPDMS +3.2 与 HUGSIM 闭环 38.8 说明结论<b>跨基准、跨评测协议</b>成立，不是 NAVSIM v1 上的过拟合。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 渲染即监督：候选轨迹 → 渲染目标 → 预测误差热区</div><div class="ds">左侧俯视：策略采 4 条候选轨迹（奖励从高到低：绿→红）。点击选一条高分轨迹后，右侧沿轨迹播放 4 帧「未来视角条带」（车道线透视移动动画），下方给出模型预测帧与渲染帧的误差热区。点「打乱配对」演示监督错位后 NAVSIM v1 分数从 91.3 崩塌到 83.1（数字为论文消融真实读数，画面为示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-tj="0" class="on">轨迹 #1（r=0.91）</button><button data-tj="1">轨迹 #2（r=0.74）</button><button data-tj="2">轨迹 #3（r=0.42）</button>
+<button id="vta-play">▶ 播放帧</button><button id="vta-shuffle" class="ghost">⇄ 打乱配对</button>
+</div>
+<canvas id="cv-vta" width="1040" height="440" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>高分候选轨迹</span><span><i style="background:#c0392b"></i>低分候选</span><span><i style="background:#c96a2b"></i>渲染目标（World Engine）</span><span><i style="background:#7b3fb8"></i>预测-渲染误差热区</span><span><i style="background:#8a90a3"></i>ego / 参考车道</span></div>
+<div class="demo-read" id="vta-read"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>消融与工程细节</h2>
+<p>SimVTA 的消融表是全文最锋利的一页，两刀都砍在「对齐」的要害上：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 关键消融：NAVSIM v1 PDMS（据论文消融表整理）</caption>
+<tr><th>配置</th><th class="num">PDMS</th><th>读法</th></tr>
+<tr><td>完整 SimVTA</td><td class="num">91.3</td><td>渲染监督 + 梯度回流共享编码器</td></tr>
+<tr class="hl"><td>视频梯度不回流共享编码器</td><td class="num">89.1</td><td>−2.2：只练视频头不碰表征，收益腰斩——<b>回流才是耦合点</b></td></tr>
+<tr class="hl"><td>打乱轨迹-视频配对</td><td class="num">83.1</td><td>−8.2：同样多的渲染数据、随机错配，分数跌破基线（86.2）——<b>对齐本身才是收益</b></td></tr>
+</table></div>
+<p>打乱配对这一刀尤其值得回味：如果收益来自「更多视频数据」，打乱后应该不涨不跌；实际却跌到 83.1、比无监督基线还低——错误的轨迹-视频对应是<b>有害监督</b>，它教模型把动作与视觉后果解耦，直接腐蚀 WAM 的因果内核。这从反面坐实了 SimVTA 的标题论断：Simulation-Grounded <b>Alignment</b>，重点是 alignment。</p>
+<ul>
+<li><b>现象：视频损失收敛但 PDMS 不涨。</b>根因：梯度截断在视频分支内，共享编码器吃不到视觉监督。最佳实践：\(\mathcal{L}_{video}\) 必须回流 \(h_\theta\)（89.1→91.3 的开关）。</li>
+<li><b>现象：RL 训练后期轨迹多样性塌缩、先验退化。</b>根因：纯 GRPO 无锚。最佳实践：冻结初始 TrajDiT 作 BC teacher，\(\lambda_{BC}\) 项常驻。</li>
+<li><b>现象：渲染预算爆掉，吞吐腰斩。</b>根因：全候选全帧渲染。最佳实践：Q2 两级选择——先按奖励筛轨迹、再按预测误差筛帧，把渲染花在信息增量上。</li>
+<li><b>现象：重建差的场景中监督引入伪影。</b>根因：3DGS 重建瑕疵直接变成监督噪声。最佳实践：按重建质量过滤场景，或对低质量区域降权视频损失。</li>
+</ul>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>依赖 3DGS 重建质量与覆盖</b>。World Engine 只能渲染重建过的场景；重建瑕疵直接成为监督噪声，长尾场景（施工区、异形路口）覆盖受限于重建管线——这也是 HUGSIM 38.8 的绝对水平仍不高的背景之一。</li>
+<li><b>渲染开销仍在训练回路里</b>。Q2 缓解了但没有消除成本：每条高分轨迹都要过一次 3DGS 渲染，训练预算与 <a href="rad.html">RAD（第 48 篇）</a>式的孪生 RL 同量级，远高于纯开环 GRPO（<a href="diffusiondrivev2.html">第 51 篇</a>）。</li>
+<li><b>合成监督的上限即渲染保真的上限</b>。打乱配对实验证明监督信号本身足够强，但若渲染与真实传感器分布存在系统差（光照、材质、动态 agent 外观），模型学到的是「渲染世界」的因果而非真实世界的——sim-to-real 仍需实车数据兜底。</li>
+<li><b>v1 到 v2 增益收窄</b>。PDMS +5.1 vs EPDMS +3.2，v2 更严格的协议下增量缩水，提示部分收益可能针对 v1 评测分布；跨基准一致性虽好，幅度需保守解读。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv v1（2610.13781，2026-10-09）为准；代码与 checkpoint 已于 2026-10-23 在 github.com/OpenDriveLab/SimVTA 放出，可复现性在同批工作中最好。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>SimVTA 在系列里补上了「世界模型如何吃到动作条件监督」这块拼图：<a href="unisim.html">UniSim（第 97 篇）</a>给出交互式神经仿真，<a href="drivewm.html">Drive-WM（第 100 篇）</a>给出条件视频世界模型，<a href="rad.html">RAD（第 48 篇）</a>把 3DGS 变成 RL 环境，SimVTA 则把同一座 3DGS 引擎从「考场」变成「教师」。与 <a href="plannerrft.html">PlannerRFT（第 52 篇）</a>合读最有意思：两者同年、同用仿真基建、同做后训练——一个用仿真器<b>打分</b>（GRPO 奖励），一个用仿真器<b>教书</b>（像素监督）；推理侧又都殊途同归地「脚手架全拆、零开销部署」。这条线的下一步显然是合流：闭环打分与渲染监督共用一座引擎，WAM 在同一套基建里既被考、也被教。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">UniSim：交互式神经仿真</div></div><div class="tl-body"><p>学习式真实世界模拟器（<a href="unisim.html">第 97 篇</a>）——「渲染反事实」首次可行。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">Drive-WM：条件视频世界模型</div></div><div class="tl-body"><p>轨迹条件的驾驶视频扩散（<a href="drivewm.html">第 100 篇</a>）——WAM 的视觉半边。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">RAD：3DGS 孪生作 RL 环境</div></div><div class="tl-body"><p>大规模 3DGS 闭环 PPO（<a href="rad.html">第 48 篇</a>）——孪生引擎的第一种用途：打分。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.01</div><div class="tl-title">PlannerRFT：仿真器作闭环驾校</div></div><div class="tl-body"><p>nuMax GPU 并行 nuPlan 上的 GRPO 强化微调（<a href="plannerrft.html">第 52 篇</a>）——仿真基建的 RL 化。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.10</div><div class="tl-title">SimVTA：仿真器作监督源（本篇）</div></div><div class="tl-body"><p>沿高分候选轨迹渲染未来视频作外部监督：NAVSIM v1 86.2→91.3，打乱配对暴跌至 83.1 证明「对齐」是收益本体。</p><div class="kv"><span>渲染即监督</span><span>Q2 两级选择</span><span>梯度回流共享编码器</span><span>GRPO + BC 锚</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">打分与监督合流</div></div><div class="tl-body"><p>闭环奖励与渲染监督共用一座引擎、动态 agent 的高保真渲染、以及 WAM 后训练的实车验证，是下一组看点。</p></div></div>
+</div>
+<p>下一步阅读：监督哲学对照 <a href="recogdrive.html">ReCogDrive（第 49 篇）</a>，同基建 RL 对照 <a href="plannerrft.html">PlannerRFT（第 52 篇）</a>，推理侧加速对照 <a href="lap.html">LAP（第 54 篇）</a>。一句话总结：SimVTA 把「模拟器」从 RL 的考官变成了教师的教案——模型想象未来的能力，第一次有了不由自己打分的标准答案。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Jing, C., Tian, H., Zhao, H., et al. <i>SimVTA: Simulation-Grounded Video-Trajectory Alignment for Driving World Action Models</i>. arXiv:2610.13781（v1 2026-10-09）.（本页主角；代码 github.com/OpenDriveLab/SimVTA）</li>
+<li>Gao, H., Chen, S., Jiang, B., et al. <i>RAD: Training an End-to-End Driving Policy via Large-Scale 3DGS-based Reinforcement Learning</i>. NeurIPS 2025 / arXiv:2502.13144.（3DGS 引擎的 RL 打分用途，<a href="rad.html">第 48 篇</a>）</li>
+<li>Yang, Z., Chen, Y., Wang, T., et al. <i>UniSim: Learning Interactive Real-World Simulators</i>. CVPR 2023 Highlight.（交互式神经仿真先驱，<a href="unisim.html">第 97 篇</a>）</li>
+<li>Wang, Y., et al. <i>Drive-WM: Driving into the Future with World Models</i>. CVPR 2024.（条件视频世界模型，<a href="drivewm.html">第 100 篇</a>）</li>
+<li>Li, Y., Xiong, K., Chen, S., et al. <i>ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving</i>. ICLR 2026 / arXiv:2506.08052.（NAVSIM 奖励线对照，<a href="recogdrive.html">第 49 篇</a>）</li>
+<li>Zou, J., Chen, S., Liao, B., et al. <i>DiffusionDriveV2: RL-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving</i>. arXiv:2512.07745.（开环 GRPO 后训练对照，<a href="diffusiondrivev2.html">第 51 篇</a>）</li>
+<li>Li, H., Li, T., Li, H., et al. <i>PlannerRFT: Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning</i>. CVPR 2026 / arXiv:2601.12901.（同批闭环 RFT，<a href="plannerrft.html">第 52 篇</a>）</li>
+<li>Dauner, D., Hallgarten, M., Geiger, A., Chitta, K. <i>Parting with Misconceptions about Learning-based Vehicle Motion Planning</i>（NAVSIM v1 / PDMS）. CoRL 2023；Cao, W., et al. <i>Pseudo-Simulation for Autonomous Driving</i>（NAVSIM v2 / EPDMS）. CoRL 2025 / arXiv:2506.04218.（评测基准与奖励口径）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#c96a2b', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE：渲染即监督 ================= */
+(function(){
+  const cv=document.getElementById('cv-vta'); if(!cv) return;
+  const read=document.getElementById('vta-read');
+  let tj=0, frame=0, playing=false, shuffled=false, raf=null, tickN=0;
+  /* 三条候选：横向终偏移（米）与奖励（确定性） */
+  const CANDS=[{off:-2.6,r:0.91},{off:0.0,r:0.74},{off:2.8,r:0.42}];
+  const rng=mulberry32(20261009);
+  const heat=[[0.10,0.18,0.42,0.30],[0.16,0.30,0.24,0.44],[0.38,0.52,0.35,0.60]]; /* 各轨迹 4 帧误差 */
+  function drawScene(ctx,x0,y0,cw,ch){
+    ctx.fillStyle='#f2efe6'; ctx.fillRect(x0,y0,cw,ch);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.strokeRect(x0,y0,cw,ch);
+    const sc=ch/44;
+    function X(m){ return x0+cw*0.5+m*sc*2.1; }
+    function Y(d){ return y0+ch-d*sc; }
+    ctx.strokeStyle='#c9c3b2'; ctx.setLineDash([7,6]);
+    [-3.5,0,3.5].forEach(function(m){ ctx.beginPath(); ctx.moveTo(X(m),y0); ctx.lineTo(X(m),y0+ch); ctx.stroke(); });
+    ctx.setLineDash([]);
+    CANDS.forEach(function(c,i){
+      const col=i===0?GRN:(i===1?'#c9a227':RED), sel=i===tj;
+      ctx.strokeStyle=col; ctx.globalAlpha=sel?1:0.45; ctx.lineWidth=sel?3:2;
+      ctx.beginPath(); ctx.moveTo(X(0),Y(0));
+      ctx.bezierCurveTo(X(0),Y(14),X(c.off),Y(26),X(c.off),Y(40));
+      ctx.stroke(); ctx.globalAlpha=1;
+      ctx.fillStyle=col; ctx.font='700 10.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('#'+(i+1)+' r='+c.r.toFixed(2),X(c.off)+5,Y(40)+2);
+    });
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.roundRect(X(0)-11,Y(2)-18,22,40,6); ctx.fill();
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('俯视：策略采样的候选轨迹（点击上方按钮选择）',x0,y0-10);
+  }
+  /* 未来视角条带：透视车道线随帧推进移动 */
+  function drawStrip(ctx,x0,y0,cw,ch){
+    const c=CANDS[tj];
+    ctx.fillStyle='#1c2033'; ctx.beginPath(); ctx.roundRect(x0,y0,cw,ch,8); ctx.fill();
+    ctx.fillStyle='#fbf9f3'; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText((shuffled?'【已打乱】渲染目标 V^sim（来自另一条轨迹！）':'渲染目标 V^sim = S(o, τ̃) · 第 '+(frame+1)+'/4 帧'),x0+12,y0+18);
+    const hz=y0+ch*0.42;
+    ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.moveTo(x0+10,hz); ctx.lineTo(x0+cw-10,hz); ctx.stroke();
+    const lanes=shuffled?[-2.6,0,2.8]:[c.off-1.8,c.off,c.off+1.8];
+    for(let k=0;k<6;k++){
+      const depth=((k*0.8+frame*0.55)%4)+0.4, y=hz+(y0+ch-14-hz)/depth*0.9, wds=1.6/depth;
+      lanes.forEach(function(m){
+        const px=x0+cw/2+m*cw*0.06/depth;
+        ctx.fillStyle='rgba(201,106,43,'+Math.min(0.9,1.2/depth)+')';
+        ctx.fillRect(px-1.5,y,3,10*wds);
+      });
+    }
+    /* 误差热区条 */
+    const errs=heat[tj];
+    ctx.fillStyle='#fbf9f3'; ctx.font='700 11.5px sans-serif';
+    ctx.fillText('预测-渲染误差（Q2 优先监督高误差帧）',x0+12,y0+ch+18);
+    errs.forEach(function(e,k){
+      const bx=x0+12+k*(cw-24)/4, bw=(cw-24)/4-6;
+      const ee=shuffled?Math.min(0.95,e+0.35):e;
+      ctx.fillStyle='rgba(123,63,184,'+(0.25+ee*0.7)+')';
+      ctx.beginPath(); ctx.roundRect(bx,y0+ch+26,bw,14,4); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='10px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText('f'+(k+1)+' '+ee.toFixed(2),bx+4,y0+ch+37);
+      if(k===frame){ ctx.strokeStyle=ACC; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(bx,y0+ch+26,bw,14,4); ctx.stroke(); }
+    });
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    drawScene(ctx,W*0.03,H*0.14,W*0.30,H*0.74);
+    drawStrip(ctx,W*0.40,H*0.06,W*0.57,H*0.52);
+    const c=CANDS[tj];
+    read.innerHTML='选中轨迹 <b>#'+(tj+1)+'</b>（奖励 '+c.r.toFixed(2)+'，终偏移 '+c.off.toFixed(1)+'m）。'
+      +(shuffled?'配对已打乱：渲染目标来自<b>另一条</b>轨迹——同量数据、监督错配，NAVSIM v1 PDMS 从 <b style="color:#c0392b">91.3 → 83.1</b>（论文消融真实读数），比无监督基线 86.2 还低：错误对齐是有害监督。'
+        :'渲染目标与选中轨迹严格同路径：对齐监督下 PDMS <b>86.2 → 91.3</b>；点「播放帧」推进未来帧，紫色热区标出 Q2 优先监督的高误差帧。');
+  }
+  function step(){ if(!playing) return; tickN++;
+    if(tickN%18===0){ frame=(frame+1)%4; draw(); }
+    raf=requestAnimationFrame(step); }
+  document.querySelectorAll('[data-tj]').forEach(function(b){
+    b.addEventListener('click',function(){ tj=+b.dataset.tj; frame=0;
+      document.querySelectorAll('[data-tj]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  document.getElementById('vta-play').addEventListener('click',function(){
+    playing=!playing;
+    this.textContent=playing?'⏸ 暂停':'▶ 播放帧';
+    this.classList.toggle('on',playing);
+    if(playing) step(); else if(raf) cancelAnimationFrame(raf);
+  });
+  document.getElementById('vta-shuffle').addEventListener('click',function(){
+    shuffled=!shuffled; this.classList.toggle('on',shuffled);
+    this.textContent=shuffled?'⇄ 恢复配对':'⇄ 打乱配对'; draw();
+  });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

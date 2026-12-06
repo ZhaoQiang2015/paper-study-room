@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · Cluster 与分布式 Shared</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* 窄屏演示卡片适配 */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudacluster">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 13 篇 · 进阶篇</div>
+<h1>Cluster 与分布式 Shared——一个 SM 装不下时，让一簇 block 共享彼此的记忆</h1>
+<div class="en">Thread Block Clusters · Distributed Shared Memory (DSMEM) · cluster.sync() · map_shared_rank</div>
+<div class="meta"><span class="chip">CUDA C++ · Hopper 跨 SM 协作</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#thread-block-clusters" target="_blank">官方文档</a></span><span class="chip">难度 ★★★★★</span><span class="chip">CUDA 13 / 13 篇</span></div>
+<p class="abstract"><a href="cudathreads.html">L2</a> 立下的两层模型——grid 装 block、block 装线程——统治了 CUDA 十五年，铁律是「block 之间互不往来」。Hopper（sm_90）在这两层之间插进了可选的第三层：<b>thread block cluster</b>。一簇 block 被硬件保证<b>共驻于同一个 GPC</b>，由此解锁两项能力：<b>cluster.sync()</b> 的硬件级跨 block 屏障，以及 <b>distributed shared memory（DSMEM）</b>——直接读写、甚至原子操作<b>邻居 block 的 shared 内存</b>，不必绕经 global。本篇讲清层次语义、启动方式（__cluster_dims__ 与 cudaLaunchKernelEx）、portable cluster size 的约束，并反复钉住边界：<b>DSMEM 不是统一的全局共享内存</b>——它只在 cluster 内成立，跨 cluster 访问是未定义行为。这是进阶篇收官，也把 L9-L12 的资源账、供给线与启动机制收拢到同一个物理舞台上。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">sm_90</div><div class="k">Hopper 首次引入 cluster 与 DSMEM（2022）</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">8 blocks</div><div class="k">portable cluster size 上限（更大需 opt-in，最高 16）</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">1 个 GPC</div><div class="k">cluster 内所有 block 的共驻保证范围</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">读/写/原子</div><div class="k">DSMEM 支持的三类跨 block shared 访问</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：两层模型的裂缝与第三层</a></li>
+<li><a href="#s2">核心概念：层次、共驻与启动方式</a></li>
+<li><a href="#s3">细节：DSMEM 语义、边界与通信账</a></li>
+<li><a href="#s4">代码走读：cluster 归约骨架</a></li>
+<li><a href="#s5">交互演示：一次 cluster reduce 的旅程</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">局限与可移植性边界</a></li>
+<li><a href="#s8">演进脉络与系列收束</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：两层模型的裂缝与第三层</h2>
+<p>从 <a href="cudathreads.html">L2</a> 起我们就背诵：block 是隔离的原子单位——同一个 block 的线程共享 SM 与 shared 内存，不同 block 之间<b>不许</b>假设任何执行顺序，通信只能走 global 内存（配合 <a href="cudasync.html">L5</a> 的原子与内存序），或者干脆拆成两个 kernel。这条铁律换来了无与伦比的弹性：grid 可以任意大，block 可以任意调度。但它的代价在进阶篇里反复显形——<a href="cudaoccupancy.html">L9</a> 告诉你单个 SM 的 shared 预算是硬顶（教学档 164 KB），<a href="cudagemm.html">L4</a> 的 tile 一放大就撞墙；<a href="cudapipeline.html">L11</a> 的多级流水进一步吞噬 shared，隔壁 SM 的 shared 明明空着，却一丝也借不来。</p>
+<p>Hopper 的回答是：<b>把「邻居」变成一等公民</b>。thread block cluster 允许你把最多 8 个（portable）block 绑成一簇，硬件保证它们共驻于同一个 GPC（GPU Processing Cluster，一组物理上相邻、共享快速互连的 SM）。共驻不是调度假定，而是<b>启动契约</b>——正因为簇内 block 一定同时在场，它们之间才能安全地做两件事：用 <code>cluster.sync()</code> 做硬件屏障，以及通过 SM 间网络直接访问彼此的 shared 内存（DSMEM）。</p>
+<div class="callout"><div class="t">心智模型：从独门独院到合院</div>
+普通 grid 像一片独门独院的小区：每家（block）有自己的院子（SM 与 shared），串亲戚（交换数据）必须出小区走市政路（global 内存），慢且要排队。cluster 像把几户人家圈进一座合院：各家院子仍归各家，但院里开了侧门（SM-to-SM 网络），递东西不用出院子。注意边界：<b>侧门只通向同一座合院</b>——隔壁合院（另一个 cluster）的家，你依然够不着，这就是「DSMEM 不是全局共享」的含义。</div>
+<p>本篇是 L9-L13 进阶篇的收官。前五篇的地基在这里全部汇合：cluster 的资源账用 <a href="cudaoccupancy.html">L9</a> 的框架算（共驻约束让调度更苛刻），DSMEM 喂的正是 <a href="cudatensorcore.html">L10</a> 的 warpgroup MMA，<a href="cudapipeline.html">L11</a> 的 TMA 还能向簇内多个 block 的 shared <b>组播（multicast）</b>同一份 tile，而 <a href="cudagraph.html">L12</a> 的 graph 节点同样支持 cluster 启动属性。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：层次、共驻与启动方式</h2>
+<h3><span class="no">2.1</span>四层线程层次</h3>
+<p>引入 cluster 后，CUDA 的线程层次变为 <b>grid → cluster → block → warp → thread</b>（warp 层在编程接口中隐含）。三个要点钉死：① cluster 是<b>可选层</b>，不启用时一切照旧；② <code>gridDim</code> 仍以 block 计数（兼容语义），cluster 只是把 block 分组，组内序号用 Cooperative Groups 的 <code>cluster.block_rank()</code> 查询；③ <b>grid 尺寸必须是 cluster 尺寸的整数倍</b>，否则启动报错。共驻保证的物理含义是：整个 cluster 作为一个调度单位落在同一 GPC 的若干 SM 上，簇内 block 一定同时在场——这既是 DSMEM 安全性的来源，也是调度弹性的代价（第 7 节）。</p>
+<div class="arch-fig"><div class="af-t">FIG 1 · grid / cluster / block 层次与 DSMEM 通道</div>
+<svg viewBox="0 0 980 420" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,monospace">
+<defs><marker id="cl-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#166534"/></marker></defs>
+<rect x="16" y="24" width="948" height="372" rx="14" fill="#fdfcf8" stroke="#4a5168" stroke-width="1.4"/>
+<text x="34" y="52" font-size="13" font-weight="700" fill="#1c2033">grid（gridDim 仍以 block 计数；尺寸须为 cluster 尺寸整数倍）</text>
+<!-- cluster 1 -->
+<rect x="36" y="70" width="452" height="240" rx="12" fill="#edf5ec" stroke="#166534" stroke-width="2"/>
+<text x="52" y="94" font-size="12" font-weight="700" fill="#166534">cluster 0 · 共驻于 GPC 0（4 blocks 示例）</text>
+<!-- 4 SMs -->
+<g font-size="10.5">
+<rect x="52" y="108" width="200" height="88" rx="8" fill="#fff" stroke="#166534"/>
+<text x="64" y="128" fill="#1c2033">SM · block rank 0</text>
+<rect x="64" y="140" width="176" height="40" rx="5" fill="#166534" opacity="0.25"/>
+<text x="152" y="165" fill="#1c2033" text-anchor="middle">shared: partial 12.5</text>
+<rect x="268" y="108" width="200" height="88" rx="8" fill="#fff" stroke="#166534"/>
+<text x="280" y="128" fill="#1c2033">SM · block rank 1</text>
+<rect x="280" y="140" width="176" height="40" rx="5" fill="#166534" opacity="0.25"/>
+<text x="368" y="165" fill="#1c2033" text-anchor="middle">shared: partial 7.0</text>
+<rect x="52" y="208" width="200" height="88" rx="8" fill="#fff" stroke="#166534"/>
+<text x="64" y="228" fill="#1c2033">SM · block rank 2</text>
+<rect x="64" y="240" width="176" height="40" rx="5" fill="#166534" opacity="0.25"/>
+<text x="152" y="265" fill="#1c2033" text-anchor="middle">shared: partial 3.25</text>
+<rect x="268" y="208" width="200" height="88" rx="8" fill="#fff" stroke="#166534"/>
+<text x="280" y="228" fill="#1c2033">SM · block rank 3</text>
+<rect x="280" y="240" width="176" height="40" rx="5" fill="#166534" opacity="0.25"/>
+<text x="368" y="265" fill="#1c2033" text-anchor="middle">shared: partial 9.5</text>
+</g>
+<!-- DSMEM arrows -->
+<g stroke="#166534" stroke-width="1.8" fill="none">
+<line x1="300" y1="160" x2="252" y2="160" marker-end="url(#cl-arr)"/>
+<line x1="152" y1="196" x2="152" y2="222" marker-end="url(#cl-arr)"/>
+<line x1="300" y1="262" x2="252" y2="262" marker-end="url(#cl-arr)"/>
+</g>
+<text x="262" y="196" font-size="10.5" fill="#166534" text-anchor="middle">DSMEM：map_shared_rank 直连邻居 shared（读/写/原子）</text>
+<!-- cluster 2 -->
+<rect x="508" y="70" width="240" height="240" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.6"/>
+<text x="524" y="94" font-size="12" font-weight="700" fill="#c96a2b">cluster 1 · GPC 1</text>
+<rect x="524" y="108" width="96" height="80" rx="8" fill="#fff" stroke="#c96a2b"/>
+<text x="572" y="140" font-size="10.5" fill="#1c2033" text-anchor="middle">SM</text>
+<rect x="636" y="108" width="96" height="80" rx="8" fill="#fff" stroke="#c96a2b"/>
+<text x="684" y="140" font-size="10.5" fill="#1c2033" text-anchor="middle">SM</text>
+<rect x="524" y="204" width="96" height="80" rx="8" fill="#fff" stroke="#c96a2b"/>
+<text x="572" y="236" font-size="10.5" fill="#1c2033" text-anchor="middle">SM</text>
+<rect x="636" y="204" width="96" height="80" rx="8" fill="#fff" stroke="#c96a2b"/>
+<text x="684" y="236" font-size="10.5" fill="#1c2033" text-anchor="middle">SM</text>
+<!-- forbidden arrow -->
+<line x1="488" y1="190" x2="508" y2="190" stroke="#c0392b" stroke-width="2.4"/>
+<line x1="494" y1="184" x2="502" y2="196" stroke="#c0392b" stroke-width="2.4"/>
+<line x1="494" y1="196" x2="502" y2="184" stroke="#c0392b" stroke-width="2.4"/>
+<text x="618" y="300" font-size="10.5" fill="#c0392b" text-anchor="middle">跨 cluster 无 DSMEM（未定义行为）</text>
+<!-- legend box -->
+<rect x="768" y="70" width="180" height="240" rx="12" fill="#fdfcf8" stroke="#4a5168"/>
+<text x="782" y="96" font-size="11.5" font-weight="700" fill="#1c2033">共驻契约三件套</text>
+<g font-size="10.5" fill="#4a5168">
+<text x="782" y="122">· cluster.sync()：</text>
+<text x="782" y="142">　簇内硬件屏障</text>
+<text x="782" y="166">· map_shared_rank：</text>
+<text x="782" y="186">　取邻居 shared 地址</text>
+<text x="782" y="210">· block_rank()：</text>
+<text x="782" y="230">　簇内序号（0..N-1）</text>
+</g>
+<text x="782" y="262" font-size="10.5" fill="#166534">portable 上限 8 blocks</text>
+<text x="782" y="282" font-size="10.5" fill="#8a90a3">更大需 opt-in（≤16）</text>
+<rect x="36" y="330" width="912" height="52" rx="10" fill="#f4edfb"/>
+<text x="52" y="352" font-size="11.5" fill="#1c2033">DSMEM 的物理基础：GPC 内 SM-to-SM 网络。访问路径不经过 L2 往返（官方定性为比 global 路径快数倍量级），</text>
+<text x="52" y="370" font-size="11.5" fill="#1c2033">且与 L2 流量可并行；但延迟仍高于本 SM 自己的 shared——「远亲不如近邻」，第 3 节给出三档延迟对照。</text>
+</svg>
+<figcaption>图 1 · cluster 层次与 DSMEM 通道（结构示意）。绿色簇内箭头：rank 1/2/3 的 partial 经 map_shared_rank 汇入 rank 0 的 shared，完成一次跨 block 归约；红色叉号：跨 cluster 的同类访问不成立——DSMEM 的作用域严格限于簇内。</figcaption></div>
+<h3><span class="no">2.2</span>两种启动方式与启动边界</h3>
+<p>启用 cluster 有两条路径：<b>编译期</b> <code>__cluster_dims__(X, Y, Z)</code> 标注 kernel（之后用经典 <code>&lt;&lt;&lt;&gt;&gt;&gt;</code> 启动，尺寸固化不可改）；<b>运行期</b> <code>cudaLaunchKernelEx</code> 携带 <code>cudaLaunchAttributeClusterDimension</code> 属性（尺寸可随输入动态决定，<a href="cudagraph.html">L12</a> 的 graph 节点同样支持该属性）。启动语义上注意三条边界：① 与普通 kernel 一样，cluster 启动对 host 是<b>异步（非阻塞）</b>的——「非阻塞」指提交即返回，而不是「放松共驻」；② 共驻保证意味着<b>调度的阻塞边界</b>：整个簇要么凑齐资源同时驻留、要么整体等待，cluster 越大越容易排队，这是弹性换能力的直接成本；③ 资源评估要用专用 API <code>cudaOccupancyMaxActiveClusters</code>——<a href="cudaoccupancy.html">L9</a> 的 min-公式此时要以「簇」为单位重算。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>细节：DSMEM 语义、边界与通信账</h2>
+<h3><span class="no">3.1</span>DSMEM 是什么、不是什么</h3>
+<p>DSMEM 的编程模型一句话：<b>每个 block 的 shared 变量在簇内都有一个全局可寻址的「门牌号」</b>。<code>cluster.map_shared_rank(ptr, rank)</code> 把本 block 的 shared 地址 <code>ptr</code> 翻译成簇内 rank 号 block 同名 shared 对象的地址——翻译是确定性的，因为同 kernel 内各 block 的 shared 布局一致。拿到地址后，读、写、原子操作（<code>atomicAdd</code> 等）全部合法，底层走 GPC 内的 SM-to-SM 网络。但它<b>绝不是统一的全局共享内存</b>：① 作用域仅限簇内，跨 cluster 的地址翻译不成立（行为未定义）；② 生命周期随 block 死亡——<b>任何 block 退出后，它的 shared 立即失效</b>，因此官方要求：block 退出前必须确保簇内不再有指向它的在飞访问（结尾的 <code>cluster.sync()</code> 是标准姿势）；③ 容量仍是各 block 自有 shared 之和，不创造新内存。</p>
+<div class="tblwrap"><table>
+<caption>四档存储的作用域与同步原语（教学定性对照，延迟为相对量级）</caption>
+<thead><tr><th>存储</th><th>作用域</th><th>访问延迟档位</th><th>同步原语</th><th>容量来源</th></tr></thead>
+<tbody>
+<tr><td>寄存器</td><td>线程</td><td>≈ 0（流水线内）</td><td>warp 原语 / __syncwarp</td><td>SM 寄存器堆（<a href="cudaoccupancy.html">L9</a>）</td></tr>
+<tr><td>shared 内存</td><td>block</td><td>低（片上 SRAM）</td><td>__syncthreads</td><td>SM shared 预算</td></tr>
+<tr class="hl"><td>DSMEM</td><td><b>cluster</b></td><td>中（GPC 内 SM-to-SM）</td><td>cluster.sync()</td><td>簇内各 block shared 之和</td></tr>
+<tr><td>global 内存</td><td>grid / 进程</td><td>高（经 L2/DRAM）</td><td>原子 + 内存序 / 拆 kernel</td><td>显存</td></tr>
+</tbody>
+</table></div>
+<h3><span class="no">3.2</span>通信账：DSMEM 归约 vs global 归约</h3>
+<p>以「把 C 个 block 的局部和汇总到 rank 0」为例，两条路径的访存账：</p>
+<div class="formula"><div class="cap">C-block 归约的通信量对比（每 block 一个 partial 标量，机制示意）</div>
+$$W_{\text{DSMEM}}=(C-1)\ \text{次远端 shared 写}+1\ \text{次 global 写},\qquad W_{\text{global}}=C\ \text{次 global 原子加（往返 L2）}$$
+<div class="formula-note"><p>DSMEM 路径：rank 1..C-1 各做一次远端 shared 原子写（或直接写后由 rank 0 读），rank 0 汇总后写一次 global；global 路径：C 个 block 各做一次 global 原子加，C 次都走 L2 往返。C=8 时，global 路径的 L2 往返从 8 次降到 1 次，其余 7 次换成低一档延迟的 SM-to-SM 写——这就是直方图、cluster reduce、attention 分块汇总等模式的收益结构（官方直方图示例即此范式）。第 5 节演示把这两本账做成可数的动画。</p></div></div>
+<h3><span class="no">3.3</span>与 TMA 的协同：multicast</h3>
+<p>DSMEM 还有一条进阶通道与 <a href="cudapipeline.html">L11</a> 汇合：TMA 的 <code>cp.async.bulk.tensor ... .multicast::cluster</code> 变体可以把<b>同一块 tile 一次写入簇内多个 block 的 shared</b>（配合 CTA mask 选择目标）。对 GEMM 而言，A、B 两个操作数常常分别被簇内不同 block 复用——组播把 global 带宽消耗按复用倍数直接摊薄，这是 CUTLASS 3.x SM90 kernel 里 cluster 形状（如 2×1×1、4×4×1）成为一级调参项的原因。同样注意边界：组播目标仅限本簇，且各 block 的 mbarrier 需各自 expect_tx。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：cluster 归约骨架</h2>
+<p>下面的骨架实现第 3.2 节的通信账：每个 block 先在本地 shared 算出 partial，然后所有非零 rank 把它原子加进 rank 0 的 shared，最后 rank 0 写回 global。注意三处架构与生命周期纪律——<b>编译期架构守卫、结尾的 cluster.sync()、grid 为 cluster 整数倍</b>：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">cluster_reduce.cu（教学骨架，sm_90+）</span><button class="copybtn">复制</button></div><pre><code class="language-cpp">#include &lt;cooperative_groups.h&gt;
+#include &lt;cstdio&gt;
+namespace cg = cooperative_groups;
+
+constexpr int CLUSTER = 4;      // portable 上限 8；grid 必须为其整数倍
+constexpr int T = 256;
+
+// 编译期 cluster 尺寸（也可改用 cudaLaunchKernelEx 运行时指定）
+__global__ void __cluster_dims__(CLUSTER, 1, 1)
+cluster_reduce(const float* in, float* out, int n)
+{
+#if __CUDA_ARCH__ &gt;= 900 || !defined(__CUDA_ARCH__)
+    __shared__ float partial[T / 32];   // 每 warp 一个槽
+    __shared__ float csum;              // rank 0 的簇级累加器（DSMEM 目标）
+
+    cg::cluster_group cluster = cg::this_cluster();
+    unsigned rank = cluster.block_rank();          // 簇内序号 0..CLUSTER-1
+
+    // ---- 阶段 1：本地归约（L5 的 warp 原语）----
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    float v = (i &lt; n) ? in[i] : 0.0f;
+    for (int o = 16; o &gt; 0; o &gt;&gt;= 1) v += __shfl_down_sync(~0u, v, o);
+    if ((threadIdx.x &amp; 31) == 0) partial[threadIdx.x &gt;&gt; 5] = v;
+    if (threadIdx.x == 0) csum = 0.0f;
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        float s = 0.f;
+        for (int w = 0; w &lt; T / 32; ++w) s += partial[w];
+        partial[0] = s;                            // 本 block 的 partial
+    }
+
+    cluster.sync();   // 屏障 1：所有 block 的 shared 已就绪（DSMEM 可见）
+
+    // ---- 阶段 2：非零 rank 经 DSMEM 汇入 rank 0 ----
+    if (threadIdx.x == 0 &amp;&amp; rank != 0) {
+        float* remote = cluster.map_shared_rank(&amp;csum, 0);  // rank 0 的地址
+        atomicAdd(remote, partial[0]);             // SM-to-SM 原子写
+    }
+
+    cluster.sync();   // 屏障 2：所有远端写完成，且无人提前退出（DSMEM 生命周期纪律）
+
+    if (threadIdx.x == 0 &amp;&amp; rank == 0)
+        atomicAdd(out, csum);                      // 全局只写一次
+#else
+    // 非 sm_90：编译期 fallback（此教学骨架直接返回；生产应退化为普通 kernel）
+#endif
+}
+
+int main() {
+    int n = CLUSTER * T;
+    float *in, *out;
+    cudaMalloc(&amp;in, n * 4); cudaMalloc(&amp;out, 4);
+    cluster_reduce&lt;&lt;&lt;CLUSTER, T&gt;&gt;&gt;(in, out, n);   // grid = 4 = 1 个 cluster
+    cudaDeviceSynchronize();
+    return 0;
+}
+// 编译：nvcc -arch=sm_90 cluster_reduce.cu
+// 运行时版：cudaLaunchAttributeClusterDimension + cudaLaunchKernelEx（见 §2.2）</code></pre></div>
+<p>骨架里三个「为什么是字面量」：<code>__cluster_dims__</code> 必须是编译期常量（运行期尺寸走 cudaLaunchKernelEx）；<code>cluster.sync()</code> 调用点必须<b>簇内所有线程无发散地到达</b>（它是集合操作，语义同 <a href="cudasync.html">L5</a> 的 __syncthreads 放大一号）；<code>map_shared_rank</code> 的第一个参数是本 block 的 shared 地址、第二个是目标 rank——翻译的是「同名同布局」的对象，而不是任意指针。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：一次 cluster reduce 的旅程</h2>
+<p>下面的确定性仿真复现第 4 节骨架的三段旅程：<b>阶段 1</b> 各 block 在本地 shared 算出 partial；<b>阶段 2</b> 非零 rank 经 DSMEM 把 partial 汇入 rank 0（动画箭头即 map_shared_rank 后的远端写）；<b>阶段 3</b> rank 0 一次性写回 global。底部两本账实时计数：<b>DSMEM 路径</b>的远端 shared 写次数 vs <b>无 cluster 的对照路径</b>所需的 global L2 往返次数。拖动 cluster 尺寸滑杆（1/2/4/8），观察 C 越大两本账的差距越大：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · cluster reduce：DSMEM 归约 vs global 归约（机制示意 · 确定性仿真）</div><div class="ds">partial 数值由 mulberry32 固定种子生成；通信计数为结构模型，延迟数字不代表实测</div></div></div>
+<div class="demo-body">
+<canvas id="cv-cluster" width="1040" height="540" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="cl-play" class="on">⏸ 暂停</button><button id="cl-step">⏭ 单步</button><button id="cl-reset">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">cluster 尺寸 C</span><input type="range" id="cl-c" min="1" max="4" step="1" value="2"><span class="sl-val" id="cl-cv">4 blocks</span></div>
+<div class="legend"><span><i style="background:#166534"></i>block / 本地 partial</span><span><i style="background:#c96a2b"></i>DSMEM 远端写（SM-to-SM）</span><span><i style="background:#7b3fb8"></i>global 写（L2 往返）</span><span><i style="background:#4a5168"></i>cluster 边界</span></div>
+<div class="demo-read msg" id="cl-msg"></div>
+<div class="demo-note">阶段推进：播放自动循环，单步逐段前进。C=1 时无 DSMEM（退化为普通 block 归约）；portable 上限 C=8（滑杆 1/2/4/8 四档）。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 现象：把 DSMEM 当「全局共享内存」，跨 cluster 取地址</div>
+<b>根因</b>：map_shared_rank 的翻译只在<b>本 cluster 内</b>成立。把 rank 加上簇尺寸去访问「隔壁簇的 block」，或把映射出的指针存到 global 留给其他 kernel 用——全是未定义行为。<b>最佳实践</b>：在脑子里给 DSMEM 地址打「簇内有效、随 block 消亡」的标签；跨 cluster / 跨 kernel 的数据交换老老实实走 global（<a href="cudamemory.html">L3</a> 的内存序纪律同样适用）。</div>
+<div class="callout red"><div class="t">坑 2 · 现象：偶发读到邻居 shared 的脏数据，或 compute-sanitizer 报竞争</div>
+<b>根因</b>：漏了 cluster.sync()。DSMEM 读写要看到邻居的正确数据，必须先有「对方写完」的屏障；block 退出前也必须确保没有指向它的在飞访问（官方生命周期纪律）。<b>最佳实践</b>：参照第 4 节骨架的「写→sync→读/写远端→sync→退出」双屏障范式；sync 必须簇内全体线程无发散到达——它像 __syncthreads 一样是集合操作，只是范围放大到整个 cluster。</div>
+<div class="callout warm"><div class="t">坑 3 · 现象：cluster 尺寸设为 16，启动直接报 invalid argument</div>
+<b>根因</b>：portable cluster size 上限是 <b>8</b>；更大尺寸（最高 16）需要先用 <code>cudaFuncSetAttribute(cudaFuncAttributeNonPortableClusterSizeAllowed)</code> 显式 opt-in，且依赖具体 GPU 的 GPC 规模。<b>最佳实践</b>：默认按 8 设计；需要更大时启动期查询设备支持并优雅降级（cluster=1 的 fallback 路径应始终存在）。</div>
+<div class="callout warm"><div class="t">坑 4 · 现象：grid 尺寸不是 cluster 的整数倍，启动失败或结果错乱</div>
+<b>根因</b>：cluster 要求 gridDim 各维被 cluster 尺寸整除；尾部 block 没有「半个 cluster」的容身之处。<b>最佳实践</b>：启动前断言 gridDim.x % clusterDim.x == 0；数据量不整除时用 cluster=1 的降级路径处理尾部，或在问题尺寸上 padding（与 <a href="cudatensorcore.html">L10</a> 的 shape padding 同一种工程姿势）。</div>
+<div class="callout warm"><div class="t">坑 5 · 现象：上了 cluster 后吞吐反而下降</div>
+<b>根因</b>：共驻契约削弱了调度弹性——整个簇要凑齐 GPC 资源才能驻留，大 cluster 排队时间变长；DSMEM 访问延迟也高于本 SM 自己的 shared，跨 block 热数据交换频繁时收益被延迟吃掉。<b>最佳实践</b>：先用 <code>cudaOccupancyMaxActiveClusters</code> 评估驻留簇数（L9 的资源账以簇为单位重算）；DSMEM 只放「必须跨 block 的热数据」，冷数据仍走 shared/global；DSMEM 访问也要像 global 一样注意合并（coalescing）。</div>
+<div class="callout warm"><div class="t">坑 6 · 现象：代码在 sm_80 机器上编译失败或行为未定义</div>
+<b>根因</b>：cluster API 与 __cluster_dims__ 需要 CUDA 11.8 + sm_90；在没有架构守卫的情况下，老架构编译出的 binary 要么报错要么静默走错路径。<b>最佳实践</b>：kernel 内用 <code>#if __CUDA_ARCH__ &gt;= 900</code> 守卫 DSMEM 路径并提供 fallback（见第 4 节骨架）；编译目标用 <code>-arch=sm_90</code>（或 90a 以启用 multicast 等扩展指令）；CI 里保留一条非 cluster 路径的回归。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 先问「这数据真的需要跨 block 吗」——多数情况 shared + global 已够；② 双屏障范式背下来：写→sync→远端访问→sync；③ portable 8 为默认上限，大 cluster 先查 occupancy；④ 架构守卫与 cluster=1 fallback 永不省略；⑤ TMA multicast 与 cluster 形状一起调参时，以 CUTLASS 3.x 的 cluster shape 实践为参照。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与可移植性边界</h2>
+<ul>
+<li><b>硬性平台门槛</b>：cluster 与 DSMEM 仅 sm_90+（Hopper 起）可用；CUDA 11.8 之前的工具链没有这组 API。这不是「换个写法」能绕过的——老架构上唯一的等价物是 cooperative groups 的 grid.sync()（需 cudaLaunchCooperativeKernel，全 grid 共驻）或干脆拆 kernel；</li>
+<li><b>调度弹性的代价</b>：共驻保证使 cluster 成为调度单位——簇越大，凑齐资源的等待越长，grid 尾部碎片越难消化。GPC 的物理 SM 数还决定了簇实际上限，MIG 等小配置下 portable 8 都可能缩水；</li>
+<li><b>DSMEM 的延迟现实</b>：SM-to-SM 网络快于 global 路径，但<b>慢于本 SM 的 shared</b>，且带宽与簇内通信拓扑相关；官方只给定性结论，本文同样不编造数字——收益评估一律 ncu 实测（关注 shared 与 DSMEM 的吞吐计数器）；</li>
+<li><b>生态成熟度</b>：主流收益目前集中在 CUTLASS 3.x 的 SM90 GEMM 与少数推理 kernel（attention 分块、直方图类）；通用框架层面对 cluster 的自动利用仍有限，手写门槛高，debug 工具链对跨 block shared 的可视化支持也在完善中。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>演进脉络与系列收束</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2007-2022</div><div class="tl-title">两层模型时代：block 是孤岛</div></div><div class="tl-body"><p>从 G80 到 Ampere，grid/block 两层模型与「block 间无顺序保证」的铁律纹丝不动——跨 block 协作只有 global + 原子、拆 kernel、以及 cooperative launch 的 grid.sync() 三条路（<a href="cudathreads.html">L2</a> 与 <a href="cudasync.html">L5</a> 的世界观）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">Hopper H100（sm_90）：cluster 与 DSMEM 登场</div></div><div class="tl-body"><p>CUDA 11.8 引入 thread block cluster、cluster.sync() 与 map_shared_rank；GPC 内 SM-to-SM 网络开放给编程模型，「共驻契约」首次进入启动语义。同台的还有 TMA（<a href="cudapipeline.html">L11</a>）与 wgmma（<a href="cudatensorcore.html">L10</a>）——三者合称 Hopper 三件套。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">CUTLASS 3.x：cluster shape 成为一级调参项</div></div><div class="tl-body"><p>SM90 GEMM 主循环把 cluster 形状（2×1×1、4×4×1 等）与 TMA multicast、wgmma 流水线联合调参：A/B tile 按簇内复用组播，DSMEM 承担 warp 特化间的信令与数据交换——本篇第 3.3 节的工业形态。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024-2025</div><div class="tl-title">Blackwell：层次延续与 cluster launch control</div></div><div class="tl-body"><p>Blackwell 延续 cluster／DSMEM／TMA 编程模型。到 2025 年，CUDA 12.8／PTX ISA 8.6 在数据中心 Blackwell（sm_100）加入 <code>clusterlaunchcontrol.try_cancel</code>，允许运行中的 cluster 尝试取消尚未启动的 cluster，配合持久化 kernel 实现更灵活的调度；它不是 2023–2024 年 Hopper 上已有的 <code>cluster.cancel</code> API。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">系列收束</div><div class="tl-title">L9-L13 进阶篇闭环</div></div><div class="tl-body"><p>五篇合看是一条完整的因果链：L9 算清 SM 的资源账 → L10 给每个 warp 配矩阵引擎 → L11 用异步流水线喂饱它 → L12 把 kernel 之间的控制路径压平 → L13 把协作半径扩到一个 GPC。再往上是库与编译器的世界（<a href="cudaeco.html">L8</a>），往下是 PTX 与微架构的深海——愿这十三篇让你在两层之间自由上下。</p><div class="kv"><span>资源账</span><span>供给线</span><span>控制路径</span><span>协作半径</span></div></div></div>
+</div>
+<p>小结：cluster 的全部学问可以压成三句话——<b>共驻是契约</b>（整簇同驻一个 GPC，调度弹性换协作能力）、<b>DSMEM 有边界</b>（簇内有效、随 block 消亡、跨簇未定义）、<b>同步有纪律</b>（双屏障范式）。进阶篇至此收束：从寄存器到 GPC，你已经握住了当代 CUDA 性能工程的完整地图。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#thread-block-clusters" target="_blank">CUDA C++ Programming Guide · Thread Block Clusters</a>——层次语义、__cluster_dims__、cudaLaunchKernelEx 与 portable 尺寸。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#distributed-shared-memory" target="_blank">CUDA C++ Programming Guide · Distributed Shared Memory</a>——map_shared_rank、DSMEM 直方图示例与生命周期纪律。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/" target="_blank">NVIDIA Hopper Architecture In-Depth</a>——GPC、SM-to-SM 网络与 cluster 设计动机。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html" target="_blank">CUDA Hopper Tuning Guide</a>——cudaOccupancyMaxActiveClusters、DSMEM 合并访问与调度策略。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html" target="_blank">PTX ISA</a>——barrier.cluster、mapa 与 cp.async.bulk multicast 的指令语义。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cooperative-groups/index.html" target="_blank">Cooperative Groups</a>——cluster_group API（block_rank / sync / map_shared_rank）。</li>
+<li>NVIDIA GitHub：<a href="https://github.com/NVIDIA/cutlass" target="_blank">CUTLASS</a>——SM90 kernel 的 cluster shape 与 TMA multicast 参考实现。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：cluster reduce 的旅程 ================= */
+(function(){
+  const cv=document.getElementById('cv-cluster'); if(!cv) return;
+  const msg=document.getElementById('cl-msg');
+  const $=function(id){return document.getElementById(id);};
+  const CSETS=[1,2,4,8];
+  let t=0, playing=true, lastTs=null;
+  /* 确定性 partial 值（教学示意） */
+  const rng=mulberry32(777);
+  const PARTIALS=[]; for(let i=0;i<8;i++) PARTIALS.push(Math.round(rng()*900+100)/100);
+  const BOUNDS=[0,2,6,7,8.5];          // 阶段边界：P1 本地 / P2 DSMEM / P3 写回 / hold
+  function C(){ return CSETS[+$('cl-c').value-1]; }
+  function arrowsDone(c){
+    if(t<2) return 0;
+    return Math.max(0,Math.min(c-1, Math.floor((t-2)/0.55)+1));
+  }
+  function phase(){
+    if(t<2) return 1;
+    if(t<6) return 2;
+    if(t<7) return 3;
+    return 4;
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const c=C(), ad=arrowsDone(c), ph=phase();
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    ctx.textBaseline='alphabetic';
+    const total=PARTIALS.slice(0,c).reduce(function(a,b){return a+b;},0);
+    const x0=W*0.035, cw=W*0.60;
+    /* cluster 边界 */
+    ctx.fillStyle='rgba(237,245,236,.5)';
+    ctx.beginPath(); ctx.roundRect(x0,52,cw,268,14); ctx.fill();
+    ctx.strokeStyle='#4a5168'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.roundRect(x0,52,cw,268,14); ctx.stroke();
+    ctx.fillStyle='#1c2033'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('cluster（'+c+' blocks · 共驻同一 GPC）', x0+14, 74);
+    /* block 布局 */
+    const perRow=(c<=4)?c:4, rows=(c<=4)?1:2;
+    const bw=(cw-28-(perRow-1)*14)/perRow, bh=100;
+    const pos=[];
+    for(let i=0;i<c;i++){
+      const r=Math.floor(i/perRow), col=i%perRow;
+      pos.push({x:x0+14+col*(bw+14), y:88+r*(bh+24), w:bw, h:bh});
+    }
+    for(let i=0;i<c;i++){
+      const p=pos[i];
+      const done1=(ph>=2||t>1.6);
+      ctx.fillStyle='#fff';
+      ctx.beginPath(); ctx.roundRect(p.x,p.y,p.w,p.h,9); ctx.fill();
+      ctx.strokeStyle=i===0? ACC : 'rgba(22,101,52,.45)'; ctx.lineWidth=i===0?2.2:1.2;
+      ctx.beginPath(); ctx.roundRect(p.x,p.y,p.w,p.h,9); ctx.stroke();
+      ctx.fillStyle='#1c2033'; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('block rank '+i, p.x+10, p.y+20);
+      /* shared 槽 */
+      ctx.fillStyle='rgba(22,101,52,.14)';
+      ctx.beginPath(); ctx.roundRect(p.x+10,p.y+32,p.w-20,30,5); ctx.fill();
+      ctx.fillStyle='#166534'; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+      if(t>0.5) ctx.fillText('shared partial = '+PARTIALS[i].toFixed(2), p.x+p.w/2, p.y+51);
+      else ctx.fillText('本地归约中…', p.x+p.w/2, p.y+51);
+      /* rank0 的 csum */
+      if(i===0){
+        ctx.fillStyle='rgba(123,63,184,.12)';
+        ctx.beginPath(); ctx.roundRect(p.x+10,p.y+68,p.w-20,24,5); ctx.fill();
+        ctx.fillStyle='#7b3fb8'; ctx.font='700 11px sans-serif';
+        let s=PARTIALS[0];
+        for(let k=1;k<=ad;k++) s+=PARTIALS[k];
+        ctx.fillText(ph>=2? ('csum = '+s.toFixed(2)) : 'csum = 待汇入', p.x+p.w/2, p.y+84);
+      }
+    }
+    /* DSMEM 箭头（阶段2） */
+    if(ph>=2){
+      for(let i=1;i<c;i++){
+        const from=pos[i], to=pos[0];
+        const fx=from.x+from.w/2, fy=from.y+from.h+8;
+        const tx=to.x+to.w/2, ty=to.y+to.h+10;
+        const done=i<=ad, cur=(i===ad+1 && ph===2);
+        ctx.strokeStyle= done? '#c96a2b' : cur? '#c96a2b':'rgba(201,106,43,.25)';
+        ctx.lineWidth= done||cur?2.2:1.2;
+        ctx.setLineDash(done||cur?[]:[4,4]);
+        ctx.beginPath(); ctx.moveTo(fx,fy);
+        ctx.bezierCurveTo(fx,fy+36, tx,ty+30, tx,ty); ctx.stroke();
+        ctx.setLineDash([]);
+        if(cur){
+          const f=(t-2-(i-1)*0.55)/0.55;
+          const mt=Math.max(0,Math.min(1,f));
+          const mx=fx+(tx-fx)*mt, my=fy+(ty-fy)*mt+Math.sin(mt*Math.PI)*30;
+          ctx.fillStyle='#c96a2b';
+          ctx.beginPath(); ctx.arc(mx,my,5,0,Math.PI*2); ctx.fill();
+        }
+      }
+      ctx.fillStyle='#c96a2b'; ctx.font='600 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('阶段 2 · DSMEM：rank '+Math.min(ad+1,c-1)+' → rank 0（map_shared_rank 远端写）', x0+14, 342);
+    }else{
+      ctx.fillStyle='#8a90a3'; ctx.font='600 11px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('阶段 1 · 各 block 本地归约（__shfl_down_sync + shared）', x0+14, 342);
+    }
+    if(ph>=3){
+      ctx.fillStyle='#7b3fb8'; ctx.font='600 11px sans-serif';
+      ctx.fillText('阶段 3 · rank 0 一次性写回 global（1 次 L2 往返）', x0+14, 342);
+    }
+    /* global 内存框 */
+    const gx=W*0.74, gw=W*0.22;
+    ctx.fillStyle='#fdfcf8';
+    ctx.beginPath(); ctx.roundRect(gx,120,gw,120,12); ctx.fill();
+    ctx.strokeStyle='#7b3fb8'; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.roundRect(gx,120,gw,120,12); ctx.stroke();
+    ctx.fillStyle='#7b3fb8'; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('global 内存', gx+gw/2, 146);
+    ctx.fillStyle='#1c2033'; ctx.font='700 15px sans-serif';
+    ctx.fillText(ph>=3? ('sum = '+total.toFixed(2)) : '（待写回）', gx+gw/2, 178);
+    ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif';
+    ctx.fillText('L2 / DRAM 路径', gx+gw/2, 202);
+    /* global 写箭头 */
+    if(ph>=3){
+      const p0=pos[0];
+      ctx.strokeStyle='#7b3fb8'; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.moveTo(p0.x+p0.w+8,p0.y+40); ctx.lineTo(gx-6,168); ctx.stroke();
+      ctx.fillStyle='#7b3fb8';
+      ctx.beginPath(); ctx.moveTo(gx-6,162); ctx.lineTo(gx-6,174); ctx.lineTo(gx+2,168); ctx.fill();
+    }
+    /* 底部两本账 */
+    const by=392, bx0=W*0.06, bwid=W*0.6;
+    ctx.fillStyle='#1c2033'; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('通信账对比（写操作次数，C='+c+'）', bx0, by-14);
+    /* DSMEM 路径条 */
+    ctx.fillStyle='#4a5168'; ctx.font='11px sans-serif';
+    ctx.fillText('DSMEM 路径', bx0-2, by+26);
+    const segW=26;
+    for(let i=0;i<c-1;i++){
+      ctx.fillStyle= i<ad? '#c96a2b':'rgba(201,106,43,.25)';
+      ctx.fillRect(bx0+96+i*(segW+4), by+8, segW, 22);
+    }
+    ctx.fillStyle= ph>=3? '#7b3fb8':'rgba(123,63,184,.25)';
+    ctx.fillRect(bx0+96+(c-1)*(segW+4), by+8, segW, 22);
+    ctx.fillStyle='#4a5168';
+    ctx.fillText((c-1)+' 次簇内写 + 1 次 global', bx0+96+c*(segW+4)+8, by+24);
+    /* 对照路径条 */
+    ctx.fillText('对照（无 cluster）', bx0-2, by+62);
+    for(let i=0;i<c;i++){
+      ctx.fillStyle='rgba(123,63,184,.55)';
+      ctx.fillRect(bx0+96+i*(segW+4), by+44, segW, 22);
+    }
+    ctx.fillStyle='#4a5168';
+    ctx.fillText(c+' 次 global 原子往返（全部经 L2）', bx0+96+c*(segW+4)+8, by+60);
+    /* 图例注 */
+    ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif';
+    ctx.fillText('橙色=DSMEM 远端写（完成进度随阶段 2 填充）；紫色=global 往返', bx0+96, by+92);
+    /* 状态行 */
+    const phName=['','阶段 1 · 本地归约','阶段 2 · DSMEM 汇入','阶段 3 · 写回 global','完成'][ph];
+    msg.innerHTML='cluster 尺寸 C=<b>'+c+'</b>（portable ≤ 8），当前：<b>'+phName+'</b>'
+      +'<br>DSMEM 远端写完成 <b>'+ad+'</b> / '+(c-1)+' 次；global 往返：DSMEM 路径 <b>'+(ph>=3?1:0)+'</b> / 1 次，对照路径需 <b>'+c+'</b> 次'
+      +'<br>归约结果 sum = <b>'+(ph>=3?total.toFixed(2):'…')+'</b>（='+PARTIALS.slice(0,c).map(function(v){return v.toFixed(2);}).join(' + ')+'）';
+  }
+  function stepTo(){
+    for(let i=0;i<BOUNDS.length;i++){
+      if(t<BOUNDS[i]-1e-6){ t=BOUNDS[i]; if(t>=BOUNDS[4]) t=0; return; }
+    }
+    t=0;
+  }
+  $('cl-play').addEventListener('click',function(){
+    if(t>=BOUNDS[4]) t=0;
+    playing=!playing; this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing);
+  });
+  $('cl-step').addEventListener('click',function(){
+    playing=false; $('cl-play').textContent='▶ 播放'; $('cl-play').classList.remove('on');
+    stepTo(); draw();
+  });
+  $('cl-reset').addEventListener('click',function(){ t=0; playing=true;
+    $('cl-play').textContent='⏸ 暂停'; $('cl-play').classList.add('on'); });
+  $('cl-c').addEventListener('input',function(){
+    $('cl-cv').textContent=C()+' blocks'; t=0; draw();
+  });
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){ t+=dt; if(t>BOUNDS[4]){ t=0; } }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize',draw);
+  $('cl-cv').textContent=C()+' blocks';
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

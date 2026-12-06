@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL 精读 · RLHF 与大模型</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#9f1239; --accent-soft:#faf0f2;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="rlrlhf">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">RL 精读 · 第 7 篇 · 前沿篇</div>
+<h1>RLHF：让大模型从「什么都会说」到「说得对人有用」</h1>
+<div class="en">Reinforcement Learning from Human Feedback：SFT → RM → PPO 三段工艺，把人类偏好烙进语言模型</div>
+<div class="meta"><span class="chip">RLHF · PPO · DPO · GRPO</span><span class="chip"><a href="https://arxiv.org/abs/2203.02155" target="_blank">InstructGPT</a> · <a href="https://arxiv.org/abs/2305.18290" target="_blank">DPO</a> · <a href="https://arxiv.org/abs/2402.03300" target="_blank">GRPO</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">RL 7 / 13 篇</span></div>
+<p class="abstract">预训练给了大模型「什么都会说」的能力，却没教它「该怎么说」。<b>RLHF</b>（人类反馈强化学习）是把它调教得「说得对人有用」的核心工艺：先用人工示范做<b>监督微调（SFT）</b>，再用成对比较数据训练<b>奖励模型（RM）</b>替人类打分，最后用 <b>PPO</b> 在 KL 缰绳约束下向高分优化。InstructGPT 用这套工艺让 1.3B 模型在偏好上反超 175B GPT-3；DPO、GRPO 又把流水线简化、规模化，催生了 o1/R1 一代推理模型。本篇拆解这条大模型最重要的「最后一公里」。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#9f1239"><div class="v">3 阶段</div><div class="k">SFT → RM → PPO：示范微调、偏好建模、强化优化的标准流水线</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">1.3B &gt; 175B</div><div class="k">InstructGPT 1.3B 在人类偏好评选中胜过 175B GPT-3：对齐胜过规模</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">1 条缰绳</div><div class="k">KL 惩罚把策略拴在 SFT 模型附近，β 失控即 reward hacking</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">4 个模型</div><div class="k">PPO 训练时同驻显存的阵容：Actor / Ref / Critic / RM</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：从游戏 AI 到大模型对齐</a></li>
+<li><a href="#s2">核心概念：三阶段流水线与偏好损失</a></li>
+<li><a href="#s3">方法全景：SFT / RLHF / DPO / GRPO</a></li>
+<li><a href="#s4">代码实战：最小奖励模型与 DPO 损失</a></li>
+<li><a href="#s5">交互演示：RLHF 三段流水线</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与 PPO、策略梯度、训练工程的协作</a></li>
+<li><a href="#s8">小结、学习路径与发展脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：从游戏 AI 到大模型对齐</h2>
+<p>回看前六篇：DQN 刷分 Atari、AlphaGo 碾压棋坛、PPO 教机器狗走路——RL 的经典形象是「<b>在规则明确、奖励现成的环境里试错刷分</b>」。但大语言模型处境尴尬：预训练给了它整个互联网的知识，它<b>什么都会说，却不知道该说什么</b>——可能一本正经地胡说、啰嗦、顶嘴。问题不在能力，在<b>对齐（alignment）</b>：模型目标（下一个 token 预测）与人类目标（有用、诚实、无害）之间没有等号。</p>
+<p>为什么轮到 RL 来做？因为「回答得好不好」没有程序化判分器，只存在于人类偏好里。RLHF 的核心思想是把偏好<b>蒸馏成可微的奖励模型</b>，当作环境奖励用 RL 优化——RL 由此完成历史转身：<b>从游戏 AI 的刷分机器，变成大模型对齐的核心工艺</b>。ChatGPT、Claude、DeepSeek-R1，没有一个绕开它。</p>
+<div class="callout"><div class="t">一个类比：从「读完图书馆」到「通过面试」</div>
+预训练像读完整个图书馆——知识渊博但口无遮拦；SFT 像拜师学艺，照着示范模仿；RLHF 像入职后的绩效考核——不再需要手把手教每句话，教练只需对两版回答<b>打个比较分</b>，徒弟在「奖励高、别跑偏」的约束下持续改进。比较远比示范容易，这正是 RLHF 用有限人力撬动大模型的杠杆。</div>
+<p>为什么是「比较」而不是「打分」？直接打 1-10 分尺度飘忽、标注者间难校准；「A 和 B 哪个更好」的一致性和效率高得多。全套工艺就建立在这个洞察上——<b>把偏好比较变成监督信号（RM），再变成 RL 的奖励（PPO）</b>。下一节逐段拆开。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：三阶段流水线与偏好损失</h2>
+<p>InstructGPT（arXiv:2203.02155）确立的 RLHF 标准流水线分三步，每一步的产物是下一步的输入：</p>
+<div class="arch-fig"><div class="af-t">InstructGPT 三段流水线</div>
+<svg viewBox="0 0 1000 250" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="arr7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9f1239" fill-opacity=".6"/></marker></defs>
+<rect x="20" y="60" width="240" height="110" rx="14" fill="#faf0f2" stroke="#9f1239" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="140" y="92" text-anchor="middle" font-size="16" font-weight="700" fill="#1c2033">① SFT 监督微调</text>
+<text x="140" y="118" text-anchor="middle" font-size="12" fill="#4a5168">人工示范 (prompt, 回答)</text>
+<text x="140" y="140" text-anchor="middle" font-size="12" fill="#4a5168">约 1.3 万条 prompt</text>
+<rect x="380" y="60" width="240" height="110" rx="14" fill="#faf0f2" stroke="#9f1239" stroke-opacity=".5" stroke-width="1.5"/>
+<text x="500" y="92" text-anchor="middle" font-size="16" font-weight="700" fill="#1c2033">② RM 奖励模型</text>
+<text x="500" y="118" text-anchor="middle" font-size="12" fill="#4a5168">成对比较：y_w 胜 y_l</text>
+<text x="500" y="140" text-anchor="middle" font-size="12" fill="#4a5168">约 3.3 万条 prompt</text>
+<rect x="740" y="60" width="240" height="110" rx="14" fill="#9f1239"/>
+<text x="860" y="92" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">③ PPO 强化优化</text>
+<text x="860" y="118" text-anchor="middle" font-size="12" fill="#ffffff" fill-opacity=".85">max 奖励 − β·KL 缰绳</text>
+<text x="860" y="140" text-anchor="middle" font-size="12" fill="#ffffff" fill-opacity=".85">约 3.1 万条 prompt</text>
+<path d="M262,115 L376,115" fill="none" stroke="#9f1239" stroke-opacity=".6" stroke-width="2" marker-end="url(#arr7)"/>
+<path d="M622,115 L736,115" fill="none" stroke="#9f1239" stroke-opacity=".6" stroke-width="2" marker-end="url(#arr7)"/>
+<text x="140" y="205" text-anchor="middle" font-size="12" fill="#8a90a3">输出：会对话的初始策略 π_SFT</text>
+<text x="500" y="205" text-anchor="middle" font-size="12" fill="#8a90a3">输出：替人类打分的 r_ψ(x, y)</text>
+<text x="860" y="205" text-anchor="middle" font-size="12" fill="#8a90a3">输出：对齐后的最终模型</text>
+</svg>
+<figcaption>三阶段的产物接力：SFT 产出初始策略，RM 产出奖励函数，PPO 产出对齐模型。数据量级为 InstructGPT 论文标注的约数。</figcaption>
+</div>
+<h3><span class="no">2.1</span>SFT：先有「师傅领进门」</h3>
+<p>直接在预训练模型上跑 RL 是灾难——输出分布太野，RM 的分数没有可用梯度。所以第一步是<b>监督微调</b>：标注员针对 prompt 手写高质量回答，用标准语言模型损失微调，把模型拉进「好好说话」的区域，记作 \(\pi_{SFT}\)。InstructGPT 用了约 1.3 万条示范 prompt。</p>
+<h3><span class="no">2.2</span>RM：把「哪个更好」变成标量分数</h3>
+<p>对同一个 prompt 采样多个回答，让标注员做<b>成对比较</b>排序。奖励模型 \(r_\psi(x,y)\) 吃「prompt + 回答」吐一个标量分，训练目标是 Bradley-Terry 偏好模型——胜者的分应该显著高于负者：</p>
+<div class="formula"><div class="cap">奖励模型的 Bradley-Terry 偏好损失</div>
+$$\mathcal{L}_{RM}(\psi) \;=\; -\,\mathbb{E}_{(x,\,y_w,\,y_l)\sim D}\Big[\log \sigma\big(r_\psi(x, y_w) - r_\psi(x, y_l)\big)\Big]$$
+<div class="formula-note"><p>\(y_w\) 是标注员选出的胜者（win）、\(y_l\) 是负者（lose），\(\sigma\) 是 sigmoid。直觉：分差越大，\(\log\sigma\) 越接近 0（损失越小）；分差为负说明 RM 排错了序。这与二分类交叉熵同构——把「偏好比较」化归成「分差分类」。注意 RM 学到的只是<b>偏好的代理（proxy）</b>，不是真值，这埋下后面 reward hacking 的伏笔。</p></div></div>
+<h3><span class="no">2.3</span>PPO：在「奖励」与「缰绳」之间爬升</h3>
+<p>最后一步把 RM 当作环境奖励，用 PPO 优化语言模型策略。但有一个生死攸关的附加项——<b>KL 惩罚</b>：</p>
+<div class="formula"><div class="cap">RLHF 的 PPO 优化目标（逐 token 施加 KL 惩罚）</div>
+$$\max_{\theta}\;\mathbb{E}_{y\,\sim\,\pi_\theta(\cdot\,|\,x)}\Big[r_\psi(x, y)\Big] \;-\; \beta\, D_{KL}\big(\pi_\theta \,\|\, \pi_{SFT}\big)$$
+<div class="formula-note"><p>第一项让模型追求 RM 高分；第二项衡量当前策略与 SFT 模型的 KL 距离，\(\beta\) 是缰绳的松紧。<b>β 太小</b>：策略疯狂讨好 RM，几轮训练就输出乱码式的高分文本（reward hacking）；<b>β 太大</b>：策略动弹不得，等于白训。PPO 本体（clip 目标、GAE、采样并行）见 <a href="rlppo.html">第 5 篇</a>，本篇聚焦「LLM 场景下它多出来的那部分」。</p></div></div>
+<div class="callout red"><div class="t">reward hacking：代理奖励的宿命</div>
+RM 是从有限比较数据学出的近似，必然有漏洞。PPO 是不知疲倦的优化器，专挑漏洞钻：InstructGPT 训练曲线里能看到 RM 分持续爬升、人类真实评分反而下降的区域。典型症状：回答变长、格式奉承、重复安全话术。<b>对策</b>：KL 缰绳、RM 集成/早停、用新策略采样重训 RM（迭代式 RLHF）。</div>
+<div class="callout green"><div class="t">标志性数据：1.3B 胜过 175B</div>
+InstructGPT 论文的招牌结论：在人工偏好评估中，<b>1.3B 参数的 InstructGPT 的输出显著优于 175B 的 GPT-3</b>——尽管后者参数量大 100 多倍。这第一次定量地证明：对齐工艺带来的收益可以超过单纯堆规模。配套的约数：SFT 约 1.3 万条示范 prompt、RM 约 3.3 万条比较 prompt、PPO 约 3.1 万条 prompt——用几万吨级参数模型吃几万吨级数据的预训练相比，这点标注数据简直是杠杆撬地球。</div>
+<h3><span class="no">2.4</span>DPO：跳过 RM 的闭式捷径</h3>
+<p>PPO 路线要同时伺候 4 个模型，工程上又贵又脆。DPO（arXiv:2305.18290）发现：KL 正则下的最优策略与奖励函数之间存在<b>闭式对应</b>——最优策略满足 \(\pi^*(y|x) \propto \pi_{ref}(y|x)\exp(r(x,y)/\beta)\)。把这个关系反解出 \(r\)、代入 Bradley-Terry 损失，奖励模型被<b>消掉</b>了，直接剩一个关于策略本身的偏好损失：</p>
+<div class="formula"><div class="cap">DPO 损失：不训练 RM 的偏好优化</div>
+$$\mathcal{L}_{DPO}(\theta) \;=\; -\,\mathbb{E}\Big[\log \sigma\Big(\beta \log \frac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)} - \beta \log \frac{\pi_\theta(y_l|x)}{\pi_{ref}(y_l|x)}\Big)\Big]$$
+<div class="formula-note"><p>直觉：DPO 在拉大「胜者相对参考模型变可能的程度」与「负者变可能的程度」之间的差距——隐式奖励就是 \(\beta\log(\pi_\theta/\pi_{ref})\)。训练过程退化成<b>一次普通的监督式微调</b>：不用采样、不用 Critic、不用 PPO，工程复杂度断崖式下降。代价：它依赖「偏好对来自参考分布附近」的离策略假设，对分布外样本和长度偏置更敏感（见第 6 节坑 5）。</p></div></div>
+<h3><span class="no">2.5</span>GRPO：扔掉 Critic，组内互相比</h3>
+<p>DeepSeekMath（arXiv:2402.03300）提出的 GRPO 是 PPO 的「轻装版」：不再训练与策略同样巨大的 Critic，而是对<b>同一 prompt 采样一组 G 个回答</b>，用组内均值与标准差归一化，优势即组内相对排名：\(\hat{A}_i = (r_i - \mathrm{mean}(\mathbf{r})) / \mathrm{std}(\mathbf{r})\)。直觉直白——不学「绝对价值表」，<b>同题内互比</b>就知道谁好。省掉 Critic 让显存与调参压力大减，配合数学/代码的<b>可验证奖励</b>，GRPO 直接撑起 DeepSeek-R1（arXiv:2501.12948）的推理涌现：RLHF 从「调教语气」升级为「训练思考」的能力放大器——o1/R1 一代推理模型由此而来。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法全景：SFT / RLHF / DPO / GRPO</h2>
+<p>四条路线不是替代关系，而是工具箱里的不同档位。用下表一次看清（「是否需要在线采样」指训练中要不要让当前模型实时生成回答）：</p>
+<div class="tblwrap"><table>
+<caption>大模型对齐四路对比（数据形式 · 组件需求 · 代表模型）</caption>
+<thead><tr><th>方法</th><th>数据形式</th><th>需要 RM</th><th>需要 Critic</th><th>在线采样</th><th>代表模型 / 出处</th></tr></thead>
+<tbody>
+<tr><td><b>SFT</b></td><td>人工示范 (prompt, 回答)</td><td>否</td><td>否</td><td>否</td><td>一切 instruct 模型的第一步</td></tr>
+<tr class="hl"><td><b>RLHF (PPO)</b></td><td>成对比较 + prompt 集</td><td>是</td><td>是</td><td>是</td><td>InstructGPT · ChatGPT · Llama-2-Chat</td></tr>
+<tr><td><b>DPO</b></td><td>成对比较</td><td>否（隐式）</td><td>否</td><td>否（经典版）</td><td>Zephyr · Llama-3 配方 · Mistral 系</td></tr>
+<tr><td><b>GRPO</b></td><td>prompt + 可验证奖励 / RM</td><td>可选</td><td>否（组内基线）</td><td>是（成组采样）</td><td>DeepSeekMath · DeepSeek-R1 · Qwen 系</td></tr>
+</tbody>
+</table></div>
+<p>选型直觉：<b>SFT 永远是第一步</b>；有偏好对且图省心选 <b>DPO</b>；追求上限、有可验证奖励或 RM 基建选 <b>GRPO/PPO</b>；训练「推理过程」目前只有在线 RL（GRPO 路线）被验证有效。</p>
+<h3><span class="no">3.1</span>InstructGPT 的数据账（约数）</h3>
+<div class="tblwrap"><table>
+<caption>InstructGPT 三阶段数据规模（论文标注量级，均为约数）</caption>
+<thead><tr><th>阶段</th><th>数据形态</th><th>prompt 量级</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td>SFT</td><td>标注员手写示范回答</td><td class="num">约 1.3 万</td><td>教模型「好好说话」</td></tr>
+<tr class="hl"><td>RM</td><td>同一 prompt 多回答的成对排序</td><td class="num">约 3.3 万</td><td>训练偏好打分器</td></tr>
+<tr><td>PPO</td><td>仅 prompt（回答由模型实时采样）</td><td class="num">约 3.1 万</td><td>RL 优化主战场</td></tr>
+</tbody>
+</table></div>
+<p>对照记忆：GPT-3 预训练用了约 3000 亿 token，RLHF 三阶段只用<b>几万条</b>人工标注就彻底扭转行为模式——对齐数据的「含人量」远比体量重要。标注员间排序一致率约 73%（约数），这也是 RM 准确率的实际上限。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：最小奖励模型与 DPO 损失</h2>
+<p>第一段代码用 PyTorch 实现一个<b>玩具级奖励模型</b>：bag-of-embeddings 编码回答、线性价值头出标量分、Bradley-Terry 损失训练。真实系统里把编码器换成 Transformer、把价值头接在最后一个 token 的隐状态上，损失的数学形式一字不变：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">reward_model.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+# ---------- 最小奖励模型：句子对 → 标量分 → Bradley-Terry 损失 ----------
+torch.manual_seed(0)
+VOCAB, D = 50, 16                     # 玩具词表与嵌入维度
+
+class RewardModel(nn.Module):
+    """bag-of-embeddings → 标量奖励（真实系统换成 Transformer + value head）"""
+    def __init__(self):
+        super().__init__()
+        self.emb = nn.Embedding(VOCAB, D)
+        self.head = nn.Linear(D, 1)   # 价值头：每个回答映射为一个标量分
+    def forward(self, ids):           # ids: (B, L) token 序列
+        h = self.emb(ids).mean(dim=1)         # 句向量（均值池化）
+        return self.head(h).squeeze(-1)       # (B,) 标量奖励
+
+rm  = RewardModel()
+opt = torch.optim.Adam(rm.parameters(), lr=3e-3)
+
+def bt_loss(r_win, r_lose):
+    """Bradley-Terry 偏好损失：胜者分应显著高于负者分"""
+    return -F.logsigmoid(r_win - r_lose).mean()
+
+# 玩具标注者：偏爱「长一点」的回答（用长度差当作偏好来源）
+def make_pair():
+    lw = torch.randint(6, 12, (1,)).item()    # 胜者：偏长
+    ll = torch.randint(2, 6,  (1,)).item()    # 负者：偏短
+    yw = torch.randint(0, VOCAB, (lw,))
+    yl = torch.randint(0, VOCAB, (ll,))
+    return yw, yl
+
+for step in range(300):
+    yw, yl = make_pair()
+    rw = rm(yw.unsqueeze(0))                  # 胜者回答的奖励分
+    rl = rm(yl.unsqueeze(0))                  # 负者回答的奖励分
+    loss = bt_loss(rw, rl)
+    opt.zero_grad(); loss.backward(); opt.step()
+    if step % 60 == 0:
+        acc = (rw &gt; rl).float().mean().item()   # 偏好准确率：RM 的核心验收指标
+        print(f"step {step:3d}  loss {loss.item():.4f}  pair-acc {acc:.2f}")
+# 预期：loss 从 ln2≈0.693 一路下降，pair-acc 趋近 1（玩具规则极易拟合）</code></pre></div>
+<p>逐段拆解：<b>① 结构</b>——RM 与普通语言模型只差输出头：logits 头换成单输出价值头；<b>② 损失</b>——<code>F.logsigmoid(rw - rl)</code> 即 Bradley-Terry，只关心<b>分差</b>，奖励绝对值无意义；<b>③ 验收</b>——看留出集 pair-accuracy，可用区间约 65%-75%（约数），过高反而可能在拟合标注噪声。</p>
+<p>第二段是 <b>DPO 损失</b>的 20 行核心。同一份偏好数据，不训 RM，直接优化策略对胜/负回答的相对对数概率：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">dpo_loss.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def dpo_loss(pi_logp_w, pi_logp_l, ref_logp_w, ref_logp_l, beta=0.1):
+    """DPO：跳过奖励模型，直接用偏好对优化策略。
+    四个输入都是「整句回答的 log 概率和」，形状 (B,)。"""
+    # 隐式奖励 = beta * 当前策略相对参考模型的对数概率差
+    logits = beta * ((pi_logp_w - ref_logp_w) - (pi_logp_l - ref_logp_l))
+    return -F.logsigmoid(logits).mean()
+
+# 玩具演示：batch=4 的随机句级 log 概率
+torch.manual_seed(0)
+ref_w = torch.randn(4) - 0.6
+ref_l = torch.randn(4) - 1.4
+pi_w  = (ref_w + 0.1 * torch.randn(4)).requires_grad_(True)   # 策略略偏胜者
+pi_l  = (ref_l + 0.1 * torch.randn(4)).requires_grad_(True)
+
+loss = dpo_loss(pi_w, pi_l, ref_w, ref_l, beta=0.1)
+loss.backward()       # 梯度会同时「抬高胜者、压低负者」的相对对数比
+print(f"DPO loss {loss.item():.4f}")
+# beta 越大越保守：隐式奖励被放大，策略更不愿偏离参考模型</code></pre></div>
+<p>对照 PPO 体会工程差异：DPO 的训练循环就是普通监督微调——前向两次（当前策略 + 冻结参考模型）、算标量损失、反传；没有采样、Critic、KL 估计器与 4 模型同驻。<b>RLHF 从「系统工程」被降维成「损失函数」</b>，这是它在开源社区全面普及的原因。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：RLHF 三段流水线</h2>
+<p>下面的画布把三阶段画成一条横向流水线：数据包沿箭头流动，当前激活的工作站被点亮——SFT 站里模型权重被人工示范逐个点亮；RM 站里成对回答做比较、胜方加分；PPO 站里策略在「奖励 ↑」与「KL 缰绳」之间爬升。右上的小图实时绘制三条曲线：RM 奖励、真实人类偏好、KL 距离。<b>拖动 β 滑杆</b>：β 太小会看到奖励曲线爆冲而真实偏好掉头向下（reward hacking），β 太大则三条曲线都趴窝（学不动）。<b>点击任一工作站</b>可展开该阶段的数据卡：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · RLHF 三段流水线：SFT → RM → PPO</div><div class="ds">数据包流动指示当前阶段；右上小图为 PPO 训练的奖励/偏好/KL 三曲线——β 是理解这一切的旋钮</div></div></div>
+<div class="demo-body">
+<canvas id="cv-pipeline" width="1040" height="470" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="hf-play" class="on">⏸ 暂停</button><button id="hf-replay">↺ 重播</button>
+<button id="hf-b1">① SFT 数据卡</button><button id="hf-b2">② RM 数据卡</button><button id="hf-b3">③ PPO 数据卡</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">KL 系数 β</span><input type="range" id="hf-beta" min="0" max="100" value="50" step="1"><span class="sl-val" id="hf-betav">β ≈ 0.022</span></div>
+<div class="legend"><span><i style="background:#9f1239"></i>RM 奖励（代理）</span><span><i style="background:#1e7f4f"></i>真实人类偏好</span><span><i style="background:#7b3fb8"></i>KL 距离（缰绳张力）</span><span><i style="background:#c9a0ad"></i>流动的数据包</span></div>
+<div class="demo-read msg" id="hf-msg"></div>
+<div class="demo-read msg" id="hf-card">💡 点击画布上的任一工作站（或上方三个按钮），展开该阶段的数据卡。</div>
+<div class="demo-note">教学演示：曲线形状由简化动力学生成（参数见源码注释），用于呈现 β 的三个 regime；真实训练的曲线噪声更大、周期更长，但三种命运——hacking 爆冲 / 健康爬升 / 缰绳锁死——与之一一对应。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · RM 过拟合标注者偏好 → reward hacking</div>
+<b>现象</b>：RM 分数一路新高，人工抽评却越评越差；回答冗长、满屏加粗、逢迎奉承。<b>根因</b>：RM 只是有限比较数据拟合的代理，PPO 会系统性搜寻其漏洞（古德哈特定律）。<b>最佳实践</b>：KL 缰绳不松手；RM 分数只做参考、人工评估做裁判；迭代式 RLHF——用新策略的采样重新标注、重训 RM。</div>
+<div class="callout red"><div class="t">坑 2 · KL 系数 β 失调</div>
+<b>现象</b>：β=0 或过小，几个 epoch 后输出退化成乱码重复但 RM 分爆表；β 过大，几百步后回答与 SFT 模型几乎逐字相同。<b>根因</b>：KL 项是防止「为代理奖励抛弃语言能力」的唯一锚点。<b>最佳实践</b>：从 0.01-0.05 量级起步；监控 KL 实际值而非只看 β（很多框架支持自适应 β）；留固定人工评估集做对照。</div>
+<div class="callout warm"><div class="t">坑 3 · PPO 训 LLM 的显存与工程地狱</div>
+<b>现象</b>：同样大小模型，SFT 一台 8 卡能跑，PPO 直接 OOM。<b>根因</b>：PPO 阶段显存同驻 <b>4 个模型</b>——Actor、Reference（冻结 SFT 副本算 KL）、Critic、RM——7B 模型 bf16 光权重就约 14GB × 4，再加优化器状态与采样缓存。<b>最佳实践</b>：Critic 用 RM 初始化、Actor/Ref 共享底座+LoRA、ZeRO-3/offload、采样交给 vLLM 类引擎；或转 GRPO（砍 Critic）/ DPO（全砍）。</div>
+<div class="callout warm"><div class="t">坑 4 · 偏好数据质量参差</div>
+<b>现象</b>：RM pair-accuracy 卡在 60% 出头，PPO 越训越「油」。<b>根因</b>：标注员之间的一致率有限（InstructGPT 报告约 73%，约数），主观偏好本身含噪声；低质量、相互矛盾的标注直接变成 RM 的错误边界。<b>最佳实践</b>：标注指南细化到「什么算更好」；多标注员背对背、分歧样本仲裁；定期重测一致率；宁可少而精，不要用疲劳标注员凑量。</div>
+<div class="callout warm"><div class="t">坑 5 · 把 DPO 当万金油</div>
+<b>现象</b>：DPO 训完回答长度暴涨，分布外 prompt 上行为诡异。<b>根因</b>：DPO 假设偏好对来自参考分布附近（离策略假设），且隐式奖励 \(\beta\log(\pi_\theta/\pi_{ref})\) 对长度有偏。<b>最佳实践</b>：偏好对尽量用当前/近端策略采样（迭代/on-policy DPO）；加长度归一；β 别乱调大；退化时回到显式 RM 路线做对照。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 固定一套人工评估 prompt 集，每次训练后盲评，<b>人工裁判 &gt; RM 分数</b>；② 监控三件套：RM 奖励、KL、回答长度分布——三者异动必有一个在报警；③ RM 留出集 pair-accuracy 异常高（&gt;85%）时警惕过拟合标注噪声；④ 任何对齐训练前，先确认 SFT 基座本身干净——垃圾进、垃圾出；⑤ 保存每个阶段的 checkpoint，RLHF 的退化常常无声无息。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 PPO、策略梯度、训练工程的协作</h2>
+<p>RLHF 不是孤立的新算法，它是本系列前面所有篇章的「集大成应用场景」。把接口关系理清，读源码和论文时就不会迷路：</p>
+<ul>
+<li><b>PPO 算法本体 → <a href="rlppo.html">第 5 篇 · PPO 与大规模训练</a></b>：RLHF 里的策略优化器就是标准 PPO——clip 目标、GAE、多 epoch 小批量更新一字未改。LLM 场景只多两样：奖励由 RM 现算、目标加逐 token KL 惩罚。</li>
+<li><b>策略梯度定理 → <a href="rlpg.html">第 4 篇 · 策略梯度与 AC</a></b>：PPO 与 GRPO 的地基都是策略梯度定理；GRPO 的「组内基线」正是 baseline 减方差的极端简化——用同组均值代替学出来的 Critic。</li>
+<li><b>价值方法的影子 → <a href="rldqn.html">第 3 篇 · DQN 家族</a></b>：reward hacking 与 DQN 的 max 高估问题是同构的——都是「优化器攻击函数近似的误差」。Douuble DQN 用双网络解耦，RLHF 用 KL 缰绳 + RM 迭代，思想一脉相通。</li>
+<li><b>训练工程 → <a href="trainloop.html">PyTorch 训练循环</a> 与 <a href="ddp.html">DDP 分布式训练</a></b>：4 模型同驻、梯度检查点、AMP、多机 ZeRO——RLHF 的工程量八成在这两篇覆盖范围内。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+RLHF = 监督微调（SFT）+ 偏好学习（RM / Bradley-Terry）+ 带 KL 正则的策略优化（PPO / GRPO）。每个组件都来自系列前面的篇章，本篇学的是它们如何组装成「大模型对齐」这条现代流水线。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结、学习路径与发展脉络</h2>
+<p>本篇要点回顾：预训练解决「会说」，RLHF 解决「说得对人有用」；三阶段流水线 SFT → RM → PPO 中，Bradley-Terry 损失把成对比较变成标量奖励，KL 惩罚是防止 reward hacking 的缰绳；1.3B 胜过 175B 证明对齐可超越规模；DPO 用闭式重参数化消掉 RM，GRPO 用组内相对优势消掉 Critic——两者共同推动 RL 从「对齐工艺」升级为「推理能力的放大器」（o1/R1 路线）。下面用时间线回顾这条脉络：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.06</div><div class="tl-title">Deep RL from Human Preferences：偏好学习开山</div></div><div class="tl-body"><p>OpenAI 与 DeepMind 合作（Christiano et al.），首次用「成对比较 → 奖励模型 → RL」训练游戏与机器人策略。三阶段的思想骨架在此成型。</p><div class="kv"><span>arXiv:1706.03741</span><span>Bradley-Terry</span><span>偏好 → 奖励</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019.09</div><div class="tl-title">Fine-Tuning Language Models from Human Preferences</div></div><div class="tl-body"><p>Ziegler et al. 首次把偏好强化学习搬到语言模型，验证「人类反馈 &gt; 似然」，并系统研究 KL 缰绳——本篇坑 2 的最早出处。</p><div class="kv"><span>arXiv:1909.08593</span><span>KL 正则</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.09</div><div class="tl-title">Learning to Summarize with Human Feedback</div></div><div class="tl-body"><p>OpenAI（Stiennon et al.）在摘要任务上让 RLHF 胜过纯 SFT 与人工参考摘要，并完整揭示 reward hacking 的形态。</p><div class="kv"><span>arXiv:2009.01325</span><span>reward hacking 实证</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.03 → 2022.11</div><div class="tl-title">InstructGPT 与 ChatGPT：工艺定型与出圈</div></div><div class="tl-body"><p>InstructGPT（arXiv:2203.02155）把三阶段流水线工程化：1.3B 模型人类偏好胜过 175B GPT-3，「对齐胜过规模」成为行业共识；同年 11 月 ChatGPT 发布，RLHF 从论文工艺变成互联网级产品的核心竞争力。</p><div class="kv"><span>arXiv:2203.02155</span><span>1.3B &gt; 175B</span><span>ChatGPT</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.05 → 2023.07</div><div class="tl-title">DPO 与 Llama-2-Chat：简化与开源</div></div><div class="tl-body"><p>DPO（arXiv:2305.18290）把 RLHF 降维成一个损失函数，开源社区从此人人可对齐；Llama-2-Chat 公开工业级配方（迭代式、拒绝采样 + PPO），成为事实蓝本。</p><div class="kv"><span>arXiv:2305.18290</span><span>arXiv:2307.09288</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.02</div><div class="tl-title">GRPO：DeepSeekMath 扔掉 Critic</div></div><div class="tl-body"><p>DeepSeekMath（arXiv:2402.03300）提出组内相对优势：同一 prompt 采样一组回答、组内归一化即得优势，Critic 网络整体砍掉。显存与调参压力大减，为后续大规模推理 RL 铺平道路。</p><div class="kv"><span>arXiv:2402.03300</span><span>组内基线</span><span>可验证奖励</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.01</div><div class="tl-title">DeepSeek-R1：RL 规模化出推理能力</div></div><div class="tl-body"><p>DeepSeek-R1（arXiv:2501.12948）证明：以 GRPO 为主、配合数学/代码可验证奖励的大规模 RL，能让模型自发涌现长链推理、自我反思（"aha moment"）。RLHF 的重心从「对齐语气」迁移到「训练思考」——RL 成为前沿模型能力增长的主引擎。</p><div class="kv"><span>arXiv:2501.12948</span><span>推理 RL</span><span>aha moment</span></div></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → L8 离线 RL 与具身智能</div></div><div class="tl-body"><p>建议动手清单：① 跑通第 4 节两段代码，把玩具标注规则换成别的偏好（如特定关键词）观察 RM 学习过程；② 读 InstructGPT 论文的 Figure 2（三阶段图）与 Table 数据；③ 用 TRL 库的 DPOTrainer 在小模型上跑一次完整对齐；④ 进入 <a href="rloffline.html">第 8 篇 · 离线 RL 与具身智能</a>——当环境根本不允许试错时，RL 该怎么办。</p><div class="kv"><span>RLHF 与大模型（本篇）</span><span>→ 离线 RL 与具身</span><span>→ L9–L13 进阶路径</span></div></div></div>
+</div>
+<p>至此「在线 RL」讲完：从 MDP 到 PPO 再到 RLHF，前提是<b>总能试错</b>。下一站我们撤掉这个前提——机器人摔一次就是真金白银——离线 RL 与具身智能，是 RL 走向真实世界的重要通路；随后 L9–L13 再进入连续控制、分布式 RL、世界模型、多智能体与 RLVR。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Ouyang et al., 2022. <a href="https://arxiv.org/abs/2203.02155" target="_blank">Training Language Models to Follow Instructions with Human Feedback</a>（InstructGPT，NeurIPS 2022）——本篇主角，三阶段工艺与 1.3B&gt;175B 结论出处。</li>
+<li>Rafailov et al., 2023. <a href="https://arxiv.org/abs/2305.18290" target="_blank">Direct Preference Optimization</a>（DPO，NeurIPS 2023）——闭式重参数化推导与损失出处。</li>
+<li>Christiano et al., 2017. <a href="https://arxiv.org/abs/1706.03741" target="_blank">Deep Reinforcement Learning from Human Preferences</a>（NeurIPS 2017）——偏好学习开山。</li>
+<li>Stiennon et al., 2020. <a href="https://arxiv.org/abs/2009.01325" target="_blank">Learning to Summarize from Human Feedback</a>（NeurIPS 2020）——reward hacking 的系统实证。</li>
+<li>Shao et al., 2024. <a href="https://arxiv.org/abs/2402.03300" target="_blank">DeepSeekMath: Pushing the Limits of Mathematical Reasoning</a>——GRPO 出处。</li>
+<li>DeepSeek-AI, 2025. <a href="https://arxiv.org/abs/2501.12948" target="_blank">DeepSeek-R1: Incentivizing Reasoning Capability via RL</a>——推理 RL 规模化。</li>
+<li>Schulman et al., 2017. <a href="https://arxiv.org/abs/1707.06347" target="_blank">Proximal Policy Optimization Algorithms</a>——PPO 原始论文（配合 <a href="rlppo.html">L5</a> 阅读）。</li>
+<li>Ziegler et al., 2019. <a href="https://arxiv.org/abs/1909.08593" target="_blank">Fine-Tuning Language Models from Human Preferences</a>——语言模型 RLHF 的最早探索。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#9f1239', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+
+
+<script>
+/* ================= 演示 IIFE：RLHF 三段流水线 ================= */
+(function(){
+  const cv=document.getElementById('cv-pipeline'); if(!cv) return;
+  const msg=document.getElementById('hf-msg');
+  const card=document.getElementById('hf-card');
+  let playing=true, t=0, lastTs=null, sel=-1;
+  let uBeta=50;                                   /* 滑杆 0..100 */
+  /* β 映射：β = 0.001 * 500^(u/100)。
+     手算验证：u=0→0.001；u=50→0.001*500^0.5≈0.0224；u=100→0.5 */
+  function betaOf(u){ return 0.001*Math.pow(500,u/100); }
+  /* 三个 regime 参数（由 β 决定）：
+     学习速度 s = 1/(1+30β)：β=0.001→0.971；β=0.0224→0.598；β=0.5→0.0625
+     hacking 倾向 h = clamp((0.02-β)/0.02)：β=0.001→0.95；β≥0.02→0
+     KL 上限 klCap = 1.6/(1+80β)：β=0.001→1.48；β=0.0224→0.574；β=0.5→0.039 */
+  function params(){
+    const b=betaOf(uBeta);
+    return {beta:b, s:1/(1+30*b), h:Math.max(0,Math.min(1,(0.02-b)/0.02)), klCap:1.6/(1+80*b)};
+  }
+  function base(u,s){ return 1-Math.exp(-3*u*s); }          /* 健康学习曲线 */
+  function rmReward(u,p){ return base(u,p.s)+p.h*0.8*Math.max(0,u-0.55)/0.45; }
+  function truePref(u,p){ return base(u,p.s)-p.h*0.6*Math.pow(Math.max(0,u-0.55)/0.45,2); }
+  function klCurve(u,p){ return p.klCap*Math.pow(u,1.5); }
+  /* 手算验证（u=1 终点）：β=0.001→RM 奖励≈0.94+0.80=1.74 爆冲，真实偏好≈0.94-0.60=0.34 崩塌；
+     β=0.0224→奖励≈真实≈0.83 健康；β=0.5→奖励≈0.17 学不动。y 轴量程取 1.8 */
+  const PERIOD=14;
+  function phaseOf(){
+    const local=t%PERIOD, loops=Math.floor(t/PERIOD);
+    const ph = local<4.5?0 : local<9?1 : 2;
+    const pLocal = ph===0? local/4.5 : ph===1? (local-4.5)/4.5 : (local-9)/5;
+    const ppoU = Math.min(1,(loops + (ph===2?pLocal:(ph>2?1:0)))/3);
+    const sftU = Math.min(1,(loops + (ph===0?pLocal:(ph>0?1:0)))/2);
+    const rmU  = Math.min(1,(loops + (ph===1?pLocal:(ph>1?1:0)))/2);
+    return {ph, pLocal, ppoU, sftU, rmU, local};
+  }
+  const CARDS=[
+    '<b>① SFT 数据卡</b>｜输入：人工书写的 (prompt, 示范回答)，InstructGPT 约 1.3 万条 prompt｜动作：标准交叉熵监督微调｜输出：初始策略 π_SFT｜要点：先把模型拉进「好好说话」的区域，否则 RM 打分的梯度信号无法利用。',
+    '<b>② RM 数据卡</b>｜输入：同一 prompt 的多个回答 + 标注员成对排序，约 3.3 万条 prompt｜动作：Bradley-Terry 损失训练标量打分器｜输出：奖励模型 r_ψ(x,y)｜验收：留出集 pair-accuracy，可用区间约 65%-75%，过高警惕过拟合。',
+    '<b>③ PPO 数据卡</b>｜输入：仅 prompt（约 3.1 万条），回答由当前策略实时采样｜动作：max E[r_ψ] − β·KL(π‖π_SFT)｜输出：对齐后的最终模型｜显存阵容：Actor + Ref + Critic + RM 四模型同驻。'
+  ];
+  let rects=[];
+  function station(ctx,x,cy,sw,sh,title,sub,active,selected){
+    ctx.fillStyle=active?'rgba(159,18,57,.10)':'rgba(255,255,255,.9)';
+    ctx.strokeStyle=selected?ACC:(active?ACC:'#d8d2c0');
+    ctx.lineWidth=selected?2.6:(active?2.2:1.2);
+    ctx.beginPath(); ctx.roundRect(x-sw/2,cy-sh/2,sw,sh,12); ctx.fill(); ctx.stroke();
+    if(active){ ctx.strokeStyle='rgba(159,18,57,.28)'; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.roundRect(x-sw/2-4,cy-sh/2-4,sw+8,sh+8,14); ctx.stroke(); }
+    ctx.fillStyle=active||selected?ACC:LINE; ctx.font='700 13px sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillText(title,x,cy-sh/2+20);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText(sub,x,cy-sh/2+35);
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const p=params(), st=phaseOf();
+    const cy=H*0.52, sw=Math.min(180,W*0.175), sh=128;
+    const xs=[W*0.115, W*0.315, W*0.515];
+    rects=xs.map(function(x,i){ return {x:x-sw/2,y:cy-sh/2,w:sw,h:sh,idx:i}; });
+    /* 顶部阶段横幅 */
+    const banner=['阶段 ① SFT：人工示范流入，模型权重逐个点亮',
+                  '阶段 ② RM：成对回答比较，胜方奖励更高',
+                  '阶段 ③ PPO：奖励↑ 与 KL 缰绳之间爬升（看右上曲线）'][st.ph];
+    ctx.fillStyle=INK; ctx.font='700 13.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(banner, W*0.03, H*0.075);
+    /* 管道箭头 */
+    ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=2; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(W*0.015,cy); ctx.lineTo(W*0.615,cy); ctx.stroke();
+    ctx.setLineDash([]);
+    /* 流动数据包：16 个，mulberry32 固定泳道偏移 */
+    const rng=mulberry32(42); const lanes=[];
+    for(let i=0;i<16;i++) lanes.push(rng()*2-1);
+    for(let i=0;i<16;i++){
+      const f=((t*0.055+i/16)%1);
+      const px=W*0.015+f*(W*0.60), py=cy+lanes[i]*10;
+      let near=false;
+      for(const r of rects){ if(px>r.x&&px<r.x+r.w&&st.ph===r.idx) near=true; }
+      ctx.fillStyle=near?'rgba(159,18,57,.85)':'rgba(201,160,173,.75)';
+      ctx.beginPath(); ctx.arc(px,py,near?5:3.5,0,7); ctx.fill();
+    }
+    /* 工作站一：SFT —— 3x4 权重灯阵 */
+    station(ctx,xs[0],cy,sw,sh,'① SFT 监督微调','人工示范数据',st.ph===0,sel===0);
+    const lit=Math.round(st.sftU*12);
+    for(let i=0;i<12;i++){
+      const gx=xs[0]-sw/2+26+(i%4)*((sw-52)/3), gy=cy-24+Math.floor(i/4)*26;
+      ctx.fillStyle=i<lit?ACC:'rgba(74,81,104,.15)';
+      ctx.beginPath(); ctx.arc(gx,gy,6.5,0,7); ctx.fill();
+    }
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('权重点亮 '+lit+'/12',xs[0],cy+sh/2-10);
+    /* 工作站二：RM —— 成对比较柱 */
+    station(ctx,xs[1],cy,sw,sh,'② RM 奖励模型','成对比较数据',st.ph===1,sel===1);
+    const bw=34, baseY=cy+42;
+    const hw=(0.30+0.55*st.rmU)*64, hl=(0.30+0.18*st.rmU)*64;
+    ctx.fillStyle=GRN; ctx.fillRect(xs[1]-bw-10,baseY-hw,bw,hw);
+    ctx.fillStyle='rgba(74,81,104,.35)'; ctx.fillRect(xs[1]+10,baseY-hl,bw,hl);
+    ctx.fillStyle=GRN; ctx.font='700 12px sans-serif'; ctx.fillText('y_w ✓',xs[1]-bw/2-10,baseY-hw-8);
+    ctx.fillStyle=FAINT; ctx.fillText('y_l',xs[1]+10+bw/2,baseY-hl-8);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('分差 → logsigmoid 损失',xs[1],cy+sh/2-10);
+    /* 工作站三：PPO —— 策略点爬升 + KL 弹簧 */
+    station(ctx,xs[2],cy,sw,sh,'③ PPO 强化优化','奖励 − β·KL',st.ph===2,sel===2);
+    const rv=rmReward(Math.max(st.ppoU,0.001),p), kv=klCurve(Math.max(st.ppoU,0.001),p);
+    const dotY=cy+40-Math.min(rv,1.75)/1.75*80, dotX=xs[2]-sw*0.18;
+    const ancX=xs[2]+sw*0.30;
+    ctx.strokeStyle=PUR; ctx.lineWidth=1.8; ctx.beginPath();
+    const seg=7, span=Math.max(ancX-dotX,10);
+    for(let i=0;i<=seg;i++){
+      const zx=dotX+span*i/seg, zy=dotY+(i%2===0?-1:1)*4*(1-i/(seg+1));
+      if(i===0) ctx.moveTo(dotX,dotY); else ctx.lineTo(zx,zy);
+    }
+    ctx.lineTo(ancX,cy+6); ctx.stroke();
+    ctx.fillStyle=PUR; ctx.font='10.5px sans-serif'; ctx.fillText('KL 缰绳',ancX,cy+22);
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(dotX,dotY,8,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('奖励 '+rv.toFixed(2),xs[2],cy+sh/2-10);
+    /* 右上小图：三曲线 */
+    const x0=W*0.665, y0=H*0.15, cw=W*0.31, ch=H*0.44;
+    ctx.strokeStyle='#d8d2c0'; ctx.lineWidth=1;
+    ctx.strokeRect(x0,y0,cw,ch);
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('PPO 训练曲线（β='+p.beta.toFixed(3)+'）',x0,y0-8);
+    ctx.fillText('1.8',x0-24,y0+4); ctx.fillText('0',x0-12,y0+ch);
+    ctx.fillText('训练进度 →',x0+cw-70,y0+ch+16);
+    function curve(fn,col,dash,lw){
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.setLineDash(dash);
+      ctx.beginPath();
+      const U=Math.max(st.ppoU,0.002);
+      for(let i=0;i<=80;i++){
+        const uu=U*i/80, vv=Math.max(-0.1,Math.min(1.8,fn(uu,p)));
+        const px=x0+cw*uu, py=y0+ch*(1-vv/1.8);
+        if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    curve(rmReward,ACC,[],2.4);
+    curve(truePref,GRN,[5,4],1.8);
+    curve(klCurve,PUR,[],1.6);
+    if(st.ppoU>0.05){
+      ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+      ctx.fillStyle=ACC;  ctx.fillText('RM奖励',x0+cw-4,y0+14);
+      ctx.fillStyle=GRN;  ctx.fillText('真实偏好',x0+cw-4,y0+28);
+      ctx.fillStyle=PUR;  ctx.fillText('KL',x0+cw-4,y0+42);
+    }
+    if(p.h>0.3&&st.ppoU>0.62){
+      ctx.fillStyle=RED; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('⚠ reward hacking：代理↑ 真实↓',x0+cw/2,y0+ch-8);
+    }
+    if(p.s<0.15&&st.ppoU>0.7){
+      ctx.fillStyle=PUR; ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('缰绳过紧：学不动',x0+cw/2,y0+ch-8);
+    }
+    /* 底部状态 */
+    const regime=p.h>0.3?'β 过小 → hacking 风险区':(p.s<0.15?'β 过大 → 学习停滞区':'β 健康区');
+    msg.innerHTML='当前 <b>'+banner.slice(0,6)+'</b> · β = <b>'+p.beta.toFixed(3)+'</b>（'+regime+'）· '+
+      'PPO 进度 <b>'+Math.round(st.ppoU*100)+'%</b>：RM 奖励 '+rmReward(st.ppoU,p).toFixed(2)+
+      ' / 真实偏好 '+truePref(st.ppoU,p).toFixed(2)+' / KL '+klCurve(st.ppoU,p).toFixed(2)+
+      '。试着把 β 拖到最小（0.001）看代理奖励与真实偏好分道扬镳。';
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing) t+=dt;
+    draw();
+    requestAnimationFrame(tick);
+  }
+  function select(i){
+    sel=i; card.innerHTML=CARDS[i]; draw();
+  }
+  cv.addEventListener('click',function(e){
+    const r=cv.getBoundingClientRect();
+    const mx=e.clientX-r.left, my=e.clientY-r.top;
+    for(const rc of rects){ if(mx>rc.x&&mx<rc.x+rc.w&&my>rc.y&&my<rc.y+rc.h){ select(rc.idx); return; } }
+  });
+  document.getElementById('hf-b1').addEventListener('click',function(){ select(0); });
+  document.getElementById('hf-b2').addEventListener('click',function(){ select(1); });
+  document.getElementById('hf-b3').addEventListener('click',function(){ select(2); });
+  document.getElementById('hf-play').addEventListener('click',function(){
+    playing=!playing; this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing); });
+  document.getElementById('hf-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('hf-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  const sl=document.getElementById('hf-beta');
+  sl.addEventListener('input',function(){ uBeta=+sl.value;
+    document.getElementById('hf-betav').textContent='β ≈ '+betaOf(uBeta).toFixed(3); });
+  window.addEventListener('resize',draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

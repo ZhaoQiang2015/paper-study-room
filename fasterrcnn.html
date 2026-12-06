@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Faster R-CNN 深度解读：RPN 让两阶段检测逼近实时 · 论文精读 第 7 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="fasterrcnn">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 7 篇 · 目标检测</div>
+<h1>Faster R-CNN：让网络自己学会「往哪看」</h1>
+<div class="en">Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks</div>
+<div class="meta"><span class="chip">MSRA · 任少庆 / 何恺明 / Ross Girshick / 孙剑 · NeurIPS 2015</span><span class="chip"><a href="https://arxiv.org/abs/1506.01497" target="_blank">arXiv 1506.01497</a></span><span class="chip">两阶段检测 · RPN · Anchor</span><span class="chip">系列 7 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · NeurIPS 2015（oral）· 两阶段检测范式奠基之作 · ILSVRC 2015 检测冠军方案核心</div>
+<p class="abstract">2015 年之前，目标检测的流水线被劈成两半：检测本身已经被 Fast R-CNN 压进几百毫秒，但<b>候选框（region proposal）</b>还要靠 Selective Search 在 CPU 上慢慢磨 2 秒——提案生成成了整条链路上最后的「外部依赖」。Faster R-CNN 的答案漂亮得近乎必然：<b>既然卷积特征图已经算好了，就让网络自己在上面长出候选框</b>。区域建议网络（RPN）在共享特征图上滑动一个小网络，每个位置围绕 9 个 anchor 同时预测「是不是物体」和「框该怎么修」，几百个高质量提案以 ~10 毫秒的成本产出，再交给 Fast R-CNN 头精细分类与回归。两阶段检测第一次逼近实时（VGG-16 全系统 198ms/图，约 5fps），PASCAL VOC 2007 mAP 冲到 73.2%。更重要的是它确立的范式——<b>「可学习的稀疏候选 + 共享骨干 + 逐候选精修」</b>——此后十年几乎所有检测器，从 Mask R-CNN 到 <a href="detr.html">DETR（第 1 篇）</a>的 object query，都在与这个范式对话。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">73.2%</div><div class="k">PASCAL VOC 2007 mAP（07+12 联合训练，VGG-16 骨干）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">198 ms</div><div class="k">全系统单图耗时（K40 GPU）≈ 5 fps；其中 RPN 提案仅 ~10 ms</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">300 个</div><div class="k">RPN 提案数——精度反超 2000 个 Selective Search 提案</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">9 anchors</div><div class="k">每个滑动位置：3 种尺度 × 3 种长宽比的参照框</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：候选框——检测流水线上最后的瓶颈</a></li>
+<li><a href="#s2">核心思想：RPN，把注意力学出来</a></li>
+<li><a href="#s3">架构与训练：共享卷积 + 四步交替优化</a></li>
+<li><a href="#s4">代码走读：fasterrcnn.py 最小骨架</a></li>
+<li><a href="#s5">实验一：提案的质量、数量与速度</a></li>
+<li><a href="#s6">实验二：VOC / COCO 全系统结果与消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：候选框——检测流水线上最后的瓶颈</h2>
+<p>把时钟拨回 2015 年中。R-CNN 家族三代演进已经把「分类器 + 候选框」范式打磨得相当锋利：<b>R-CNN</b>（Girshick 等，CVPR 2014）用 Selective Search 提约 2000 个候选框，逐个抠出来过 CNN 提特征再用 SVM 分类，mAP 一举从 DPM 时代的 30%+ 拉到 53.7%，但每张图要跑 2000 次卷积，慢得不可用；<b>SPPnet</b>（何恺明等，ECCV 2014）让整图只过一次卷积，用空间金字塔池化从共享特征图上抠特征，提速 20 倍以上；<b>Fast R-CNN</b>（Girshick，ICCV 2015）进一步用 RoI Pooling + 多任务损失把分类和框回归合并进一个网络端到端训练，VGG-16 下检测阶段只要 ~0.3 秒。</p>
+<p>然而整条链路上还剩一块「前深度学习时代」的化石：<b>候选框生成</b>。Selective Search 依赖超像素分割与层次合并，每张图在 CPU 上要花约 2 秒；EdgeBoxes 更快一些，但精度更差。Fast R-CNN 论文自己就承认：proposal 生成已经取代检测网络成为测试时间瓶颈——检测 0.3s，提案 2s，<b>85% 以上的时间花在了一件网络根本看不见的事情上</b>。</p>
+<div class="callout warm"><div class="t">一个不对称</div>
+检测头已经学会从卷积特征中读出「这里有一只狗、框往左修 3 个像素」，而提案却还在用颜色、纹理的低级线索做层次聚类。两边的信息来源完全脱节：GPU 上现成的、语义丰富的 conv5 特征图，提案算法一点都用不上。任少庆等人的问题因此非常自然：<b>能不能用同一份卷积特征，既做提案、又做检测？</b></div>
+<p>此前并非没有尝试。MultiBox（Erhan 等，2014）用网络直接回归 800 个与类别无关的候选框，但走的是另一条独立通路，特征不共享，且很快被作者放弃；OverFeat 用滑动窗口 + 回归做定位，却是「图像金字塔 + 密集滑窗」的暴力路线。真正把「提案」收编进神经网络、并与检测<b>共享全部卷积计算</b>的，是 Faster R-CNN。这一步完成之后，目标检测第一次成为一个纯粹的、端到端的深度学习问题——除 NMS 外不再有任何手工模块。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：RPN，把注意力学出来</h2>
+<p>RPN（Region Proposal Network）的构造出奇地轻：在共享骨干（VGG-16 的 conv1_1–conv5_3，总步长 16）输出的特征图上，用一个 \(3\times3\) 卷积（512 维）滑过每个位置，然后分成两个兄弟分支——<b>分类层</b>输出 \(2k\) 个分数（\(k\) 个 anchor 各自的「前景/背景」objectness），<b>回归层</b>输出 \(4k\) 个数（每个 anchor 的中心偏移与宽高缩放）。对一张约 \(1000\times600\) 的图，特征图约 \(60\times40\)，\(k=9\)，于是全图约 2 万个 anchor 在一次前向中全部打完分。</p>
+<div class="formula"><div class="cap">Anchor 与边框回归参数化</div>
+$$t_x=\frac{x-x_a}{w_a},\quad t_y=\frac{y-y_a}{h_a},\quad t_w=\log\frac{w}{w_a},\quad t_h=\log\frac{h}{h_a},\qquad k=9:\ \{128^2,256^2,512^2\}\times\{1{:}1,\ 1{:}2,\ 2{:}1\}$$</div>
+<p>anchor 是整篇论文的「参照系」设计：网络不再直接预测任意框，而是预测<b>相对某个固定参照框的修正量</b>。3 种尺度 × 3 种长宽比的 9 个 anchor 覆盖了大部分常见物体形状，回归只需在小范围内微调——这把一个困难的自由回归问题，拆成了「先选参照、再做精修」的两步。这个思想如此好用，以至于此后十年的检测器（SSD、YOLOv2+、RetinaNet）全部沿用了某种形式的 anchor/prior。</p>
+<div class="callout"><div class="t">为什么是「注意力」</div>
+论文原文把 RPN 称为一种 <b>attention 机制</b>：它告诉检测网络「往哪看」。这是 2015 年的措辞——彼时 attention 还没有后来 Transformer 时代的严格形式（见 <a href="detr.html">DETR，第 1 篇</a>），但思想内核完全一致：<b>用一个可学习的模块从稠密特征中挑出稀疏的、值得细看的位置</b>。五年后 DETR 把「300 个互相重叠的 anchor 提案」换成「100 个互相不重叠的可学习 query」，正是对同一思想的再次抽象。</div>
+<p>RPN 的训练目标是一个多任务损失：在每个 mini-batch 中采样 256 个 anchor（正负尽量 1:1），与 GT 框 IoU ≥ 0.7 的为正样本、≤ 0.3 的为负样本，中间的忽略：</p>
+<div class="formula"><div class="cap">RPN 多任务损失</div>
+$$L(\{p_i\},\{t_i\})=\frac{1}{N_{cls}}\sum_i L_{cls}(p_i,p_i^*)+\lambda\frac{1}{N_{reg}}\sum_i p_i^*\,L_{reg}(t_i,t_i^*),\qquad N_{cls}=256,\ \lambda=10,\ N_{reg}\approx2400$$</div>
+<p>其中 \(L_{cls}\) 是二分类交叉熵，\(L_{reg}\) 是 smooth L1，\(p_i^*\in\{0,1\}\) 是 anchor 标签——回归损失只对正样本生效。值得注意的是归一化方式：分类项按 mini-batch 大小归一、回归项按 anchor 位置数归一，\(\lambda=10\) 让两项量级大致相当，论文消融显示结果对 \(\lambda\) 并不敏感。</p>
+<p>推理阶段，RPN 对约 2 万个 anchor 打分后做三步精简：按 objectness 取前 6000、做 IoU 阈值 0.7 的 NMS、再取前 300 个送给检测头。<b>从 20000 到 300，压缩了约 70 倍，而召回率几乎无损</b>——这是第 5 节实验的主战场。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：共享卷积 + 四步交替优化</h2>
+<p>整个 Faster R-CNN 可以看成「一个共享骨干 + 两个头」：RPN 头负责「哪里像物体」，Fast R-CNN 头负责「到底是什么」。两者共享 VGG-16 的全部 13 个卷积层（conv5_3 输出步长 16 的特征图），在此之上各走各的小网络：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ab" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#2b4acb"/></marker></defs>
+<text x="480" y="26" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">Faster R-CNN：RPN 与检测头共享卷积特征的两阶段检测器</text>
+<rect x="24" y="180" width="104" height="70" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="76" y="207" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">输入图像</text>
+<text x="76" y="224" font-size="10.5" fill="#4a5168" text-anchor="middle">~1000×600（短边600）</text>
+<rect x="170" y="120" width="170" height="190" rx="12" fill="#f5f2ea" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="255" y="140" font-size="11" font-weight="bold" fill="#2b4acb" text-anchor="middle">共享卷积骨干</text>
+<rect x="188" y="152" width="134" height="46" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="255" y="171" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">VGG-16 conv1–conv5</text>
+<text x="255" y="187" font-size="10.5" fill="#4a5168" text-anchor="middle">13 conv + 4 pool · ImageNet 预训练</text>
+<rect x="188" y="210" width="134" height="42" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="255" y="228" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">conv5_3 特征图</text>
+<text x="255" y="244" font-size="10.5" fill="#4a5168" text-anchor="middle">~60×40×512 · 步长 16</text>
+<text x="255" y="286" font-size="10.5" fill="#8a90a3" text-anchor="middle">RPN 与检测头共用同一份特征 → 提案近乎零成本</text>
+<rect x="392" y="52" width="220" height="120" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="404" y="72" font-size="11" font-weight="bold" fill="#2b4acb">RPN 头（全卷积，滑窗共享）</text>
+<rect x="410" y="82" width="184" height="34" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="502" y="103" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">3×3 conv → 512-d 中间层</text>
+<rect x="410" y="124" width="88" height="36" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="454" y="139" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">cls：2k 分数</text>
+<text x="454" y="153" font-size="10" fill="#4a5168" text-anchor="middle">前景/背景</text>
+<rect x="506" y="124" width="88" height="36" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="550" y="139" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">reg：4k 偏移</text>
+<text x="550" y="153" font-size="10" fill="#4a5168" text-anchor="middle">中心+宽高修正</text>
+<rect x="392" y="192" width="220" height="58" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="502" y="215" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">每位置 9 个 anchor × 全图滑窗</text>
+<text x="502" y="232" font-size="10.5" fill="#4a5168" text-anchor="middle">3 尺度 {128,256,512} × 3 比例 {1:1,1:2,2:1} ≈ 2 万 anchor</text>
+<rect x="660" y="80" width="150" height="64" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="735" y="104" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">提案生成 + NMS</text>
+<text x="735" y="120" font-size="10.5" fill="#4a5168" text-anchor="middle">top 6000 → NMS(0.7)</text>
+<text x="735" y="135" font-size="10.5" fill="#4a5168" text-anchor="middle">→ 300 个 RoI</text>
+<rect x="392" y="306" width="168" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="476" y="329" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">RoI Pooling</text>
+<text x="476" y="346" font-size="10.5" fill="#4a5168" text-anchor="middle">每个提案 → 7×7×512</text>
+<rect x="610" y="290" width="170" height="92" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="622" y="310" font-size="11" font-weight="bold" fill="#2b4acb">Fast R-CNN 检测头</text>
+<rect x="626" y="320" width="138" height="26" rx="8" fill="#ffffff" stroke="#2b4acb" stroke-width="1.3"/>
+<text x="695" y="337" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">fc6 → fc7（4096-d）</text>
+<rect x="626" y="352" width="66" height="24" rx="8" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.3"/>
+<text x="659" y="368" font-size="10.5" font-weight="bold" fill="#1c2033" text-anchor="middle">cls：21 类</text>
+<rect x="698" y="352" width="66" height="24" rx="8" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.3"/>
+<text x="731" y="368" font-size="10.5" font-weight="bold" fill="#1c2033" text-anchor="middle">reg：21×4</text>
+<rect x="824" y="300" width="112" height="72" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="880" y="327" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">检测输出</text>
+<text x="880" y="344" font-size="10.5" fill="#4a5168" text-anchor="middle">类别 + 置信度</text>
+<text x="880" y="359" font-size="10.5" fill="#4a5168" text-anchor="middle">+ 精修框</text>
+<line x1="128" y1="215" x2="164" y2="215" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M340,180 C370,180 360,112 386,112" fill="none" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#ab)"/>
+<path d="M340,250 C372,250 362,336 386,336" fill="none" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#ab)"/>
+<line x1="502" y1="172" x2="502" y2="186" stroke="#4a5168" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M612,112 C636,112 636,112 654,112" fill="none" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M735,144 C735,210 560,250 520,300" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<line x1="560" y1="336" x2="604" y2="336" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="780" y1="336" x2="818" y2="336" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="480" y="406" font-size="11" fill="#8a90a3" text-anchor="middle">四步交替训练：① ImageNet 初始化训 RPN → ② 用提案训 Fast R-CNN → ③ 冻结共享 conv 微调 RPN → ④ 冻结共享 conv 微调检测头</text>
+<text x="480" y="426" font-size="11" fill="#c96a2b" text-anchor="middle">橙虚线＝提案流（不可微，靠交替训练对齐）；蓝实线＝共享特征流</text>
+</svg>
+<figcaption>图 · Faster R-CNN 方法总览——据论文图 2/图 3 与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>共享骨干</b>：VGG-16（论文同时给出 ZF 小网络的对照），conv5_3 特征图步长 16，两个头都直接在这张图上工作——提案的边际成本只剩 RPN 那几层小卷积，约 10ms；</li>
+<li><b>RPN 是全卷积网络</b>：同一组 \(3\times3\) 卷积 + 两个 \(1\times1\) 头的权重在所有空间位置共享，天然平移不变；anchor 则提供了「平移参照」——同一个物体平移后，命中的是同一套权重在不同位置的输出；</li>
+<li><b>检测头即 Fast R-CNN</b>：RoI Pooling 把任意大小的提案区域池化成 \(7\times7\) 固定网格，过两个 4096 维全连接，输出 21 类 softmax 与逐类框回归（多任务损失同 Fast R-CNN）。</li>
+</ul>
+<p>由于 RoI Pooling 对提案框坐标不可微（或者说论文选择不近似这个梯度），RPN 与检测头没法直接端到端联合训练，作者设计了实用的<b>四步交替训练</b>：</p>
+<ol>
+<li><b>训 RPN</b>：骨干用 ImageNet 预训练权重初始化，微调 conv3 以上层，端到端训 RPN；</li>
+<li><b>训检测头</b>：用上一步 RPN 的提案，独立训练一个 Fast R-CNN（同样 ImageNet 初始化）——此刻两个网络还不共享卷积；</li>
+<li><b>共享微调 RPN</b>：用检测头的骨干初始化，<b>冻结共享卷积层</b>，只微调 RPN 独有层——从此两个网络共享 conv；</li>
+<li><b>共享微调检测头</b>：保持共享 conv 冻结，只微调 Fast R-CNN 的全连接层。</li>
+</ol>
+<p>论文还给出了一个端到端近似方案（把 RoI warping 对框坐标的梯度忽略掉），精度与交替训练相当，但交替训练是当时发布结果的配置。这套「轮流冻结」的工程技巧在两年后基本被 Detectron 式的端到端联合训练取代，但「共享特征 + 两阶段分工」的内核一直保留到今天。</p>
+<div class="callout green"><div class="t">为什么共享特征不掉点？</div>
+直觉上，提案（「哪里像物体」）和检测（「这是什么」）需要的是高度重叠的特征——边缘、纹理、部件结构。论文消融（第 6 节）证实：共享卷积后 RPN 提案质量不降反升，因为检测头的梯度反过来把共享特征调得更「懂物体」。</div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · Anchor 工作台：9 个参照框如何给物体打分</div><div class="ds">拖动滑杆选择特征图位置，观察该点 9 个 anchor 与 GT 框的 IoU；切换阈值看正/负/忽略样本划分</div></div>
+<div class="demo-body">
+<div class="btn-row" id="an-btns">
+<button data-am="all" class="on">显示全部 9 anchors</button><button data-am="pos">仅正样本（IoU≥阈值）</button><button data-am="ig">高亮忽略带（0.3~阈值）</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">滑窗位置</span><input type="range" id="an-pos" min="0" max="34" value="17" step="1"><span class="sl-val" id="an-pos-v">17</span></div>
+<div class="slide-wrap"><span class="sl-lab">正样本 IoU 阈值</span><input type="range" id="an-th" min="50" max="80" value="70" step="5"><span class="sl-val" id="an-th-v">0.70</span></div>
+<canvas id="cv-anchor" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>正样本 anchor（IoU ≥ 阈值）</span><span><i style="background:#c96a2b"></i>忽略带（0.3 &lt; IoU &lt; 阈值）</span><span><i style="background:#8a90a3"></i>负样本（IoU ≤ 0.3）</span><span><i style="background:#1e7f4f"></i>GT 框</span></div>
+<div class="demo-read" id="an-read"></div>
+</div>
+</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：fasterrcnn.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码，非官方实现；官方原版为 Caffe，后由 Detectron2/torchvision 给出标准 PyTorch 版）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">fasterrcnn.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">FasterRCNN</span>(nn.Module):
+    <span class="cm"># 一个共享骨干 + 两个头：RPN 提案 + Fast R-CNN 精修</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, num_classes=<span class="num">21</span>):
+        self.backbone = VGG16Features()            <span class="cm"># conv1_1..conv5_3，步长 16，ImageNet 预训练</span>
+        self.rpn = RPNHead(in_ch=<span class="num">512</span>, k=<span class="num">9</span>)         <span class="cm"># 3x3 conv(512) → cls 2k / reg 4k（1x1 conv）</span>
+        self.head = FastRCNNHead(num_classes)      <span class="cm"># fc6→fc7(4096) → cls(C+1) / reg(C+1)*4</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, image, gt_boxes=<span class="kw">None</span>):
+        feat = self.backbone(image)                <span class="cm"># [B,512,H/16,W/16] —— 两头共享</span>
+        obj, delta = self.rpn(feat)                <span class="cm"># 每个位置 9 个 anchor 的分数与修正</span>
+        props = make_proposals(anchors(feat), obj, delta,
+                               pre_nms=<span class="num">6000</span>, nms_iou=<span class="num">0.7</span>, top_k=<span class="num">300</span>)
+        roi = roi_pool(feat, props, out=(<span class="num">7</span>, <span class="num">7</span>))     <span class="cm"># 提案 → 7×7×512 定长特征</span>
+        <span class="kw">return</span> self.head(roi, props)               <span class="cm"># 21 类分类 + 逐类框精修</span>
+
+<span class="cm"># ---------- RPN 训练：mini-batch 256 个 anchor，正负约 1:1 ----------</span>
+labels, targets = assign_anchors(anchors, gt_boxes,
+                                 pos_iou=<span class="num">0.7</span>, neg_iou=<span class="num">0.3</span>)   <span class="cm"># 中间带忽略</span>
+loss_rpn = CE(obj[sample], labels[sample]) / <span class="num">256</span> \
+         + <span class="num">10</span> * smooth_l1(delta[pos], targets[pos]).sum() / n_pos  <span class="cm"># λ=10，仅正样本回归</span>
+
+<span class="cm"># ---------- 四步交替训练 ----------</span>
+<span class="cm"># 1) ImageNet 初始化，端到端训 RPN        2) 用 RPN 提案独立训 Fast R-CNN</span>
+<span class="cm"># 3) 冻结共享 conv，微调 RPN 独有层        4) 冻结共享 conv，微调检测头 fc</span>
+<span class="kw">for</span> step <span class="kw">in</span> (<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>):
+    freeze_shared_conv(step <span class="kw">in</span> (<span class="num">3</span>, <span class="num">4</span>))      <span class="cm"># ③④ 步共享层锁死 → 两网络真正共享 conv</span>
+    train_one_branch(step)</code></pre></div>
+<p>三个细节值得对照原文细读：其一，<code>make_proposals</code> 里「top-6000 → NMS(0.7) → top-300」是论文推理配置，<b>NMS 并不减少提案的多样性，而是抑制同一物体上的冗余高分框</b>——没有 NMS，提案数会从 300 暴涨到 6000 且 mAP 反而下降（论文消融）；其二，anchor 分配的 0.7/0.3 双阈值留出一条「忽略带」，避免把模棱两可的 anchor 强行标记，这是 RPN 稳定收敛的关键之一；其三，回归目标 \(t^*\) 用的是第 2 节的参数化，且<b>只对正样本计算</b>——背景 anchor 没有「该修到哪去」的语义。</p>
+<p>torchvision 的现代实现把四步交替训练简化为单阶段联合损失（RPN 损失 + 检测头损失直接相加反向传播），精度与交替训练持平——共享特征的假设经受住了时间考验。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：提案的质量、数量与速度</h2>
+<p>第一组实验回答的问题很纯粹：<b>RPN 的提案比 Selective Search 好吗？要多少个才够？</b>实验设置是把检测头固定为 Fast R-CNN，只换提案来源（ZF 小网络做快速对照）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 提案方法对比（Fast R-CNN 检测头，VOC 2007 test；据论文 Table 1/2 整理）</caption>
+<tr><th>提案方法</th><th>骨干</th><th class="num">提案数</th><th class="num">mAP (%)</th><th>提案阶段耗时</th></tr>
+<tr><td>Selective Search</td><td>ZF</td><td class="num">2000</td><td class="num">58.7</td><td>~2 s（CPU）</td></tr>
+<tr><td>EdgeBoxes</td><td>ZF</td><td class="num">2000</td><td class="num">58.6</td><td>~0.2 s（CPU）</td></tr>
+<tr class="hl"><td>RPN（共享特征）</td><td>ZF</td><td class="num">300</td><td class="num">59.9</td><td>~10 ms（GPU）</td></tr>
+<tr><td>Selective Search</td><td>VGG-16</td><td class="num">2000</td><td class="num">68.4</td><td>~2 s（CPU）</td></tr>
+<tr class="hl"><td>RPN（共享特征）</td><td>VGG-16</td><td class="num">300</td><td class="num">69.9</td><td>~10 ms（GPU）</td></tr>
+</table></div>
+<p>三个看点：其一，<b>300 个学习出来的提案反超 2000 个手工提案</b>——数量少 85%，精度反而高 1 个点以上，说明 objectness 分数本身就是高质量排序；其二，提案阶段耗时从 2 秒掉到 10 毫秒，<b>提案从「最贵的模块」变成「几乎免费的模块」</b>；其三，共享特征没有代价——VGG 下 RPN 提案 + Fast R-CNN 检测的 69.9%，与使用独立 SS 提案的 68.4% 相比不降反升，共享卷积的假设被实验直接验证。</p>
+<p>论文还系统扫了提案数 \(N\) 的影响：从 6000 一路降到 300，mAP 几乎纹丝不动；降到 100 左右才开始显著下跌。这意味着 <b>top 提案的排序质量极高</b>——真正有用的信息集中在头部几百个。另一个反直觉发现：NMS 对 RPN 提案依然必要，去掉 NMS 后提案数膨胀到 6000，mAP 不升反降——冗余高分框会干扰检测头的统计。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 提案漏斗：从 2 万 anchor 到 300 个 RoI</div><div class="ds">拖动提案数 K，观察召回率、mAP 与单图耗时的联动（读数为论文趋势的示意重建）</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">送检提案数 K</span><input type="range" id="pp-k" min="0" max="4" value="2" step="1"><span class="sl-val" id="pp-k-v">300</span></div>
+<canvas id="cv-proposal" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>RPN 提案（K 个）</span><span><i style="background:#c96a2b"></i>检测耗时（ms/图）</span><span><i style="background:#1e7f4f"></i>检测 mAP（%）</span><span><i style="background:#8a90a3"></i>对照：Selective Search 2000 个</span></div>
+<div class="demo-read" id="pp-read"></div>
+</div>
+</div>
+<p>这组实验确立了此后两阶段检测器的默认配置——「RPN top-300 + 检测头」，也埋下了一个十年后仍在争论的问题：<b>提案数和检测精度解耦之后，第二阶段到底需要多少候选？</b>DETR（<a href="detr.html">第 1 篇</a>）把 300 个互相重叠的提案进一步压成 100 个互斥的 query，正是沿着这个方向走到极致。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：VOC / COCO 全系统结果与消融</h2>
+<p>把 RPN 和检测头按四步交替训练合成完整系统后，主结果如下（VGG-16 骨干，训练集 07+12 联合）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · Faster R-CNN 全系统主结果（据论文 Table 3/9/11 整理）</caption>
+<tr><th>数据集</th><th>配置</th><th class="num">指标</th><th class="num">Faster R-CNN</th><th>当时最强对照</th></tr>
+<tr class="hl"><td>PASCAL VOC 2007</td><td>trainval 07+12</td><td class="num">mAP (%)</td><td class="num">73.2</td><td>Fast R-CNN + SS：70.0</td></tr>
+<tr class="hl"><td>PASCAL VOC 2012</td><td>trainval 07++12</td><td class="num">mAP (%)</td><td class="num">70.4</td><td>Fast R-CNN + SS：68.4</td></tr>
+<tr><td>MS COCO test-dev</td><td>trainval 35k</td><td class="num">mAP @ IoU=0.5</td><td class="num">42.7</td><td>Fast R-CNN + SS：39.3</td></tr>
+<tr><td>MS COCO test-dev</td><td>trainval 35k</td><td class="num">mAP @[.5:.95]</td><td class="num">21.9</td><td>Fast R-CNN + SS：19.7</td></tr>
+</table></div>
+<p>注意 COCO 上 mAP@[.5:.95] 的绝对值只有 21.9%——2015 年的检测器在严苛 IoU 下还很稚嫩，这个基线数字后来成为整个领域（<a href="retinanet.html">RetinaNet，第 8 篇</a>、<a href="detr.html">DETR，第 1 篇</a>）丈量进步的标尺。此外在 ILSVRC 2015 检测赛上，Faster R-CNN 正是冠军方案的核心，ImageNet 预训练 + RPN 的组合随即成为事实标准。</p>
+<p>消融实验里最值得记住的三条：</p>
+<ul>
+<li><b>共享 vs 不共享卷积</b>：RPN 与检测头共享 conv 后 mAP 反而略高于两个独立网络（69.9% vs 68.5%）——检测头的梯度把共享特征调得更适合定位，1+1&gt;2；</li>
+<li><b>anchor 数量</b>：只用 1 尺度 1 比例的 anchor（k=1）精度明显下降，9 个 anchor 的多尺度/多比例覆盖是精度的重要来源——「anchor 金字塔」替代了「图像金字塔」；</li>
+<li><b>训练数据与 IoU 阈值</b>：07+12 联合训练带来约 +3 mAP；正样本阈值 0.7 优于 0.5（更严的正样本定义让提案质量更高）。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 四步交替训练：两个网络如何「合体」</div><div class="ds">逐步点击，观察每轮被训练（蓝）与被冻结（灰）的模块，以及共享 conv 如何在第 ③ 步对齐</div></div>
+<div class="demo-body">
+<div class="btn-row" id="at-btns">
+<button data-at="0" class="on">① 训 RPN</button><button data-at="1">② 训 Fast R-CNN</button><button data-at="2">③ 共享 conv 微调 RPN</button><button data-at="3">④ 共享 conv 微调检测头</button>
+</div>
+<canvas id="cv-alt" width="1040" height="340" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>本步训练（梯度开启）</span><span><i style="background:#b9bfc9"></i>冻结</span><span><i style="background:#c96a2b"></i>本步数据流（RPN 提案）</span></div>
+<div class="demo-read" id="at-read"></div>
+</div>
+</div>
+<p>这套交替协议今天看来略繁琐，但它第一次证明：<b>目标检测的两个阶段可以完全住在同一份卷积特征里</b>。Detectron、Detectron2、MMDetection 里的现代 Faster R-CNN 实现早已把四步合并成一次联合反向传播，论文末尾的「端到端近似」成了默认——而架构图本身几乎原封不动地沿用至今。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>「近实时」而非「实时」</b>。198ms/图（约 5fps）在 2015 年是巨大突破，但距离视频流应用仍有距离；次年 YOLO（45fps）与 SSD 用单阶段设计直接放弃提案阶段，把速度问题重新打开。两阶段与单阶段的取舍，由此成为检测领域此后五年的主线辩论（并在 <a href="retinanet.html">第 8 篇</a> 迎来阶段性裁决）。</li>
+<li><b>RoI Pooling 的量化误差</b>。把提案框坐标和网格边界直接取整，对小目标和精确定位不友好；2017 年 Mask R-CNN 用双线性插值的 RoIAlign 修正了它，COCO 上带来可观提升——这反过来说明原设计的精度天花板。</li>
+<li><b>anchor 超参数敏感</b>。3 尺度 × 3 比例是按 PASCAL/COCO 的物体形状手工选的；换到尺度分布差异大的场景（航拍、显微），anchor 配置往往需要重调。anchor-free 路线（FCOS、CenterNet）后来的兴起正是对这一负担的直接回应。</li>
+<li><b>小目标检测偏弱</b>。RPN 与 RoI Pooling 都工作在步长 16 的 conv5_3 上，小于 32 像素的物体在特征图上只剩 2 个格子。FPN（2017）用多尺度特征金字塔补上这一课，后来成为 Faster R-CNN 的标配颈部。</li>
+<li><b>提案与检测的「一对多」冗余</b>。一个物体通常被多个高分提案覆盖，最终靠 NMS 去重——这引入了手工阈值和「分数高但框略偏的提案挤掉准框」的失败模式。DETR（<a href="detr.html">第 1 篇</a>）正是把这看成范式缺陷：与其生成 300 个重叠提案再 NMS，不如让 100 个 query 与物体一一配对。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 NeurIPS 2015 正式版与 arXiv v3（2016 年 1 月修订）为准。论文的计时基于 K40 GPU 与 VGG-16，复现值随硬件/框架不同会有浮动；ZF 网络的消融数字与 VGG 主结果不可直接横比。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>Faster R-CNN 之后，检测领域沿着它划出的两条线高速演化：一条在两阶段内部继续精修（FPN 特征金字塔、RoIAlign、级联头 Cascade R-CNN），把 COCO 推到 40+ AP；另一条把它当成「要超越的对照组」——单阶段（SSD、<a href="retinanet.html">RetinaNet，第 8 篇</a>）追求速度，anchor-free（FCOS）追求简洁，DETR 系（<a href="detr.html">第 1 篇</a>起）追求端到端。有意思的是，2020 年之后 DETR 家族五年演进（Deformable、DAB、DN、DINO，本系列第 2–5 篇）最终收敛到的形态——<b>「可学习 query 选出 top-K 位置，再做逐位置精修」</b>——在结构上与 RPN + Fast R-CNN 惊人地同构：query 选择就是 RPN，decoder 精修就是第二阶段。两阶段思想没有消失，只是换了件衣服。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2014.06</div><div class="tl-title">R-CNN：CNN 进入检测，候选框范式确立</div></div><div class="tl-body"><p>Selective Search + CNN 特征 + SVM，VOC07 mAP 53.7%，但每图 2000 次卷积前向。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015.04</div><div class="tl-title">Fast R-CNN：共享特征图 + RoI Pooling + 多任务损失</div></div><div class="tl-body"><p>检测阶段提速至 0.3s，提案（SS ~2s）成为唯一瓶颈——Faster R-CNN 的直接动机。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015.06</div><div class="tl-title">Faster R-CNN：RPN 把提案收编进网络（本篇）</div></div><div class="tl-body"><p>共享卷积 + 9 anchors + 交替训练；VOC07 73.2%，全系统 198ms/图；两阶段范式封顶之作。</p><div class="kv"><span>RPN 提案 ~10ms</span><span>300 提案 &gt; 2000 SS</span><span>anchor 金字塔</span><span>ILSVRC15 检测冠军核心</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">YOLO / SSD：单阶段路线分家</div></div><div class="tl-body"><p>放弃提案阶段，直接在特征图上密集预测；速度优先，精度略让。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.08</div><div class="tl-title">RetinaNet：Focal Loss 让单阶段反超两阶段</div></div><div class="tl-body"><p>诊断出单阶段落后的真凶是类别不平衡而非架构本身（<a href="retinanet.html">第 8 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017</div><div class="tl-title">Mask R-CNN / FPN：两阶段自我完善</div></div><div class="tl-body"><p>RoIAlign 修量化误差，特征金字塔补小目标；Faster R-CNN + FPN 成为长期默认基线。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.05</div><div class="tl-title">DETR：proposal → query，NMS 退场</div></div><div class="tl-body"><p>以 Faster R-CNN 为直接对照基准，用 100 个可学习 query + 一对一匹配重写检测（<a href="detr.html">第 1 篇</a>）；其 query 选择后来与 RPN 殊途同归。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">开放词汇检测：候选框遇见语言</div></div><div class="tl-body"><p>Grounding DINO（<a href="groundingdino.html">第 6 篇</a>）与 YOLO-World（<a href="yoloworld.html">第 9 篇</a>）把「类别」换成文本嵌入——提案思想在开放世界继续生效。</p></div></div>
+</div>
+<p>十年后再看，Faster R-CNN 的遗产不在某个具体模块，而在它证明的那条原理：<b>凡是流水线里残留的手工环节，都值得用一个共享特征的小网络把它学掉</b>。提案如此，NMS 如此，后来的标签分配、后处理莫不如此——目标检测的「端到端化」长征，正是从这篇论文迈出决定性一步的。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Ren, S., He, K., Girshick, R., Sun, J. <i>Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks</i>. NeurIPS 2015. arXiv:1506.01497.（本页主角）</li>
+<li>Girshick, R. <i>Fast R-CNN</i>. ICCV 2015. arXiv:1504.08083.（Faster R-CNN 的检测头与直接前作）</li>
+<li>Girshick, R., Donahue, J., Darrell, T., Malik, J. <i>Rich Feature Hierarchies for Accurate Object Detection and Semantic Segmentation (R-CNN)</i>. CVPR 2014. arXiv:1311.2524.</li>
+<li>He, K., Zhang, X., Ren, S., Sun, J. <i>Spatial Pyramid Pooling in Deep Convolutional Networks (SPPnet)</i>. ECCV 2014. arXiv:1406.4729.</li>
+<li>Uijlings, J., van de Sande, K., Gevers, T., Smeulders, A. <i>Selective Search for Object Recognition</i>. IJCV 2013.（被取代的手工提案方法）</li>
+<li>Simonyan, K., Zisserman, A. <i>Very Deep Convolutional Networks for Large-Scale Image Recognition (VGG-16)</i>. ICLR 2015. arXiv:1409.1556.（主结果骨干）</li>
+<li>Redmon, J., Divvala, S., Girshick, R., Farhadi, A. <i>You Only Look Once (YOLO)</i>. CVPR 2016. arXiv:1506.02640 · Liu, W., et al. <i>SSD: Single Shot MultiBox Detector</i>. ECCV 2016. arXiv:1512.02325.（次年分家的单阶段路线）</li>
+<li>Lin, T.-Y., Dollár, P., Girshick, R., He, K., Hariharan, B., Belongie, S. <i>Feature Pyramid Networks (FPN)</i>. CVPR 2017. arXiv:1612.03144.（补小目标的标配颈部）</li>
+<li>Lin, T.-Y., Goyal, P., Girshick, R., He, K., Dollár, P. <i>Focal Loss for Dense Object Detection (RetinaNet)</i>. ICCV 2017. arXiv:1708.02002.（<a href="retinanet.html">第 8 篇</a>）</li>
+<li>Carion, N., Massa, F., Synnaeve, G., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. arXiv:2005.12872.（<a href="detr.html">第 1 篇</a>：proposal → query 的范式对话）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：Anchor 工作台 ---------- */
+(function(){
+  const cv=document.getElementById('cv-anchor'); if(!cv) return;
+  const read=document.getElementById('an-read');
+  let mode='all', posIdx=17, thr=0.70;
+  const SC=0.52, OX=40, OY=30;               /* 虚拟图 1000×600 → 画布缩放 */
+  const VW=1000, VH=600, STRIDE=16;
+  const GT=[430,120,610,500];                /* 一个站立的人 */
+  const SCALES=[128,256,512], RATIOS=[1,0.5,2];
+  const COLS=7, ROWS=5;
+  function cellCenter(i){
+    const c=8+(i%COLS)*8, r=4+Math.floor(i/COLS)*7;
+    return [(c+0.5)*STRIDE, (r+0.5)*STRIDE];
+  }
+  function anchorsAt(cx,cy){
+    const out=[];
+    SCALES.forEach(function(s){ RATIOS.forEach(function(r){
+      const w=s*Math.sqrt(r), h=s/Math.sqrt(r);
+      out.push([cx-w/2, cy-h/2, cx+w/2, cy+h/2]);
+    });});
+    return out;
+  }
+  function iou(a,b){
+    const x1=Math.max(a[0],b[0]), y1=Math.max(a[1],b[1]), x2=Math.min(a[2],b[2]), y2=Math.min(a[3],b[3]);
+    const iw=Math.max(0,x2-x1), ih=Math.max(0,y2-y1), inter=iw*ih;
+    const ua=(a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-inter;
+    return ua>0? inter/ua : 0;
+  }
+  function v2c(x,y){ return [OX+x*SC, OY+y*SC]; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    /* 图像区 + 特征网格 */
+    ctx.fillStyle='#fdfcf9'; ctx.strokeStyle=LINE; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.roundRect(OX,OY,VW*SC,VH*SC,8); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle='rgba(43,74,203,.08)'; ctx.lineWidth=1;
+    for(let gx=0;gx<=VW/STRIDE;gx++){ const x=OX+gx*STRIDE*SC; ctx.beginPath(); ctx.moveTo(x,OY); ctx.lineTo(x,OY+VH*SC); ctx.stroke(); }
+    for(let gy=0;gy<=VH/STRIDE;gy++){ const y=OY+gy*STRIDE*SC; ctx.beginPath(); ctx.moveTo(OX,y); ctx.lineTo(OX+VW*SC,y); ctx.stroke(); }
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('特征图网格（步长 16）≈ 62×37 个滑窗位置 × 9 anchors ≈ 2 万 anchors', OX+8, OY+VH*SC+20);
+    /* GT 框 */
+    const g1=v2c(GT[0],GT[1]), g2=v2c(GT[2],GT[3]);
+    ctx.strokeStyle=GRN; ctx.lineWidth=2.4; ctx.strokeRect(g1[0],g1[1],g2[0]-g1[0],g2[1]-g1[1]);
+    ctx.fillStyle=GRN; ctx.font='700 12px sans-serif'; ctx.fillText('GT: person', g1[0]+4, g1[1]-6);
+    /* 选中的滑窗位置 */
+    const c=cellCenter(posIdx), cc=v2c(c[0],c[1]);
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(cc[0],cc[1],4.5,0,7); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('滑窗 ('+(8+(posIdx%COLS)*8)+', '+(4+Math.floor(posIdx/COLS)*7)+')', cc[0]+10, cc[1]-10);
+    /* 9 anchors */
+    const anc=anchorsAt(c[0],c[1]);
+    let nPos=0,nIg=0,nNeg=0;
+    anc.forEach(function(a,i){
+      const v=iou(a,GT);
+      const isPos=v>=thr, isIg=!isPos&&v>0.3;
+      if(isPos)nPos++; else if(isIg)nIg++; else nNeg++;
+      if(mode==='pos'&&!isPos) return;
+      const s=SCALES[Math.floor(i/3)], rr=RATIOS[i%3];
+      const p1=v2c(a[0],a[1]), p2=v2c(a[2],a[3]);
+      let col=FAINT, lw=1.2, dash=[5,4], alpha=0.85;
+      if(isPos){ col=ACC; lw=2.2; dash=[]; alpha=1; }
+      else if(isIg){ col=WARM; lw=1.6; dash=[4,3]; alpha=mode==='ig'?1:0.75; }
+      else if(mode==='ig'){ alpha=0.18; }
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.setLineDash(dash); ctx.globalAlpha=alpha;
+      ctx.strokeRect(p1[0],p1[1],p2[0]-p1[0],p2[1]-p1[1]);
+      ctx.setLineDash([]); ctx.globalAlpha=1;
+      if(isPos||mode==='all'){
+        ctx.fillStyle=isPos?ACC:(isIg?WARM:FAINT); ctx.font=(isPos?'700 ':'')+'10px ui-monospace,monospace';
+        ctx.textAlign = p1[0]>W*0.7? 'right':'left';
+        ctx.fillText(s+'²/'+(rr===1?'1:1':(rr<1?'1:2':'2:1'))+' IoU='+v.toFixed(2), p1[0], p1[1]-3);
+      }
+    });
+    /* 右侧面板 */
+    const px=W*0.70;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(px,OY,W*0.26,120,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('本位置 9 anchors 标签划分', px+14, OY+22);
+    const rows=[['正样本（IoU≥'+thr.toFixed(2)+'）',nPos,ACC],['忽略带（0.3~'+thr.toFixed(2)+'）',nIg,WARM],['负样本（≤0.3）',nNeg,FAINT]];
+    rows.forEach(function(r,i){
+      const y=OY+44+i*24;
+      ctx.fillStyle=r[2]; ctx.beginPath(); ctx.arc(px+22,y-4,4.5,0,7); ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(r[0]+'：'+r[1]+' 个', px+34, y);
+    });
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('mini-batch 从中采样 256 个（正负约 1:1）', px+14, OY+108);
+    read.innerHTML='阈值 <b>'+thr.toFixed(2)+'</b>：本位置正样本 <b>'+nPos+'</b> / 忽略 <b>'+nIg+'</b> / 负样本 <b>'+nNeg+'</b>。全图约 2 万 anchors 中正样本通常不足 1%——正负极不平衡，这是 mini-batch 重采样（以及第 8 篇 Focal Loss）要解决的问题。';
+  }
+  function upd(){ document.getElementById('an-pos-v').textContent=posIdx; document.getElementById('an-th-v').textContent=thr.toFixed(2); draw(); }
+  document.querySelectorAll('[data-am]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-am]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.am; draw();
+    });
+  });
+  document.getElementById('an-pos').addEventListener('input', function(e){ posIdx=+e.target.value; upd(); });
+  document.getElementById('an-th').addEventListener('input', function(e){ thr=+e.target.value/100; upd(); });
+  upd();
+})();
+/* ---------- 演示 2：提案漏斗 ---------- */
+(function(){
+  const cv=document.getElementById('cv-proposal'); if(!cv) return;
+  const read=document.getElementById('pp-read');
+  let ki=2;
+  const KS=[50,100,300,1000,2000];
+  const RECALL=[0.90,0.94,0.97,0.985,0.99];
+  const MAP=[70.0,72.1,73.2,73.3,73.3];
+  const TIME=[86,108,198,513,963];
+  const MSG=[
+    'K=50：mAP 已掉 3 个点——头部 50 个提案不足以覆盖多物体场景。',
+    'K=100：召回 94%，mAP 72.1——提案排序质量极高，但仍略欠。',
+    'K=300（论文默认）：mAP 73.2% 反超 2000 个 SS 提案，单图 198ms ≈ 5fps——精度/速度最佳平衡点。',
+    'K=1000：mAP 仅 +0.1，耗时翻 2.6 倍——边际收益基本消失。',
+    'K=2000：与 SS 提案数相同，但 RPN 提案质量更高、耗时仍低一个量级（963ms vs 2000+ms）。'];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    /* 左：漏斗 */
+    const fx=W*0.05, fw=W*0.30, fy=H*0.12, fh=H*0.20;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('提案漏斗（每图）', fx, fy-14);
+    const stages=[['~20 000 anchors（9×全图滑窗）',1.0,FAINT],['objectness top-6000',0.62,FAINT],['NMS(IoU 0.7) → top-K',KS[ki]/20000*28,ACC]];
+    stages.forEach(function(s,i){
+      const y=fy+i*(fh+14), bw=fw*s[1];
+      ctx.fillStyle=i===2?ACC:'#e6e1d4'; ctx.strokeStyle=LINE;
+      ctx.beginPath(); ctx.roundRect(fx,y,Math.max(bw,54),fh,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=i===2?'#fff':INKSOFT; ctx.font=(i===2?'700 ':'')+'12px sans-serif';
+      ctx.fillText(s[0], fx+12, y+fh/2+4);
+    });
+    ctx.fillStyle=ACC; ctx.font='700 15px ui-monospace,monospace';
+    ctx.fillText('K = '+KS[ki]+' 个 RoI 送检测头', fx, fy+3*(fh+14)+6);
+    /* 中：mAP vs K */
+    const mx=W*0.42, mw=W*0.24, my=H*0.16, mh=H*0.58;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    ctx.fillText('检测 mAP（VOC07, %）', mx, my-14);
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+    for(let g=0;g<=4;g++){ const v=64+g*3, y=my+mh*(1-(v-64)/12);
+      ctx.beginPath(); ctx.moveTo(mx,y); ctx.lineTo(mx+mw,y); ctx.stroke(); ctx.fillText(v, mx-6, y+3); }
+    const ssy=my+mh*(1-(68.4-64)/12);
+    ctx.strokeStyle=RED; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(mx,ssy); ctx.lineTo(mx+mw,ssy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.font='10.5px sans-serif'; ctx.textAlign='left'; ctx.fillText('SS×2000: 68.4', mx+4, ssy-4);
+    KS.forEach(function(k,i){
+      const bw=mw/KS.length, x=mx+bw*i+bw*0.18, h=mh*(MAP[i]-64)/12;
+      ctx.fillStyle=i===ki?GRN:'#cfe0d5'; ctx.fillRect(x,my+mh-h,bw*0.64,h);
+      ctx.fillStyle=i===ki?GRN:FAINT; ctx.font=(i===ki?'700 ':'')+'10.5px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(MAP[i].toFixed(1), x+bw*0.32, my+mh-h-5);
+      ctx.fillStyle=INKSOFT; ctx.fillText(k>=1000?(k/1000)+'k':k, x+bw*0.32, my+mh+16);
+    });
+    /* 右：耗时 vs K */
+    const tx=W*0.73, tw=W*0.24, ty=my, th=mh;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('单图耗时（ms）', tx, ty-14);
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+    for(let g=0;g<=4;g++){ const v=g*600, y=ty+th*(1-v/2400);
+      ctx.beginPath(); ctx.moveTo(tx,y); ctx.lineTo(tx+tw,y); ctx.stroke(); ctx.fillText(v, tx-6, y+3); }
+    const ss2y=ty+th*(1-2000/2400);
+    ctx.strokeStyle=RED; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(tx,ss2y); ctx.lineTo(tx+tw,ss2y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.font='10.5px sans-serif'; ctx.textAlign='left'; ctx.fillText('SS 提案仅生成 ~2000ms', tx+4, ss2y-4);
+    KS.forEach(function(k,i){
+      const bw=tw/KS.length, x=tx+bw*i+bw*0.18, h=th*TIME[i]/2400;
+      ctx.fillStyle=i===ki?WARM:'#f0dcc8'; ctx.fillRect(x,ty+th-h,bw*0.64,h);
+      ctx.fillStyle=i===ki?WARM:FAINT; ctx.font=(i===ki?'700 ':'')+'10.5px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(TIME[i], x+bw*0.32, ty+th-h-5);
+      ctx.fillStyle=INKSOFT; ctx.fillText(k>=1000?(k/1000)+'k':k, x+bw*0.32, ty+th+16);
+    });
+    read.innerHTML=MSG[ki]+' 当前读数：召回 <b>'+(RECALL[ki]*100).toFixed(1)+'%</b> · mAP <b>'+MAP[ki].toFixed(1)+'%</b> · 单图 <b>'+TIME[ki]+'ms</b>（读数为论文趋势的示意重建）。';
+  }
+  document.getElementById('pp-k').addEventListener('input', function(e){ ki=+e.target.value; document.getElementById('pp-k-v').textContent=KS[ki]; draw(); });
+  draw();
+})();
+/* ---------- 演示 3：四步交替训练 ---------- */
+(function(){
+  const cv=document.getElementById('cv-alt'); if(!cv) return;
+  const read=document.getElementById('at-read');
+  let st=0;
+  const STEPS=[
+    {t:'第 ① 步：ImageNet 初始化骨干，端到端训练 RPN',m:'骨干与 RPN 头同时微调；此刻还没有检测头——产出的提案将用于第 ② 步。',conv:1,rpn:1,head:-1,flow:0},
+    {t:'第 ② 步：用 ① 的提案，独立训练 Fast R-CNN 检测头',m:'骨干重新从 ImageNet 初始化，检测头学习分类与精修。两个网络仍各自为政，尚未共享卷积。',conv:1,rpn:-1,head:1,flow:1},
+    {t:'第 ③ 步：冻结共享 conv，只微调 RPN 独有层',m:'骨干改用 ② 的检测网络权重并冻结——从此 RPN 与检测头共享同一份卷积特征，「合体」完成。',conv:0,rpn:1,head:-1,flow:1},
+    {t:'第 ④ 步：继续冻结共享 conv，只微调检测头全连接层',m:'保持共享特征不动，让 fc 层适应 RPN 新提案的分布。四步收敛，推理时共享骨干只算一次。',conv:0,rpn:-1,head:1,flow:1}];
+  function box(ctx,x,y,w,h,label,sub,state){
+    let fill='#ece9e0', stroke='#b9bfc9', tc=FAINT;
+    if(state===1){ fill='#eef1fd'; stroke=ACC; tc=INK; }
+    ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.roundRect(x,y,w,h,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=tc; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(label, x+w/2, y+h/2-4);
+    ctx.font='11px sans-serif'; ctx.fillStyle=state===1?INKSOFT:FAINT;
+    ctx.fillText(sub, x+w/2, y+h/2+16);
+    ctx.font='700 11px ui-monospace,monospace';
+    ctx.fillStyle=state===1?ACC:(state===0?FAINT:'#c7ccd4');
+    ctx.fillText(state===1?'● 训练中':(state===0?'❄ 冻结':'— 本步闲置'), x+w/2, y+h-10);
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const s=STEPS[st];
+    ctx.fillStyle=INK; ctx.font='700 14.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(s.t, W*0.05, H*0.10);
+    box(ctx, W*0.07, H*0.30, W*0.24, H*0.40, '共享卷积骨干', 'VGG-16 conv1–5', s.conv);
+    box(ctx, W*0.42, H*0.16, W*0.24, H*0.30, 'RPN 头', '3×3 conv + cls/reg', s.rpn);
+    box(ctx, W*0.42, H*0.58, W*0.24, H*0.30, 'Fast R-CNN 检测头', 'RoI Pool + fc6/7', s.head);
+    /* 连线 */
+    ctx.strokeStyle=s.conv===1?ACC:'#c7ccd4'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(W*0.31,H*0.50); ctx.lineTo(W*0.38,H*0.50); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W*0.38,H*0.50); ctx.lineTo(W*0.38,H*0.31); ctx.lineTo(W*0.42,H*0.31); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W*0.38,H*0.50); ctx.lineTo(W*0.38,H*0.73); ctx.lineTo(W*0.42,H*0.73); ctx.stroke();
+    if(s.flow){
+      ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.beginPath(); ctx.moveTo(W*0.54,H*0.46); ctx.lineTo(W*0.54,H*0.56); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=WARM; ctx.font='700 11px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText('RPN 提案（~300/图）', W*0.56, H*0.52);
+    }
+    /* 输出 */
+    ctx.fillStyle='#e9f4ee'; ctx.strokeStyle=GRN; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.roundRect(W*0.74,H*0.42,W*0.19,H*0.22,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=GRN; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(st===3?'训练完成 ✓':'阶段性产物', W*0.835, H*0.50);
+    ctx.font='11px sans-serif'; ctx.fillStyle=INKSOFT;
+    ctx.fillText(['学好的 RPN','学好的检测头','共享 conv 的 RPN','完整 Faster R-CNN'][st], W*0.835, H*0.585);
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(W*0.66,H*0.31); ctx.lineTo(W*0.835,H*0.40); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W*0.66,H*0.73); ctx.lineTo(W*0.835,H*0.64); ctx.stroke();
+    read.innerHTML=s.m;
+  }
+  document.querySelectorAll('[data-at]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-at]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      st=+b.dataset.at; draw();
+    });
+  });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

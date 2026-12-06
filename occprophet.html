@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OccProphet 深度解读：Observer-Forecaster-Refiner 三级管线 · 论文精读 31</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="occprophet">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 34 篇 · 3D 感知与 BEV 表示</div>
+<h1>OccProphet：观察、预报、精炼——把纯相机 4D 占用预报推上效率前沿</h1>
+<div class="en">OccProphet: Pushing Efficiency Frontier of Camera-Only 4D Occupancy Forecasting with Observer-Forecaster-Refiner Framework</div>
+<div class="meta"><span class="chip">香港理工大学 · Junliang Chen / Huaiyuan Xu / Yi Wang / Lap-Pui Chau</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2502.15180" target="_blank">2502.15180</a> · 2025.02 · ICLR 2025</span><span class="chip">4D 占用预报 · Observer-Forecaster-Refiner · 效率前沿</span><span class="chip">系列 34 / 111 篇</span></div>
+<p class="abstract">占用预测系列走到这里，问题已经从「当前帧的 3D 场景长什么样」（<a href="tpvformer.html">TPVFormer 第 25 篇</a>、<a href="gaussianformer.html">GaussianFormer 第 29 篇</a>）推进到「<b>未来 2 秒场景会变成什么样</b>」——Cam4DOcc 提出纯相机 4D 占用预报任务，但其全分辨率体素时空建模的算力账单让车载部署望而却步。OccProphet 的答案是一条 <b>Observer-Forecaster-Refiner 三级轻量管线</b>：Observer 在降分辨率特征上做高效 4D 聚合与通道×空间×时序三重注意力融合，把多帧环视图像浓缩成「当前环境状态」；Forecaster 以此为条件粗预测未来 4 帧占用；Refiner 再把粗预报与观测特征交互细化，输出逐帧占用与实例流。结果：相对 Cam4DOcc <b>计算量砍掉 58%–78%、推理提速 2.6×</b>，nuScenes 膨胀 GMO 预报 IoUc 34.36 / IoŨf 29.15 全面反超，Lyft-Level5 上 IoŨf 相对提升 15.92%，细粒度 GMO 上 IoUc 相对提升 34.3%——精度与效率两个方向同时推进，把 4D 占用预报的帕累托前沿整体外移，且单张 RTX 4090 即可训练与推理。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">-58%~-78%</div><div class="k">相对 Cam4DOcc 的计算量削减——三级管线把时空建模搬到降分辨率特征上</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">2.6×</div><div class="k">推理提速（vs Cam4DOcc），单张 RTX 4090 可训可推——4D 预报首次贴近车载算力</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">34.36 / 29.15</div><div class="k">nuScenes 膨胀 GMO 预报 IoUc / IoŨf，反超 Cam4DOcc 的 31.30 / 27.98</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">+15.92%</div><div class="k">Lyft-Level5 上 IoŨf 相对提升（40.11 vs 34.60）——跨数据集验证效率前沿不是单点巧合</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：4D 占用预报与 Cam4DOcc 的算力账单</a></li>
+<li><a href="#s2">核心思想：先观察、再预报、后精炼</a></li>
+<li><a href="#s3">架构拆解：三级管线与三重注意力</a></li>
+<li><a href="#s4">代码走读：Observer-Forecaster-Refiner 前向</a></li>
+<li><a href="#s5">实验一：主结果与效率-精度前沿</a></li>
+<li><a href="#s6">实验二：组件消融与联合任务</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：4D 占用预报与 Cam4DOcc 的算力账单</h2>
+<p>占用预测解决的是「3D 空间里每个体素此刻是否被占、被什么占」；<b>4D 占用预报（4D occupancy forecasting）</b>再加一维时间：给定过去与当前的环视图像，预报<b>未来若干帧</b>的占用状态与物体运动（实例流）。这对规划的价值是直接的——规划器需要的不是「现在哪有车」，而是「两秒后那条车道还空不空」。Cam4DOcc（CVPR 2024）把这一任务规范化：输入 2 帧过去 + 1 帧当前的环视图像，输出未来 4 帧（约 2 秒）的占用预报，并给出 IoUc（当前帧）、IoUf（未来帧均值）、IoŨf（计入实例流修正的未来指标）三级评测协议。数据规格：占用范围 x/y ∈ [-51.2, 51.2] m、z ∈ [-5, 3] m，体素分辨率 0.2 m，即 <b>512×512×40 的体素网格</b>。</p>
+<p>问题出在 Cam4DOcc 系方法（OCFNet 等）的建模方式：在<b>全分辨率体素特征</b>上做时空聚合与预报——3 帧观测 × 512×512×40 体素的 4D 卷积/注意力，计算量随空间分辨率立方放大。OccProphet 的诊断是：全分辨率细节对「理解当前环境」与「推演未来趋势」并非必要，真正需要全分辨率的只有最后一步「把预报渲染成体素占用」。于是它把任务切成三段，让每一段只在自己需要的分辨率上付钱。</p>
+<div class="callout"><b>任务定位对照：</b>GaussianWorld（<a href="gaussianworld.html">第 33 篇</a>）做「流式当前帧占用」——历史帮现在看得更准；OccProphet 做「4D 占用预报」——现在帮未来看得更远。前者是时序融合，后者是时序外推，两者构成 2025 年占用任务时间轴上的两个方向。</div>
+<p>评测协议上的三个指标需要记住：IoUc 衡量对<b>当前帧</b>占用的重建质量（观测侧基本功）；IoUf 是未来 4 帧占用 IoU 的均值（预报侧基本功）；IoŨf 进一步把预报占用与实例流联合评估（膨胀 GMO 协议下更具区分度的主指标）。</p>
+$$
+IoU_f = \frac{1}{4}\sum_{k=1}^{4} IoU\big(\hat{Y}_{t+k},\, Y_{t+k}\big), \qquad \hat{Y}_{t+k} \in \{0,1\}^{512\times 512\times 40}
+$$
+<p>其中 \(\hat{Y}_{t+k}\) 是第 \(k\) 个未来帧的占用预报。注意这是一个<b>误差随 k 天然衰减</b>的指标：第 1 帧几乎等于感知，第 4 帧（2 秒后）则高度依赖对动态物体意图的建模——演示 1 里的预报帧数滑杆会直观展示这条衰减曲线。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：先观察、再预报、后精炼</h2>
+<p>OccProphet 把 4D 占用预报分解为三个职责单一的阶段，每段都是轻量模块：</p>
+<ol>
+<li><b>Observer（观察者）</b>：多帧环视图像 → 2D 特征 → LSS 式抬升为 3D 体素特征（与 <a href="lss.html">LSS 第 17 篇</a>、<a href="bevdet.html">BEVDet 第 23 篇</a>一脉相承），随后<b>先降分辨率再做时空建模</b>——Efficient 4D Aggregation 在低分辨率体素序列上聚合 3 帧观测，Tripling-Attention Fusion 用通道×空间×时序三重注意力把多帧信息融合成一份「当前环境状态」；</li>
+<li><b>Forecaster（预报器）</b>：以环境状态为条件，一次性<b>粗预测未来 4 帧</b>的占用状态——粗，是因为此刻只推演「趋势与布局」，不追求体素级细节；</li>
+<li><b>Refiner（精炼器）</b>：把每一帧粗预报与 Observer 的观测特征交互细化，输出逐帧占用与实例流——全分辨率细节只在这一步补回。</li>
+</ol>
+<p>用公式概括这条管线。设 3 帧观测抬升得到的体素特征为 \(V_{t-2}, V_{t-1}, V_t\)，Observer 在降采样特征上聚合：</p>
+$$
+F_{env} = \underbrace{\mathcal{A}_{tri}}_{\text{三重注意力}}\Big( \underbrace{\mathcal{A}_{4D}}_{\text{高效 4D 聚合}}\big( \phi_{\downarrow}(V_{t-2}),\, \phi_{\downarrow}(V_{t-1}),\, \phi_{\downarrow}(V_t) \big) \Big)
+$$
+<p>其中 \(\phi_{\downarrow}\) 是降分辨率变换——这是 58%–78% 算力削减的第一来源：时空聚合的成本随分辨率立方下降。三重注意力 \(\mathcal{A}_{tri}\) 则在通道、空间、时序三个维度依次产生调制权重：</p>
+$$
+\mathcal{A}_{tri}(F) = F \odot \sigma\big(M_c(F)\big) \odot \sigma\big(M_s(F)\big) \odot \sigma\big(M_t(F)\big)
+$$
+<p>预报与精炼两步则是「条件生成 + 细节补回」的分工：</p>
+$$
+\hat{Z}_{t+1:t+4} = \mathcal{F}(F_{env}), \qquad \hat{Y}_{t+k} = \mathcal{R}\big(\hat{Z}_{t+k},\, F_{env}\big),\;\; k=1,\dots,4
+$$
+<p>Forecaster \(\mathcal{F}\) 输出粗预报 \(\hat{Z}\)，Refiner \(\mathcal{R}\) 让每帧粗预报回看观测特征 \(F_{env}\) 后细化——<b>预报不负责细节，精炼不负责趋势</b>，职责切分让每段都小。</p>
+<div class="callout green"><span class="t">为什么三级结构天然省算力？</span>全分辨率体素是 512×512×40 ≈ 1050 万格。Cam4DOcc 在这个体量上做时空建模；OccProphet 只在最后渲染输出时回到全分辨率，中间的聚合与预报都在降采样特征上进行——时空注意力/卷积的 token 数或体素数直接少一个数量级以上。这就是为什么它能同时「快 2.6×」又「准 4%–18%」：省下的算力没有浪费在冗余细节上，精度收益来自任务分解本身。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构拆解：三级管线与三重注意力</h2>
+<p>整体流水线五步：多帧环视图像经 2D 骨干提特征；LSS 式深度分布抬升把各视角特征投到统一 3D 体素空间（Observer 输入）；Observer 在低分辨率上做 Efficient 4D Aggregation + Tripling-Attention Fusion，得到环境状态；Forecaster 以环境状态为条件粗预测未来 4 帧占用状态；Refiner 逐帧细化并输出占用与实例流。全程<b>纯相机输入</b>，不依赖 LiDAR 或高清地图。</p>
+<div class="arch-fig"><img src="arch/occprophet.svg" alt="OccProphet 架构图" style="width:100%"><div class="ac">图 1 · OccProphet 总览：3 帧观测经 LSS 抬升进入 Observer（降分辨率 4D 聚合 + 三重注意力），Forecaster 粗预报未来 4 帧，Refiner 细化输出逐帧占用与实例流——时空建模全部搬离全分辨率体素，换来 58%–78% 算力削减与 2.6× 提速</div></div>
+<p>三个组件的训练是<b>端到端联合</b>的：占用预报用交叉熵/语义监督，实例流用位移回归监督，评测沿用 Cam4DOcc 协议的 IoUc / IoUf / IoŨf。序列规格固定为 7 帧窗口：2 帧过去 + 1 帧当前作为观测，4 帧未来作为预报目标与监督。除膨胀 GMO（general movable objects，膨胀框标注）主协议外，论文还在 nuScenes-Occupancy 的<b>细粒度 GMO</b> 与 GMO+GSO（general static objects）联合任务上验证——三个协议同场占优，说明效率收益不是针对单一标注协议的过拟合。</p>
+<div class="callout"><b>设计取舍一句话：</b>Observer 回答「世界现在什么样」（看得清），Forecaster 回答「世界接下来怎么变」（想得远），Refiner 回答「变化落实到每个体素长什么样」（画得细）。三段各司其职，才撑得起「效率前沿」这个标题。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：Observer-Forecaster-Refiner 前向</h2>
+<p>论文代码已于 2025-10-01 开源（github.com/JLChen-C/OccProphet）。下面骨架对应三级管线的前向数据流（教学化简写，保留真实的模块边界与张量形状约定）。</p>
+<div class="codeblock"><div class="cb-head"><span>occprophet_ofr.py · 三级管线前向（教学化简写）</span><button class="copybtn">复制</button></div><pre><code class="language-python">class Observer(nn.Module):
+    """观察者：降分辨率 4D 聚合 + 三重注意力融合"""
+    def forward(self, vox_feats):           # 3 帧体素特征 [3, C, 512, 512, 40]
+        low = [self.down(v) for v in vox_feats]     # 降分辨率 → [3, C, 64, 64, 5]
+        agg = self.agg4d(torch.stack(low, dim=1))   # Efficient 4D Aggregation
+        f = agg * self.attn_chan(agg).sigmoid()     # 通道注意力
+        f = f   * self.attn_spat(f).sigmoid()       # 空间注意力
+        f = f   * self.attn_temp(f).sigmoid()       # 时序注意力
+        return f                                    # 当前环境状态 F_env
+
+class Forecaster(nn.Module):
+    """预报器：以环境状态为条件，粗预测未来 4 帧占用状态"""
+    def forward(self, f_env, n_future=4):
+        z = self.cond_embed(f_env)
+        coarse = [self.step(z, k) for k in range(n_future)]
+        return torch.stack(coarse, dim=1)           # [4, C, X, Y, Z] 粗预报
+
+class Refiner(nn.Module):
+    """精炼器：粗预报回看观测特征 → 逐帧细化"""
+    def forward(self, coarse, f_env):
+        return torch.stack([
+            self.refine(self.fuse(coarse[k], f_env))
+            for k in range(coarse.shape[0])], dim=0)
+
+class OccProphet(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.img_enc  = ImageEncoder()     # 2D 骨干（共享权重）
+        self.lifter   = LSSLift()          # LSS 式深度分布抬升 → 3D 体素
+        self.observer, self.forecaster = Observer(), Forecaster()
+        self.refiner  = Refiner()
+
+    def forward(self, imgs_seq):           # 3 帧观测 × 6 视角图像
+        vox = [self.lifter(self.img_enc(imgs_seq[t])) for t in range(3)]
+        f_env  = self.observer(vox)        # 观察：过去+现在 → 环境状态
+        coarse = self.forecaster(f_env)    # 预报：未来 4 帧粗占用
+        fine   = self.refiner(coarse, f_env)
+        occ    = self.occ_head(fine)       # 逐帧占用 [4, 512, 512, 40]
+        flow   = self.flow_head(fine)      # 实例流（instance flow）
+        return occ, flow                   # 评测 IoUc / IoUf / IoŨf</code></pre></div>
+<p>三个观察点：①时空建模（<code>agg4d</code> 与三重注意力）全部发生在 <code>self.down</code> 之后的低分辨率特征上——这是效率前沿的结构基础；②<font face="monospace">forecaster</font> 只接收 \(F_{env}\) 而不接触全分辨率体素，预报天然是「粗」的；③<font face="monospace">refiner</font> 通过 <code>fuse(coarse[k], f_env)</code> 让每帧粗预报回看观测——消融（§6）表明撤掉任意一级都会掉点，三级全撤、只剩线性层预报时 IoŨf 骤降到 26.07。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：主结果与效率-精度前沿</h2>
+<p>nuScenes 膨胀 GMO 预报协议（Cam4DOcc 基准）主结果：OccProphet 拿到 <b>IoUc 34.36 / IoUf(2s) 26.94 / IoŨf 29.15</b>，三指标全面反超原版 Cam4DOcc(OCFNet) 的 31.30 / 26.82 / 27.98——注意 IoUc 高出 3.06，说明 Observer 连「当前帧重建」这项基本功也更强，效率不是拿精度换的。同场对照 BEVDet4D（31.60 / 24.87 / 26.87，<a href="bevdet.html">BEVDet 第 23 篇</a>的时序扩展谱系）、PowerBEV-3D（23.08 / 21.25 / 21.86）与 OpenOccupancy-C（12.17 / 11.45 / 11.74），OccProphet 在三项指标上全部登顶。与此同时算力账单反向而行：<b>计算量仅为 Cam4DOcc 的 22%–42%（降 58%–78%），推理提速 2.6×</b>——精度-效率散点上它独占左上象限。</p>
+<p>跨数据集验证在 Lyft-Level5 上重复了这一结论：IoŨf <b>40.11 vs Cam4DOcc 34.60，相对 +15.92%</b>。在更难的 nuScenes-Occupancy 细粒度 GMO 协议上，相对提升进一步放大到 <b>+34.3% IoUc / +10.43% IoUf / +18.61% IoŨf</b>——标注越细，Refiner 的细节补回能力越值钱。</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>方法（nuScenes 膨胀 GMO）</th><th class="num">IoUc ↑</th><th class="num">IoUf(2s) ↑</th><th class="num">IoŨf ↑</th><th>备注</th></tr>
+<tr class="hl"><td><b>OccProphet（本篇）</b></td><td class="num"><b>34.36</b></td><td class="num"><b>26.94</b></td><td class="num"><b>29.15</b></td><td>算力 -58%~-78% · 提速 2.6×</td></tr>
+<tr><td>Cam4DOcc (OCFNet)</td><td class="num">31.30</td><td class="num">26.82</td><td class="num">27.98</td><td>任务与协议提出者（CVPR 2024）</td></tr>
+<tr><td>BEVDet4D</td><td class="num">31.60</td><td class="num">24.87</td><td class="num">26.87</td><td>BEVDet 谱系时序扩展</td></tr>
+<tr><td>PowerBEV-3D</td><td class="num">23.08</td><td class="num">21.25</td><td class="num">21.86</td><td>BEV 基线对照</td></tr>
+<tr><td>OpenOccupancy-C</td><td class="num">12.17</td><td class="num">11.45</td><td class="num">11.74</td><td>纯相机占用基线</td></tr>
+</table></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 效率-精度前沿与预报帧数</div><div class="ds">左：五种方法的 IoŨf 柱状对比（OccProphet 以 22%–42% 的算力登顶）；右：拖动未来帧 k=1..4，看逐帧预报精度随时间跨度的衰减（归一化使均值对齐 IoUf=26.94，曲线形状为示意）</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">未来帧 k<input type="range" id="op-k" min="1" max="4" value="1"><span class="dv" id="op-k-v">t+1</span></div>
+<button id="op-play">播放 2 秒预报</button></div>
+<canvas id="cv-op-frontier" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="op-msg"></div>
+</div></div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：组件消融与联合任务</h2>
+<p>三级管线是否每一级都必要？论文消融（Table 5，IoŨf 口径）给出干净的回答：</p>
+<ul>
+<li><b>撤掉 Observer</b>：IoŨf 降约 1%——没有高效聚合与三重注意力，环境状态质量直接受损；</li>
+<li><b>撤掉 Forecaster</b>：降 0.74%——没有条件式粗预报，精炼器要独自承担时序外推；</li>
+<li><b>撤掉 Refiner</b>：降 0.80%——粗预报不补细节，体素级精度吃亏；</li>
+<li><b>三级全撤、仅线性层预报</b>：骤降至 <b>26.07</b>——对比完整模型的 29.15，结构化管线整体贡献约 3 个点的 IoŨf。</li>
+</ul>
+<p>联合任务（膨胀 GMO + 细粒度 GSO 同时预报）进一步显示管线的迁移性：GMO IoUc 相对 Cam4DOcc <b>+3.77%</b>，GSO IoUc <b>+6.46%</b> / IoUf <b>+6.38%</b>（附录 Table 7）。静态物体的提升幅度大于动态物体，符合直觉——静态场景结构在 Refiner 的「回看观测」中受益最多。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 消融开关台：三级管线各自的贡献</div><div class="ds">点击开关撤掉组件，观察 IoŨf 相对完整模型（29.15）的变化；三级全撤退化为线性层预报（26.07）——数值为论文 Table 5 消融读数</div></div>
+<div class="demo-body">
+<div class="btn-row" id="op-abl-btns"></div>
+<canvas id="cv-op-abl" width="1040" height="340" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="msg" id="op-abl-msg"></div>
+</div></div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>跨域泛化差</b>：Lyft 训练 → nuScenes 测试性能明显下降（附录 A.5 失败案例分析）——4D 预报学到的动态规律带有强数据集先验，换城市、换传感器配置后退化显著；</li>
+<li><b>细粒度动态结构仍难</b>：对所有方法而言，动态物体的细粒度结构预报绝对 IoU 都只有 10–15 量级（Table 3）——相对提升大不代表问题已解决；</li>
+<li><b>协议与主流占用基准不可直接比</b>：基于 Cam4DOcc 的膨胀框标注协议，与 Occ3D / SurroundOcc 等主流语义占用基准（<a href="gaussianformer2.html">GaussianFormer-2 第 32 篇</a>所用）口径不同，跨协议数字不可横比；</li>
+<li><b>纯相机的远期误差累积</b>：深度与速度估计误差在远期帧（t+3、t+4）累积，这正是 IoUf 衰减曲线的来源；</li>
+<li><b>预报窗口固定 4 帧</b>：2 秒之外的更长程预报未探索，与规划所需的多秒级视界仍有距离。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线与系列脉络</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">占用预测立题：TPVFormer / SurroundOcc</div></div><div class="tl-body"><p>从 BEV 语义到 3D 体素占用，见 <a href="tpvformer.html">TPVFormer 第 25 篇</a>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.04</div><div class="tl-title">Cam4DOcc：纯相机 4D 占用预报任务确立</div></div><div class="tl-body"><p>CVPR 2024，提出 IoUc/IoUf/IoŨf 协议与 OCFNet 基线——本篇的直接前驱与对照组。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12</div><div class="tl-title">高斯占用双子：GaussianFormer-2 × GaussianWorld</div></div><div class="tl-body"><p>效率版与时序版同一周挂出：<a href="gaussianformer2.html">第 32 篇</a>把高斯数砍到 8.9%，<a href="gaussianworld.html">第 33 篇</a>用世界模型做流式占用。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.02</div><div class="tl-title">OccProphet（本篇）：4D 预报的效率前沿</div></div><div class="tl-body"><p>Observer-Forecaster-Refiner 三级管线，算力 -58%~-78%、提速 2.6×、精度反超——ICLR 2025。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.03</div><div class="tl-title">DriveTransformer：无 BEV 的端到端统一</div></div><div class="tl-body"><p>稀疏查询范式从检测扩展到感知-规划全栈，见 <a href="drivetransformer.html">第 35 篇</a>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–26</div><div class="tl-title">占用 × 世界模型合流</div></div><div class="tl-body"><p>占用预报与世界模型在任务定义上合拢：<a href="occworld.html">OccWorld 第 99 篇</a>的 4D 占据世界模型与 GaussianWorld（<a href="gaussianworld.html">第 33 篇</a>）的高斯世界模型，分别代表体素与高斯两条路线。</p></div></div>
+</div>
+<p>至此占用线完成三段跳：<b>当前帧占用</b>（<a href="tpvformer.html">TPVFormer 22</a> → <a href="fbbev.html">FB-BEV 25</a> → <a href="gaussianformer.html">GaussianFormer 26</a>）→ <b>流式时序占用</b>（<a href="gaussianworld.html">GaussianWorld 30</a>）→ <b>4D 占用预报</b>（<b>OccProphet 31</b>）——时间轴上的每一步都伴随一次表示与效率的再设计。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Chen, J., Xu, H., Wang, Y., Chau, L.-P. <i>OccProphet: Pushing Efficiency Frontier of Camera-Only 4D Occupancy Forecasting with Observer-Forecaster-Refiner Framework</i>. arXiv:2502.15180, ICLR 2025.（本页主角；代码：github.com/JLChen-C/OccProphet）</li>
+<li>Ma, X., et al. <i>Cam4DOcc: Benchmark for Camera-Only 4D Occupancy Forecasting in Autonomous Driving Applications</i>. CVPR 2024.（任务与协议提出者，主要对照基线）</li>
+<li>Huang, J., et al. <i>BEVDet4D / BEVDet: High-performance Multi-camera 3D Object Detection in Bird-Eye-View</i>. arXiv 2021.（BEV 基线对照谱系，<a href="bevdet.html">第 23 篇</a>）</li>
+<li>Philion, J., Fidler, S. <i>Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D</i>. ECCV 2020.（Observer 的 2D→3D 抬升源头，<a href="lss.html">第 17 篇</a>）</li>
+<li>Huang, W., et al. <i>TPVFormer: Tri-Perspective View for Vision-Based 3D Semantic Occupancy Prediction</i>. CVPR 2023.（占用线起点，<a href="tpvformer.html">第 25 篇</a>）</li>
+<li>Li, Z., et al. <i>FB-BEV: BEV Representation from Forward-Backward View Transformations</i>. ICCV 2023.（占用/投影对照线，<a href="fbbev.html">第 28 篇</a>）</li>
+<li>Huang, Y., et al. <i>GaussianFormer-2: Probabilistic Gaussian Superposition for Efficient 3D Occupancy Prediction</i>. CVPR 2025.（同期效率路线对照，<a href="gaussianformer2.html">第 32 篇</a>）</li>
+<li>Zuo, S., et al. <i>GaussianWorld: Gaussian World Model for Streaming 3D Occupancy Prediction</i>. CVPR 2025.（流式占用姊妹路线，<a href="gaussianworld.html">第 33 篇</a>）</li>
+<li>Zheng, W., et al. <i>OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving</i>. ECCV 2024.（占用世界模型对照，<a href="occworld.html">第 99 篇</a>）</li>
+<li>Cao, J., et al. <i>OpenOccupancy: A Large Scale Benchmark for Surrounding Semantic Occupancy Perception</i>. ICCV 2023.（OpenOccupancy-C 基线来源）</li>
+</ol>
+</footer>
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ---------- 演示 1：效率-精度前沿 + 预报帧数衰减 ---------- */
+(function(){
+  const cv=document.getElementById('cv-op-frontier'); if(!cv) return;
+  /* 论文 Table 2 读数：IoŨf；算力仅 OccProphet vs Cam4DOcc 有一手数字（-58%~-78% → 22%~42%） */
+  const M=[
+    {n:'OccProphet', v:29.15, c:'#1e7f4f', note:'算力 22%~42% · 2.6×'},
+    {n:'Cam4DOcc',   v:27.98, c:'#2b4acb', note:'算力 100%（基准）'},
+    {n:'BEVDet4D',   v:26.87, c:'#8a90a3', note:''},
+    {n:'PowerBEV-3D',v:21.86, c:'#8a90a3', note:''},
+    {n:'OpenOcc-C',  v:11.74, c:'#8a90a3', note:''},
+  ];
+  let k=1, playing=false, raf=null;
+  /* 逐帧 IoU 示意曲线：归一化使 4 帧均值 = IoUf 26.94 */
+  const decay=[33.0,28.4,25.0,21.3].map(x=>x*26.94/26.925);
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const midX=W*0.46, Tp=52, B=H-52;
+    /* 左：IoŨf 柱状 */
+    ctx.fillStyle=INK; ctx.font='bold 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('IoŨf 对比（nuScenes 膨胀 GMO）', 40, 28);
+    const bw=Math.min(64,(midX-90)/M.length-16);
+    M.forEach((m,i)=>{
+      const x=50+i*((midX-80)/M.length)+8;
+      const h=(m.v/35)*(B-Tp);
+      ctx.fillStyle=m.c; ctx.globalAlpha=(m.n==='OccProphet')?1:0.75;
+      ctx.beginPath(); ctx.roundRect(x,B-h,bw,h,5); ctx.fill(); ctx.globalAlpha=1;
+      ctx.fillStyle=INK; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(m.v.toFixed(2), x+bw/2, B-h-8);
+      ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+      ctx.fillText(m.n, x+bw/2, B+16);
+      if(m.note){ ctx.fillStyle='#1e7f4f'; ctx.font='10px sans-serif'; ctx.fillText(m.note, x+bw/2, B-h-24); }
+    });
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(40,Tp-10); ctx.lineTo(40,B); ctx.lineTo(midX-16,B); ctx.stroke();
+    /* 右：逐帧预报衰减 */
+    const gx=midX+60, gw=W-gx-46, gTp=Tp, gB=B;
+    ctx.fillStyle=INK; ctx.font='bold 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('逐帧预报精度衰减（示意，均值=IoUf 26.94）', gx-14, 28);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(gx,gTp); ctx.lineTo(gx,gB); ctx.lineTo(gx+gw,gB); ctx.stroke();
+    const xK=i=>gx+(i+0.5)/4*gw, yV=v=>gB-(v/36)*(gB-gTp-8);
+    /* 均值虚线 */
+    ctx.strokeStyle='#2b4acb'; ctx.setLineDash([5,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(gx,yV(26.94)); ctx.lineTo(gx+gw,yV(26.94)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#2b4acb'; ctx.font='10.5px sans-serif';
+    ctx.fillText('IoUf(2s) = 26.94', gx+6, yV(26.94)-6);
+    /* 曲线 */
+    ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=2.4; ctx.beginPath();
+    decay.forEach((v,i)=>{ i===0?ctx.moveTo(xK(i),yV(v)):ctx.lineTo(xK(i),yV(v)); });
+    ctx.stroke();
+    decay.forEach((v,i)=>{
+      const cur=(i+1)===k;
+      ctx.fillStyle=cur?'#1e7f4f':'#fff';
+      ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=cur?3:1.6;
+      ctx.beginPath(); ctx.arc(xK(i),yV(v),cur?8:5.5,0,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INK; ctx.font='11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('t+'+(i+1), xK(i), gB+18);
+      ctx.fillStyle=cur?'#1e7f4f':INKSOFT; ctx.font='bold 11px sans-serif';
+      ctx.fillText(v.toFixed(1), xK(i), yV(v)-14);
+    });
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('未来帧（约 0.5s/帧，共 2s）', gx+gw/2, gB+38);
+    document.getElementById('op-msg').textContent =
+      'k='+k+'（t+'+k+'，约 '+(k*0.5).toFixed(1)+'s 后）：逐帧 IoU ≈ '+decay[k-1].toFixed(1)
+      +'。远期帧误差来自深度/速度估计累积——这正是 4 帧均值 IoUf(2s)=26.94 的内部结构。';
+  }
+  function step(){ k=k%4+1; document.getElementById('op-k').value=k;
+    document.getElementById('op-k-v').textContent='t+'+k; draw();
+    if(playing) raf=setTimeout(step,900); else document.getElementById('op-play').textContent='播放 2 秒预报'; }
+  document.getElementById('op-k').oninput=e=>{k=+e.target.value;document.getElementById('op-k-v').textContent='t+'+k;draw();};
+  document.getElementById('op-play').onclick=()=>{ if(playing){playing=false;clearTimeout(raf);step();return;} playing=true; document.getElementById('op-play').textContent='停止'; k=0; step(); };
+  draw();
+})();
+</script>
+<script>
+/* ---------- 演示 2：三级组件消融开关台 ---------- */
+(function(){
+  const cv=document.getElementById('cv-op-abl'); if(!cv) return;
+  /* 论文 Table 5 消融读数（IoŨf 口径，完整模型 29.15） */
+  const MODS=[
+    {k:'obs', name:'Observer（4D 聚合+三重注意力）', d:1.00, on:true},
+    {k:'fore',name:'Forecaster（条件粗预报）',       d:0.74, on:true},
+    {k:'ref', name:'Refiner（细化+回看观测）',       d:0.80, on:true},
+  ];
+  const FULL=29.15, LINEAR=26.07;
+  const btns=document.getElementById('op-abl-btns');
+  MODS.forEach(m=>{
+    const b=document.createElement('button'); b.textContent='✓ '+m.name;
+    b.onclick=()=>{ m.on=!m.on; b.textContent=(m.on?'✓ ':'✗ ')+m.name; b.style.opacity=m.on?1:0.55; draw(); };
+    btns.appendChild(b);
+  });
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const off=MODS.filter(m=>!m.on);
+    let v = off.length===3 ? LINEAR : FULL-off.reduce((s,m)=>s+m.d,0);
+    const L=120, B=H-60, Tp=48;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(L,Tp); ctx.lineTo(L,B); ctx.lineTo(W-40,B); ctx.stroke();
+    const yV=x=>B-(x/32)*(B-Tp);
+    /* 完整模型与线性层基准虚线 */
+    [[FULL,'#1e7f4f','完整模型 29.15'],[LINEAR,'#c96a2b','仅线性层预报 26.07']].forEach(bl=>{
+      ctx.strokeStyle=bl[1]; ctx.setLineDash([5,4]); ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.moveTo(L,yV(bl[0])); ctx.lineTo(W-40,yV(bl[0])); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=bl[1]; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(bl[2], W-190, yV(bl[0])-6);
+    });
+    /* 当前配置柱 */
+    const bw=140, x=(W+L)/2-bw/2, h=(v/32)*(B-Tp);
+    ctx.fillStyle = off.length===3 ? '#c96a2b' : '#1e7f4f';
+    ctx.globalAlpha=off.length?0.85:1;
+    ctx.beginPath(); ctx.roundRect(x,B-h,bw,h,7); ctx.fill(); ctx.globalAlpha=1;
+    ctx.fillStyle=INK; ctx.font='bold 20px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(v.toFixed(2), x+bw/2, B-h-14);
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+    ctx.fillText('当前配置 IoŨf', x+bw/2, B+24);
+    let msg;
+    if(off.length===0) msg='完整模型：IoŨf 29.15——Observer / Forecaster / Refiner 三级全部在线。';
+    else if(off.length===3) msg='三级全撤，只剩线性层预报：IoŨf 骤降至 26.07——结构化管线整体价值约 3 个点。';
+    else msg='撤掉 '+off.map(m=>m.name.split('（')[0]).join('、')+'：IoŨf '+v.toFixed(2)+'（-'+off.reduce((s,m)=>s+m.d,0).toFixed(2)+'）。三级中 Observer 贡献最大——环境状态质量是预报的地基。';
+    document.getElementById('op-abl-msg').textContent=msg;
+  }
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

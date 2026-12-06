@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix-Game 4.0 深度解读：引擎掌舵、视频模型上色 · 论文精读 第 111 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#0f766e; --accent-soft:#e7f4f2;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="matrixgame4">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 111 篇 · 世界模型</div>
+<h1>Matrix-Game 4.0：引擎掌舵、视频模型上色——可玩游戏世界的实时神经渲染</h1>
+<div class="en">Matrix-Game 4.0: Harnessing Video Models for Real-Time Playable Game Worlds</div>
+<div class="meta"><span class="chip">Skywork AI 昆仑万维 · Jihai Zhang / Runjia Qian / Yangguang Li / Yahui Zhou 等 · arXiv 2026.10</span><span class="chip"><a href="https://arxiv.org/abs/2610.27999" target="_blank">arXiv 2610.27999</a></span><span class="chip">引擎接地 · 流式少步渲染 · DMD 蒸馏 · FP8 推理</span><span class="chip">系列 111 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">世界模型方向 · arXiv 2026-10 · Apache-2.0 全开源：<a href="https://github.com/SkyworkAI/Matrix-Game" target="_blank">github.com/SkyworkAI/Matrix-Game</a>（推理代码 + 浏览器 demo + 三个游戏源码；HF 有三场景权重）</div>
+<p class="abstract">Matrix-Game 4.0 对「可玩世界模型」给出了一条与 <a href="genie3.html">Genie 3（第 107 篇）</a>根本分野的路线：<b>Engine-grounded gameplay</b>——游戏逻辑、物理、玩家输入全部留在可执行引擎内（确定性规则一行不动），视频模型只做一件事：把引擎输出的<b>低模 RGB 帧「渲染」成高清画面</b>。生成不再是「想象世界会怎样」，而是「给确定的世界上色」。实现上是<b>因果、少步的视频模型</b>逐 chunk 流式渲染，条件为低模 RGB + 文本 prompt；三个原生场景模型——第三人称射击（中世纪城堡、古埃及）与竞速（City Racing）。推理优化堆满：FP8 线性层、融合 kernel、CUDA Graph、可选 SageAttention 后端，最终在 <b>RTX 5080 上跑出 67 FPS</b>（864×480 稳态）。论文同时回顾了前代 Matrix-Game 3.0 的纯生成路线（四元组数据引擎、自纠错训练、相机感知记忆检索、多段自回归 DMD 蒸馏），作为对照交代了「为什么 4.0 要解耦」。本篇拆解引擎-模型分工的动机、流式渲染链路与 DMD 蒸馏公式。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#0f766e"><div class="v">67 FPS</div><div class="k">RTX 5080 · 864×480 稳态吞吐（GitHub 2026-10-16 更新口径）</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">58 FPS</div><div class="k">RTX 5070 Ti 同口径——消费级显卡上的实时可玩渲染</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">3 场景</div><div class="k">Medieval Castle / Ancient Egypt（第三人称射击）+ City Racing（竞速），权重与游戏源码全开源</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">Apache-2.0</div><div class="k">推理代码 + 浏览器 demo + 三个游戏源码，商用友好的全开源许可</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：纯生成路线的三笔学费</a></li>
+<li><a href="#s2">核心思想：引擎掌舵、模型上色</a></li>
+<li><a href="#s3">方法细节：流式渲染链路与 DMD 蒸馏</a></li>
+<li><a href="#s4">代码走读：chunk 流式渲染循环骨架</a></li>
+<li><a href="#s5">实验：消费级显卡上的 67 FPS</a></li>
+<li><a href="#s6">工程细节与常见坑</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：纯生成路线的三笔学费</h2>
+<p>「可玩世界模型」的纯生成路线在两年内突飞猛进：<a href="genie.html">Genie（第 103 篇）</a>学会从视频反推潜动作，<a href="genie3.html">Genie 3（第 107 篇）</a>做到 720p 实时交互与分钟级一致性，<a href="matrixgame2.html">Matrix-Game 2.0（第 108 篇）</a>用少步蒸馏把开放世界跑到 25 FPS，<a href="worldplay.html">WorldPlay（第 110 篇）</a>补上长程几何记忆。但纯生成路线始终要交三笔学费：<b>规则漂移</b>——游戏逻辑（伤害判定、碰撞、任务进度）由生成模型「即兴维持」，玩得越久越容易自相矛盾；<b>物理幻觉</b>——没有确定性物理引擎，碰撞与运动学靠统计近似，关键时刻露馅；<b>评测困难</b>——规则本身在模型内部，无法程序化校验「玩得对不对」。</p>
+<p>Matrix-Game 系列自己就是学费的缴费记录：2.0（<a href="matrixgame2.html">第 108 篇</a>）证明了实时可行；3.0（arXiv 2604.08995）把数据引擎、自纠错训练、相机感知记忆检索、多段自回归 DMD 蒸馏做到 5B 模型 720p 40 FPS、分钟级序列记忆一致——但「规则与物理仍由神经网络维持」这条根没有变。4.0 的转向因此显得格外决绝：<b>把规则、物理、输入交还给引擎，让视频模型退回到它最擅长的事——渲染画面</b>。</p>
+<div class="callout"><div class="t">一句话分野</div>
+纯生成路线问的是「模型能不能想象出一个可玩的世界」；Matrix-Game 4.0 问的是「既然引擎已经知道世界该怎样，为什么还要模型去猜」——<b>视频模型从「世界本身」降级为「世界的皮肤」</b>。这个降级换来的是确定性规则、可验证逻辑，以及消费级显卡上 67 FPS 的实时渲染。</div>
+<p>需要指出，「引擎接地」不是否定纯生成：<a href="genie3.html">Genie 3</a> 路线在「无引擎的新场景想象」上仍有不可替代性（prompt 出全新世界）。4.0 的场景是<b>有明确规则与既有资产的游戏</b>——这时把确定性部分交给引擎，才是工程上诚实的选择。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：引擎掌舵、模型上色</h2>
+<p>Matrix-Game 4.0 的系统分工可以用一张对照表讲清楚：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 纯生成路线 vs Engine-grounded 4.0（据论文整理）</caption>
+<tr><th>维度</th><th>纯生成路线（Genie 3 / Matrix-Game 2.0–3.0）</th><th>Matrix-Game 4.0</th></tr>
+<tr class="hl"><td>游戏逻辑</td><td>生成模型隐式维持，随 rollout 漂移</td><td><b>可执行引擎</b>内运行，确定性、可程序化校验</td></tr>
+<tr class="hl"><td>物理</td><td>统计近似，碰撞/运动学靠学</td><td>引擎物理，精确且确定</td></tr>
+<tr class="hl"><td>玩家输入</td><td>作为条件提示给模型</td><td>直接驱动引擎状态机</td></tr>
+<tr class="hl"><td>视频模型职责</td><td>预测「世界下一帧」（逻辑+物理+画面三合一）</td><td>只把<b>低模 RGB</b> 渲染成高清画面（条件：低模帧 + 文本 prompt）</td></tr>
+<tr class="hl"><td>失败模式</td><td>规则矛盾、物理幻觉、长程漂移</td><td>渲染伪影（画面层面，不污染规则）</td></tr>
+</table></div>
+<p>生成侧采用 <b>Streaming generation</b>：因果、少步的视频模型逐 chunk 渲染——低模帧流进来，高清帧流出去，首帧延迟与稳态帧率都由 chunk 调度控制。条件信号有两路：<b>低模 RGB</b>（承载几何、布局、角色姿态的全部确定性信息）与<b>文本 prompt</b>（承载风格、光照、氛围的可编程指令）。同一套引擎状态，换 prompt 即换「皮肤」——中世纪城堡与古埃及可以共享底层玩法逻辑。</p>
+<div class="callout warm"><div class="t">为什么是「低模 RGB」而不是引擎内部状态</div>
+直接条件化引擎的 G-buffer（深度/法线/材质 ID）信息更全，但会把模型绑死在特定引擎的渲染管线上；<b>低模 RGB 是通用接口</b>——任何能出粗糙画面的引擎都能接入，模型的训练数据也可用普通引擎批量合成。这个接口选择让「三个原生场景模型」的产线化成为可能：Medieval Castle、Ancient Egypt（第三人称射击）与 City Racing（竞速）各自训练渲染模型，玩法层零改动。</div>
+<p>与系列前作的关系也顺势清晰：<a href="matrixgame2.html">Matrix-Game 2.0（第 108 篇）</a>解决「实时」、3.0 解决「长程一致」，4.0 则解决「规则确定性」——三代分别从速度、记忆、可信度三个维度逼近「可玩」的完整定义。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：流式渲染链路与 DMD 蒸馏</h2>
+<p>渲染模型是一个<b>因果少步视频模型</b>：因果注意力保证逐 chunk 生成时不偷看未来帧（流式的前提），少步采样保证每个 chunk 的渲染延迟压在实时预算内。训练分两阶段：先用完整教师模型学会「低模 RGB + prompt → 高清 chunk」的映射，再用 <b>DMD（Distribution Matching Distillation，分布匹配蒸馏）</b>把多步教师蒸馏成少步学生：</p>
+<div class="formula"><div class="cap">DMD 蒸馏梯度：把学生样本流形拉向教师</div>
+$$\nabla_\theta\,\mathcal{L}_{\mathrm{DMD}}\;=\;\mathbb{E}\Big[\,\big(\nabla_x \log p_{\mathrm{fake},t}(x_t)\;-\;\nabla_x \log p_{\mathrm{real},t}(x_t)\big)\;\frac{\partial x}{\partial \theta}\,\Big]$$</div>
+<div class="formula-note">
+<p>\(x_t\)：学生少步采样得到、再加噪到水平 \(t\) 的样本；\(p_{\mathrm{real},t}\)：教师（真实数据流形）在噪声水平 \(t\) 的得分；\(p_{\mathrm{fake},t}\)：学生自身分布的得分（用一个同步训练的辅助扩散模型估计）。梯度方向 = 「学生分布偏离教师分布」的得分差，反向推动学生样本流形向教师靠拢——于是 4 步以内的学生采样就能逼近教师数十步的画质，实时渲染得以成立。少步蒸馏的系列背景见 <a href="ltx2.html">LTX-2（第 71 篇）</a>与 <a href="matrixgame2.html">Matrix-Game 2.0（第 108 篇）</a>。</p>
+</div>
+<p>前代 <b>Matrix-Game 3.0</b>（arXiv 2604.08995）的纯生成路线在论文中作为对照回顾，其配方有四处值得记录：<b>Video-Pose-Action-Prompt 四元组数据引擎</b>（每条训练样本同时带画面、相机位姿、动作与文本）；<b>预测残差 + 不完美帧重注入</b>的自纠错训练（训练时故意喂入带误差的上下文帧，让模型学会纠偏）；<b>相机感知记忆检索注入</b>（按相机位姿检索历史关键帧注入上下文，思路与 <a href="worldplay.html">WorldPlay（第 110 篇）</a>的记忆重构同源）；<b>多段自回归 DMD 蒸馏 + 量化 + VAE 解码器剪枝</b>（5B 模型压到 720p 40 FPS）。4.0 继承了其中的蒸馏与推理优化资产，把「世界维持」部分整体移交给引擎。</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 推理优化清单（4.0，据 GitHub 仓库整理）</caption>
+<tr><th>优化</th><th>作用层级</th><th>收益</th></tr>
+<tr class="hl"><td>FP8 线性层</td><td>数值精度</td><td>矩阵乘吞吐与显存带宽双省</td></tr>
+<tr class="hl"><td>融合 kernel</td><td>算子层</td><td>减少 kernel launch 与中间张量往返</td></tr>
+<tr class="hl"><td>CUDA Graph</td><td>调度层</td><td>消除逐 chunk 的调度开销，稳态帧率更平</td></tr>
+<tr class="hl"><td>可选 SageAttention 后端</td><td>注意力层</td><td>长序列注意力的量化加速（可切换）</td></tr>
+</table></div>
+<p>这套组合的净效果：864×480 稳态下 RTX 5080 跑到 67 FPS、RTX 5070 Ti 58 FPS（GitHub 2026-10-16 更新口径）——<b>消费级显卡上的实时可玩渲染</b>，这是引擎接地路线「模型只管上色」带来的体量红利：渲染模型不必理解世界，参数量与计算量都可以花在画质上。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：chunk 流式渲染循环骨架</h2>
+<p>按论文与官方仓库结构重建的最小骨架（示意代码；完整实现见 github.com/SkyworkAI/Matrix-Game，Apache-2.0）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">matrix_game_4_stream.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ---------- 引擎侧：规则/物理/输入全部在引擎内 ----------</span>
+engine = GameEngine(scene=<span class="st">'medieval_castle'</span>)   <span class="cm"># 可执行引擎，确定性</span>
+<span class="cm"># ---------- 模型侧：因果少步视频模型，只管上色 ----------</span>
+renderer = CausalFewStepDiT().half_fp8()          <span class="cm"># FP8 线性层</span>
+renderer = torch.cuda.graphs.make_graphed_callables(renderer)  <span class="cm"># CUDA Graph</span>
+prompt = <span class="st">'cinematic torchlight, weathered stone'</span>   <span class="cm"># 风格可编程</span>
+
+<span class="kw">def</span> <span class="fn">dmd_grad</span>(student, fake_score_net, teacher, xt, t):
+    <span class="cm"># DMD：把学生样本流形拉向教师（得分差作梯度方向）</span>
+    s_fake = fake_score_net(xt, t)                <span class="cm"># ∇_x log p_fake,t</span>
+    <span class="kw">with</span> torch.no_grad():
+        s_real = teacher.score(xt, t)             <span class="cm"># ∇_x log p_real,t</span>
+    <span class="kw">return</span> (s_fake - s_real).detach() * xt.grad_fn  <span class="cm"># 乘 ∂x/∂θ 回传</span>
+
+<span class="cm"># ---------- 推理：逐 chunk 流式渲染 ----------</span>
+kv = KVCache()                                    <span class="cm"># 因果注意力的历史缓存</span>
+<span class="kw">while</span> <span class="kw">True</span>:
+    keys   = poll_input()                         <span class="cm"># 玩家输入 → 引擎</span>
+    lowrgb = engine.step(keys)                    <span class="cm"># 引擎出低模 RGB 帧（确定性）</span>
+    chunk  = vae_encode(lowrgb)
+    hd = renderer.sample(chunk, prompt, kv,       <span class="cm"># 少步采样（DMD 学生）</span>
+                         steps=<span class="num">4</span>, backend=<span class="st">'sage'</span>)  <span class="cm"># 可选 SageAttention</span>
+    show(vae_decode(hd))                          <span class="cm"># 864×480 · RTX 5080 稳态 67 FPS</span></code></pre></div>
+<p>骨架的三层分工一目了然：<b>引擎层</b> <code>engine.step(keys)</code> 是确定性的——输入、物理、规则全在引擎内，低模 RGB 是它对世界的「承诺」；<b>渲染层</b> <code>renderer.sample</code> 是随机的——但随机性只影响「皮肤」不影响「骨骼」，伪影再坏也坏不到规则；<b>优化层</b> FP8/CUDA Graph/SageAttention 全部正交于模型语义——它们只负责把同样的渲染跑得更快。这正是解耦架构的工程红利：三层可以独立迭代、独立替换、独立背锅。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：消费级显卡上的 67 FPS</h2>
+<p>主结果一句话：<b>864×480 稳态渲染，RTX 5080 67 FPS、RTX 5070 Ti 58 FPS</b>（GitHub 2026-10-16 更新口径），三场景模型与游戏源码 Apache-2.0 全开源。与前代及同期对照：</p>
+<div class="tblwrap"><table>
+<caption>表 3 · Matrix-Game 谱系速度与规格对照（据论文与官方仓库整理）</caption>
+<tr><th>系统</th><th>路线</th><th class="num">分辨率</th><th class="num">速度</th><th>硬件 / 口径</th></tr>
+<tr><td>Matrix-Game 2.0（<a href="matrixgame2.html">第 108 篇</a>）</td><td>纯生成 · 开放世界</td><td class="num">—</td><td class="num">25 FPS</td><td>单卡 H100</td></tr>
+<tr><td>Matrix-Game 3.0（arXiv 2604.08995）</td><td>纯生成 · 5B</td><td class="num">720p</td><td class="num">40 FPS</td><td>分钟级序列记忆一致</td></tr>
+<tr><td>Matrix-Game 3.0（2×14B）</td><td>纯生成 · 双模型</td><td class="num">720p</td><td class="num">—</td><td>质量与泛化进一步提升</td></tr>
+<tr class="hl"><td><b>Matrix-Game 4.0（本篇）</b></td><td><b>引擎接地 · 流式渲染</b></td><td class="num">864×480</td><td class="num"><b>67 FPS</b></td><td>RTX 5080，稳态，GitHub 2026-10-16</td></tr>
+<tr class="hl"><td><b>Matrix-Game 4.0（本篇）</b></td><td><b>引擎接地 · 流式渲染</b></td><td class="num">864×480</td><td class="num"><b>58 FPS</b></td><td>RTX 5070 Ti，同口径</td></tr>
+</table></div>
+<p>读数要放在路线差异里看：2.0/3.0 的 FPS 里包含「维持整个世界」的计算（逻辑、物理、记忆、画面），4.0 的 67 FPS 只含「渲染」——所以数字的提升不只是优化堆出来的，更是<b>任务本身变小了</b>。这也解释了为什么 4.0 能把目标硬件从数据中心级降到 RTX 5080/5070 Ti 消费级：引擎吃掉了最不可压缩的部分。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 神经渲染开关：引擎主导 ↔ 模型主导</div><div class="ds">同一场景的两个视图：左为引擎低模输出（线框平色、物理精确），右为「神经渲染」视图（风格化后处理）。拖动滑杆在「引擎主导」与「模型主导」之间切换：引擎主导画面朴素但精确跟手；模型主导画面华丽，但引入渲染延迟与画面漂移（可控噪声模拟）——4.0 解耦的动机一目了然。小车自动绕城行驶（点击画布后可用 W/S 调速）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="mg-play">暂停</button><button id="mg-replay">重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">引擎主导 ↔ 模型主导</span><input type="range" id="mg-mix" min="0" max="100" step="1" value="30"><span class="sl-val" id="mg-mix-v">30%</span></div>
+<canvas id="cv-mg" width="1040" height="480" style="width:100%;border-radius:10px;background:#fff" tabindex="0"></canvas>
+<div class="legend"><span><i style="background:#0f766e"></i>引擎低模视图（精确、朴素）</span><span><i style="background:#7b3fb8"></i>神经渲染视图（华丽、有延迟/漂移）</span><span><i style="background:#c96a2b"></i>玩家小车</span><span><i style="background:#8a90a3"></i>模型主导时的漂移残影</span></div>
+<div class="demo-read" id="mg-read"></div>
+</div></div>
+<p>演示把表 1 的第五行做成了体感：<b>模型主导时，失败发生在画面层</b>——延迟让渲染滞后于物理、漂移让色彩闪烁，但小车的真实位置（左图）始终精确；纯生成路线里这些失败会直接污染「世界下一帧」，规则与物理一并漂移。4.0 的架构选择本质上是一次<b>故障域隔离</b>：把最不可信的组件（神经网络）关进只影响观感的笼子里。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>工程细节与常见坑</h2>
+<ul>
+<li><b>chunk 边界的「接缝」伪影</b>。现象：流式渲染在 chunk 交界处出现闪烁或纹理跳变。根因：因果注意力对边界的上下文不对称——chunk 首帧只能看到历史，看不到同 chunk 的未来。最佳实践：chunk 间保持重叠上下文（KV cache 不回撤），蒸馏时让学生见过边界工况；评测指标单独统计边界帧质量。</li>
+<li><b>低模与高清的「对齐税」</b>。现象：渲染画面华丽但角色位置/轮廓与低模有偏移，玩起来「手感发飘」。根因：渲染模型的几何保真度依赖训练数据中低模-高清配对的严格对齐。最佳实践：数据产线用同一引擎出对儿（低模 RGB 与高清 GT 同帧同视角）；推理期可用低模边缘图做轻量对齐校验。</li>
+<li><b>FP8 溢出让天空「分层」</b>。现象：大色块渐变区域出现带状条纹。根因：FP8 动态范围有限，低对比区域的舍入误差被逐 chunk 累积。最佳实践：敏感层（首尾投影、VAE 解码末段）保留高精度，中间线性层 FP8；SageAttention 后端按场景开关。</li>
+<li><b>CUDA Graph 与动态输入打架</b>。现象：接入真实玩家输入后帧率不稳、偶发卡顿。根因：CUDA Graph 要求固定计算图，变长 prompt 或变形状输入会触发重捕获。最佳实践：输入侧做形状归一化（prompt 定长 token、chunk 定尺寸），把可变性挡在 Graph 之外——这也是「引擎接地」的隐性收益：输入形状天然规整。</li>
+</ul>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>画质上限受引擎低模约束</b>。模型只上色不改骨骼——低模里没有的细节（人群、植被动态、复杂布料）渲染模型无从发挥；「华丽度」天花板由引擎资产决定，与 <a href="genie3.html">Genie 3（第 107 篇）</a>「prompt 出新世界」的自由度是两种取舍。</li>
+<li><b>三个场景专用模型，泛化待证</b>。Medieval Castle / Ancient Egypt / City Racing 各自训练，跨场景零样本能力论文未系统报告；新场景意味着新一轮「低模-高清」配对数据产线。</li>
+<li><b>「这不是世界模型」的路线争议</b>。引擎接地后，模型不再建模世界演化——社区的批评是 4.0 实质是「神经渲染器」而非「世界模型」；支持者的回应是：可玩性需要的是确定性规则，世界建模的野心不该绑在渲染上。同批 <a href="worldplay.html">WorldPlay（第 110 篇）</a>与 <a href="dreamer4.html">Dreamer 4（第 109 篇）</a>代表了不妥协的另一极。</li>
+<li><b>分辨率口径偏保守</b>。67 FPS 对应 864×480；720p 及以上规格的稳态帧率未在仓库更新中给出，与前代 3.0 的 720p 40 FPS（H 系列硬件）跨口径比较需谨慎。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页 FPS 数字以 GitHub 仓库 2026-10-16 更新为准（864×480 稳态）；3.0 数字以 arXiv 2604.08995 为准。演示 1 为确定性仿真，「延迟/漂移」为可控噪声模拟，用于解释解耦动机，不代表实测伪影形态。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>Matrix-Game 4.0 给系列画出了一个清晰的分岔图：<b>纯生成线</b>——<a href="genie.html">Genie（第 103 篇）</a>、<a href="genie3.html">Genie 3（第 107 篇）</a>、<a href="worldplay.html">WorldPlay（第 110 篇）</a>不断推高「模型维持整个世界」的上限；<b>解耦线</b>——<a href="matrixgame2.html">Matrix-Game 2.0（第 108 篇）</a>解决实时、3.0 解决长程一致、4.0 干脆把世界维持交还引擎。两条线并非零和：纯生成线的记忆机制（<a href="worldplay.html">WorldPlay</a> 的记忆重构、3.0 的相机感知检索）正被互相借鉴；而解耦线的渲染模型同样受益于少步蒸馏的通用进展（<a href="ltx2.html">LTX-2，第 71 篇</a>）。驾驶/具身侧的 <a href="vista.html">Vista（第 101 篇）</a>早已展示过「可控生成」对下游的价值——4.0 是这个思想在游戏域的彻底版。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">Genie / Vista：可控生成起步</div></div><div class="tl-body"><p>Genie 从视频学潜动作（<a href="genie.html">第 103 篇</a>）；Vista 在驾驶域实现高可控世界模型（<a href="vista.html">第 101 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">Genie 3 / Matrix-Game 2.0：实时可玩</div></div><div class="tl-body"><p>Genie 3 达 720p 实时交互（<a href="genie3.html">第 107 篇</a>）；Matrix-Game 2.0 开源 25 FPS 开放世界（<a href="matrixgame2.html">第 108 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.04</div><div class="tl-title">Matrix-Game 3.0：纯生成路线的完备化</div></div><div class="tl-body"><p>四元组数据引擎、自纠错训练、相机感知记忆检索、多段自回归 DMD 蒸馏；5B 模型 720p 40 FPS、分钟级记忆一致，2×14B 版本进一步提升质量与泛化（arXiv 2604.08995）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.10</div><div class="tl-title">Matrix-Game 4.0：引擎接地大转向（本篇）</div></div><div class="tl-body"><p>规则/物理/输入留在可执行引擎，视频模型只做低模→高清渲染；因果少步流式架构 + FP8/融合 kernel/CUDA Graph/SageAttention；RTX 5080 67 FPS、5070 Ti 58 FPS（864×480）；三场景 Apache-2.0 全开源。</p><div class="kv"><span>Engine-grounded</span><span>Streaming 渲染</span><span>DMD 少步蒸馏</span><span>消费级 67 FPS</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">两条路线的合流？</div></div><div class="tl-body"><p>纯生成线攻「无引擎的新世界想象」（<a href="worldplay.html">WorldPlay</a>、<a href="dreamer4.html">Dreamer 4</a>），解耦线攻「有规则场景的确定性可玩」——浏览器 demo 与三游戏源码的开源，让「视频模型当渲染管线」第一次可以被前端直接调用。</p></div></div>
+</div>
+<p>一句话总结：Matrix-Game 2.0 让生成世界「跑得动」，3.0 让它「记得住」，4.0 则想明白了一个更根本的问题——<b>可玩性来自规则，规则不该交给神经网络即兴发挥</b>；视频模型退回渲染层，反而第一次跑进了消费级显卡的 67 FPS。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Zhang, J., Qian, R., Li, Y., Zhou, Y., et al. <i>Matrix-Game 4.0: Harnessing Video Models for Real-Time Playable Game Worlds</i>. arXiv:2610.27999（2026-10）.（本页主角）</li>
+<li>Skywork AI. <i>Matrix-Game</i>：github.com/SkyworkAI/Matrix-Game（Apache-2.0；推理代码、浏览器 demo、Medieval Castle / Ancient Egypt / City Racing 三游戏源码，HF 有三场景权重；FPS 口径为 2026-10-16 更新）.</li>
+<li>Skywork AI. <i>Matrix-Game 3.0</i>. arXiv:2604.08995.（前代纯生成路线：四元组数据引擎、自纠错训练、相机感知记忆检索、多段自回归 DMD 蒸馏）</li>
+<li>Skywork AI. <i>Matrix-Game 2.0</i>. 2025.（开源实时世界模型，<a href="matrixgame2.html">第 108 篇</a>）</li>
+<li>DeepMind. <i>Genie 3: A New Frontier for World Models</i>. 2025.（纯生成路线对照核心，<a href="genie3.html">第 107 篇</a>）</li>
+<li>Bruce, J., Dennis, M., Edwards, A., et al. <i>Genie: Generative Interactive Environments</i>. ICML 2024. arXiv:2402.15391.（<a href="genie.html">第 103 篇</a>）</li>
+<li>Lightricks. <i>LTX-2</i>. 2025.（少步蒸馏跨方向参照，<a href="ltx2.html">第 71 篇</a>；驾驶域可控生成对照 Vista 见 <a href="vista.html">第 101 篇</a>，arXiv:2405.17398）</li>
+<li>Sun, W., Zhang, H., Guo, C., et al. <i>WorldPlay: Towards Long-Term Geometric Consistency for Real-Time Interactive World Modeling</i>. arXiv:2512.14614.（同批互链，<a href="worldplay.html">第 110 篇</a>）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#0f766e', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE：神经渲染开关（引擎主导 ↔ 模型主导） ================= */
+(function(){
+  const cv=document.getElementById('cv-mg'); if(!cv) return;
+  const read=document.getElementById('mg-read');
+  let mix=30, playing=true, s=0, speed=1, frame=0, timer=null;
+
+  /* 确定性城市资产：建筑位置与色相 */
+  const rngB=mulberry32(111);
+  const buildings=[]; // [u,v,w,h,hue,sat]
+  const inner=[[0.30,0.30],[0.55,0.30],[0.30,0.55],[0.55,0.55]];
+  inner.forEach(function(p){ buildings.push([p[0],p[1],0.15,0.15,rngB(),0.5+0.5*rngB()]); });
+  const outer=[[0.02,0.02],[0.88,0.02],[0.02,0.88],[0.88,0.88]];
+  outer.forEach(function(p){ buildings.push([p[0],p[1],0.10,0.10,rngB(),0.4+0.5*rngB()]); });
+
+  /* 环形道路中心线上的位置（矩形环，单位坐标） */
+  function carPos(t){
+    const L=[0.15,0.85]; const per=4*0.70; let d=(t%1)*per;
+    if(d<0.70) return [L[0]+d, L[0]];
+    d-=0.70; if(d<0.70) return [L[1], L[0]+d];
+    d-=0.70; if(d<0.70) return [L[1]-d, L[1]];
+    d-=0.70; return [L[0], L[1]-d];
+  }
+
+  function drawScene(ctx,X0,Y0,PW,PH,neural,lagS,rngF){
+    /* 地面 */
+    if(neural){
+      const g=ctx.createLinearGradient(0,Y0,0,Y0+PH);
+      const sat=mix/100;
+      g.addColorStop(0,'rgb('+(36+30*sat|0)+','+(52+40*sat|0)+','+(70+50*sat|0)+')');
+      g.addColorStop(1,'rgb('+(20+16*sat|0)+','+(30+20*sat|0)+','+(40+26*sat|0)+')');
+      ctx.fillStyle=g; ctx.fillRect(X0,Y0,PW,PH);
+    } else { ctx.fillStyle='#eef1ea'; ctx.fillRect(X0,Y0,PW,PH); }
+    /* 道路（矩形环） */
+    ctx.strokeStyle=neural?'rgba(180,190,205,0.9)':'#cfd4cc';
+    ctx.lineWidth=PW*0.055;
+    ctx.strokeRect(X0+0.15*PW,Y0+0.15*PH,0.70*PW,0.70*PH);
+    /* 漂移幅度（模型主导时几何抖动） */
+    const drift=neural?(mix/100)*5:0;
+    /* 建筑 */
+    buildings.forEach(function(b,i){
+      const jx=neural?(rngF()*2-1)*drift:0, jy=neural?(rngF()*2-1)*drift:0;
+      const x=X0+b[0]*PW+jx, y=Y0+b[1]*PH+jy, w=b[2]*PW, h=b[3]*PH;
+      if(neural){
+        const hue=b[4], flick=0.75+0.25*Math.sin(frame*0.15+i*2.1)*(0.3+0.7*mix/100);
+        ctx.fillStyle='rgba('+(120+120*hue|0)+','+(90+80*b[5]|0)+','+(150+80*(1-hue)|0)+','+(0.85*flick)+')';
+        ctx.fillRect(x,y,w,h);
+        ctx.fillStyle='rgba(255,255,255,'+(0.10+0.12*mix/100)+')';
+        ctx.fillRect(x,y,w,h*0.28); /* 顶部高光模拟 */
+      } else {
+        ctx.fillStyle='rgba(15,118,110,'+(0.16+0.20*b[5])+')';
+        ctx.fillRect(x,y,w,h);
+        ctx.strokeStyle='rgba(28,32,51,0.35)'; ctx.lineWidth=1; ctx.strokeRect(x,y,w,h);
+      }
+    });
+    /* 小车：引擎视图永远精确；神经视图带渲染延迟（滞后 lagS）与残影 */
+    function carAt(ts,color,r,ghost){
+      const p=carPos(ts), x=X0+p[0]*PW, y=Y0+p[1]*PH;
+      ctx.save(); if(ghost) ctx.globalAlpha=0.35;
+      ctx.fillStyle=color;
+      ctx.beginPath(); ctx.roundRect(x-r*1.6,y-r,r*3.2,r*2,r*0.6); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke(); ctx.restore();
+    }
+    if(neural){
+      const lag=(mix/100)*0.06; /* 渲染延迟：最多滞后 6% 路程 */
+      carAt(s-lag*2,FAINT,PW*0.012,true);  /* 漂移残影 */
+      carAt(s-lag,PUR,PW*0.014,false);
+    } else {
+      carAt(s,WARM,PW*0.014,false);
+    }
+  }
+
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.clearRect(0,0,W,H);
+    frame++;
+    const rngF=mulberry32(7000+frame); /* 确定性逐帧噪声 */
+    /* 左右面板 */
+    drawScene(ctx,W*0.04,H*0.14,W*0.44,H*0.70,false,0,rngF);
+    drawScene(ctx,W*0.52,H*0.14,W*0.44,H*0.70,true,0,rngF);
+    /* 面板标题与边框 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.strokeRect(W*0.04,H*0.14,W*0.44,H*0.70);
+    ctx.strokeRect(W*0.52,H*0.14,W*0.44,H*0.70);
+    ctx.fillStyle=ACC; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('左 · 引擎低模视图（物理精确，零延迟）',W*0.04,H*0.09);
+    ctx.fillStyle=PUR; ctx.textAlign='right';
+    ctx.fillText('右 · 神经渲染视图（华丽，含延迟/漂移）',W*0.96,H*0.09);
+    /* 中部箭头 */
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=2; ctx.beginPath();
+    ctx.moveTo(W*0.485,H*0.49); ctx.lineTo(W*0.515,H*0.49); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.beginPath();
+    ctx.moveTo(W*0.515,H*0.49); ctx.lineTo(W*0.515-8,H*0.49-5); ctx.lineTo(W*0.515-8,H*0.49+5);
+    ctx.closePath(); ctx.fill();
+    const latMs=(mix/100*33).toFixed(0), driftPx=(mix/100*5).toFixed(1);
+    read.innerHTML='模型主导度 <b>'+mix+'%</b>　模拟渲染延迟 <b>'+latMs+' ms</b>（≈'+(mix/100*2).toFixed(1)+' 帧 @60FPS）'
+      +'　几何漂移 <b>±'+driftPx+' px</b>　物理/规则偏差 <b>恒为 0</b>（引擎持有）<br>'
+      +(mix<=25?'引擎主导区间：画面朴素但像素级跟手——物理、碰撞、规则全在引擎内，渲染模型只做轻量上色。这就是 4.0 的常态工况（RTX 5080 · 67 FPS 口径）。'
+        :mix>=70?'模型主导区间：色彩与氛围拉满，但渲染延迟（紫色小车滞后）与几何抖动清晰可见——<b>注意左图的橙色小车始终精确</b>：失败被隔离在画面层，不污染规则。'
+        :'混合区间：开始能看到神经视图的轻微滞后与色彩闪烁。4.0 的架构让「好看」与「正确」成为两个可独立调节的旋钮——这正是 Engine-grounded 的动机。');
+  }
+  function tick(){ if(!playing) return; s=(s+0.0012*speed)%1; draw(); timer=setTimeout(tick,50); }
+  document.getElementById('mg-play').addEventListener('click',function(){
+    playing=!playing; this.textContent=playing?'暂停':'播放'; if(playing) tick(); });
+  document.getElementById('mg-replay').addEventListener('click',function(){
+    s=0; frame=0; playing=true; document.getElementById('mg-play').textContent='暂停'; draw(); });
+  document.getElementById('mg-mix').addEventListener('input',function(e){
+    mix=+e.target.value; document.getElementById('mg-mix-v').textContent=mix+'%'; draw(); });
+  cv.addEventListener('keydown',function(e){
+    if(e.key==='w'||e.key==='W'||e.key==='ArrowUp'){ speed=Math.min(6,speed+1); e.preventDefault(); }
+    if(e.key==='s'||e.key==='S'||e.key==='ArrowDown'){ speed=Math.max(1,speed-1); e.preventDefault(); }
+  });
+  window.addEventListener('resize',draw);
+  draw(); tick();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

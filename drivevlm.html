@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DriveVLM：让大模型做驾驶的「慢思考」｜论文精读 38</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="drivevlm">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 44 篇 · 端到端自动驾驶</div>
+<h1>DriveVLM：让大模型做驾驶的「慢思考」</h1>
+<div class="en">DriveVLM: The Convergence of Autonomous Driving and Large Vision-Language Models</div>
+<div class="meta"><span class="chip">理想汽车 × 清华大学 · CoRL 2024</span><span class="chip"><a href="https://arxiv.org/abs/2402.12289" target="_blank">arXiv 2402.12289</a></span><span class="chip">VLM · 快慢系统 · 场景描述-分析-规划</span><span class="chip">系列 44 / 111 篇</span></div>
+<p class="abstract">传统端到端自动驾驶像<b>「快思考」</b>：毫秒级把传感器输入反射式映射为轨迹，常规场景流畅，却在<b>长尾场景</b>前束手无策——施工改道、交警手势、异形掉落物，稀缺到无法靠数据覆盖，需要的不是模仿而是<b>常识推理</b>。DriveVLM 把视觉语言大模型（VLM）引入规划：以三段式<b>思维链</b>先<b>描述场景</b>、再<b>分析关键要素</b>、最后<b>分层输出</b>从元动作到路径点的决策；并与传统快系统组成 <b>DriveVLM-Dual</b> 双系统，由慢系统定期「纠偏」。它随后量产上车，成为 VLM×驾驶从论文走向产品的标志。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">3 步</div><div class="k">思维链：场景描述 → 场景分析 → 分层规划</div></div><div class="hs" style="--hc:var(--warm)"><div class="v">SOTA</div><div class="k">SUP-AD 场景理解与规划基准领先 GPT-4V</div></div><div class="hs" style="--hc:var(--purple)"><div class="v">双系统</div><div class="k">DriveVLM-Dual：快-慢协同、决策级仲裁</div></div><div class="hs" style="--hc:var(--green)"><div class="v">1st</div><div class="k">量产车 VLM 落地的先行者之一（理想 AD Max）</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：端到端的长尾困境与「快思考」极限</a></li>
+      <li><a href="#s2">总体框架：VLM 规划的输入输出设计</a></li>
+      <li><a href="#s3">三步思维链：场景描述 → 场景分析 → 分层规划</a></li>
+      <li><a href="#s4">DriveVLM-Dual：快慢双系统协同与决策融合</a></li>
+      <li><a href="#s5">代码实现：规划提示词组织与输出解析</a></li>
+      <li><a href="#s6">实验：规划基准、长尾案例与 CoT 消融</a></li>
+      <li><a href="#s7">局限：延迟、幻觉与评估困难</a></li>
+      <li><a href="#s8">后续进展与总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="s1"><h2><span>01</span>背景：端到端的长尾困境与「快思考」极限</h2>
+<p>2023 年 UniAD（CVPR 最佳论文）之后，<b>端到端自动驾驶</b>成为主流叙事：感知、预测、规划不再分模块串联，而是一个可微网络直接把传感器输入映射为轨迹。范式红利显而易见——信息无损传递、全局联合优化、摆脱手写规则的「规则债」。但这一范式的根基是<b>模仿学习</b>：模型本质上学的是「数据中类似场景下人类怎么开」。于是它继承了模仿学习的全部软肋——<b>长尾问题（long-tail problem）</b>。</p>
+<p>真实道路的长尾场景有三种典型形态，它们共同的特点是<b>无法靠堆数据覆盖</b>：</p>
+<table>
+<tr><th style="width:20%">长尾场景</th><th style="width:42%">为什么难倒端到端</th><th>需要什么能力</th></tr>
+<tr><td>施工改道 / 临时管制</td><td>车道线被人为改画、锥桶引导的几何与高精地图冲突，数据分布中几乎没有同类样本</td><td>理解「锥桶 = 边界」的<b>常识</b>，临时重排可行驶区域</td></tr>
+<tr><td>交警手势指挥</td><td>手势语义与交通灯冲突（灯绿但交警让停），纯视觉轨迹模仿无法建立「手势 → 让行」的因果</td><td><b>符号语义理解</b>与规则优先级推理</td></tr>
+<tr><td>异形障碍 / 掉落物</td><td>倾覆的锥桶、散落的货物不属于任何预定义类别，检测器漏检，规划器视若无睹</td><td><b>开放词汇感知</b> + 风险推理（「那个东西不能压」）</td></tr>
+</table>
+<p>卡尼曼在《思考，快与慢》中把人类认知分为 <b>System 1（快思考）</b>——直觉、反射、毫秒级，与 <b>System 2（慢思考）</b>——审慎、推理、需要工作记忆。人类司机的日常驾驶 99% 靠 System 1，遇到施工区则自动切换到 System 2：减速、观察标志、推理引导员的意图。传统端到端只有 System 1；而彼时正在狂飙的<b>视觉语言大模型（VLM）</b>——GPT-4V、Qwen-VL 等——已经在开放世界常识推理上展现出惊人能力。一个自然的问题浮出水面：<b>能不能让 VLM 做驾驶的 System 2？</b></p>
+<div class="callout"><span class="t">本页核心问题</span>DriveVLM 的回答分两层：单模型层面，用「场景描述 → 场景分析 → 分层规划」的思维链，把 VLM 的语言推理能力组织成结构化的驾驶决策过程；系统层面，承认 VLM 的延迟注定它跑不快，于是让它与传统快系统组成 DriveVLM-Dual 双系统——快系统管毫秒级安全，慢系统管秒级智慧。</div>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="28" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">DriveVLM：VLM 思维链推理与快慢双系统融合</text><rect x="30" y="170" width="110" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="85.0" y="197.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">车载图像</text><text x="85.0" y="214.0" font-size="11" fill="#4a5168" text-anchor="middle">多视角/前视</text><rect x="190" y="40" width="560" height="190" rx="12" fill="#f1eaf9" stroke="#e6e1d4" stroke-width="1.2"/><text x="202" y="60" font-size="11" font-weight="bold" fill="#7b3fb8">System 2 慢系统：VLM 思维链推理（Qwen-VL 式）</text><rect x="210" y="90" width="118" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="269.0" y="115.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">场景描述</text><text x="269.0" y="132.0" font-size="11" fill="#4a5168" text-anchor="middle">理解整体环境</text><line x1="330" y1="118" x2="343" y2="118" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><rect x="345" y="90" width="118" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="404.0" y="115.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">关键物体</text><text x="404.0" y="132.0" font-size="11" fill="#4a5168" text-anchor="middle">识别关键目标</text><line x1="465" y1="118" x2="478" y2="118" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><rect x="480" y="90" width="118" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="539.0" y="115.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">意图分析</text><text x="539.0" y="132.0" font-size="11" fill="#4a5168" text-anchor="middle">推断行为意图</text><line x1="600" y1="118" x2="613" y2="118" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#a)"/><rect x="615" y="90" width="118" height="56" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5"/><text x="674.0" y="115.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">元动作</text><text x="674.0" y="132.0" font-size="11" fill="#4a5168" text-anchor="middle">Meta-action 决策</text><text x="480" y="182" font-size="11" fill="#7b3fb8" text-anchor="middle">低频高语义：语言空间推理，弥补长尾场景</text><line x1="142" y1="186" x2="208" y2="148" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><rect x="190" y="250" width="560" height="120" rx="12" fill="#eef1fd" stroke="#e6e1d4" stroke-width="1.2"/><text x="202" y="270" font-size="11" font-weight="bold" fill="#2b4acb">System 1 快系统：经典规划器</text><rect x="210" y="290" width="150" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="285.0" y="315.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">传统感知+预测</text><text x="285.0" y="332.0" font-size="11" fill="#4a5168" text-anchor="middle">高频实时管线</text><rect x="390" y="290" width="150" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="465.0" y="315.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">经典规划器</text><text x="465.0" y="332.0" font-size="11" fill="#4a5168" text-anchor="middle">优化/采样轨迹</text><line x1="362" y1="318" x2="388" y2="318" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><line x1="142" y1="214" x2="208" y2="292" stroke="#2b4acb" stroke-width="1.6" marker-end="url(#a)"/><rect x="790" y="200" width="140" height="70" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="860.0" y="232.0" font-size="13" font-weight="bold" fill="#1c2033" text-anchor="middle">融合输出</text><text x="860.0" y="249.0" font-size="11" fill="#4a5168" text-anchor="middle">元动作细化轨迹</text><line x1="560" y1="292" x2="788" y2="244" stroke="#1e7f4f" stroke-width="1.6" marker-end="url(#a)"/><line x1="620" y1="146" x2="788" y2="212" stroke="#7b3fb8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#a)"/><text x="700" y="190" font-size="11" fill="#7b3fb8" text-anchor="middle">元动作约束</text><text x="480" y="410" font-size="11" fill="#4a5168" text-anchor="middle">快慢互补：慢系统语义决策（元动作）⇄ 快系统实时精控（轨迹）</text></svg>
+<figcaption>图 · DriveVLM 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>总体框架：VLM 规划的输入输出设计</h2>
+<p>DriveVLM 的第一项工程决策是<b>把驾驶规划重构为一个视觉问答问题</b>。模型输入为前视多视角相机图像（拼接后送入视觉编码器）、自车状态与导航信息，以及一个精心设计的结构化提示词；输出不是张量而是一段<b>遵循固定 schema 的自然语言 + 结构化规划结果</b>。骨干网络选用 <b>Qwen-VL</b>，并在自建数据集 <b>SUP-AD</b>（Scene Understanding for Planning in Autonomous Driving）上微调——该数据集从真实车队数据中挖掘长尾与复杂场景，为每帧标注了「场景描述、关键物体分析、规划决策」全链条监督信号。</p>
+<p>与传统端到端并排对比，设计取舍一目了然：</p>
+<table>
+<tr><th style="width:18%">维度</th><th style="width:40%">传统端到端（如 UniAD 式）</th><th>DriveVLM</th></tr>
+<tr><td>输出形式</td><td>未来 \(T\) 步路径点张量 \(\tau\in\mathbb{R}^{T\times 2}\)</td><td>语言 CoT + 元动作序列 + 路径点（含速度）</td></tr>
+<tr><td>中间表征</td><td>BEV 特征、查询向量（不可读）</td><td><b>自然语言场景描述</b>（人类可读、可审计）</td></tr>
+<tr><td>知识来源</td><td>训练数据分布</td><td>训练数据 + <b>互联网规模预训练的常识先验</b></td></tr>
+<tr><td>运行频率</td><td>10–20 Hz</td><td>秒级（故必须配快系统，见第 04 节）</td></tr>
+<tr><td>失败模式</td><td>长尾场景「无感」地开错</td><td>幻觉、格式漂移（可用解析器兜底）</td></tr>
+</table>
+<p>形式上，DriveVLM 把「图像 + 状态 → 规划」的一步映射，分解为一个三因子连乘的自回归生成过程。记图像为 \(I\)、自车与导航状态为 \(s\)，则规划结果 \(\mathcal{P}\) 的生成概率分解为：</p>
+<div class="formula"><div class="cap">式 (1) · 思维链分解：从一步映射到三段推理</div>
+$$p_\theta(\mathcal{P}\mid I, s) \;=\; \underbrace{p_\theta(\mathcal{D}\mid I, s)}_{\text{(1) 场景描述}}\;\cdot\; \underbrace{p_\theta(\mathcal{C}\mid \mathcal{D}, I, s)}_{\text{(2) 场景分析}}\;\cdot\; \underbrace{p_\theta(\mathcal{P}\mid \mathcal{C}, \mathcal{D}, I, s)}_{\text{(3) 分层规划}}$$
+<div class="formula-note"><p>每一步的输出作为下一步的上下文：描述 \(\mathcal{D}\) 是「看到了什么」，分析 \(\mathcal{C}\) 是「哪些重要、会如何影响我」，规划 \(\mathcal{P}\) 是「所以我该怎么开」。这与 LLM 的 Chain-of-Thought 同源，但 schema 是为驾驶专门设计的。</p></div></div>
+<p>这个分解的意义不止于可解释。语言中间层让监督信号可以<b>分阶段注入</b>：场景描述可以用人工标注对齐，规划可以用专家轨迹对齐，两者不必来自同一批标注员；同时它让错误可以定位——开错了，回头读模型的「分析」就知道是看错、想错还是算错。这是传统黑盒端到端给不了的调试界面。</p>
+</section>
+<section id="s3"><h2><span>03</span>三步思维链：场景描述 → 场景分析 → 分层规划</h2>
+<h3><span class="no">3.1</span>第一步：场景描述（Scene Description）</h3>
+<p>模型先用固定模板「读图说话」，输出两部分结构化文本：<b>环境描述 \(E\)</b>——天气、时间（白天/夜晚）、道路类型、车道结构等全局上下文；<b>关键物体识别 \(O=\{o_1,\dots,o_K\}\)</b>——筛出场景中「与我相关」的少数物体，给出类别、位置、外观、状态。注意这里刻意不求全：城区一帧里可能有 50 个交通参与者，但真正影响决策的往往只有 2–3 个。把感知从「检测一切」收敛到「注意关键」，既是算力考量，更是认知设计——<b>注意力本身就是规划的第一道工序</b>。</p>
+<h3><span class="no">3.2</span>第二步：场景分析（Scene Analysis）</h3>
+<p>对每个关键物体，模型继续输出<b>特性与潜在影响分析</b>：它当前的行为模式是什么、可能的意图是什么、与自车的交互关系是什么（会切入我的车道吗？会横穿吗？）。这一步是 VLM 相对传统预测模块的差异化所在：传统轨迹预测输出的是高斯分布，而语言分析可以表达「这辆货车在向右避让施工锥桶，<b>很可能</b>随后并入本车道」这种带因果链的判断。全局环境 likewise 被纳入分析——「雨天 + 夜晚 → 制动距离变长 → 跟车距离应加大」。</p>
+<h3><span class="no">3.3</span>第三步：分层规划（Hierarchical Planning）</h3>
+<p>规划不直接输出轨迹，而是分三级递降抽象度。模型先从预定义的<b>元动作（meta-action）</b>词表中选出一段元动作序列（如「减速 → 保持车道 → 向左变道」），元动作词表共 17 种，覆盖加减速、转向、变道、让行等机动原语；随后做<b>决策细化</b>，给出时机与目标约束；最后落到<b>路径点（waypoints）</b>——带速度信息的位置序列，供控制层跟踪：</p>
+<div class="formula"><div class="cap">式 (2) · 分层规划：从语言级机动原语到几何级路径点</div>
+$$\underbrace{a_{1:H}}_{\text{元动作序列}}\;\longrightarrow\;\underbrace{(t_k,\,g_k)}_{\text{时机与目标细化}}\;\longrightarrow\;\underbrace{\mathcal{W}=\{(x_i,\,y_i,\,v_i)\}_{i=1}^{T}}_{\text{带速度的路径点}}$$
+<div class="formula-note"><p>为什么分层？语言模型天然擅长「离散、符号化」的决策（变道还是跟车），不擅长「连续、数值化」的精确输出（第 3.7 秒 x 坐标 12.43 米）。让模型先锁定离散决策、再细化数值，相当于把任务难度对齐到模型的能力曲线上——这正是 CoT 在数值任务上的通用经验在驾驶中的重演。</p></div></div>
+<div class="callout warm"><span class="t">一条真实的 CoT 长什么样（施工场景，改写自论文案例）</span>
+<b>描述</b>：晴，白天，城市快速路；前方右侧车道放置一排橙色锥桶，锥桶后有施工人员与工程车。<br>
+<b>分析</b>：锥桶形成临时边界，右车道不可通行；施工车辆静止但可能起步；右侧车流将向本车道汇入，需提防加塞。<br>
+<b>规划</b>：元动作序列 = [减速， 保持车道， 观察右侧汇入， 必要时让行] → 细化：在锥桶前 50 m 内把车速从 60 km/h 降至 40 km/h → 路径点：保持本车道中心，纵向速度曲线平滑下压。</div>
+<p>下面的演示把「元动作 → 路径点」的解码过程可视化：同一段自车状态，三种元动作序列解码出几何与速度截然不同的路径点簇。</p>
+<div class="demo"><div class="demo-t">演示 1 · 分层规划：元动作序列如何解码为路径点</div><div class="demo-s">俯视视角（向上为车头方向，单位 m）。切换三种元动作序列，观察带速度信息的路径点：颜色越绿越快、越红越慢，圆点大小 ∝ 速度。变道序列的前 1s 保持原车道——对应「先观察、再动作」的时机细化。</div>
+<canvas id="cv-meta" width="960" height="420"></canvas>
+<div class="demo-btns"><button class="btn on" data-meta="keep">[保持车道] 巡航跟车</button><button class="btn" data-meta="yield">[减速 → 停车让行]</button><button class="btn" data-meta="pass">[观察 → 向左变道 → 巡航]</button></div>
+<div class="demo-read" id="read-meta"></div>
+<div class="demo-note">示意性合成数据（已在 Python 中按运动学生成并核对）：巡航 10 m/s、让行按 −2 m/s² 匀减速、变道用余弦横向过渡 0→3.5 m。论文中路径点由模型直接回归，此处展示分层解码的几何后果。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>DriveVLM-Dual：快慢双系统协同与决策融合</h2>
+<p>单看 DriveVLM，一个硬伤无法回避：<b>慢</b>。VLM 一次完整 CoT 推理的时延在秒级，而车辆在 60 km/h 时每秒驶过 16.7 米——把方向盘完全交给慢系统是不可接受的。DriveVLM-Dual 的解法不是「把 VLM 加速」，而是<b>重新分工</b>：</p>
+<table>
+<tr><th style="width:20%">子系统</th><th style="width:38%">职责</th><th style="width:20%">节奏</th><th>类比</th></tr>
+<tr><td><b>快系统</b>（传统 3D 感知 + 规划 pipeline）</td><td>实时跟踪车道、避障、生成轨迹 \(\tau_f\) 并兜底安全</td><td>10–20 Hz，毫秒级</td><td>System 1 · 脊髓反射</td></tr>
+<tr><td><b>慢系统</b>（DriveVLM）</td><td>对关键帧做场景理解 + CoT 规划，产出轨迹 \(\tau_s\) 与决策解释</td><td>秒级、异步</td><td>System 2 · 审慎思考</td></tr>
+</table>
+<p>两路轨迹在<b>决策仲裁器</b>处汇合。仲裁器以安全性、交通规则、乘坐舒适为代价项，对候选轨迹做选择：</p>
+<div class="formula"><div class="cap">式 (3) · 快慢轨迹仲裁：谁在当下更值得信任</div>
+$$\tau^{*} \;=\; \arg\min_{\tau\in\{\tau_f,\,\tau_s\}} \; J(\tau), \qquad J(\tau) \;=\; w_{s}\,J_{\text{safe}}(\tau) + w_{r}\,J_{\text{rule}}(\tau) + w_{c}\,J_{\text{comf}}(\tau)$$
+<div class="formula-note"><p>常规场景下 \(\tau_f\) 几乎总胜出（快系统久经考验）；当慢系统识别出长尾要素（施工、手势、异形物）而 \(\tau_f\) 与之冲突时，\(J_{\text{safe}}\) 与 \(J_{\text{rule}}\) 项把权重压向 \(\tau_s\)——这就是「纠偏」。异步是关键工程点：慢系统不阻塞主循环，结果就绪后再注入仲裁。</p></div></div>
+<p>这套架构的洞察在于：<b>快慢不是替代关系，而是频段互补</b>。快系统的失误集中在「分布外的语义盲区」，慢系统的短板是「分布内的实时精度」——两者的错误模式几乎正交，融合后系统级失效概率显著下降。下面这个交互演示复现了这套机制的核心时序：</p>
+<div class="demo"><div class="demo-t">演示 2 · 快慢双系统：长尾事件下的纠偏时序</div><div class="demo-s">纵轴为自车相对「应行驶走廊」的横向偏差（m），车道边界在 2.0 m 处。默认常规巡航；点击「触发长尾事件」后 t=1.2s 出现施工改道：快系统（蓝，每 100ms 一点）因语义盲区持续偏离；慢系统（橙，周期可调）在一个推理周期后给出修正目标，快系统指数收敛回走廊。对照模式可关闭慢系统，观察纯快系统的结局。</div>
+<canvas id="cv-vlm" width="960" height="400"></canvas>
+<div class="demo-btns">
+<button class="btn" id="btn-evt">触发长尾事件</button>
+<button class="btn ghost" id="btn-slowoff">关闭慢系统（对照）</button>
+<span class="dslider">慢系统推理周期 <input type="range" id="sl-ts" min="5" max="20" step="5" value="10"><span class="dv" id="dv-ts">1.0 s</span></span>
+</div>
+<div class="demo-read" id="read-vlm"></div>
+<div class="demo-note">示意性解析模型（数值已在 Python 中核算自洽）：偏差以 1.6 m/s 增长、上限 2.4 m；纠偏延迟取最坏情形 ≈ 一个完整推理周期；收敛时间常数 0.3 s。真实 DriveVLM-Dual 的异步调度更复杂，但「延迟 ∝ 慢系统周期」的定性结论一致——这就是量产版拼命压缩 VLM 时延的原因。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：规划提示词组织与输出解析</h2>
+<p>DriveVLM 未完整开源，但从论文与 SUP-AD 的数据格式可以还原其工程骨架。核心是两个函数：<b>把驾驶上下文组织成 CoT 提示词</b>，以及<b>把模型的自由文本稳健地解析回结构化规划</b>。后者尤为关键——量产系统里，解析器是慢系统与快系统之间的「防幻觉闸门」。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">drivevlm_planning.py · CoT 提示词组织 + 规划输出解析核心片段</span><button class="copybtn">复制</button></div><pre><code class="language-python">import json, re
+
+# ---------- 预定义机动原语词表（论文共 17 种元动作） ----------
+META_ACTIONS = ["加速", "减速", "保持速度", "左变道", "右变道",
+                "保持车道", "左转", "右转", "掉头", "让行", "停车"]
+
+def build_cot_prompt(ego_state: dict, nav_cmd: str) -> list:
+    # 把一帧驾驶上下文组织成三段式思维链提示词，
+    # 消息按 描述 -> 分析 -> 规划 的顺序约束输出 schema
+    system = ("你是一名资深自动驾驶规划师。请严格按三步输出 JSON：\n"
+              "1) scene_description: 环境(天气/时段/道路) + 关键物体列表\n"
+              "2) scene_analysis: 每个关键物体的行为意图及对自车的影响\n"
+              "3) planning: meta_actions(元动作序列), decision(时机细化), "
+              "waypoints([[x, y, v], ...])")
+    user = {
+        "ego": ego_state,              # 自车速度/朝向/车道位置
+        "navigation": nav_cmd,         # 导航指令，如 "前方 300m 右转"
+        "instruction": "识别与自车规划相关的关键物体，逐步推理后给出分层规划。",
+    }
+    # 图像以多模态消息形式传入 VLM（此处略去 base64 编码细节）
+    return [{"role": "system", "content": system},
+            {"role": "user",   "content": json.dumps(user, ensure_ascii=False),
+             "images": ["front_left.jpg", "front.jpg", "front_right.jpg"]}]
+
+def parse_planning(raw_text: str):
+    # 把 VLM 的自由文本稳健地解析为结构化规划。
+    # 要点：先 JSON 直解 -> 失败则正则抽取 -> 再做词表/数值校验；
+    # 任一环节失败都回退 None，由仲裁器丢弃本帧慢系统结果
+    try:                                   # 第一道：直接 JSON 解析
+        plan = json.loads(raw_text)
+    except json.JSONDecodeError:           # 第二道：抽取最外层 {...} 块
+        m = re.search(r"\{.*\}", raw_text, re.S)
+        if not m:
+            return None
+        plan = json.loads(m.group(0))
+
+    actions = plan.get("planning", {}).get("meta_actions", [])
+    # 第三道：词表校验——幻觉出的非法元动作直接判废
+    if not actions or any(a not in META_ACTIONS for a in actions):
+        return None
+
+    waypoints = plan["planning"].get("waypoints", [])
+    # 数值校验：路径点必须 [x, y, v] 三元、速度非负、坐标有限
+    if any(len(w) != 3 or w[2] &lt; 0 or abs(w[0]) > 200 for w in waypoints):
+        return None
+    return plan
+
+# ---------- 与快系统的仲裁接口（对应式 3）----------
+def arbitrate(traj_fast, traj_slow, cost_fn):
+    # J 由安全/规则/舒适代价加权构成；慢系统解析失败时自动退化为纯快系统
+    if traj_slow is None:
+        return traj_fast
+    return min([traj_fast, traj_slow], key=cost_fn)</code></pre></div>
+<p>三个细节值得留意。其一，<b>schema 即提示词</b>：系统提示把三步思维链写进输出契约，模型微调后对该格式的遵从率远高于零样本通用 VLM——这也是 DriveVLM 必须自建 SUP-AD 数据的原因之一。其二，<b>解析器是安全件</b>：词表校验与数值校验把「幻觉」挡在仲裁器之外，慢系统的任何一帧都可以被安全地丢弃——异步架构让这种丢弃零代价。其三，<b>降级是常态路径</b>而非异常路径：只要 <code>traj_slow is None</code>，系统就是传统 pipeline，慢系统只做「增量增强」。这个设计哲学后来被量产双系统原样继承。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：规划基准、长尾案例与 CoT 消融</h2>
+<p>DriveVLM 的评估本身是个研究问题：语言化的中间输出让传统的开环 L2 位移误差不再适用。作者因此构建了 <b>SUP-AD 基准</b>——从真实驾驶数据中挖掘覆盖城市、高速、施工、管制等类型的复杂场景，配合「大模型评分 + 人工评估」的双轨协议：场景描述与分析用文本质量指标和 LLM-as-judge 打分，规划则用决策一致性与人工偏好评判。主要结论（数值详见论文，此处按结论定性整理）：</p>
+<table>
+<tr><th style="width:26%">对比项</th><th style="width:34%">设置</th><th>结论</th></tr>
+<tr class="hl"><td>DriveVLM vs GPT-4V（零样本）</td><td>同一批 SUP-AD 场景，GPT-4V 直接看图作答</td><td>DriveVLM 在场景描述、分析、规划三阶段全面领先——<b>领域微调 + 结构化 schema 显著优于通用 VLM</b></td></tr>
+<tr><td>DriveVLM-Dual vs 纯快系统</td><td>长尾场景集上的端到端对比</td><td>双系统在长尾场景的规划质量明显更优；常规场景不退化（仲裁器几乎总选快系统）</td></tr>
+<tr><td>CoT 消融</td><td>去掉场景描述 / 去掉场景分析 / 直接规划</td><td>规划质量逐级下降，<b>场景分析一步贡献最大</b>——跳过分析直接规划，模型容易在关键物体上「视而不见」</td></tr>
+</table>
+<p>定性案例更能说明问题。论文展示了多组长尾场景：夜间无灯路口的横穿行人、倾倒占道的异形物体、交警手势指挥通过等。在这些案例里，传统 pipeline 或检测漏报、或预测失效，而 DriveVLM 的 CoT 文本能清楚复述「为什么减速/绕行」——<b>可审计性本身就是产品价值</b>：当车辆做出一个非常规动作时，乘客与工程师都能读到理由。</p>
+<div class="abla">
+<div class="card"><div class="delta up">三阶段全胜</div><div class="lbl">SUP-AD 上场景描述 / 分析 / 规划均优于 GPT-4V 零样本（论文 Table 对比结论）</div></div>
+<div class="card"><div class="delta up">分析步最关键</div><div class="lbl">CoT 消融：移除「场景分析」对规划质量的伤害大于移除「场景描述」</div></div>
+<div class="card"><div class="delta up">长尾显著提升</div><div class="lbl">DriveVLM-Dual 在施工、异形障碍等长尾场景规划质量优于单一传统系统</div></div>
+<div class="card"><div class="delta down">常规不退化</div><div class="lbl">仲裁机制保证常规场景性能与快系统基线持平——慢系统只做增量</div></div>
+</div>
+<p>一个诚实的观察：这套评估体系里 LLM-as-judge 的引入，意味着「用一个大模型评另一个大模型」，存在同源偏好的风险（详见下一节）。但 SUP-AD 的贡献不应被低估——在缺乏标准答案的长尾场景里，「定义什么是好」本身就是一半的研究。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：延迟、幻觉与评估困难</h2>
+<ul>
+<li><b>延迟是结构性矛盾</b>：秒级 CoT 推理与 10 Hz 级规划需求之间有数量级鸿沟。DriveVLM-Dual 用异步架构绕开而非解决它——慢系统的修正永远滞后一个推理周期，对「突然冲出」类极短时窗口的长尾（如鬼探头）依然无能为力，这类场景只能靠快系统的反应速度兜底。</li>
+<li><b>幻觉直通规划</b>：VLM 的幻觉不是「说错一句话」，而是可能产出针对不存在物体的避让、或对真实障碍视而不见。词表与数值校验只能挡住格式级幻觉，挡不住语义级幻觉——这要求快系统保持独立、完整的感知能力，双系统的「冗余」因此不能简化成「分工」。</li>
+<li><b>空间与数值推理偏弱</b>：语言模型对精确 3D 几何与连续数值的输出能力有限，路径点精度不及传统规划器。分层规划缓解了但无法根除——这也解释了为什么后续工作（EMMA 除外）大多保留一个几何级规划头。</li>
+<li><b>评估困难</b>：长尾场景没有标准答案，LLM-as-judge 存在同源偏好；开环评估与闭环安全之间的鸿沟，对所有规划类工作都是悬而未决的问题。</li>
+<li><b>数据闭环成本</b>：SUP-AD 式全链条标注（描述 + 分析 + 规划）比轨迹标注昂贵得多，规模化依赖车队数据挖掘与自动标注管线。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结</h2>
+<p>DriveVLM 把「VLM 做规划」从想法变成了架构范式。2024 年下半年起，这条线迅速分化出两条路线：<b>大一统端到端</b>（VLM 直接输出轨迹，代表 EMMA）与<b>快慢分层</b>（VLM 出高层决策、专用规划器出轨迹，代表 Senna、ORION 以及各家量产方案）。</p>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.02 · DriveVLM（本篇）</div>
+      <div class="tl-title">VLM 规划 + 快慢双系统的开山之作</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2402.12289" target="_blank">arXiv 2402.12289</a>（CoRL 2024）：三步思维链规划、SUP-AD 基准、DriveVLM-Dual 双系统。同年 7 月，理想汽车通过 OTA 向 AD Max 车型全量推送「端到端 + VLM」双系统，成为该架构的量产首发。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.10 · EMMA（Waymo）</div>
+      <div class="tl-title">大一统路线：Gemini 直接吐出轨迹</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2410.23262" target="_blank">arXiv 2410.23262</a>：以 Gemini 为基座，把相机输入统一映射为未来轨迹、道路图元素与临时物体，全部以文本 token 输出；运动规划、感知、道路图理解共用一个 CoT 空间。代表了「VLM 即驾驶模型」的激进路线。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.10 · Senna</div>
+      <div class="tl-title">快慢分层：LVLM 出语言决策，端到端模型出轨迹</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2410.22313" target="_blank">arXiv 2410.22313</a>：大 VLM 负责高层场景理解与元决策（自然语言），轻量端到端模型负责把决策解码为精确轨迹——把 DriveVLM-Dual 的「并联仲裁」改为「串联指导」，分工更干净。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.03 · ORION</div>
+      <div class="tl-title">VLM 指令化的整体式端到端框架</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2503.19755" target="_blank">arXiv 2503.19755</a>：用 VLM 的推理与长时记忆指导生成式规划器，打通「语言决策 → 轨迹生成」的梯度通路，在 Bench2Drive 闭环基准上验证——闭环评估开始取代开环指标成为这条线的试金石。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024–2025 · 量产双系统遍地开花</div>
+      <div class="tl-title">从一段式到「端到端 + VLM」的行业共识</div></div>
+      <div class="tl-body">理想（端到端 + VLM，后续演进为 MindVLA）、小米、元戎启行等先后公布双系统或 VLA 架构：一段式端到端管实时驾驶，VLM 管语义与长尾。DriveVLM 提出的快慢分工，事实上成为 2025 年中国量产智驾的主流架构语言。</div>
+    </div>
+  </div>
+<h3>总结</h3>
+<p>DriveVLM 的历史位置，不在于它的某条曲线有多高，而在于它<b>第一次把「驾驶 = 快思考 + 慢思考」写成了可运行的系统</b>。三个设计决策穿越时间保留了下来：其一，<b>思维链 schema 化</b>——描述、分析、分层规划的三段式，至今仍是 VLM×驾驶论文的标准骨架；其二，<b>分层规划</b>——让语言模型输出它擅长的离散元动作、把连续数值交给细化层，是对齐模型能力与任务难度的范本；其三，<b>快慢双系统</b>——承认延迟不可消除而做频段互补，并配以可安全丢弃的仲裁机制，这一工程哲学直接定义了 2024–2025 年量产智驾的架构形态。它的局限同样具有路标意义：幻觉防护、闭环评估、VLM 的毫秒化，正是 EMMA、Senna、ORION 与各家 VLA 方案继续攻坚的方向。端到端解决了「开得像人」，DriveVLM 开启的问题是如何「<b>想得像人</b>」。</p>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Xiaoyu Tian, Junru Gu, Bailin Li, Yicheng Liu, Yang Wang 等. <a href="https://arxiv.org/abs/2402.12289" target="_blank">DriveVLM: The Convergence of Autonomous Driving and Large Vision-Language Models</a>. arXiv:2402.12289, CoRL 2024（本篇）.</li>
+      <li>Jyh-Jing Hwang 等（Waymo）. <a href="https://arxiv.org/abs/2410.23262" target="_blank">EMMA: End-to-End Multimodal Model for Autonomous Driving</a>. arXiv:2410.23262, 2024.</li>
+      <li>Bo Jiang 等. <a href="https://arxiv.org/abs/2410.22313" target="_blank">Senna: Bridging Large Vision-Language Models and End-to-End Autonomous Driving</a>. arXiv:2410.22313, 2024.</li>
+      <li>Yihan Hu 等. <a href="https://arxiv.org/abs/2212.10156" target="_blank">UniAD: Planning-oriented Autonomous Driving</a>. arXiv:2212.10156, CVPR 2023 Best Paper（<a href="uniad.html">本系列精读页</a>）.</li>
+      <li>OpenAI. <a href="https://arxiv.org/abs/2303.08774" target="_blank">GPT-4 Technical Report</a>（含 GPT-4V 视觉能力）. arXiv:2303.08774, 2023.</li>
+      <li>Jinze Bai 等. <a href="https://arxiv.org/abs/2308.12966" target="_blank">Qwen-VL: A Versatile Vision-Language Model</a>. arXiv:2308.12966, 2023（DriveVLM 骨干）.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE（每篇按资料卡实现） ================= */
+/* ================= 演示 1 · 元动作 → 路径点 ================= */
+(function(){
+  const cv=document.getElementById('cv-meta'); if(!cv) return;
+  const read=document.getElementById('read-meta');
+  /* 数据已在 Python 按运动学生成核对：[t, x前向, y横向, v] */
+  const PLANS={
+    keep:{name:'[保持车道] · 巡航跟车', meta:['保持车道 × 7s'],
+      pts:[[0,0,0,10],[1,10,0,10],[2,20,0,10],[3,30,0,10],[4,40,0,10],[5,50,0,10],[6,60,0,10],[7,70,0,10]]},
+    yield:{name:'[减速 → 停车让行]', meta:['减速 0-4s','停车让行 5s 起'],
+      pts:[[0,0,0,10],[1,9,0,8],[2,16,0,6],[3,21,0,4],[4,24,0,2],[5,25,0,0],[6,25,0,0],[7,25,0,0]]},
+    pass:{name:'[观察 → 向左变道 → 巡航]', meta:['观察 0-1s','变道 1-4s','巡航 4s 起'],
+      pts:[[0,0,0,12],[1,12,0,12],[2,24,0.9,12],[3,36,2.6,12],[4,48,3.5,12],[5,60,3.5,12],[6,72,3.5,12],[7,84,3.5,12],[8,96,3.5,12]]}
+  };
+  let mode='keep';
+  function vcol(v){ /* 速度→颜色：0红 → 12绿 */
+    const t=Math.min(1, v/12);
+    const r=Math.round(0xc0+(0x1e-0xc0)*t), g=Math.round(0x39+(0x7f-0x39)*t), b=Math.round(0x2b+(0x4f-0x2b)*t);
+    return 'rgb('+r+','+g+','+b+')';
+  }
+  function draw(){
+    const c=fitCanvas(cv), ctx=c[0], W=c[1], H=c[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(x){ return M.l+iw*x/100; };              /* 前向 0-100 m */
+    const Y=function(y){ return M.t+ih*(1-(y+2.25)/8); };     /* 横向 -2.25..5.75 m，上为左 */
+    /* 道路：两条 3.5 m 车道，中心 y=0 与 y=3.5 */
+    ctx.fillStyle='#f1eee4'; ctx.fillRect(M.l, Y(5.25), iw, Y(-1.75)-Y(5.25));
+    ctx.strokeStyle=FAINT; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(M.l,Y(-1.75)); ctx.lineTo(M.l+iw,Y(-1.75)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(M.l,Y(5.25)); ctx.lineTo(M.l+iw,Y(5.25)); ctx.stroke();
+    ctx.strokeStyle='#c9c3b2'; ctx.setLineDash([10,8]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(M.l,Y(1.75)); ctx.lineTo(M.l+iw,Y(1.75)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('左车道', M.l-8, Y(3.5)+4); ctx.fillText('本车道', M.l-8, Y(0)+4);
+    ctx.textAlign='center';
+    for(let x=0;x<=100;x+=20) ctx.fillText(x+' m', X(x), M.t+ih+17);
+    ctx.textAlign='left'; ctx.fillText('前向距离 →', M.l+iw-70, M.t+ih+36);
+    /* 路径点折线 */
+    const P=PLANS[mode];
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=1.4; ctx.setLineDash([3,4]); ctx.beginPath();
+    P.pts.forEach(function(p,i){ if(i===0) ctx.moveTo(X(p[1]),Y(p[2])); else ctx.lineTo(X(p[1]),Y(p[2])); });
+    ctx.stroke(); ctx.setLineDash([]);
+    /* 元动作阶段标注（仅变道序列展示三阶段） */
+    if(mode==='pass'){
+      ctx.fillStyle=PUR; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('观察', X(6), Y(5.25)-8);
+      ctx.fillText('变道', X(30), Y(5.25)-8);
+      ctx.fillText('巡航', X(72), Y(5.25)-8);
+    }
+    /* 自车（起点处矩形） */
+    const p0=P.pts[0];
+    ctx.fillStyle=INK; ctx.fillRect(X(p0[1])-3, Y(p0[2])-8, 10, 16);
+    ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText('我', X(p0[1])+2, Y(p0[2])+4);
+    /* 路径点：颜色=速度，大小∝速度 */
+    P.pts.forEach(function(p){
+      ctx.fillStyle=vcol(p[3]);
+      ctx.beginPath(); ctx.arc(X(p[1]), Y(p[2]), 4+3.2*p[3]/12, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
+      ctx.fillStyle=INKSOFT; ctx.font='10px sans-serif';
+      ctx.fillText(p[3].toFixed(0), X(p[1]), Y(p[2])-9);
+    });
+    /* 图例 */
+    ctx.textAlign='left'; ctx.font='11px sans-serif'; ctx.fillStyle=FAINT;
+    ctx.fillText('圆点颜色/大小 = 速度（红慢 → 绿快），数字为 v (m/s)', M.l, M.t+ih+36);
+  }
+  function upd(){
+    const P=PLANS[mode];
+    const vs=P.pts.map(function(p){return p[3];});
+    const avg=vs.reduce(function(a,b){return a+b;},0)/vs.length;
+    const last=P.pts[P.pts.length-1];
+    read.innerHTML='元动作序列 <b>'+P.name+'</b> · 阶段：'+P.meta.join(' → ')
+      +' · 路径点 <b>'+P.pts.length+'</b> 个 · 平均速度 <b>'+avg.toFixed(1)+' m/s</b>'
+      +' · 末横向位移 <b>'+last[2].toFixed(1)+' m</b> · 总里程 <b>'+last[1].toFixed(0)+' m</b>';
+    draw();
+  }
+  document.querySelectorAll('[data-meta]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-meta]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.meta; upd();
+    });
+  });
+  upd();
+})();
+/* ================= 演示 2 · 快慢双系统纠偏时序 ================= */
+(function(){
+  const cv=document.getElementById('cv-vlm'); if(!cv) return;
+  const read=document.getElementById('read-vlm');
+  const btnEvt=document.getElementById('btn-evt');
+  const btnOff=document.getElementById('btn-slowoff');
+  const sl=document.getElementById('sl-ts'), dv=document.getElementById('dv-ts');
+  const T0=1.2, T_END=4.0, DT=0.1;      /* 事件时刻 / 时域 / 快系统步长 100ms */
+  let evt=false, slowOn=true, Ts=1.0;
+  const rng=mulberry32(20240212);
+  const JIT=[]; for(let i=0;i<64;i++) JIT.push((rng()-0.5)*0.06);  /* 快系统小抖动，固定种子可复现 */
+  function dev(t){                    /* 解析偏差模型（与 Python 预核算一致） */
+    if(!evt || t<T0) return 0;
+    const d=Math.min(2.4, 1.6*(t-T0));
+    if(slowOn){
+      const tc=T0+Ts;
+      if(t>=tc) return Math.min(2.4, 1.6*Ts)*Math.exp(-(t-tc)/0.3);
+    }
+    return d;
+  }
+  function draw(){
+    const c=fitCanvas(cv), ctx=c[0], W=c[1], H=c[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(t){ return M.l+iw*t/T_END; }, Y=function(v){ return M.t+ih*(1-v/2.8); };
+    /* 网格与坐标轴 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let t=0;t<=T_END;t+=0.5) ctx.fillText(t.toFixed(1), X(t), M.t+ih+17);
+    ctx.textAlign='right';
+    for(let v=0;v<=2.5;v+=0.5){
+      ctx.fillText(v.toFixed(1), M.l-9, Y(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke();
+    }
+    ctx.textAlign='left'; ctx.fillText('时间 t (s) →', M.l+iw-80, M.t+ih+36);
+    ctx.save(); ctx.translate(14, M.t+ih/2); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('横向偏差 (m)', 0, 0); ctx.restore();
+    /* 车道边界 */
+    ctx.strokeStyle=RED; ctx.setLineDash([8,6]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(M.l,Y(2.0)); ctx.lineTo(M.l+iw,Y(2.0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.textAlign='right'; ctx.font='11px sans-serif';
+    ctx.fillText('车道边界 2.0 m', M.l+iw-4, Y(2.0)-6);
+    /* 事件标记 */
+    if(evt){
+      ctx.fillStyle='rgba(192,57,43,.06)';
+      ctx.fillRect(X(T0), M.t, X(T_END)-X(T0), ih);
+      ctx.strokeStyle=RED; ctx.setLineDash([4,4]); ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(X(T0),M.t); ctx.lineTo(X(T0),M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=RED; ctx.textAlign='left'; ctx.font='12px sans-serif';
+      ctx.fillText('⚠ 施工改道事件 t='+T0.toFixed(1)+'s', X(T0)+8, M.t+16);
+    }
+    /* 快系统轨迹：细蓝线 + 每 100ms 一个点 */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2; ctx.beginPath();
+    for(let i=0;i<=T_END/DT;i++){
+      const t=i*DT, v=Math.max(0, dev(t)+JIT[i%JIT.length]*(t<T0||!evt?1:0.4));
+      if(i===0) ctx.moveTo(X(t),Y(v)); else ctx.lineTo(X(t),Y(v));
+    }
+    ctx.stroke();
+    ctx.fillStyle=ACC;
+    for(let i=0;i<=T_END/DT;i++){
+      const t=i*DT, v=Math.max(0, dev(t)+JIT[i%JIT.length]*(t<T0||!evt?1:0.4));
+      ctx.beginPath(); ctx.arc(X(t),Y(v),2.2,0,6.2832); ctx.fill();
+    }
+    /* 慢系统：粗橙点，每个推理周期一次 */
+    if(slowOn){
+      ctx.fillStyle=WARM;
+      for(let t=0;t<=T_END+1e-9;t+=Ts){
+        ctx.beginPath(); ctx.arc(X(t),Y(Math.max(0,dev(t))),6,0,6.2832); ctx.fill();
+        ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+      }
+      if(evt){
+        const tc=T0+Ts;
+        ctx.strokeStyle=WARM; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+        ctx.beginPath(); ctx.moveTo(X(tc),M.t+ih); ctx.lineTo(X(tc),Y(dev(tc))); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle=WARM; ctx.textAlign='left'; ctx.font='12px sans-serif';
+        ctx.fillText('慢系统纠偏 τ_s 注入（t='+tc.toFixed(1)+'s）', Math.min(X(tc)+8, M.l+iw-220), Y(dev(tc))-10);
+      }
+    }
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const lx=M.l+14, ly=M.t+34;
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4; ctx.beginPath(); ctx.moveTo(lx,ly-4); ctx.lineTo(lx+22,ly-4); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.fillText('快系统（100ms/点）', lx+28, ly);
+    ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(lx+8,ly+18,6,0,6.2832); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.fillText('慢系统（周期 '+Ts.toFixed(1)+'s）', lx+28, ly+22);
+  }
+  function upd(){
+    dv.textContent=Ts.toFixed(1)+' s';
+    if(!evt){
+      read.innerHTML='常规巡航：快慢系统决策一致，横向偏差 <b>&lt; 0.05 m</b>，仲裁器持续选择 <b>τ_f</b> —— 慢系统空转待命';
+    }else{
+      const N=T_END/DT; let peak=0, integ=0;
+      for(let i=0;i<=N;i++){ const v=dev(i*DT); if(v>peak)peak=v; integ+=v*DT; }
+      if(slowOn){
+        const tc=T0+Ts;
+        read.innerHTML='纠偏延迟 <b>'+Ts.toFixed(1)+' s</b>（事件 → τ_s 注入，最坏情形 ≈ 1 个推理周期）'
+          +' · 偏差峰值 <b>'+peak.toFixed(2)+' m</b> · 偏差积分 <b>'+integ.toFixed(2)+' m·s</b>'
+          +' · t=4s 残余 <b>'+dev(T_END).toFixed(3)+' m</b>'
+          +(peak>2.0?' —— <b style="color:'+RED+'">峰值已越出车道边界！</b>':' —— 全程未触车道边界');
+      }else{
+        read.innerHTML='慢系统关闭：纠偏延迟 <b style="color:'+RED+'">∞（无人纠偏）</b>'
+          +' · 偏差峰值 <b>'+peak.toFixed(2)+' m</b> · 偏差积分 <b>'+integ.toFixed(2)+' m·s</b>'
+          +' —— <b style="color:'+RED+'">快系统偏出车道边界并持续锁死</b>';
+      }
+    }
+    draw();
+  }
+  btnEvt.addEventListener('click', function(){
+    evt=!evt;
+    btnEvt.textContent=evt?'重置场景':'触发长尾事件';
+    btnEvt.classList.toggle('on', evt);
+    upd();
+  });
+  btnOff.addEventListener('click', function(){
+    slowOn=!slowOn;
+    btnOff.classList.toggle('on', !slowOn);
+    btnOff.textContent=slowOn?'关闭慢系统（对照）':'恢复慢系统';
+    upd();
+  });
+  sl.addEventListener('input', function(){ Ts=+sl.value/10; upd(); });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

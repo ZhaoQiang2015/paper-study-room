@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CartPole DQN 代码实战 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlcode">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>CartPole DQN 代码实战</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+<section id="task">
+  <h2>先对齐任务、空间和评估口径</h2>
+  <p>CartPole-v1 的观测是四维向量，包含小车位置、速度、杆的角度和角速度。动作 0、1 对应左右施力。一个回合最多 500 步。这页的 DQN 用单环境与 CPU。训练中的 \(\epsilon\)-greedy 负责探索，评估只选当前 Q 最大的动作。</p>
+  <p>两版共用 <code>cartpole_common.py</code> 中的配置与评估函数。每次评估创建独立环境，用同一组种子比较均匀随机动作与训练后的贪心动作。输出包含逐回合回报、回合间均值与标准差，以及实际交互步数。</p>
+  <p class="lab-related"><a href="experiments/rl-practice/README.md">运行说明</a><a href="experiments/rl-practice/requirements.txt" download>requirements.txt</a><a href="experiments/rl-practice/dqn_cartpole.py" download>PyTorch 脚本</a><a href="experiments/rl-practice/sb3_cartpole.py" download>SB3 脚本</a><a href="experiments/rl-practice/cartpole_common.py" download>共用评估代码</a></p>
+</section>
+<section id="collect">
+  <h2>采样 · 先存真实后继，再处理 reset</h2>
+  <ol>
+    <li><code>train</code> 先用随机动作填 replay。之后每步以 \(\epsilon\) 概率随机探索，其余按在线网络的最大 Q 选动作。</li>
+    <li>调用 <code>env.step(action)</code>，立即把 <code>obs</code> 和 <code>next_obs</code> 都复制进 <code>Transition</code>，两个回合标志分别存。</li>
+    <li>若任一回合标志为真，为下一次动作取 reset 观测。replay 同一行仍持有刚才那次动作的实际后继。</li>
+  </ol>
+  <p>回放容量固定。装满后覆盖最老的槽，采样批里可以混合不同回合和不同探索阶段的转移。每条记录都有独立的后继，所以普通单步 DQN 可以从这些独立 transition 计算 target。</p>
+  <div class="rl-worked"><strong>三种计数分别看</strong><p>环境每次 <code>step</code> 记 1 个环境步。热身 500 步后每 4 步做一次梯度更新。每 500 个环境步复制在线网络到 target 网络。传入 1024 步时，PyTorch 版预期第 504 步第一次更新，共 131 次。</p></div>
+</section>
+<section id="tensors">
+  <h2>回放 · 从 B 条记录拼出六种字段</h2>
+  <div class="rl-scroll table-scroll"><table>
+    <caption>optimize 内的张量形状</caption>
+    <thead><tr><th scope="col">字段</th><th scope="col">形状和类型</th><th scope="col">用在哪里</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">obs_batch、next_obs_batch</th><td>[B,4] float32</td><td>分别输入 online 和 target</td></tr>
+      <tr><th scope="row">action_batch</th><td>[B,1] int64</td><td>每行索引本次实际执行的动作</td></tr>
+      <tr><th scope="row">q_all</th><td>[B,2] float32</td><td>同一观测对两个动作的估值</td></tr>
+      <tr><th scope="row">reward_batch、end_batch</th><td>[B] float32 / bool</td><td>构造 TD 目标，end_batch 是 terminated</td></tr>
+      <tr><th scope="row">chosen_q、target_q</th><td>[B] float32</td><td>逐条求 Huber 损失</td></tr>
+    </tbody>
+  </table></div>
+  <p>例如某行网络输出 <code>[2.30, 1.70]</code> 且实际执行动作 0，<code>q_all.gather(1, action_batch)</code> 在这一行取到 2.30。随后 <code>squeeze(1)</code> 只去掉动作索引那一轴，batch 大小为 1 时也保留批轴。保持预测与目标同为 <code>[B]</code>，可避免 <code>[B,1]</code> 和 <code>[B]</code> 广播出交叉配对。</p>
+</section>
+<section id="loss">
+  <h2>更新 · 先算目标，再反传当前动作的误差</h2>
+  <p>\[y_t=r_t+\gamma(1-\mathrm{terminated}_t)\max_{a'}Q_{\mathrm{target}}(s'_t,a'),\qquad L=\operatorname{Huber}(Q_{\mathrm{online}}(s_t,a_t)-y_t).\]</p>
+  <p>本例 target 网络同时承担下一动作的选择和估值。Double DQN 会把选择交给 online，再从 target 取所选动作的值。<code>no_grad</code> 固定后继估计。调用 <code>loss.backward()</code> 后，optimizer 只更新在线网络。<a href="rldqn.html">DQN 家族推导</a></p>
+  <div class="rl-worked"><strong>同一条记录只切换回合边界</strong><p>观测到奖励 1，在线 Q=2.30，后继最大 Q=4，折扣 0.99。若外部超时，目标 \(1+0.99\times4=4.96\)，单条 Huber 损失为 \(2.66-0.5=2.16\)。若真正终止，目标为 1，损失为 \(1.30-0.5=0.80\)。</p></div>
+  <pre><code class="language-python">import torch
+from dqn_cartpole import td_target
+
+rewards = torch.tensor([1.0, 1.0])
+max_next_q = torch.tensor([4.0, 4.0])
+terminated = torch.tensor([False, True])
+targets = td_target(rewards, max_next_q, terminated)
+torch.testing.assert_close(targets, torch.tensor([4.96, 1.0]))</code></pre>
+  <p>这两行也可以和 <a href="rl-lab.html">GAE 双掩码实验</a>一起看。DQN 这里只算单步 target。按时间串起 PPO 优势时，还要额外决定递推是否跨到下一行。</p>
+</section>
+<section id="reproduce">
+  <h2>运行 · 先查第一次更新，再比较两版评估</h2>
+  <p>下面从站点 <code>app</code> 目录开始，使用 Python 3.11 创建虚拟环境。主包版本在依赖文件中固定。选择 Python 3.12 时，把创建环境的命令换成 <code>python3.12 -m venv .venv</code>。</p>
+  <pre><code class="language-bash">cd experiments/rl-practice
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python dqn_cartpole.py --steps 1024 --eval-episodes 2
+python sb3_cartpole.py --steps 1024 --eval-episodes 2</code></pre>
+  <p>短步数用于确认采样、训练和评估都跑到。PyTorch 输出的 <code>training.first_update</code> 给出第一批的形状和第一行的预测、后继值和目标。要比较成绩，可把两条命令的步数改为 20000，设置相同的 <code>--seed</code>、<code>--eval-seed</code> 和 <code>--eval-episodes</code>，多换几个训练种子。读取 <code>actual_env_steps</code> 后再并排比较 <code>greedy_eval.returns</code>。</p>
+  <div class="rl-scroll table-scroll"><table class="rl-library-table">
+    <caption>手写 DQN 与 SB3 中相互对应的入口</caption>
+    <thead><tr><th scope="col">步骤</th><th scope="col">本站代码</th><th scope="col">SB3 2.7.0</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">收集经验</th><td>train 中的 env.step 与 ReplayBuffer</td><td>learn → collect_rollouts</td></tr>
+      <tr><th scope="row">训练一步</th><td>optimize、td_target 和 optimizer.step</td><td>DQN.train</td></tr>
+      <tr><th scope="row">独立评估</th><td>greedy_action + evaluate</td><td>predict(deterministic=True) + 同一个 evaluate</td></tr>
+    </tbody>
+  </table></div>
+  <p>两版主要超参数相同，初始化、随机数流与内部回放细节仍各有实现。查看训练预算、回合得分和重复运行结果，才能解释单次表现差异。<a href="rleval.html">RL 评估方法</a></p>
+</section>
+<section id="full-code">
+  <h2>完整的代码可直接展开复制</h2>
+  <details class="rl-review"><summary>PyTorch 版 · 采样、回放与更新</summary>
+    <pre><code class="language-python">"""Train a small DQN on CartPole-v1 using Gymnasium and PyTorch."""
+
+from contextlib import closing
+from copy import deepcopy
+from random import Random
+from typing import NamedTuple
+
+import gymnasium as gym
+import numpy as np
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from cartpole_common import ENV_ID, SETTINGS, print_report, run_options
+
+
+class Transition(NamedTuple):
+    obs: np.ndarray
+    action: int
+    reward: float
+    next_obs: np.ndarray
+    terminated: bool
+    truncated: bool
+
+
+class ReplayBuffer:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.items = []
+        self.position = 0
+
+    def append(self, transition):
+        if len(self.items) &lt; self.capacity:
+            self.items.append(transition)
+        else:
+            self.items[self.position] = transition
+        self.position = (self.position + 1) % self.capacity
+
+    def sample(self, count, rng):
+        return rng.sample(self.items, count)
+
+
+def make_network(obs_size, num_actions):
+    width = SETTINGS.hidden_width
+    return nn.Sequential(
+        nn.Linear(obs_size, width), nn.ReLU(),
+        nn.Linear(width, width), nn.ReLU(),
+        nn.Linear(width, num_actions),
+    )
+
+
+def epsilon_at(step, budget):
+    fraction = min(1.0, step / (SETTINGS.exploration_fraction * budget))
+    return 1.0 + fraction * (SETTINGS.final_epsilon - 1.0)
+
+
+def td_target(rewards, next_values, terminated):
+    continuation = torch.where(terminated, torch.zeros_like(next_values), next_values)
+    return rewards + SETTINGS.gamma * continuation
+
+
+def optimize(online, target, optimizer, batch, trace=False):
+    # The batch holds B independent replay rows. The flag only marks true termination.
+    obs, actions, rewards, next_obs, terminated, truncated = zip(*batch)
+    obs_batch = torch.as_tensor(np.stack(obs), dtype=torch.float32)
+    next_obs_batch = torch.as_tensor(np.stack(next_obs), dtype=torch.float32)
+    action_batch = torch.as_tensor(actions, dtype=torch.long).unsqueeze(1)
+    reward_batch = torch.as_tensor(rewards, dtype=torch.float32)
+    end_batch = torch.as_tensor(terminated, dtype=torch.bool)
+
+    q_all = online(obs_batch)  # [B, 2]
+    chosen_q = q_all.gather(1, action_batch).squeeze(1)  # [B]
+    with torch.no_grad():
+        next_values = target(next_obs_batch).amax(dim=1)
+        target_q = td_target(reward_batch, next_values, end_batch)
+    loss = F.smooth_l1_loss(chosen_q, target_q)
+
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()
+    nn.utils.clip_grad_norm_(online.parameters(), SETTINGS.max_grad_norm)
+    optimizer.step()
+
+    diagnostics = None
+    if trace:
+        diagnostics = {
+            "shapes": {
+                "obs": list(obs_batch.shape),
+                "all_q": list(q_all.shape),
+                "action_indices": list(action_batch.shape),
+                "prediction": list(chosen_q.shape),
+                "target": list(target_q.shape),
+            },
+            "first_row": {
+                "action": actions[0],
+                "reward": rewards[0],
+                "terminated": terminated[0],
+                "truncated": truncated[0],
+                "prediction": chosen_q[0].item(),
+                "next_max_q": next_values[0].item(),
+                "target": target_q[0].item(),
+            },
+        }
+    return loss.item(), diagnostics
+
+
+@torch.inference_mode()
+def greedy_action(network, obs):
+    observation = torch.as_tensor(obs, dtype=torch.float32).unsqueeze(0)
+    return int(network(observation).argmax(dim=1).item())
+
+
+def train(args):
+    torch.set_num_threads(1)
+    torch.manual_seed(args.seed)
+    rng = Random(args.seed)
+    replay = ReplayBuffer(SETTINGS.buffer_size)
+    updates = 0
+    last_loss = None
+    first_update = None
+
+    with closing(gym.make(ENV_ID)) as env:
+        obs, _ = env.reset(seed=args.seed)
+        num_actions = int(env.action_space.n)
+        online = make_network(env.observation_space.shape[0], num_actions)
+        target = deepcopy(online).eval()
+        optimizer = torch.optim.Adam(online.parameters(), lr=SETTINGS.learning_rate)
+
+        for step in range(1, args.steps + 1):
+            # Early collection is uniform. After warm-up use epsilon-greedy.
+            epsilon = epsilon_at(step - 1, args.steps)
+            if step &lt;= SETTINGS.learning_starts or rng.random() &lt; epsilon:
+                action = rng.randrange(num_actions)
+            else:
+                action = greedy_action(online, obs)
+            next_obs, reward, terminated, truncated, _ = env.step(action)
+
+            replay.append(Transition(
+                obs.copy(), action, float(reward), next_obs.copy(), bool(terminated), bool(truncated)
+            ))
+            obs = next_obs
+            if terminated or truncated:
+                obs, _ = env.reset()
+
+            if step % SETTINGS.target_interval == 0:
+                target.load_state_dict(online.state_dict())
+            if step &gt; SETTINGS.learning_starts and step % SETTINGS.train_frequency == 0:
+                batch = replay.sample(SETTINGS.batch_size, rng)
+                last_loss, diagnostics = optimize(online, target, optimizer, batch, trace=updates == 0)
+                if diagnostics is not None:
+                    first_update = {"env_step": step, **diagnostics}
+                updates += 1
+
+    training = {"optimizer_steps": updates, "last_loss": last_loss, "first_update": first_update}
+    return online.eval(), training
+
+
+def main():
+    args = run_options(__doc__)
+    network, training = train(args)
+    print_report(
+        "PyTorch DQN", args, args.steps, lambda obs: greedy_action(network, obs),
+        ("gymnasium", "numpy", "torch"), training,
+    )
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+  </details>
+  <details class="rl-review"><summary>Stable-Baselines3 版 · 配置与训练</summary>
+    <pre><code class="language-python">"""Run the Stable-Baselines3 DQN baseline on the paired CartPole evaluation."""
+
+from contextlib import closing
+
+import gymnasium as gym
+import torch
+from stable_baselines3 import DQN
+
+from cartpole_common import ENV_ID, SETTINGS, print_report, run_options
+
+
+def main():
+    args = run_options(__doc__)
+    torch.set_num_threads(1)
+    with closing(gym.make(ENV_ID)) as env:
+        model = DQN(
+            "MlpPolicy",
+            env,
+            seed=args.seed,
+            device="cpu",
+            gamma=SETTINGS.gamma,
+            learning_rate=SETTINGS.learning_rate,
+            buffer_size=SETTINGS.buffer_size,
+            batch_size=SETTINGS.batch_size,
+            learning_starts=SETTINGS.learning_starts,
+            train_freq=(SETTINGS.train_frequency, "step"),
+            gradient_steps=1,
+            target_update_interval=SETTINGS.target_interval,
+            exploration_fraction=SETTINGS.exploration_fraction,
+            exploration_initial_eps=1.0,
+            exploration_final_eps=SETTINGS.final_epsilon,
+            max_grad_norm=SETTINGS.max_grad_norm,
+            policy_kwargs={"net_arch": [SETTINGS.hidden_width] * 2},
+            verbose=0,
+        )
+        model.learn(total_timesteps=args.steps)
+        print_report(
+            "Stable-Baselines3 DQN", args, model.num_timesteps,
+            lambda obs: int(model.predict(obs, deterministic=True)[0].item()),
+            ("gymnasium", "torch", "stable-baselines3"),
+        )
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+  </details>
+  <details class="rl-review"><summary>公共代码 · 评估种子、环境与统计</summary>
+    <pre><code class="language-python">"""Shared settings and evaluation for the two CartPole DQN examples."""
+
+import argparse
+import json
+from contextlib import closing
+from dataclasses import asdict, dataclass
+from importlib.metadata import version
+from random import Random
+from statistics import fmean, pstdev
+
+import gymnasium as gym
+
+
+ENV_ID = "CartPole-v1"
+
+
+@dataclass(frozen=True)
+class DQNSettings:
+    gamma: float = 0.99
+    learning_rate: float = 0.001
+    buffer_size: int = 25_000
+    batch_size: int = 64
+    learning_starts: int = 500
+    train_frequency: int = 4
+    target_interval: int = 500
+    hidden_width: int = 64
+    exploration_fraction: float = 0.35
+    final_epsilon: float = 0.05
+    max_grad_norm: float = 10.0
+
+
+SETTINGS = DQNSettings()
+
+
+def run_options(description):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--steps", type=int, default=20_000)
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--eval-episodes", type=int, default=10)
+    parser.add_argument("--eval-seed", type=int, default=10_000)
+    args = parser.parse_args()
+    if args.steps &lt; 1 or args.eval_episodes &lt; 1:
+        parser.error("--steps and --eval-episodes must be positive")
+    if not 0 &lt;= args.seed &lt; 2**32 or args.eval_seed &lt; 0:
+        parser.error("use a training seed in [0, 2**32) and a nonnegative eval seed")
+    return args
+
+
+def evaluate(select_action, seeds, policy_seed=None):
+    returns = []
+    with closing(gym.make(ENV_ID)) as env:
+        for seed in seeds:
+            obs, _ = env.reset(seed=seed)
+            if policy_seed is not None:
+                policy_seed(seed)
+            episode_return = 0.0
+            while True:
+                obs, reward, terminated, truncated, _ = env.step(select_action(obs))
+                episode_return += float(reward)
+                if terminated or truncated:
+                    break
+            returns.append(episode_return)
+    return {
+        "seeds": seeds,
+        "returns": returns,
+        "mean": fmean(returns),
+        "std": pstdev(returns),
+    }
+
+
+def print_report(algorithm, args, env_steps, select_action, library_names, training=None):
+    seeds = list(range(args.eval_seed, args.eval_seed + args.eval_episodes))
+    random_policy = Random()
+    report = {
+        "algorithm": algorithm,
+        "environment": ENV_ID,
+        "versions": {name: version(name) for name in library_names},
+        "train_seed": args.seed,
+        "requested_env_steps": args.steps,
+        "actual_env_steps": env_steps,
+        "settings": asdict(SETTINGS),
+        "random_eval": evaluate(lambda _: random_policy.randrange(2), seeds, random_policy.seed),
+        "greedy_eval": evaluate(select_action, seeds),
+    }
+    if training is not None:
+        report["training"] = training
+    print(json.dumps(report, indent=2))</code></pre>
+  </details>
+  <details class="rl-review"><summary>优化器运行了，分数却没涨，第一步看什么？</summary><p>抽一行 replay，核对选定动作和终止掩码，再手算一次 target。之后检查探索是否衰减过快、目标网络是否同步，以及评估是否用了训练之外的独立环境。</p></details>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

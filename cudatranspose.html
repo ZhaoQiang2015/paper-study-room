@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>合并访存、分块转置与 Bank Conflict · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="cudatranspose">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>合并访存、分块转置与 Bank Conflict</h1><p><a href="topic.html?track=cuda">CUDA 专题</a></p></noscript>
+<section id="global">
+  <h2>一次读得整齐，写回时为什么变稀疏</h2>
+  <p>行优先矩阵 <code>A</code> 的线性下标是 <code>r*cols+c</code>。如果给 warp 的 lane 分配同一行的相邻列，输入端会读相邻元素，转置的输出下标 <code>c*rows+r</code> 则相隔 <code>rows</code> 个元素。输出端连续的 lane 越少，越容易触及更多 sector。先在共享访存实验中拖动对齐量，观察这两种读地址的差异。</p>
+  <p>下一步让块先把一个 tile 从全局内存按行搬到 shared memory，然后交换块内坐标、按输出行写回。这样相邻 lane 在两端都可按紧邻列访问。每个 block 用 <code>(32,8)</code> 个线程，每线程处理 4 行以覆盖 <code>32×32</code> 的 tile。</p>
+  <p class="compute-actions"><a href="layout-lab.html">查看逐 lane 地址</a><a href="ptlayout.html">回看 PyTorch 的 stride</a></p>
+</section>
+<section id="banks">
+  <h2>从全局 sector 转到共享内存 bank</h2>
+  <p>在 32 个 bank、每个 FP32 元素占一个 32-bit bank word 的模型中，令 <code>bank = word_address % 32</code>。读某一列时，warp 每个 lane 取 <code>tile[lane][y]</code>。若行 stride 是 32，lane 的地址落在同一 bank 的不同 word。分配 <code>tile[32][33]</code> 后，行 stride 增大 1，bank 随 lane 错开。</p>
+  <div class="layout-table table-scroll">
+    <table><caption>相同列上的 bank 映射</caption><thead><tr><th scope="col">共享内存形状</th><th scope="col">lane 0–3 读第 2 列</th><th scope="col">lane 0–3 对应的 bank</th></tr></thead><tbody>
+      <tr><th scope="row">32 × 32</th><td>word 2, 34, 66, 98</td><td>2, 2, 2, 2</td></tr>
+      <tr><th scope="row">32 × 33</th><td>word 2, 35, 68, 101</td><td>2, 3, 4, 5</td></tr>
+    </tbody></table>
+  </div>
+  <p>表中的 bank 冲突发生在不同 word。多 lane 读取同一 word 的广播有不同规则。全局内存的 sector 个数和 shared memory 的 bank 并行度分别要算。</p>
+</section>
+<section id="kernel">
+  <h2>读代码 · 交换 block 坐标和 tile 下标</h2>
+  <pre data-filename="cuda_practice.cu"><code class="language-cpp">template &lt;int STRIDE&gt;
+__global__ void transpose_tiled(const float* input, float* output, int rows, int cols) {
+    __shared__ float tile[TILE][STRIDE];
+    const int in_col = blockIdx.x * TILE + threadIdx.x;
+    const int in_first_row = blockIdx.y * TILE + threadIdx.y;
+    for (int dy = 0; dy &lt; TILE; dy += ROWS_PER_BLOCK) {
+        const int row = in_first_row + dy;
+        if (row &lt; rows &amp;&amp; in_col &lt; cols) {
+            tile[threadIdx.y + dy][threadIdx.x] = input[row * cols + in_col];
+        }
+    }
+    __syncthreads();
+
+    const int out_col = blockIdx.y * TILE + threadIdx.x;
+    const int out_first_row = blockIdx.x * TILE + threadIdx.y;
+    for (int dy = 0; dy &lt; TILE; dy += ROWS_PER_BLOCK) {
+        const int row = out_first_row + dy;
+        if (row &lt; cols &amp;&amp; out_col &lt; rows) {
+            output[row * rows + out_col] = tile[threadIdx.x][threadIdx.y + dy];
+        }
+    }
+}</code></pre>
+  <ol class="compute-steps">
+    <li>输入 <code>blockIdx.x</code> 是列块，<code>blockIdx.y</code> 是行块。转置时互换这个角色，再交换 shared tile 的行列下标。</li>
+    <li>边界判断放在加载和写回内部。整个 block 都过同一处 <code>__syncthreads()</code>，使下一阶段看到别的线程写入的共享内存。</li>
+    <li>右下角的输出判断 <code>row &lt; cols &amp;&amp; out_col &lt; rows</code> 对应已加载的合法输入格点。验证时用唯一的线性编号作为元素，容易识别地址错位。</li>
+  </ol>
+</section>
+<section id="verify">
+  <h2>同尺寸比较三种实现</h2>
+  <p>完整算例用 <code>257×1003</code> 的输入，分别运行朴素转置、无 padding tile 与加一列的 tile。三个版本逐元素对照 CPU。这个尺寸会触发右侧和下侧两条边界。计时时把数据留在 GPU，固定同样的 grid、block 与预热次数。</p>
+  <p>算法读写量按 \(2\cdot257\cdot1003\cdot4=2{,}062{,}168\) B 计。若 CUDA event 测到毫秒数 \(t\)，有效带宽为 \(\text{bytes}/(10^6t)\) GB/s。比较实际 DRAM 字节和共享访问冲突时再读取 Nsight Compute 的对应指标。</p>
+  <pre><code class="language-bash">nvcc -O3 -std=c++17 -lineinfo -arch=sm_86 experiments/compute/cuda_practice.cu -o cuda_practice
+./cuda_practice transpose
+compute-sanitizer --tool memcheck ./cuda_practice transpose</code></pre>
+  <p class="compute-actions"><a href="experiments/compute/cuda_practice.cu" download>下载完整 CUDA 算例</a><a href="cudaworkbench.html">对照 GPU 性能测量流程</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

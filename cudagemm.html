@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · Shared 内存与 tiled GEMM</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudagemm">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 4 篇 · 实战篇</div>
+<h1>Shared 内存与 GEMM——把数据搬近一点，让每个字节打 16 份工</h1>
+<div class="en">tile 分块 · 数据复用 · __shared__ / __syncthreads · bank conflict：从 naive 到教学版 SGEMM 的完整一跃</div>
+<div class="meta"><span class="chip">CUDA C++ · kernel 优化实战</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#shared-memory" target="_blank">官方文档</a></span><span class="chip">难度 ★★★☆☆</span><span class="chip">CUDA 4 / 13 篇</span></div>
+<p class="abstract">矩阵乘（GEMM）是深度学习的发动机——训练与推理的 FLOPs 大头都花在它身上，而<b>从 naive 到 tiled 的改造，是每个 CUDA 程序员的第一堂真正的优化课</b>。本篇把 L3 的内存账本用到极致：naive kernel 每算一个输出元素要从 global memory 读 2K 个数，tiled 版本用 shared memory 把 A、B 子块搬到片上反复复用，读取量直降为 2K/T。你将完整写出一个带边界保护的 TILE=16 SGEMM，理解 __syncthreads 的生死地位与 bank conflict 的来龙去脉，并看清教学版与 cuBLAS 之间还差着什么。它上承 L3 的合并访存，下启 L5 的同步与归约。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">T = 16</div><div class="k">经典教学 tile 边长：256 线程/块，shared 占用仅 2KB</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">2K / T</div><div class="k">复用后每输出元素的 global 读次数，naive 为 2K（T=16 即省 16 倍）</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">32</div><div class="k">shared memory 的 bank 数：步长撞上 32 的倍数即引发 bank conflict</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">1 行</div><div class="k">生产路径 torch.matmul / cublasSgemm——手写 kernel 用于教学与定制算子</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">为什么 GEMM 是第一堂优化课</a></li>
+<li><a href="#s2">核心概念：复用、tile 与 bank conflict</a></li>
+<li><a href="#s3">优化阶梯全景与同步语义</a></li>
+<li><a href="#s4">代码实战：完整 tiled SGEMM</a></li>
+<li><a href="#s5">交互演示：tile 的搬运与复用</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与 L3、L5、PyTorch 的协作</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>为什么 GEMM 是第一堂优化课</h2>
+<p>打开任何一个大模型的训练 profile，按 FLOPs 排序，榜首几乎永远是同一类操作：<b>矩阵乘</b>。全连接层是它、卷积 im2col 之后是它、Attention 的 QK^T 与 softmax×V 还是它。可以说<b>深度学习框架的半壁江山，是把一切计算都翻译成 GEMM，然后把它跑到硬件极限</b>——这个任务的工业答案是 cuBLAS/cuDNN，而学习答案就是本篇的 tiled SGEMM。</p>
+<div class="callout"><div class="t">心智模型：两个搬运工的对话</div>
+naive kernel 里，每个线程是<b>自己搬自己算</b>的搬运工：算一个 C 元素，独自往返仓库（global memory）2K 趟，搬回 A 的一行和 B 的一列——而隔壁线程要的往往是同一批货。tiled kernel 让<b>全 block 合伙进货</b>：每次把一块 T×T 的 A 和一块 T×T 的 B 搬进车间旁的小货架（shared memory），256 个线程围着货架各取所需，一块货被用 T 次才扔。搬运次数 ÷T，这就是全部秘密。</div>
+<p>为什么这门课非上不可？三个理由：</p>
+<ul>
+<li><b>它是「算术强度」最直观的教科书</b>：GEMM 天然有 \(O(N^3)\) 计算对 \(O(N^2)\) 数据的比例优势，naive 写法却把这个优势白白扔掉——复用程度决定你是算力瓶颈还是带宽瓶颈（L7 Roofline 会正式量化这件事）；</li>
+<li><b>它一次性集齐 CUDA 的核心技巧</b>：合并访存（L3）、shared 显式缓存、__syncthreads 同步、边界保护、bank conflict——学透这一个 kernel，L5 的归约和 L6 的流都只是排列组合；</li>
+<li><b>它给你一个诚实的标尺</b>：教学版 tile 通常只能摸到 cuBLAS 的几分之一，知道差距在哪（向量化、双缓冲、register tile、Tensor Core），才知道 L8 为什么要调库、什么时候值得自己写。</li>
+</ul>
+<p>本篇约定：矩阵一律行主序（row-major），\(C = A \times B\)，\(A\) 为 \(M \times K\)，\(B\) 为 \(K \times N\)，\(C\) 为 \(M \times N\)，元素均为 float32（即 SGEMM）。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：复用、tile 与 bank conflict</h2>
+<h3><span class="no">2.1</span>naive 的浪费：每个输出元素读 2K 次 global</h3>
+<p>naive SGEMM 让每个线程负责一个输出元素：\(C_{ij} = \sum_k A_{ik} B_{kj}\)。这个线程要从 global memory 读 A 的第 i 行（K 个数）和 B 的第 j 列（K 个数）。而 A 的第 i 行会被第 i 行的全部 N 个线程各读一遍，B 的第 j 列被全部 M 个线程各读一遍——<b>同一份数据被反复搬运 N 次或 M 次</b>：</p>
+<div class="formula"><div class="cap">naive SGEMM 的每元素访存量</div>
+$$\text{每元素 global 读} = \underbrace{K}_{A\text{ 的一行}} + \underbrace{K}_{B\text{ 的一列}} = 2K \quad\Longrightarrow\quad \text{全矩阵} = 2MNK \text{ 次 float 读}$$
+<div class="formula-note"><p>以 \(M{=}N{=}K{=}1024\) 为例：计算量是 \(2 \times 1024^3 \approx 2.1\) GFLOP，而 naive 访存量是 \(2 \times 1024^3 \times 4\text{B} \approx 8.6\) GB——算术强度仅约 0.25 FLOP/B，远低于任何现代 GPU 的算力带宽比，<b>naive GEMM 是纯纯的带宽瓶颈</b>。这正是 L3「内存墙」在最重要 kernel 上的现身。</p></div></div>
+<h3><span class="no">2.2</span>tile 思想：合伙进货，一块数据用 T 次</h3>
+<p>把 C 切成 T×T 的块，每个 block 负责一块。计算一块 C 需要 A 的一整条行带（T×K）与 B 的一整条列带（K×T）。关键观察：<b>沿 K 方向不必一次搬完</b>——把 K 切成 K/T 段，每步只把当前 T×T 的 A 子块与 T×T 的 B 子块搬进 shared，块内 256 个线程（T=16）各算自己的部分和并累加；K/T 步之后，C 块恰好算完。此时：</p>
+<div class="formula"><div class="cap">tiled SGEMM 的每元素访存量（T 为 tile 边长）</div>
+$$\text{每元素 global 读} = \frac{2K}{T} \qquad\Longleftrightarrow\qquad \text{每个被搬进 shared 的元素平均被复用 } T \text{ 次}$$
+<div class="formula-note"><p>推导：每步搬入 \(T^2 + T^2\) 个 float，产出 \(T^2\) 个元素各自的 \(T\) 次乘加；整轮 \(K/T\) 步，A 行带与 B 列带各被完整搬一次，\(2K\) 次读由 \(T\) 个元素「拼单」，人均 \(2K/T\)。\(T{=}16\) 即省 16 倍访存——上图（s5 演示）与 s3 的性能阶梯都来自这一个公式。</p></div></div>
+<div class="arch-fig"><div class="af-t">tile 分块示意：C 的 16×16 块 = A 行条 × B 列条，分 K/TILE 步搬进 shared 累加</div>
+<svg viewBox="0 0 960 320" xmlns="http://www.w3.org/2000/svg">
+  <rect x="40" y="60" width="220" height="220" fill="#edf5ec" stroke="#166534" stroke-width="1.5" rx="6"/>
+  <rect x="40" y="128" width="220" height="44" fill="#166534" opacity="0.85" rx="4"/>
+  <rect x="150" y="128" width="22" height="44" fill="#c96a2b" opacity="0.9" rx="3"/>
+  <text x="150" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#1c2033">A (M×K)</text>
+  <text x="161" y="155" text-anchor="middle" font-size="11" fill="#ffffff">当前步子块</text>
+  <text x="150" y="300" text-anchor="middle" font-size="12" fill="#4a5168">本块需要的行条（T×K）</text>
+  <rect x="620" y="60" width="220" height="220" fill="#edf5ec" stroke="#166534" stroke-width="1.5" rx="6"/>
+  <rect x="708" y="60" width="44" height="220" fill="#166534" opacity="0.85" rx="4"/>
+  <rect x="708" y="128" width="44" height="22" fill="#c96a2b" opacity="0.9" rx="3"/>
+  <text x="730" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#1c2033">B (K×N)</text>
+  <text x="730" y="300" text-anchor="middle" font-size="12" fill="#4a5168">本块需要的列条（K×T）</text>
+  <rect x="390" y="120" width="180" height="120" fill="#ffffff" stroke="#166534" stroke-width="2" rx="8"/>
+  <text x="480" y="150" text-anchor="middle" font-size="14" font-weight="700" fill="#166534">shared：As[16][16]</text>
+  <text x="480" y="172" text-anchor="middle" font-size="14" font-weight="700" fill="#166534">+ Bs[16][16]</text>
+  <text x="480" y="200" text-anchor="middle" font-size="12" fill="#4a5168">本步部分和累加进 C 块</text>
+  <text x="480" y="224" text-anchor="middle" font-size="12" fill="#c96a2b" font-weight="700">循环 K/TILE 步 → C 块完成</text>
+  <path d="M 262 150 L 384 160" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#arr)"/>
+  <path d="M 700 160 L 576 170" stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#arr)"/>
+  <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4a5168"/></marker></defs>
+</svg>
+<figcaption>每一步：A 行条的当前 T×T 子块与 B 列条的当前 T×T 子块（橙色）被合作搬入 shared（合并访存，见 L3），随后 block 内每个线程用片上数据累加自己的部分和。搬运总量不变，但每批货被 T 个线程共享——这就是 2K/T 的几何含义。</figcaption>
+</div>
+<h3><span class="no">2.3</span>bank conflict：shared 也不是白用的</h3>
+<p>shared memory 为并发而生：它被划分成 <b>32 个 bank</b>，地址连续的 4B 字依次落在不同 bank 上——同一个 warp 的 32 个线程若访问 32 个不同 bank，一个周期全部服务；若多个线程撞上<b>同一 bank 的不同地址</b>，硬件只能串行处理，冲突几倍就慢几倍。量化一下：</p>
+<div class="formula"><div class="cap">bank 编号与冲突条件（float 数组，地址以 4B 字计）</div>
+$$\text{bank}(\text{addr}) = \text{addr} \bmod 32, \qquad \text{访问步长为 } 32 \text{ 的倍数} \;\Longrightarrow\; \text{多线程同 bank} \;\Longrightarrow\; \text{串行化}$$
+<div class="formula-note"><p>经典事故：tile 中按<b>列</b>读 <code>As[k][tx]</code>（16×16 无 padding 时行距 16），warp 内各线程地址步长为 16，\(\text{bank} = 16k \bmod 32\) 只取两个值，16 路冲突→8 路退化的串行访问。<b>化解：把声明改成 <code>As[T][T+1]</code>（+1 padding）</b>，行距变 17，与 32 互质，各线程恰好散到 17 个不同 bank——冲突归零，代价只是每行 4B。s5 演示有对照动画。</p></div></div>
+</section>
+<section id="s3">
+<h2><span>03</span>优化阶梯全景与同步语义</h2>
+<p>从 naive 到教学版完全体，GEMM 的优化是一级一级的台阶。下表给出各级的关键改动与<b>相对加速量级（示意）</b>——真实数字强依赖 GPU 型号、矩阵规模与对齐情况，请以实测为准：</p>
+<div class="tblwrap"><table>
+<caption>SGEMM 优化阶梯（相对加速为示意量级，非实测承诺）</caption>
+<thead><tr><th>级别</th><th>关键改动</th><th>每元素 global 读</th><th>典型相对加速</th><th>代价 / 注意点</th></tr></thead>
+<tbody>
+<tr><td>L0 naive</td><td>一线程一输出，直读 global</td><td class="num">2K</td><td class="num">1×（基准）</td><td>纯带宽瓶颈</td></tr>
+<tr class="hl"><td>L1 tiled</td><td>shared 分块复用，T=16</td><td class="num">2K/16</td><td class="num">数倍 ~ 一个量级</td><td>需要 __syncthreads，shared 占 2KB/块</td></tr>
+<tr><td>L2 +padding</td><td>As[T][T+1] 消除 bank conflict</td><td class="num">2K/16</td><td class="num">在 L1 上再 +10~30%</td><td>每行多 4B shared</td></tr>
+<tr><td>L3 +float4 向量化</td><td>一次读 16B，减少指令与事务</td><td class="num">2K/16（字节同，笔数 ÷4）</td><td class="num">在 L2 上再 +10~30%</td><td>要求 16B 对齐，边界处理变复杂</td></tr>
+<tr><td>… 生产级</td><td>register tile、双缓冲、cp.async、Tensor Core</td><td class="num">更低</td><td class="num">再数倍</td><td>cuBLAS / CUTLASS 的领域（L8）</td></tr>
+</tbody>
+</table></div>
+<h3><span class="no">3.1</span>__shared__ 语义精讲</h3>
+<ul>
+<li><b>分配在 SM 的片上 SRAM</b>，按 block 计配额：<code>__shared__ float As[16][17]</code> 意味着<b>每个 block 一份</b>，block 内所有线程可见、同地址同数据；</li>
+<li><b>生命周期 = block 存活期</b>：block 调度上 SM 时分配，退休时释放；不同 block 的 As 互不相干；</li>
+<li><b>静态 vs 动态</b>：编译期定长直接声明；运行期定长用 <code>extern __shared__ float buf[]</code> 并在启动配置第三参数给字节数；</li>
+<li><b>它是 occupancy 的筹码</b>：shared 要得越多，一个 SM 能同时驻留的 block 越少——T 不是越大越好（s6 坑 3）。</li>
+</ul>
+<h3><span class="no">3.2</span>__syncthreads 语义精讲</h3>
+<div class="callout"><div class="t">一句话：全 block 的「集合点」</div>
+<code>__syncthreads()</code> 要求 block 内<b>所有线程都执行到这一行</b>才放行，且保证之前的 shared 写入对之后所有线程可见（内置内存栅栏）。tiled GEMM 的每一步循环都需要<b>两次</b>：搬完数据后一次（确保货架补齐才能开工）、算完部分和后一次（确保没人还在用旧货才能上架新货）。漏掉任何一次都是竞态；放在分支里导致部分线程永远等不到——是死锁（s6 坑 1）。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：完整 tiled SGEMM</h2>
+<p>下面是可以直接编译运行的教学版 tiled SGEMM（TILE=16，含边界保护与 shared 置零），以及 host 端与 CPU 参考结果的 allclose 验证。先看 kernel，再逐段拆解：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">sgemm_tiled.cu</span><button class="copybtn">复制</button></div><pre><code class="language-cuda">#include &lt;cstdio&gt;
+#include &lt;cmath&gt;
+#include &lt;cstdlib&gt;
+#define TILE 16
+
+// C = A x B，行主序：A 为 M x K，B 为 K x N，C 为 M x N
+__global__ void sgemm_tiled(const float* __restrict__ A,
+                            const float* __restrict__ B,
+                            float* __restrict__ C,
+                            int M, int N, int K) {
+    __shared__ float As[TILE][TILE];        // A 的当前子块（教学版不加 padding）
+    __shared__ float Bs[TILE][TILE];        // B 的当前子块
+
+    int row = blockIdx.y * TILE + threadIdx.y;   // 本线程负责的 C 行
+    int col = blockIdx.x * TILE + threadIdx.x;   // 本线程负责的 C 列
+    float acc = 0.0f;                            // 部分和：register 里住全程
+
+    for (int ph = 0; ph &lt; (K + TILE - 1) / TILE; ++ph) {
+        // ---- 合伙搬货：每线程各搬 A、B 子块的一个元素（合并访存）----
+        int aCol = ph * TILE + threadIdx.x;      // A 子块在本行内的列
+        int bRow = ph * TILE + threadIdx.y;      // B 子块在本列内的行
+        As[threadIdx.y][threadIdx.x] =
+            (row &lt; M &amp;&amp; aCol &lt; K) ? A[row * K + aCol] : 0.0f;   // 越界置零
+        Bs[threadIdx.y][threadIdx.x] =
+            (bRow &lt; K &amp;&amp; col &lt; N) ? B[bRow * N + col] : 0.0f;
+        __syncthreads();                          // ① 货架补齐，才能开工
+
+        // ---- 围着货架各取所需：16 次乘加全部命中片上 ----
+        #pragma unroll
+        for (int k = 0; k &lt; TILE; ++k)
+            acc += As[threadIdx.y][k] * Bs[k][threadIdx.x];
+        __syncthreads();                          // ② 旧货用完，才能上下一批
+    }
+    if (row &lt; M &amp;&amp; col &lt; N) C[row * N + col] = acc;
+}
+
+// ---- host 端：CPU 参考 + allclose 验证 ----
+static void cpu_gemm(const float* A, const float* B, float* C,
+                     int M, int N, int K) {
+    for (int i = 0; i &lt; M; ++i)
+        for (int j = 0; j &lt; N; ++j) {
+            float s = 0.0f;
+            for (int k = 0; k &lt; K; ++k) s += A[i * K + k] * B[k * N + j];
+            C[i * N + j] = s;
+        }
+}
+
+int main() {
+    int M = 1000, N = 777, K = 555;            // 故意取非 16 倍数，考验边界保护
+    size_t szA = (size_t)M * K * sizeof(float);
+    size_t szB = (size_t)K * N * sizeof(float);
+    size_t szC = (size_t)M * N * sizeof(float);
+    float *hA = (float*)malloc(szA), *hB = (float*)malloc(szB);
+    float *hC = (float*)malloc(szC), *hRef = (float*)malloc(szC);
+    srand(0);
+    for (int i = 0; i &lt; M * K; ++i) hA[i] = (rand() % 1000 - 500) / 500.0f;
+    for (int i = 0; i &lt; K * N; ++i) hB[i] = (rand() % 1000 - 500) / 500.0f;
+
+    float *dA, *dB, *dC;
+    cudaMalloc(&amp;dA, szA); cudaMalloc(&amp;dB, szB); cudaMalloc(&amp;dC, szC);
+    cudaMemcpy(dA, hA, szA, cudaMemcpyHostToDevice);
+    cudaMemcpy(dB, hB, szB, cudaMemcpyHostToDevice);
+
+    dim3 block(TILE, TILE);
+    dim3 grid((N + TILE - 1) / TILE, (M + TILE - 1) / TILE);  // 注意 x↔N、y↔M
+    sgemm_tiled&lt;&lt;&lt;grid, block&gt;&gt;&gt;(dA, dB, dC, M, N, K);
+    cudaMemcpy(hC, dC, szC, cudaMemcpyDeviceToHost);
+
+    cpu_gemm(hA, hB, hRef, M, N, K);
+    double maxRel = 0.0;
+    for (int i = 0; i &lt; M * N; ++i) {          // allclose：|a-b| &lt;= atol + rtol*|b|
+        double tol = 1e-4 + 1e-4 * fabs(hRef[i]);
+        double d = fabs(hC[i] - hRef[i]);
+        if (d / tol &gt; maxRel) maxRel = d / tol;
+    }
+    printf(maxRel &lt;= 1.0 ? "allclose: PASS (maxRel=%.3g)\n"
+                         : "allclose: FAIL (maxRel=%.3g)\n", maxRel);
+    cudaFree(dA); cudaFree(dB); cudaFree(dC);
+    free(hA); free(hB); free(hC); free(hRef);
+    return 0;
+}</code></pre></div>
+<p>逐段拆解，每一段都对应前面的概念：</p>
+<ul>
+<li><b>身份映射</b>：<code>row/col</code> 由 blockIdx 与 threadIdx 拼出，一个线程对一个 C 元素；grid 的 x 维对应 N、y 维对应 M——写反了轻则结果错位，重则越界（x 维上限远大于 y 维，越界更隐蔽）；</li>
+<li><b>搬货（合并访存）</b>：搬 A 子块时 <code>A[row*K + aCol]</code>，相邻 threadIdx.x → 相邻地址，正是 L3 的合并模式；越界线程<b>置零而不是跳过</b>——置零对求和无影响，跳过会让 shared 残留上一步的旧数据（s6 坑 2）；</li>
+<li><b>两次同步</b>：第一次保证「货架补齐再开工」，第二次保证「没人再用旧货才上架新货」——缺任意一次都是数据竞态；</li>
+<li><b>复用内循环</b>：<code>acc += As[ty][k] * Bs[k][tx]</code> 的 16 次乘加全部命中片上；其中 <code>Bs[k][tx]</code> 沿 k 方向步长为 16（无 padding），正是 s2 说的 bank conflict 隐患——教学版保留它以便实测对比，加一列 padding（<code>Bs[TILE][TILE+1]</code>）即可化解；</li>
+<li><b>验证</b>：尺寸故意取 1000×777×555（非 tile 倍数）考验边界；误差容忍用 PyTorch 同款 <code>atol + rtol·|b|</code> 形式，float32 下 1e-4 量级属正常累加顺序差。</li>
+</ul>
+<div class="callout warm"><div class="t">教学版 vs cuBLAS：诚实交代</div>
+这份 kernel 离 cublasSgemm 通常还差数倍到数量级：生产库还有 register tile（每线程算 4×4/8×8 微块）、float4 向量化装载、双缓冲掩盖搬运延迟、按架构特化的汇编级调度，以及 Tensor Core 路径。所以<b>生产代码请用 <code>torch.matmul</code> / <code>cublasSgemm</code></b>（L8 展开）；手写 tile 的价值在于——读懂它，你就读懂了所有高性能 GEMM 论文的引言。</div>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：tile 的搬运与复用</h2>
+<p>把 s2 的公式变成动画：左侧是 A 的行条、上方是 B 的列条、右侧是 C 的目标 tile（4×4 逻辑格，每格代表 T/4×T/4 个真实元素）。播放后，A、B 的当前 T×T 子块依次高亮、滑入中间的 shared 框，部分和随之累加进 C tile；走完 K/TILE 步后 C tile 定格为完成态。<b>拖动 TILE 滑杆（8 / 16 / 32）实时观察两个数字</b>：每元素 global 读次数从 naive 的 2K 降到 2K/TILE，以及 shared 占用字节数。打开「bank conflict 对照」开关，右侧小图对比步长 16（撞 bank）与步长 17（+1 padding 后散开）的访问轨迹。</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · Tiled GEMM：合伙进货 T×T，一块数据打 T 份工</div><div class="ds">绿色高亮 = 当前步搬入 shared 的子块；C tile 的填充进度 = 已累加的步数占比；右下角实时账本：global 读次数与 shared 字节数</div></div></div>
+<div class="demo-body">
+<canvas id="cv-tile" width="1040" height="470" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="tg-play" class="on">⏸ 暂停</button><button id="tg-replay">↺ 重播</button><button id="tg-bank">bank conflict 对照</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">TILE 边长</span><input type="range" id="tg-tile" min="0" max="2" value="1" step="1"><span class="sl-val" id="tg-tilev">16</span></div>
+<div class="legend"><span><i style="background:#166534"></i>当前步的 A/B 子块</span><span><i style="background:#c96a2b"></i>shared 中的驻留数据</span><span><i style="background:#7fb98f"></i>C tile 已累加部分</span><span><i style="background:#e3ddcd"></i>未参与当前步的数据</span></div>
+<div class="demo-read msg" id="tg-msg"></div>
+<div class="demo-note">教学演示：K 固定为 64，C tile 以 4×4 逻辑格示意（每格代表 (TILE/4)² 个真实元素）；shared 字节数 = 2 × TILE² × 4B（As 与 Bs 两块 float）。数值均可手算验证（见源码注释）。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 漏写（或写错位置）__syncthreads</div>
+<b>现象</b>：结果时好时坏、小矩阵对、大矩阵错，甚至同输入两次跑结果不同——典型的数据竞态。<b>根因</b>：少了「搬完再用」的第一次同步，线程可能读到邻居尚未写入的旧值；少了「用完再搬」的第二次同步，快线程会覆盖慢线程还在读的数据。更凶险的是把同步写进条件分支：<b>部分线程永远到不了集合点 → 死锁或未定义行为</b>。<b>最佳实践</b>：tile 循环内固定两次同步、放在无条件路径；调试竞态先查同步，再查索引。</div>
+<div class="callout red"><div class="t">坑 2 · 边界线程不置零，污染部分和</div>
+<b>现象</b>：M/N/K 是 TILE 倍数时全对，换成 1000×777×555 就在边缘出错。<b>根因</b>：越界线程若直接 <code>return</code> 或不写 shared，As/Bs 的对应位置残留<b>上一步甚至上一个 block 的旧数据</b>，部分和被悄悄污染；而且提前 return 还会让坑 1 的死锁找上门。<b>最佳实践</b>：所有线程都参与搬运与同步，越界分支<b>写 0.0f</b>——0 是加法单位元，天然无害（本思想在 L5 归约里还会复用）。</div>
+<div class="callout warm"><div class="t">坑 3 · TILE 贪大：shared 爆掉或 occupancy 骤降</div>
+T=32 时两块 shared 要 2×32²×4B = 8KB/块，T=64 就要 32KB——块数配额被 shared 卡死，一个 SM 可能只能驻留 1~2 个 block，延迟掩盖能力崩塌，反而不快。<b>根因</b>：复用收益 ∝T，但 shared 占用 ∝T²，且线程块大小 ∝T² 也受 1024 上限约束。<b>最佳实践</b>：教学档 T=16（2KB/块）是甜点；追求更大复用应走 register tile（每线程算多个元素），而不是无限加大 block tile。</div>
+<div class="callout warm"><div class="t">坑 4 · 按列读 tile，触发 bank conflict</div>
+<b>现象</b>：算法、索引全对，ncu 却报告 shared 访问大量 conflict，kernel 比预期慢一截。<b>根因</b>：<code>Bs[k][tx]</code> 这类沿 k（列方向）的读取，在 <code>Bs[16][16]</code> 中地址步长为 16，warp 内各线程 bank 号只取 {0,16} 两个值，退化为多路串行。<b>最佳实践</b>：声明加一列 padding——<code>__shared__ float Bs[TILE][TILE+1]</code>，行距 17 与 32 互质，冲突归零；用 <code>ncu --metrics l1tex__data_bank_conflicts_pipe_lsu</code> 验证。</div>
+<div class="callout warm"><div class="t">坑 5 · 幻想手写 tile 赢过 cuBLAS</div>
+<b>现象</b>：兴冲冲跑分，发现教学版只有 torch.matmul 的几分之一甚至更低。<b>根因</b>：不是 tile 思想不对，而是生产库在你这一层之上还有 register 分块、向量化、双缓冲、swizzle 访存与 Tensor Core——每一层都是一篇论文。<b>最佳实践</b>：把本篇 kernel 当<b>理解工具与定制算子的起点</b>；生产路径永远先 <code>torch.matmul</code> / <code>cublasSgemm</code>（L8 会给出「何时值得自研」的决策清单）。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 新 kernel 先用非整除尺寸（如 1000×777×555）验证边界；② 与 CPU/库参考做 allclose，容差写清 atol/rtol；③ 改任何 shared 布局后重跑 bank conflict 指标；④ 计时用 cudaEvent 或 nsys，并区分「含拷贝」与「纯 kernel」；⑤ 每加一级优化就存一个版本，加速比按级归因。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 L3、L5、PyTorch 的协作</h2>
+<ul>
+<li><b>地基 L3（内存体系）</b>：tile 的装载之所以高效，前提是搬货那两步是<b>教科书式合并访存</b>——相邻 threadIdx.x 读相邻地址，每个 warp 一笔 128B 事务把子块的一行拉进 shared。L3 的账本（2K → 2K/T）正是本篇的加速来源（<a href="cudamemory.html">L3 · 内存体系与访存</a>）；</li>
+<li><b>姊妹篇 L5（同步与归约）</b>：__syncthreads 的两次使用、「越界写零」的边界哲学、shared 作为块内交换所——这套技巧在归约（softmax 分母、LayerNorm 统计量）里原样复用，只是把「乘加」换成「求和/求 max」（<a href="cudasync.html">L5 · 同步与 warp 原语</a>）；</li>
+<li><b>上游 PyTorch（matmul → cuBLAS）</b>：<code>torch.matmul</code> / <code>@</code> 在 GPU 上最终落到 cuBLAS（LT）的特化 kernel；DDP 训练里每个 step 的通信与计算重叠，也要等 GEMM 把 SM 让出来——理解 GEMM 的代价模型，才能读懂大模型训练的 profile（<a href="ddp.html">PyTorch 实战 · DDP 分布式训练</a>）；</li>
+<li><b>远望 L7/L8</b>：L7 用 Roofline 回答「我的 GEMM 离理论极限还差多少」，L8 用 cuBLAS/CUTLASS/Triton 回答「离极限的最后几倍谁来补」。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+L3 教会你「带宽是稀缺资源」，本篇教会你「复用是兑换算力的汇率」：tile 把一个字节的使用次数从 1 提到 T——这是所有高性能 kernel 共同的炼金术。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>本篇要点回顾：GEMM 是深度学习的发动机，也是 CUDA 优化的第一课；naive 每元素读 2K 次 global，tiled 用 shared 复用把它降到 2K/T；tile 循环 = 合伙搬货 → 同步 → 片上累加 → 再同步；bank 共 32 个，步长撞 32 的倍数即冲突，+1 padding 化解；边界线程置零不早退；生产永远先 cuBLAS。下面用一条时间线回顾 GEMM 优化的演进，并给出下一步路径：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2008</div><div class="tl-title">Volkov &amp; Demmel：GPU GEMM 超越 CPU 的里程碑</div></div><div class="tl-body"><p>《Benchmarking GPUs to Tune Dense Linear Algebra》系统奠定 tile + register 分块 + 向量化的现代 GPU GEMM 方法论，本篇的教学版正是其最简形态。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2010s</div><div class="tl-title">cuBLAS / MAGMA：生产级 GEMM 库成熟</div></div><div class="tl-body"><p>按架构手写汇编级 kernel、按形状自动 dispatch——「生产调库」从此成为铁律，手写 GEMM 退居教学与定制算子场景。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017–2018</div><div class="tl-title">Volta Tensor Core 与 CUTLASS 开源</div></div><div class="tl-body"><p>FP16 矩阵乘进入硬件流水线（HMMA），CUTLASS 把「tile 层次」抽象成可组合的 C++ 模板——软件 tile 思想延伸到 warp 级、指令级。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2022</div><div class="tl-title">Ampere TF32 → Hopper TMA/wgmma</div></div><div class="tl-body"><p>异步拷贝 cp.async 与 TMA 把「搬货」硬件化，wgmma 让 warpgroup 直接对 shared 中的 tile 做矩阵乘——本篇的搬货循环在硬件里找到了影子。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → L5 · 同步与 warp 原语</div></div><div class="tl-body"><p>动手清单：① 编译运行 s4 的 kernel 并通过 allclose；② 删掉第二次 __syncthreads 观察偶发错误；③ 给 Bs 加 padding 前后各跑一次计时；④ 把 TILE 改成 8/32 比较 shared 占用与速度；⑤ 进入 <a href="cudasync.html">第 5 篇 · 同步与 warp 原语</a>，看同一套 shared + 同步技巧如何解归约问题。</p><div class="kv"><span>L3 内存体系</span><span>L4 Shared 与 GEMM（本篇）</span><span>→ L5 同步与归约</span><span>→ L6 Stream 并发</span></div></div></div>
+</div>
+<p>动手建议：把 s4 的 kernel 抄到机器上，<b>亲手制造坑 1~4 各一次</b>——能稳定复现并修复这些 bug 的人，比背下十个优化技巧的人更接近 CUDA 高手。下一篇我们暂别矩阵，去研究「块内协作」本身：归约、原子操作与 warp shuffle。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html" target="_blank">CUDA C++ Programming Guide</a>——Shared Memory 与同步原语章节（本文 __shared__/__syncthreads 语义出处）。</li>
+<li>Mark Harris（Parallel Forall）：<a href="https://developer.nvidia.com/blog/using-shared-memory-cuda-cc/" target="_blank">Using Shared Memory in CUDA C/C++</a>——以矩阵乘为例讲透 tile、同步与 bank conflict 的官方经典博文（本文 s2/s4 原型）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank">CUDA C++ Best Practices Guide</a>——Shared Memory 与 bank conflict 优化的官方建议。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cublas/index.html" target="_blank">cuBLAS Library</a>——cublasSgemm 系列接口与生产级 GEMM 的调用方式。</li>
+<li>NVIDIA 开源项目：<a href="https://github.com/NVIDIA/cutlass" target="_blank">CUTLASS</a>——把 tile 层次抽象为 C++ 模板的高性能 GEMM 组件库（进阶阅读）。</li>
+<li>Vasily Volkov &amp; James Demmel：<a href="https://doi.org/10.1145/1375766.1375783" target="_blank">Benchmarking GPUs to Tune Dense Linear Algebra</a>（SC '08）——GPU GEMM 优化的奠基论文。</li>
+<li>Simon Boehm：<a href="https://siboehm.com/articles/22/CUDA-MMM" target="_blank">How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: a Worklog</a>——从 naive 逐级逼近 cuBLAS 的著名优化日志。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+
+<script>
+/* ================= 演示 IIFE：tile 矩阵乘的搬运与复用 =================
+   数值自洽性（手算验证，K 固定 64）：
+   TILE=8 : 步数 K/T=8，每元素 global 读 2K/T=128/8=16，shared=2·8²·4B=512B
+   TILE=16: 步数 4，每元素读 128/16=8，shared=2·16²·4B=2048B=2KB
+   TILE=32: 步数 2，每元素读 128/32=4，shared=2·32²·4B=8192B=8KB
+   naive 对照：2K=128 次/元素。
+   bank conflict 对照（16 个线程读 shared 一列，行距以 4B 字计）：
+     步长 16：bank=(16r)%32 ∈ {0,16} → 2 个 bank 承载 16 线程 = 8 路冲突；
+     步长 17（+1 padding）：bank=(17r)%32 = 0,17,2,19,4,21,6,23,8,25,10,27,12,29,14,31 全不同 → 无冲突。 */
+(function(){
+  const cv=document.getElementById('cv-tile'); if(!cv) return;
+  const msg=document.getElementById('tg-msg');
+  const SOFT='#4a5168', FAINT='#8a90a3', WARM='#c96a2b', RED='#c0392b', GRN2='#7fb98f';
+  const TILES=[8,16,32], K=64;
+  let ti=1, playing=true, showBank=false, t=0, lastTs=null, lastKey='';
+  const DUR=1.5, HOLD=1.2;
+  function smooth(x){ x=Math.min(Math.max(x,0),1); return x*x*(3-2*x); }
+  function fmtB(b){ return b>=1024? (b/1024)+' KB' : b+' B'; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const T=TILES[ti], steps=K/T, reads=2*K/T, shB=2*T*T*4;
+    /* 布局常量 */
+    const ax=56, ay=118, cwA=24, chA=28;            // A 行条：4 行 × 8 k 块
+    const bx=330, by=64, cwB=26, chB=20;            // B 列条：8 k 块 × 4 列
+    const sx=300, sy=282, sw=220, sh=86;            // shared 框
+    const asX=sx+16, asY=sy+34, asW=88, asH=40;     // As 槽位
+    const bsX=sx+116, bsY=sy+34, bsW=88, bsH=40;    // Bs 槽位
+    const cx=630, cy=152, cc=42;                    // C tile 4×4 逻辑格
+    const lx=820, ly=130;                           // 账本
+    /* 动画相位 */
+    const done = t>=steps*DUR;
+    const p = done? steps-1 : Math.floor(t/DUR);
+    const s = done? DUR : t-p*DUR;
+    const accProg = done? steps : p + smooth((s-1.0)/0.3);   // 已完成的步数（含本步进度）
+    /* 标题 */
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.fillStyle=SOFT; ctx.font='600 13px sans-serif';
+    ctx.fillText('C 目标 tile = A 行条 × B 列条 ｜ K='+K+'，TILE='+T+'，共 '+steps+' 步', 56, 36);
+    /* ---- A 行条（4 逻辑行 × 8 k 块）---- */
+    ctx.fillStyle=SOFT; ctx.font='600 12px sans-serif';
+    ctx.fillText('A 行条（T×K，逻辑 4×8）', ax, ay-12);
+    for(let r=0;r<4;r++) for(let kb=0;kb<8;kb++){
+      const x=ax+kb*cwA, y=ay+r*chA, cur=(!done && kb===p)||(done&&false);
+      ctx.fillStyle= cur? 'rgba(22,101,52,.85)' : kb<p||done? 'rgba(22,101,52,.18)' : '#f0ede0';
+      ctx.strokeStyle= cur? ACC : '#c9c2ae'; ctx.lineWidth=cur?1.8:1;
+      ctx.beginPath(); ctx.roundRect(x+1,y+1,cwA-2,chA-2,3); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle=FAINT; ctx.font='400 10.5px sans-serif';
+    ctx.fillText('绿色列 = 本步搬入 shared 的 T×T 子块', ax, ay+4*chA+16);
+    /* ---- B 列条（8 k 块 × 4 逻辑列）---- */
+    ctx.fillStyle=SOFT; ctx.font='600 12px sans-serif';
+    ctx.fillText('B 列条（K×T）', bx, by-12);
+    for(let kb=0;kb<8;kb++) for(let c=0;c<4;c++){
+      const x=bx+c*cwB, y=by+kb*chB, cur=(!done && kb===p);
+      ctx.fillStyle= cur? 'rgba(22,101,52,.85)' : kb<p||done? 'rgba(22,101,52,.18)' : '#f0ede0';
+      ctx.strokeStyle= cur? ACC : '#c9c2ae'; ctx.lineWidth=cur?1.8:1;
+      ctx.beginPath(); ctx.roundRect(x+1,y+1,cwB-2,chB-2,3); ctx.fill(); ctx.stroke();
+    }
+    /* ---- 滑动块：源 → shared ---- */
+    function lerp(a,b,e){ return a+(b-a)*e; }
+    if(!done){
+      if(s>=0.5 && s<1.0){
+        const e=smooth((s-0.5)/0.5);
+        ctx.fillStyle='rgba(201,106,43,.85)'; ctx.strokeStyle=WARM; ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.roundRect(lerp(ax+p*cwA,asX,e), lerp(ay,asY,e), lerp(cwA,asW,e), lerp(4*chA,asH,e), 4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(lerp(bx,bsX,e), lerp(by+p*chB,bsY,e), lerp(4*cwB,bsW,e), lerp(chB,bsH,e), 4); ctx.fill(); ctx.stroke();
+      } else if(s>=1.0){
+        ctx.fillStyle='rgba(201,106,43,.85)'; ctx.strokeStyle=WARM; ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.roundRect(asX,asY,asW,asH,4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(bsX,bsY,bsW,bsH,4); ctx.fill(); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle='rgba(201,106,43,.30)'; ctx.strokeStyle=WARM; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.roundRect(asX,asY,asW,asH,4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(bsX,bsY,bsW,bsH,4); ctx.fill(); ctx.stroke();
+    }
+    /* ---- shared 框 ---- */
+    ctx.strokeStyle='#8a90a3'; ctx.lineWidth=1.4; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.roundRect(sx,sy,sw,sh,8); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=SOFT; ctx.font='600 11.5px sans-serif';
+    ctx.fillText('shared memory（片上 · 全 block 共享）', sx, sy-10);
+    ctx.font='600 11px sans-serif'; ctx.fillStyle=WARM; ctx.textAlign='center';
+    ctx.fillText('As['+T+']['+T+']', asX+asW/2, asY+asH+14);
+    ctx.fillText('Bs['+T+']['+T+']', bsX+bsW/2, bsY+bsH+14);
+    ctx.textAlign='left';
+    /* 搬运箭头 */
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.3; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(ax+8*cwA+6, ay+2*chA); ctx.lineTo(sx-6, sy+sh/2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx+2*cwB, by+8*chB+6); ctx.lineTo(sx+sw/2+40, sy-6); ctx.stroke();
+    ctx.setLineDash([]);
+    /* ---- C tile ---- */
+    ctx.fillStyle=SOFT; ctx.font='600 12px sans-serif';
+    ctx.fillText('C tile（T×T，4×4 逻辑格）', cx, cy-12);
+    const frac = accProg/steps;
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++){
+      const x=cx+c*cc, y=cy+r*cc;
+      ctx.fillStyle='rgba(127,185,143,'+(0.15+0.75*frac).toFixed(3)+')';
+      ctx.strokeStyle= done? ACC : '#9fbfaa'; ctx.lineWidth=done?1.8:1.2;
+      ctx.beginPath(); ctx.roundRect(x+1,y+1,cc-2,cc-2,4); ctx.fill(); ctx.stroke();
+    }
+    /* 累加闪光 */
+    if(!done && s>=1.0 && s<1.3){
+      ctx.strokeStyle=WARM; ctx.lineWidth=2.6;
+      ctx.beginPath(); ctx.roundRect(cx-4,cy-4,4*cc+8,4*cc+8,8); ctx.stroke();
+    }
+    ctx.fillStyle= done? ACC : SOFT; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(done? '✓ C tile 完成（'+steps+' 步累加完毕）' : '部分和累加中：第 '+(p+1)+' / '+steps+' 步', cx+2*cc, cy+4*cc+24);
+    ctx.textAlign='left';
+    /* ---- 账本 ---- */
+    ctx.fillStyle='#f6f4ec'; ctx.strokeStyle='#d8d2c0'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(lx-14,ly-24,Math.max(W-lx-16,232),196,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=ACC; ctx.font='700 12.5px sans-serif';
+    ctx.fillText('带宽账本（TILE='+T+'）', lx, ly);
+    ctx.fillStyle=SOFT; ctx.font='400 11.5px sans-serif';
+    const lines=[
+      'naive 每元素读：2K = 128',
+      'tiled 每元素读：2K/T = '+reads,
+      '复用倍数：×'+T,
+      'shared：2·T²·4B = '+fmtB(shB),
+      '搬运步数：K/T = '+steps,
+      done? '状态：本 tile 已完成' : '状态：第 '+(p+1)+' 步 / 共 '+steps+' 步'
+    ];
+    lines.forEach(function(s2,i){ ctx.fillText(s2, lx, ly+24+i*24); });
+    /* ---- bank conflict 对照 ---- */
+    if(showBank){
+      const py=396;
+      ctx.fillStyle=SOFT; ctx.font='600 12px sans-serif';
+      ctx.fillText('bank conflict 对照：16 线程读 shared 一列（32 bank）', 56, py-10);
+      drawBankPanel(ctx, 56,  py+4, '步长 16（无 padding）', 16, true);
+      drawBankPanel(ctx, 330, py+4, '步长 17（+1 padding）', 17, false);
+    } else {
+      ctx.fillStyle=FAINT; ctx.font='400 11.5px sans-serif';
+      ctx.fillText('打开「bank conflict 对照」查看步长 16 vs 17 的访存轨迹', 56, H-30);
+    }
+    /* 状态读数 */
+    const key=ti+'|'+p+'|'+done+'|'+showBank;
+    if(key!==lastKey){ lastKey=key;
+      msg.innerHTML='TILE=<b>'+T+'</b>：每个输出元素的 global 读从 naive 的 <b>2K=128 次</b>降为 <b>2K/T='+reads+' 次</b>（复用 ×'+T+'）；'+
+        'shared 占用 <b>'+fmtB(shB)+'</b>/块，K/T=<b>'+steps+'</b> 步搬完整个行条与列条。'+
+        (showBank? ' 右下对照：步长 16 时 16 线程只命中 <b>2 个 bank</b>（8 路冲突），+1 padding 后散到 <b>16 个 bank</b>（无冲突）。':'');
+    }
+  }
+  function drawBankPanel(ctx, px, py, label, stride, conflict){
+    ctx.fillStyle='#fbfaf5'; ctx.strokeStyle=conflict? 'rgba(192,57,43,.5)':'rgba(22,101,52,.5)'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(px,py,254,62,8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle= conflict? RED : ACC; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.fillText(label, px+10, py+16);
+    /* 16 线程点 */
+    const thrX=px+18, bankX0=px+72, bw=5.2;
+    const used={};
+    for(let r=0;r<16;r++){
+      const ty=py+26+r*2.1;
+      const bank=(stride*r)%32;
+      used[bank]=(used[bank]||0)+1;
+      ctx.strokeStyle= conflict? 'rgba(192,57,43,.55)':'rgba(22,101,52,.5)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(thrX+4,ty); ctx.lineTo(bankX0+bank*bw+bw/2, py+34); ctx.stroke();
+      ctx.fillStyle=SOFT; ctx.beginPath(); ctx.arc(thrX,ty,2,0,7); ctx.fill();
+    }
+    /* 32 bank 槽 */
+    for(let b=0;b<32;b++){
+      const n=used[b]||0;
+      ctx.fillStyle= n===0? '#e8e4d6' : conflict? (n>1?'rgba(192,57,43,.9)':'rgba(22,101,52,.7)') : 'rgba(22,101,52,.75)';
+      ctx.fillRect(bankX0+b*bw, py+34, bw-1.2, 20);
+    }
+    ctx.fillStyle= conflict? RED : ACC; ctx.font='600 10px sans-serif';
+    ctx.fillText(conflict? '只命中 2 个 bank → 8 路冲突' : '16 线程散到 16 个 bank → 无冲突', px+10, py+58-2);
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){ t+=dt; const total=(K/TILES[ti])*DUR+HOLD; if(t>total) t-=total; }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  const bPlay=document.getElementById('tg-play');
+  bPlay.addEventListener('click',function(){ playing=!playing;
+    this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing); });
+  document.getElementById('tg-replay').addEventListener('click',function(){ t=0; playing=true;
+    bPlay.textContent='⏸ 暂停'; bPlay.classList.add('on'); });
+  const bBank=document.getElementById('tg-bank');
+  bBank.addEventListener('click',function(){ showBank=!showBank; this.classList.toggle('on',showBank); });
+  const sl=document.getElementById('tg-tile');
+  sl.addEventListener('input',function(){ ti=+sl.value;
+    document.getElementById('tg-tilev').textContent=TILES[ti]; t=0; });
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

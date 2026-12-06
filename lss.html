@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lift-Splat-Shoot 深度解读 · 抬升、拍扁、射击的 BEV 开山</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-size:19px;font-family:var(--mono);margin-right:12px;vertical-align:middle;font-weight:700}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:sans-serif}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="lss">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 17 篇 · 3D 感知与 BEV 表示</div>
+<h1>Lift-Splat-Shoot：抬升、拍扁、射击<span class="en">Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D</span></h1>
+<div class="meta"><span class="chip">NVIDIA × 多伦多大学 · ECCV 2020</span><span class="chip">arXiv <a target="_blank" href="https://arxiv.org/abs/2008.05711">2008.05711</a></span><span class="chip">显式深度分布 · 前向投影 · BEV 端到端</span><span class="chip">系列 17 / 111 篇</span></div>
+<p class="abstract">多相机的 2D 特征如何变成一张统一的鸟瞰图（BEV）？Lift-Splat-Shoot（LSS）给出了「前向」路线的开山答案：每个像素预测一个<b>离散深度分布</b> \(\alpha\) 与一个<b>上下文向量</b> \(c\)，沿视锥做外积 \(\alpha \otimes c\) 把特征「抬升（Lift）」成 3D 点云；再按体素柱体求和把点云「拍扁（Splat）」成 200×200 的 BEV 网格；最后在 BEV 上直接做分割与运动规划（Shoot）——把成本函数学到特征里，用模板轨迹打靶选路。它无需任何 3D 标注即可端到端训练，支持<b>任意数量、任意布局的相机</b>，并与 BEVFormer 式「查询」路线并列为 BEV 感知两大范式；后续的 BEVDet、BEVDepth、BEVFusion 都建立在它的骨架之上。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">41 个</div><div class="k">离散深度面（4–45 m，间隔 1 m）</div></div>
+<div class="hs"><div class="v">200×200</div><div class="k">BEV 网格（0.5 m/格，覆盖 100×100 m）</div></div>
+<div class="hs"><div class="v">6→1</div><div class="k">任意相机数统一为一张 BEV 表示</div></div>
+<div class="hs"><div class="v">2 大范式之一</div><div class="k">「前向抬升」路线开山，与查询路线并列</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：2D→3D 的三条路线（IPM、查询、前向抬升）</a></li>
+      <li><a href="#s2">方法总览：Lift–Splat–Shoot 三步流水线</a></li>
+      <li><a href="#s3">Lift：深度分布与上下文的外积</a></li>
+      <li><a href="#s4">Splat：柱体池化与 cumsum 加速</a></li>
+      <li><a href="#s5">Shoot：BEV 上的端到端运动规划</a></li>
+      <li><a href="#s6">代码实现：视锥生成与体素池化</a></li>
+      <li><a href="#s7">实验与局限：伪深度的天花板</a></li>
+      <li><a href="#s8">后续进展与总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="s1"><h2><span>01</span>背景：2D→3D 的三条路线</h2>
+<p>自动驾驶的典型传感器套件是<b>环视多相机</b>（nuScenes 为 6 个）加激光雷达。相机便宜、语义丰富，但每张图像都丢了深度——同一个像素可以是 5 米处的行人，也可以是 50 米处的货车。下游的预测与规划却都发生在<b>自车为中心的鸟瞰平面</b>上。因此核心问题只有一个：<b>如何把 N 张带内外参的透视图像，无损（尽量少损）地转写为一张统一的 BEV 特征图？</b></p>
+<p>在 LSS 之前与同期，社区给出了三条截然不同的路线：</p>
+<div class="tblwrap">
+<table>
+<caption>表 0 · 2D→3D 视角变换的三条路线对比（本篇写作时的格局）</caption>
+<thead><tr><th>路线</th><th>代表工作</th><th>核心思想</th><th>致命短板</th></tr></thead>
+<tbody>
+<tr><td><b>单应 / IPM</b>（逆透视映射）</td><td>IPM、Cam2BEV</td><td>假设世界是平面，用单应矩阵把像素直接「贴」到地面</td><td>平坦假设对车辆、立杆、行人失效——凡是高出地面的物体全部被「拉花」成放射状条纹</td></tr>
+<tr><td><b>全连接瓶颈</b></td><td>VED、VPN、PON、FISHING</td><td>用 MLP/注意力把整幅特征图压成向量，再解码成 BEV</td><td>全局混合丢掉精确几何对应；对相机内外参的变化极不敏感、难以泛化</td></tr>
+<tr><td><b>几何反投影</b>（查询 / 正投影）</td><td>OFT、LSS（本篇）</td><td>显式使用相机几何：要么 3D 体素去图像取特征，要么图像特征沿视线推进 3D</td><td>——LSS 要回答的正是这条路线上「深度从哪来」的问题</td></tr>
+</tbody>
+</table>
+</div>
+<p>几何路线内部又分两种对偶的操作方向，这一分野决定了此后五年 BEV 感知的两大范式：</p>
+<ul>
+<li><b>「拉」（pull / 查询路线）</b>：先在 BEV 里放好一堆查询点（query），每个查询点用内外参投回各张图像去「取」特征。OFT 的正交特征变换、后来的 DETR3D、BEVFormer 都属于此类。问题是每个 BEV 格子要从多张图、多个深度假设里采样，计算随 BEV 分辨率平方增长。</li>
+<li><b>「推」（push / 前向抬升路线）</b>：反过来，让每个像素<b>主动</b>把自己的特征「推」到它可能在的 3D 位置。每个像素只算一次，天然支持任意相机数，且多相机在同一位置的特征可以直接相加——这就是 LSS。</li>
+</ul>
+<p>「推」路线的唯一障碍是：<b>单个像素的深度是未知的</b>。OFT 的解法是假设特征沿视线均匀涂抹（把图像特征按固定深度间隔复制成 3D 体素），这等价于把每个像素当成「一整条都可能是它」的射线，近处远端一视同仁，特征被严重稀释。LSS 的关键一跃在于：<b>不预测一个深度，而预测一个深度上的概率分布</b>，让网络自己决定这条视线上哪里「浓度」最高。这一选择看似微小，却让整个变换变得可学习、可微分、且对相机标定误差鲁棒。</p>
+<div class="callout"><span class="t">为什么「任意相机套件（arbitrary camera rigs）」被写进标题</span>传统融合方法把相机数量写死在网络结构里；而 LSS 的抬升-拍扁对每个像素独立操作，训练时只用 4 个相机、测试时塞给它 6 个甚至换一套完全不同布局的相机（论文用 Lyft 套件做零样本迁移），表示依然成立——相机数只是点云里点数多少的区别。</div>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">Lift-Splat-Shoot：显式深度分布的多相机 BEV 构建</text><rect x="20" y="160" width="100" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="194.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多目图像 ×N</text><rect x="150" y="160" width="110" height="60" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="205.0" y="186.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">共享图像骨干</text><text x="205.0" y="201.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">ResNet / EffNet</text><rect x="300" y="100" width="140" height="48" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="370.0" y="120.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">深度分布网络</text><text x="370.0" y="135.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">逐像素 D 类概率 α</text><rect x="300" y="220" width="140" height="48" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="370.0" y="240.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">上下文特征</text><text x="370.0" y="255.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">C 维语义 c</text><rect x="470" y="150" width="95" height="70" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="517.5" y="181.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">外积 ⊗</text><text x="517.5" y="196.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">α·c → (D,C)</text><rect x="595" y="150" width="110" height="70" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="650.0" y="181.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">视锥点云抬升</text><text x="650.0" y="196.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">(u,v,d)→(x,y,z)</text><rect x="735" y="150" width="105" height="70" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="787.5" y="181.0" text-anchor="middle" font-size="12" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">cumsum 体素池化</text><text x="787.5" y="196.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Splat → BEV 栅格</text><rect x="620" y="275" width="130" height="50" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="685.0" y="304.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">BEV 编码器</text><rect x="790" y="255" width="70" height="40" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="825.0" y="279.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">分割头</text><rect x="790" y="315" width="70" height="40" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="825.0" y="339.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">规划头</text><polyline points="120,190 150,190" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="260,175 280,175 280,124 300,124" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="260,205 280,205 280,244 300,244" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="440,124 460,124 460,170 470,170" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="440,244 460,244 460,200 470,200" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="565,185 595,185" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="705,185 735,185" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="787,220 787,300 750,300" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="750,290 770,290 770,275 790,275" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="750,310 770,310 770,335 790,335" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><text x="517" y="240" text-anchor="middle" font-size="11" fill="#4a5168" font-family="ui-monospace,monospace">D×C</text></svg>
+<figcaption>图 · Lift-Splat-Shoot 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>方法总览：Lift–Splat–Shoot 三步流水线</h2>
+<p>LSS 把「多图 → BEV → 下游任务」组织成三段可微流水线，动词命名直白得近乎粗暴：<b>抬升（Lift）</b>——把每个像素沿其视线抬升成一条带权点列；<b>拍扁（Splat）</b>——把所有相机的点云拍扁到 BEV 网格上求和；<b>射击（Shoot）</b>——在 BEV 特征上 rollout 模板轨迹，用学到的成本「打靶」选出运动规划。</p>
+<div class="diagram">
+<svg viewBox="0 0 960 300" font-family="sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/>
+    </marker>
+  </defs>
+  <!-- inputs -->
+  <rect x="20" y="30" width="150" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb"/>
+  <text x="95" y="52" text-anchor="middle" font-size="13" fill="#1c2033" font-weight="700">n 张相机图像</text>
+  <text x="95" y="70" text-anchor="middle" font-size="11" fill="#4a5168">+ 内参 K、外参 (R,t)</text>
+  <rect x="20" y="100" width="150" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb"/>
+  <text x="95" y="122" text-anchor="middle" font-size="13" fill="#1c2033" font-weight="700">共享图像骨干</text>
+  <text x="95" y="140" text-anchor="middle" font-size="11" fill="#4a5168">EfficientNet-B0 ×8 下采样</text>
+  <!-- lift -->
+  <rect x="230" y="56" width="190" height="100" rx="10" fill="#fdf1e7" stroke="#c96a2b"/>
+  <text x="325" y="80" text-anchor="middle" font-size="14" fill="#c96a2b" font-weight="800">① Lift 抬升</text>
+  <text x="325" y="102" text-anchor="middle" font-size="11.5" fill="#5c4028">每像素：深度分布 α（D=41）</text>
+  <text x="325" y="120" text-anchor="middle" font-size="11.5" fill="#5c4028">+ 上下文向量 c（C=64）</text>
+  <text x="325" y="140" text-anchor="middle" font-size="11.5" fill="#5c4028">外积 α⊗c → 视锥伪点云</text>
+  <!-- splat -->
+  <rect x="480" y="56" width="190" height="100" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/>
+  <text x="575" y="80" text-anchor="middle" font-size="14" fill="#1e7f4f" font-weight="800">② Splat 拍扁</text>
+  <text x="575" y="102" text-anchor="middle" font-size="11.5" fill="#1d4a33">内外参反投影到自车系</text>
+  <text x="575" y="120" text-anchor="middle" font-size="11.5" fill="#1d4a33">按柱体（pillar）求和</text>
+  <text x="575" y="140" text-anchor="middle" font-size="11.5" fill="#1d4a33">cumsum trick 加速</text>
+  <!-- bev -->
+  <rect x="730" y="56" width="210" height="100" rx="10" fill="#f4edfb" stroke="#7b3fb8"/>
+  <text x="835" y="80" text-anchor="middle" font-size="14" fill="#7b3fb8" font-weight="800">BEV 特征图</text>
+  <text x="835" y="102" text-anchor="middle" font-size="11.5" fill="#45246b">200×200×64，0.5 m/格</text>
+  <text x="835" y="120" text-anchor="middle" font-size="11.5" fill="#45246b">+ BEV 编码器（ResNet 块）</text>
+  <text x="835" y="140" text-anchor="middle" font-size="11.5" fill="#45246b">相机数量无关的统一表示</text>
+  <!-- shoot -->
+  <rect x="480" y="200" width="220" height="72" rx="10" fill="#fdecea" stroke="#c0392b"/>
+  <text x="590" y="226" text-anchor="middle" font-size="14" fill="#c0392b" font-weight="800">③ Shoot 射击（规划）</text>
+  <text x="590" y="246" text-anchor="middle" font-size="11.5" fill="#6b241b">K=1000 条模板轨迹打靶</text>
+  <text x="590" y="263" text-anchor="middle" font-size="11.5" fill="#6b241b">argmin 成本 → 输出轨迹</text>
+  <rect x="730" y="200" width="210" height="72" rx="10" fill="#f2efe6" stroke="#8a90a3"/>
+  <text x="835" y="226" text-anchor="middle" font-size="13" fill="#1c2033" font-weight="700">BEV 分割头（感知）</text>
+  <text x="835" y="246" text-anchor="middle" font-size="11.5" fill="#4a5168">车辆 / 可行驶区域 / 车道线</text>
+  <text x="835" y="263" text-anchor="middle" font-size="11.5" fill="#4a5168">端到端交叉熵监督</text>
+  <!-- arrows -->
+  <line x1="170" y1="56" x2="230" y2="90" stroke="#4a5168" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="170" y1="126" x2="230" y2="120" stroke="#4a5168" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="420" y1="106" x2="480" y2="106" stroke="#4a5168" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="670" y1="106" x2="730" y2="106" stroke="#4a5168" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M 835 156 C 835 236, 780 236, 700 236" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="835" y1="156" x2="835" y2="200" stroke="#4a5168" stroke-width="1.6" marker-end="url(#ar)"/>
+</svg>
+<div class="figcap">图 1 · LSS 总览：n 张图像共享骨干提特征 → 每像素外积抬升为视锥伪点云 → 几何拍扁为相机数无关的 BEV 特征 → 感知分割与成本学习式规划两个下游出口</div>
+</div>
+<p>三个值得立刻注意的设计属性：</p>
+<ul>
+<li><b>表示与相机套件解耦</b>：Splat 的输出永远是固定尺寸的 BEV 张量，输入是 4 个相机还是 7 个相机，只是累加点数的差别。这是标题里「arbitrary camera rigs」的技术兑现。</li>
+<li><b>几何是硬约束，语义是软学习</b>：内外参只出现在反投影这一步，网络不需要学几何变换本身，只需学「往视线的哪个深度放多少特征」。</li>
+<li><b>训练只需 BEV 标注</b>：整条链路可微，监督信号（BEV 分割掩码 / 专家轨迹）从 BEV 端一路反传回图像骨干——深度分布 α <b>没有任何显式监督</b>，它是被下游损失「挤」出来的隐变量。这既优雅，也埋下了本篇最大的局限（见第 7 节）。</li>
+</ul>
+<div class="callout warm"><span class="t">与「伪激光雷达（pseudo-LiDAR）」的区别</span>伪激光雷达方法先做显式单目深度估计、再把深度图转点云喂给 3D 检测器——两段式、误差级联。LSS 预测的是<b>分布</b>而非点估计，且从不显式渲染深度：梯度直接穿透分布作用于特征，「深度」只是特征搬运的权重。</div>
+</section>
+<section id="s3"><h2><span>03</span>Lift：深度分布与上下文的外积</h2>
+<p>Lift 阶段回答的问题是：<b>一个像素应该往 3D 世界的哪里写特征、写多少？</b>LSS 把它分解为一次外积。对每张图像，共享骨干（EfficientNet-B0，8 倍下采样）输出一个 \(D + C\) 通道的特征图：前 \(D\) 个通道经过 softmax 成为<b>深度分布</b>，后 \(C\) 个通道是<b>上下文向量</b>。对每个像素 \(\mathbf{p}=(u,v)\)：</p>
+<div class="formula">
+<div class="cap">公式 1-2 · 逐像素的深度分布与外积抬升</div>
+$$\boldsymbol{\alpha} = \operatorname{softmax}\big(\mathbf{w}_{1:D}(u,v)\big) \in \Delta^{D-1}, \qquad \mathbf{c} = \mathbf{w}_{D+1:D+C}(u,v) \in \mathbb{R}^{C} \tag{1}$$
+$$\mathbf{p}_d = \alpha_d \cdot \mathbf{c} \in \mathbb{R}^{C}, \quad d = 1, \dots, D \tag{2}$$
+<div class="formula-note"><p>本篇取 \(D=41\)（深度从 4 m 到 45 m、间隔 1 m 的离散面），上下文维度 \(C=64\)。式 (2) 即外积 \(\boldsymbol{\alpha} \otimes \mathbf{c}\) 的第 \(d\) 行：一个像素被「复制」成 41 个点，沿视线排开，<b>同一条视线上所有点共享同一份语义 \(\mathbf{c}\)，只是强度被 \(\alpha_d\) 重新加权</b>。</p></div>
+</div>
+<p>这 41 个点的几何位置由针孔模型唯一确定——像素 \((u,v)\) 在深度 \(d\) 处反投影为</p>
+$$\mathbf{x}_d = d \cdot \mathbf{R}^{-1} \mathbf{K}^{-1} [u,\ v,\ 1]^{\top} + \mathbf{t} \tag{3}$$
+<p>其中 \(\mathbf{K}\) 为相机内参，\((\mathbf{R}, \mathbf{t})\) 为相机到自车系的外参。于是每个像素不再是一个特征，而是<b>一条带权射线</b>：一张 \(16\times 44\) 的特征图变成 \(41\times 16\times 44\) 个 3D 特征点，6 个相机共约 17 万个点，构成一朵「视锥伪点云」。</p>
+<h3><span class="no">洞察</span>为什么必须是「分布」而不是「点估计」</h3>
+<ul>
+<li><b>单目深度本身病态</b>：强行回归一个深度，训练初期的错误会把特征写到完全错误的位置，梯度极其嘈杂。分布让网络可以「对冲」——不确定就把质量摊到多个深度面上，下游损失再慢慢把它压尖。</li>
+<li><b>软分配天然可微</b>：\(\alpha\) 出现在乘法门里，BEV 端的损失可以直接对 \(\partial L / \partial \alpha_d\) 求导，告诉网络「这个深度面放多了/放少了」。</li>
+<li><b>语义-几何解耦</b>：\(\mathbf{c}\) 负责「这是什么」，\(\boldsymbol{\alpha}\) 负责「它在多远」。论文的可视化显示，网络自发学会在物体表面附近给尖锐分布、在被遮挡或天空区域给平坦分布——<b>没有任何深度监督</b>。</li>
+</ul>
+<div class="callout purple"><span class="t">与 OFT 的本质差异</span>OFT（正交特征变换）相当于强制 \(\alpha_d \equiv 1/D\)：特征沿视线均匀涂抹，近处像素和 45 m 外的像素写入同等强度，BEV 特征被严重稀释。LSS 把 \(1/D\) 变成可学习的 \(\alpha_d\)，这一个小改动在 nuScenes 车辆分割上带来约 2 个 IoU 点的直接提升（30.05 → 32.07），更重要的是打开了「深度可以被学习」这条路线。</div>
+<p>实践中的张量操作是一次 broadcast 乘法：骨干输出按通道切开，深度分布经 softmax 后与上下文做外积，得到形状为 \(B \times N \times C \times D \times H_f \times W_f\) 的视锥特征体（\(N\) 为相机数）。这一步是纯矩阵运算、无采样无索引，GPU 友好——代价是内存直接放大 41 倍，这也是后续工作（如 BEVPoolv2）持续优化的对象。</p>
+</section>
+
+<section id="s4"><h2><span>04</span>Splat：柱体池化与 cumsum 加速</h2>
+<p>Splat 把 17 万个 3D 特征点「拍扁」到地面。做法继承自 PointPillars：以自车为原点划分 \(200\times 200\) 的 BEV 网格（每格 0.5 m，覆盖前后左右各 50 m），每个格子是一根<b>无限高的柱体（pillar）</b>；每个 3D 点按其 \((x,y)\) 坐标归入一根柱子，柱内所有点的特征<b>求和</b>：</p>
+<div class="formula">
+<div class="cap">公式 3 · 柱体池化（pillar pooling）</div>
+$$\mathbf{v}_{ij} = \sum_{k:\ (\lfloor x_k/s \rfloor,\ \lfloor y_k/s \rfloor) = (i,j)} \alpha_{d_k} \cdot \mathbf{c}_k \tag{4}$$
+<div class="formula-note"><p>\(s\) 为格子边长（0.5 m）。求和（而非平均）是有意的：多个相机视野重叠处的特征自动增强，单相机覆盖区自动减弱——<b>「相机数无关」的表示正是由这个求和给出的</b>。高度 \(z\) 在此被显式丢弃：拍扁本身就是设计目标，遮挡关系交给 BEV 编码器去推理。</p></div>
+</div>
+<p>朴素实现要对每个点做 scatter-add，不规则内存访问在 GPU 上很慢。论文给出一个精巧的 <b>cumsum trick</b>：给每个点算出柱体的一维编号，全体点按编号<b>排序</b>，对排序后的特征做<b>前缀和（cumulative sum）</b>，再在编号发生跳变的边界处取差分——段内求和就这样被转化为两次可向量化的操作。它把「按桶聚合」变成纯排序 + 前缀和，既快又<b>处处可微</b>（排序只搬运索引，梯度沿前缀和原路返回）。这个实现细节后来被 PyTorch 的 <code>index_add</code>、以及 BEVFusion 的 BEVPoolv2 一再继承与优化。</p>
+<div class="demo"><div class="demo-t">演示 1 · 视锥抬升与拍扁</div><div class="demo-s">左图（侧视）：相机沿一条视线在 5 个深度面上采样，点的亮度与大小正比于 \(\alpha_d\)；右图（BEV 俯视）：这些点按几何位置落入体素柱体，格子亮度为柱内累积权重。拖动「深度分布锐度」观察 \(\alpha\) 从均匀（OFT 式涂抹）到尖锐（LSS 式学习）；拖动「目标真实深度」改变网络「以为」的深度峰。注意均匀分布如何把特征「摊薄」到 5 个格子，而尖锐分布把能量集中到真实位置。</div>
+<canvas id="cv-lift" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">深度分布锐度 <input type="range" id="sl-sharp" min="0" max="10" step="0.1" value="5"> <span class="dv" id="dv-sharp">5.0</span></span>
+<span class="dslider">目标真实深度 <input type="range" id="sl-depth" min="8" max="40" step="8" value="24"> <span class="dv" id="dv-depth">24 m</span></span>
+<button class="btn ghost on" id="btn-uniform">对比：OFT 均匀涂抹</button>
+</div>
+<div class="demo-read" id="read-lift"></div>
+<div class="demo-note">示意性说明：论文实际使用 D=41 个深度面（4–45 m）、C=64 维上下文、200×200 网格；此处为 5 个深度面与 12×12 网格的示意。有效点数 = 分布的困惑度 \(\exp(H(\alpha))\)，衡量特征被摊到几条深度面上；峰值体素即接收权重最大的柱体。「OFT 均匀涂抹」按钮将分布强制置为 \(\alpha_d \equiv 1/5\)，复现均匀反投影的稀释效应。</div>
+</div>
+<p>拍扁之后，\(200\times 200\times 64\) 的 BEV 张量再经过一个标准的卷积 BEV 编码器（ResNet 风格的残差块 + 多尺度融合），就得到可供任意下游头使用的统一特征。到此为止，「任意相机套件 → 固定 BEV 表示」的编码过程全部完成，且<b>每一步都可微、无 3D 监督</b>。</p>
+</section>
+<section id="s5"><h2><span>05</span>Shoot：BEV 上的端到端运动规划</h2>
+<p>感知不是终点。LSS 的第三段把 BEV 特征直接变成<b>可规划的表示</b>——这也是标题里最有想象力的一个词：Shoot，像打靶一样从一束候选轨迹里选出最优的一条。做法分三步：</p>
+<ul>
+<li><b>造靶</b>：对训练集全部自车轨迹做 K-Means 聚类（\(K=1000\)），得到 1000 条 5 秒长、间隔 0.25 s 的<b>模板轨迹</b>，覆盖直行、转弯、刹车等典型机动。</li>
+<li><b>定价</b>：对每条模板 \(\tau\)，把自车沿 \(\tau\) 在未来 \(T\) 个时刻「滚动」穿过 BEV 特征图 \(\mathbf{x}\)，沿途取样并求和，得到该轨迹的成本：</li>
+</ul>
+<div class="formula">
+<div class="cap">公式 4 · 模板轨迹的成本与「射击」</div>
+$$\operatorname{cost}(\tau) = \sum_{t=1}^{T} \left\langle \mathbf{x},\ \phi_t(\tau) \right\rangle, \qquad \tau^{\star} = \arg\min_{\tau \in \text{模板库}} \operatorname{cost}(\tau) \tag{5}$$
+<div class="formula-note"><p>\(\phi_t(\tau)\) 表示把 BEV 特征平移到轨迹第 \(t\) 步自车位姿处的采样操作（等价于自车坐标系随轨迹滚动）。直觉：网络在 BEV 特征里学出「哪里能走、哪里危险」的成本场，好轨迹自然穿过低成本区域——成本图本身<b>可被人类直接检视</b>，这就是论文强调的<b>可解释性（interpretability）</b>。</p></div>
+</div>
+<ul>
+<li><b>学靶心</b>：训练时取与专家（人类驾驶）轨迹 L2 距离最近的模板作为正样本，对成本取 softmax 做交叉熵（interpretability loss），并附加预测轨迹与专家轨迹的 L2 回归项：</li>
+</ul>
+$$\mathcal{L} = \underbrace{-\log \frac{\exp(-\operatorname{cost}(\tau^{+}))}{\sum_{\tau} \exp(-\operatorname{cost}(\tau))}}_{\text{可解释性损失：最近模板为正样本}} + \lambda \underbrace{\left\| \hat{\tau} - \tau^{\text{expert}} \right\|_2}_{\text{轨迹回归}} \tag{6}$$
+<p>这个设计有两个深远影响。其一，<b>规划监督的成本极低</b>：专家轨迹就是车辆自身的行驶记录，无需任何 3D 框标注，论文据此论证「纯视觉规划器的上限理论上不低于激光雷达规划器」。其二，<b>argmin 推理零成本</b>：1000 次采样求和可以全部并行，推理就是一次矩阵乘加 argmin。从 FIERY 的时序成本场，到后来 ST-P3、UniAD 的「感知-预测-规划一体化」，都能看到这第一枪的弹道。</p>
+<div class="callout green"><span class="t">一句话串起三个动词</span>Lift 回答「每个像素在 3D 的哪里」，Splat 回答「所有相机如何拼成一张图」，Shoot 回答「这张图如何直接开车」——感知与规划共享同一份 BEV 表示，端到端、可微、且成本场可解释。</div>
+</section>
+
+<section id="s6"><h2><span>06</span>代码实现：视锥生成与体素池化</h2>
+<p>LSS 官方实现（nv-tlabs/lift-splat-shoot）的核心不过百余行。下面按数据流走读四个关键函数：视锥网格生成、几何反投影、外积抬升、cumsum 体素池化。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">lift_splat.py · LSS 核心四步（据官方实现整理，中文注释）</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+from torch import nn
+
+# ---------- ① 预生成视锥网格：每个 (像素, 深度面) 对应一个 3D 点 ----------
+def create_frustum(self):
+    # 在「图像坐标系」下铺一张 D×fH×fW 的网格，每格存 (u, v, d)
+    ogfH, ogfW = self.data_aug_conf['final_dim']     # 输入图像尺寸，如 128×352
+    fH, fW = ogfH // self.downsample, ogfW // self.downsample  # 特征图 16×44
+    D = self.grid_conf['dbound']                      # [4, 45, 1] → 41 个深度面
+    ds = torch.arange(*D, dtype=torch.float)
+    ds = ds.view(-1, 1, 1).expand(-1, fH, fW)         # 深度维度广播
+    xs = torch.linspace(0, ogfW - 1, fW).view(1, 1, fW).expand(len(ds), fH, fW)
+    ys = torch.linspace(0, ogfH - 1, fH).view(1, fH, 1).expand(len(ds), fH, fW)
+    # D×fH×fW×3：整条流水线唯一与「图像像素」打交道的张量
+    return nn.Parameter(torch.stack((xs, ys, ds), -1), requires_grad=False)
+
+# ---------- ② 几何反投影：视锥点 → 自车坐标系 ----------
+def get_geometry(self, rots, trans, intrins, post_rots, post_trans):
+    B, N, _ = trans.shape                             # batch × 相机数
+    points = self.frustum - post_trans.view(B, N, 1, 1, 1, 3)      # 撤销数据增强的平移
+    points = torch.inverse(post_rots).view(B, N, 1, 1, 1, 3, 3) \
+                  .matmul(points.unsqueeze(-1))                     # 撤销增强的旋转
+    # 针孔反投影：(u,v,d) → d·K⁻¹(u,v,1)；先让 u,v 乘上深度 d
+    points = torch.cat((points[..., :2] * points[..., 2:3],
+                        points[..., 2:3]), dim=5)
+    # K⁻¹ 把像素变回相机系，外参 R 再转到自车系，最后加平移 t
+    combine = rots.matmul(torch.inverse(intrins))
+    points = combine.view(B, N, 1, 1, 1, 3, 3).matmul(points).squeeze(-1)
+    points += trans.view(B, N, 1, 1, 1, 3)
+    return points                                     # B×N×D×fH×fW×3，自车系坐标
+
+# ---------- ③ Lift：深度分布 ⊗ 上下文 ----------
+def get_cam_feats(self, x):
+    B, N, C, fH, fW = x.shape
+    x = x.view(B * N, C, fH, fW)
+    x = self.camencode(x)                             # 共享骨干 → (D+C) 通道
+    x = x.view(B, N, self.D + self.C, fH, fW)
+    depth = x[:, :, :self.D].softmax(dim=2)           # α：41 个深度面上的分布
+    ctx   = x[:, :, self.D:]                          # c：64 维上下文向量
+    # 外积 α⊗c：B×N×C×D×fH×fW —— 每个像素被复制成 D 个加权点
+    new_x = depth.unsqueeze(2) * ctx.unsqueeze(3)
+    return depth, new_x
+
+# ---------- ④ Splat：cumsum trick 体素池化 ----------
+def voxel_pooling(self, geom_feats, x):
+    B, N, D, H, W, C = x.shape
+    # 展平：所有相机的所有视锥点 → (B·N·D·H·W) 个点的列表
+    x = x.permute(0, 1, 3, 4, 2, 5).reshape(B, N * D * H * W, C)
+    geom = geom_feats.reshape(B, N * D * H * W, 4)    # (batch_idx, x_bin, y_bin, z_bin)
+
+    # 每个点算出一维体素编号 rank = batch·Nx·Ny + x_bin·Ny + y_bin
+    ranks = ((geom[:, :, 0] * (self.nx[1] * self.nx[2]))
+           + (geom[:, :, 1] * self.nx[2])
+           +  geom[:, :, 2])
+    sorts = ranks.argsort()                           # 按体素编号排序
+    x, geom, ranks = x[sorts], geom[sorts], ranks[sorts]
+
+    # cumsum trick：段内求和 = 排序后前缀和的边界差分
+    kept = torch.ones(x.shape[0], device=x.device, dtype=torch.bool)
+    kept[:-1] = (ranks[1:] != ranks[:-1])             # 编号跳变处 = 每段最后一个点
+    x, geom = x[kept], geom[kept]
+    x = torch.cumsum(x, 0)                            # 前缀和
+    x[1:] = x[1:] - x[:-1].clone()                    # 相邻相减 → 段内和
+
+    # 把 (batch, C, 200, 200) 的 BEV 网格按柱体索引写回
+    final = torch.zeros((B, C, self.nx[1], self.nx[2]), device=x.device)
+    final[geom[:, 0], :, geom[:, 1], geom[:, 2]] = x
+    return final
+</code></pre></div>
+<p>几个容易忽略的实现细节：</p>
+<ul>
+<li><b>数据增强要「可撤销」</b>：图像端做了随机缩放/裁剪/翻转（post_rots/post_trans），反投影前必须先把视锥点变回原始图像坐标，否则几何全部错位；LSS 还做了 BEV 端的随机平移旋转增强，两端的标签保持一致。</li>
+<li><b>frustum 是不求导的参数</b>：<code>requires_grad=False</code> 让它随 <code>.to(device)</code> 迁移而不参与优化。</li>
+<li><b>cumsum 的边界点</b>：<code>kept</code> 掩码只保留每段<b>最后</b>一个点，前缀和在这些点上的差分恰好是段内总和——注意原实现用 <code>x[1:] - x[:-1]</code> 的就地写法，差分前需克隆右操作数（上文已显式 <code>.clone()</code> 以示安全）。</li>
+<li><b>求和即融合</b>：多相机重叠视锥在同一柱体里直接相加，没有任何注意力或归一化——简单、快、且相机数无关。</li>
+</ul>
+</section>
+<section id="s7"><h2><span>07</span>实验与局限：伪深度的天花板</h2>
+<h3><span class="no">7.1</span>BEV 分割：几何路线全面胜出</h3>
+<p>论文在 nuScenes（6 相机）与 Lyft（7 相机）上评测 BEV 语义分割，统一使用 200×200、0.5 m/格的网格。目标分割 IoU（%）：</p>
+<div class="tblwrap">
+<table>
+<caption>表 1 · nuScenes 验证集 BEV 目标分割 IoU（%，论文 Table 1/2 摘录）</caption>
+<thead><tr><th>方法</th><th>路线</th><th class="num">Car</th><th class="num">Vehicles</th><th class="num">可行驶区域</th><th class="num">车道边界</th></tr></thead>
+<tbody>
+<tr><td>CNN（逐图分割+单应拼接）</td><td>IPM</td><td class="num">22.78</td><td class="num">24.25</td><td class="num">68.96</td><td class="num">16.51</td></tr>
+<tr><td>Frozen Encoder（冻结骨干+瓶颈）</td><td>全连接瓶颈</td><td class="num">25.51</td><td class="num">26.83</td><td class="num">61.62</td><td class="num">16.95</td></tr>
+<tr><td>OFT</td><td>均匀反投影</td><td class="num">29.72</td><td class="num">30.05</td><td class="num">71.69</td><td class="num">18.07</td></tr>
+<tr class="hl"><td>Lift-Splat（本篇）</td><td>可学习深度分布</td><td class="num">32.06</td><td class="num">32.07</td><td class="num">72.94</td><td class="num">19.06</td></tr>
+<tr><td>PON* / FISHING*（并发工作，网格定义不同）</td><td>瓶颈</td><td class="num">24.7 / —</td><td class="num">— / 30.0</td><td class="num">60.4 / —</td><td class="num">—</td></tr>
+</tbody>
+</table>
+</div>
+<p>对 OFT 的 +2.0 IoU 看起来不多，但注意两者的唯一差别就是「均匀分布 vs 学习分布」——这 2 个点是<b>深度不确定性建模</b>的纯收益。更有说服力的是下面这组对照：把 Lift-Splat 的预测深度换成<b>激光雷达的真值深度</b>（oracle），上限立刻跃升：</p>
+<div class="abla">
+<div class="card"><div class="delta up">32.07</div><div class="lbl">Lift-Splat 车辆 IoU（预测深度分布）</div></div>
+<div class="card"><div class="delta up">44.48</div><div class="lbl">Oracle Depth（1 帧激光）车辆 IoU——差距 12.4 点</div></div>
+<div class="card"><div class="delta up">49.51</div><div class="lbl">Oracle Depth（多帧聚合激光）车辆 IoU——差距 17.4 点</div></div>
+<div class="card"><div class="delta down">瓶颈</div><div class="lbl">论文自证：限制 LSS 的不是表示，而是深度估计精度</div></div>
+</div>
+<h3><span class="no">7.2</span>相机套件的泛化与鲁棒性</h3>
+<ul>
+<li><b>相机数泛化</b>：只用 4 个相机训练，测试时逐只加入从未见过的相机，车辆 IoU 从 26.33 → 27.35（+1 只）→ 27.94（+2 只）——<b>零重训练</b>，新相机的信息被直接吸收。</li>
+<li><b>跨数据集零样本</b>：在 nuScenes 上训练、直接搬到布局迥异的 Lyft 7 相机套件，车辆 IoU 仍有 44.64，远超同条件基线（OFT 40.43）。</li>
+<li><b>传感器失效鲁棒</b>：训练时随机丢弃相机或给外参加噪，模型对测试时的相机掉线、标定漂移显著更稳——论文给出的建议是「把传感器故障当作增强来训练」。</li>
+</ul>
+<h3><span class="no">7.3</span>规划：打靶准确率</h3>
+<p>规划被框定为 1000 选 1 的分类，指标为 top-k 命中率（预测模板是否是与专家轨迹 L2 最近者）：</p>
+<div class="abla">
+<div class="card"><div class="delta">15.52 / 19.94 / 27.99</div><div class="lbl">Lift-Splat（纯视觉）top-5 / 10 / 20 命中率（%）</div></div>
+<div class="card"><div class="delta">19.27 / 28.88 / 41.93</div><div class="lbl">PointPillars 激光（1 帧）同指标</div></div>
+<div class="card"><div class="delta">24.99 / 35.39 / 49.84</div><div class="lbl">PointPillars 激光（10 帧聚合）同指标</div></div>
+<div class="card"><div class="delta up">定性成功</div><div class="lbl">输出轨迹会沿路缘走、在人行横道与前车刹车灯前减速——尽管网络从未拿到车速</div></div>
+</div>
+<p>纯视觉仍落后于激光，但论文的论点是<b>标注经济学</b>：专家轨迹的获取成本比 3D 框低几个数量级，且这个差距主要是深度精度问题——与分割结论互相印证。</p>
+<h3><span class="no">7.4</span>局限（诚实清单）</h3>
+<ul>
+<li><b>深度无显式监督，全靠下游损失反传</b>：α 学成的只是「对当前任务够用」的分布，既慢收敛也无精度保证——这正是 BEVDepth 两年后补上的课。</li>
+<li><b>误差沿整条视线铺开</b>：深度分布一旦放错峰，特征会被写到一串错误位置，形成放射状伪影（「伪深度拖影」）。</li>
+<li><b>41× 内存与算力放大</b>：每个像素复制成 D 个点，高分辨率输入下显存爆炸；后续 BEVPoolv2、视锥剪枝等都在还这笔账。</li>
+<li><b>高度信息被拍扁丢弃</b>：柱体假设对立交桥、限高杆等 3D 结构无能为力（占据网络 Occ 路线的动机之一）。</li>
+<li><b>单帧、无时序</b>：运动信息、遮挡补全都没有，FIERY 与 StreamPETR 们随后补上时序维度。</li>
+</ul>
+</section>
+
+<section id="s8"><h2><span>08</span>后续进展与总结</h2>
+<p>LSS 发表后，「显式深度 + 前向抬升」成为 BEV 感知的一条主线，与 BEVFormer 的查询路线分庭抗礼。此后的演进几乎全部围绕它自证的瓶颈——<b>深度精度、算力、时序、多模态</b>——展开：</p>
+<div class="timeline">
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-card"><div class="tl-head"><div class="tl-date">2020.08 · Lift-Splat-Shoot</div><div class="tl-title">前向抬升路线开山，BEV 端到端的第一枪</div></div><div class="tl-body"><p>本篇。深度分布 α ⊗ 上下文 c 的视锥抬升 + 柱体 cumsum 拍扁 + 模板轨迹打靶规划。确立了「相机数无关的 BEV 表示」这一设计目标，并以 oracle 实验自证深度是唯一瓶颈。<a target="_blank" href="https://arxiv.org/abs/2008.05711">arXiv:2008.05711</a></p><div class="kv"><span>ECCV 2020</span><span>显式深度分布</span><span>nv-tlabs 官方实现</span></div></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-card"><div class="tl-head"><div class="tl-date">2021.03 · CaDDN</div><div class="tl-title"><a href="caddn.html" style="color:inherit">给深度分布加激光监督的第一课</a><span style="font-size:12px;color:var(--warm);margin-left:8px">本系列第 18 篇 →</span></div></div><div class="tl-body"><p>Categorical Depth Distribution Network 把「每像素深度类别分布」的思想用于单目 3D 检测，并<b>用激光雷达点云显式监督深度分布</b>——名字里的 categorical depth 正是 LSS 式分布的直系传承。<a target="_blank" href="https://arxiv.org/abs/2103.01100">arXiv:2103.01100</a></p><div class="kv"><span>CVPR 2021</span><span>深度监督</span><span>单目 3D 检测</span></div></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-card"><div class="tl-head"><div class="tl-date">2021.04 · FIERY</div><div class="tl-title">把 LSS 推进时序：BEV 上的未来预测</div></div><div class="tl-body"><p>在 Lift-Splat 的 BEV 表示上叠加时序循环，直接预测未来多帧的占据与运动，并提出端到端成本场规划——LSS 的 Shoot 从单帧打靶变成时空 rollout。<a target="_blank" href="https://arxiv.org/abs/2104.10489">arXiv:2104.10489</a></p><div class="kv"><span>ICCV 2021</span><span>时序 BEV</span><span>占据预测</span></div></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-card"><div class="tl-head"><div class="tl-date">2021.12 · BEVDet</div><div class="tl-title">LSS 骨架 × 3D 检测头 = 视觉 3D 检测新范式</div></div><div class="tl-body"><p>把 LSS 的抬升-拍扁作为通用视图变换器，接上 CenterPoint 式检测头，并提出 BEV 空间的数据增强策略。此后「LSS encoder + 任务头」成为工业界视觉 3D 检测的标准配方。<a target="_blank" href="https://arxiv.org/abs/2112.11790">arXiv:2112.11790</a></p><div class="kv"><span>arXiv 2021</span><span>BEV 检测范式</span><span>BEV 数据增强</span></div></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-card"><div class="tl-head"><div class="tl-date">2022.05 · BEVFusion（MIT）</div><div class="tl-title">相机×激光在 BEV 会师，Splat 效率被彻底解决</div></div><div class="tl-body"><p>相机流与激光流各自编码后在 BEV 空间融合，相机支路正是 LSS；其 BEVPoolv2 用预计算索引把体素池化提速约 40 倍，卸下 LSS 最大的工程包袱。<a target="_blank" href="https://arxiv.org/abs/2205.13542">arXiv:2205.13542</a></p><div class="kv"><span>ICRA 2023</span><span>多模态融合</span><span>BEVPoolv2</span></div></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-card"><div class="tl-head"><div class="tl-date">2022.06 · BEVDepth</div><div class="tl-title">正面回应 oracle 实验：深度必须被显式监督</div></div><div class="tl-body"><p>直接针对 LSS「深度差 12 个 IoU 点」的自证：用激光点云监督深度网络、相机感知深度修正、深度感知下采样，mAP/NDS 大幅跃升，成为 LSS 系检测的默认基线。再往后，StreamPETR（2023）等又把时序以流式方式注入，前向路线与查询路线开始合流。<a target="_blank" href="https://arxiv.org/abs/2206.10092">arXiv:2206.10092</a></p><div class="kv"><span>AAAI 2023</span><span>显式深度监督</span><span>深度修正</span></div></div></div></div>
+</div>
+<h3><span class="no">总结</span>三个动词，五年主线</h3>
+<p>LSS 的贡献不在于某个模块的精巧，而在于它<b>一次性定义了问题的标准形</b>：多相机 + 内外参 → 相机数无关的 BEV 张量 → 任意下游头。Lift 给出了可学习的几何（深度分布），Splat 给出了可微的融合（柱体求和与 cumsum），Shoot 给出了表示的终点（直接开车）。它同样诚实地暴露了路线的天花板——深度。此后五年，BEVDet 接上检测、CaDDN/BEVDepth 补上深度监督、BEVFusion 补上多模态与效率、FIERY/StreamPETR 补上时序，几乎每一步都能在 LSS 的 oracle 对照实验里找到伏笔。读懂 LSS，就拿到了整张 BEV 感知地图的图例。</p>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Philion J, Fidler S. Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D. ECCV 2020. <a target="_blank" href="https://arxiv.org/abs/2008.05711">arXiv:2008.05711</a> · 官方代码 <a target="_blank" href="https://github.com/nv-tlabs/lift-splat-shoot">nv-tlabs/lift-splat-shoot</a></li>
+      <li>Reading C, et al. Categorical Depth Distribution Network for Monocular 3D Object Detection (CaDDN). CVPR 2021. <a target="_blank" href="https://arxiv.org/abs/2103.01100">arXiv:2103.01100</a> · <a href="caddn.html">本系列第 18 篇</a></li>
+      <li>Hu A, et al. FIERY: Future Instance Prediction in Bird's-Eye View from Surround Monocular Cameras. ICCV 2021. <a target="_blank" href="https://arxiv.org/abs/2104.10489">arXiv:2104.10489</a></li>
+      <li>Huang J, et al. BEVDet: High-performance Multi-camera 3D Object Detection in Bird-Eye-View. 2021. <a target="_blank" href="https://arxiv.org/abs/2112.11790">arXiv:2112.11790</a></li>
+      <li>Liu Z, et al. BEVFusion: Multi-Task Multi-Sensor Fusion with Unified Bird's-Eye View Representation. ICRA 2023. <a target="_blank" href="https://arxiv.org/abs/2205.13542">arXiv:2205.13542</a></li>
+      <li>Li Y, et al. BEVDepth: Acquisition of Reliable Depth for Multi-View 3D Object Detection. AAAI 2023. <a target="_blank" href="https://arxiv.org/abs/2206.10092">arXiv:2206.10092</a></li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 视锥抬升与拍扁 ================= */
+(function(){
+  const cv=document.getElementById('cv-lift'); if(!cv) return;
+  const slS=document.getElementById('sl-sharp'), dvS=document.getElementById('dv-sharp');
+  const slD=document.getElementById('sl-depth'), dvD=document.getElementById('dv-depth');
+  const btnU=document.getElementById('btn-uniform');
+  const read=document.getElementById('read-lift');
+  const DEPTHS=[8,16,24,32,40];           // 5 个深度面（示意，论文为 41 个）
+  const TH=20*Math.PI/180;                // 视线方位角 20°
+  let uniform=false;
+  function alpha(s, dstar){
+    if(uniform) return [0.2,0.2,0.2,0.2,0.2];
+    const b=DEPTHS.map(function(d){ return Math.exp(-0.5*Math.pow((d-dstar)/10,2)); });
+    const z=b.map(function(v){ return s*v; });
+    const mx=Math.max.apply(null,z);
+    const e=z.map(function(v){ return Math.exp(v-mx); });
+    const sum=e.reduce(function(a,c){ return a+c; },0);
+    return e.map(function(v){ return v/sum; });
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const s=parseFloat(slS.value), dstar=parseFloat(slD.value);
+    const a=alpha(s,dstar);
+    /* ---------- 左：侧视视锥 ---------- */
+    const L={x:W*0.045,y:H*0.16,w:W*0.44,h:H*0.60};
+    const camX=L.x+L.w*0.03, camY=L.y+L.h*0.62, grY=L.y+L.h*0.88;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('侧视：一条视线上的 5 个深度面', L.x, L.y-12);
+    /* 地面与相机 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(L.x, grY); ctx.lineTo(L.x+L.w, grY); ctx.stroke();
+    for(let gx=L.x+6; gx < L.x+L.w; gx+=14){
+      ctx.beginPath(); ctx.moveTo(gx, grY); ctx.lineTo(gx-6, grY+7); ctx.stroke();
+    }
+    /* 深度刻度 */
+    ctx.font='10.5px monospace'; ctx.textAlign='center';
+    DEPTHS.forEach(function(d){
+      const px=camX+L.w*0.92*(d*Math.cos(TH))/45;
+      ctx.fillStyle=FAINT;
+      ctx.fillText(d+'m', px, grY+20);
+    });
+    /* 相机图标（三棱镜） */
+    ctx.fillStyle=INK; ctx.beginPath();
+    ctx.moveTo(camX-13,camY-11); ctx.lineTo(camX+7,camY-4); ctx.lineTo(camX+7,camY+4); ctx.lineTo(camX-13,camY+11);
+    ctx.closePath(); ctx.fill();
+    /* 视线（微微上扬） */
+    const rayLen=L.w*0.96;
+    const dirX=Math.cos(TH), dirY=-Math.sin(TH)*0.55;
+    ctx.strokeStyle=FAINT; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(camX,camY);
+    ctx.lineTo(camX+dirX*rayLen, camY+dirY*rayLen); ctx.stroke(); ctx.setLineDash([]);
+    /* 视锥轮廓 */
+    ctx.strokeStyle='rgba(138,144,163,.35)';
+    ctx.beginPath(); ctx.moveTo(camX,camY);
+    ctx.lineTo(camX+dirX*rayLen, camY+dirY*rayLen-26);
+    ctx.moveTo(camX,camY); ctx.lineTo(camX+dirX*rayLen, camY+dirY*rayLen+26); ctx.stroke();
+    /* 深度采样点：亮度/大小 ∝ α_d */
+    DEPTHS.forEach(function(d,i){
+      const px=camX+dirX*rayLen*(d/46), py=camY+dirY*rayLen*(d/46);
+      const w=a[i];
+      ctx.globalAlpha=0.15+0.85*Math.min(1,w*1.6);
+      ctx.fillStyle=uniform?FAINT:ACC;
+      ctx.beginPath(); ctx.arc(px,py,5+w*26,0,7); ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.fillStyle=INK; ctx.font='700 11px monospace'; ctx.textAlign='center';
+      ctx.fillText('α='+w.toFixed(3), px, py-12-w*26);
+    });
+    /* α 分布小条形图 */
+    const by=L.y+L.h+46;
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(uniform?'α（OFT 强制均匀）':'α（softmax，锐度 '+s.toFixed(1)+'）', L.x, by-8);
+    DEPTHS.forEach(function(d,i){
+      const bx=L.x+i*(L.w/5)+8, bw=L.w/5-22, bh=a[i]*34;
+      ctx.fillStyle=uniform?FAINT:WARM;
+      ctx.fillRect(bx, by-bh+10, bw, bh);
+      ctx.fillStyle=FAINT; ctx.font='10px monospace'; ctx.textAlign='center';
+      ctx.fillText(d+'', bx+bw/2, by+24);
+    });
+    /* ---------- 右：BEV 俯视体素累积 ---------- */
+    const R={x:W*0.565,y:H*0.16,w:W*0.40,h:H*0.66};
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('BEV 俯视：体素柱体累积权重', R.x, R.y-12);
+    const NG=12, cw=R.w/NG, ch=R.h/NG;   // 12×12 格，x∈[0,48m], y∈[-24,24m]
+    /* 累积权重 */
+    const cells={};
+    DEPTHS.forEach(function(d,i){
+      const px=d*Math.cos(TH), py=d*Math.sin(TH);
+      const cxI=Math.min(NG-1,Math.floor(px/4)), cyI=Math.min(NG-1,Math.floor((py+24)/4));
+      const k=cxI+','+cyI;
+      cells[k]=(cells[k]||0)+a[i];
+    });
+    /* 画网格 */
+    let peakK=null, peakV=0;
+    for(let i=0;i<NG;i++){ for(let j=0;j<NG;j++){
+      const k=i+','+(NG-1-j);   // 画布行 j=0 在最上 = y 最大
+      const v=cells[k]||0;
+      if(v > peakV){ peakV=v; peakK=k; }
+      ctx.fillStyle=v > 0 ? 'rgba(43,74,203,'+(0.06+0.9*Math.min(1,v)).toFixed(3)+')' : '#fbfaf6';
+      ctx.fillRect(R.x+i*cw, R.y+j*ch, cw, ch);
+      ctx.strokeStyle=LINE; ctx.lineWidth=1;
+      ctx.strokeRect(R.x+i*cw, R.y+j*ch, cw, ch);
+      if(v > 0.005){
+        ctx.fillStyle=v > 0.45 ? '#fff' : INKSOFT;
+        ctx.font='9.5px monospace'; ctx.textAlign='center';
+        ctx.fillText(v.toFixed(2), R.x+(i+0.5)*cw, R.y+(j+0.5)*ch+3);
+      }
+    }}
+    /* 峰值体素描边 */
+    if(peakK){
+      const pi=parseInt(peakK.split(',')[0]), pj=NG-1-parseInt(peakK.split(',')[1]);
+      ctx.strokeStyle=RED; ctx.lineWidth=2.5;
+      ctx.strokeRect(R.x+pi*cw+1, R.y+pj*ch+1, cw-2, ch-2);
+    }
+    /* 自车图标 */
+    ctx.fillStyle=INK;
+    ctx.fillRect(R.x-4, R.y+R.h/2-9, 8, 18);
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('自车', R.x+8, R.y+R.h/2+4);
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('前方 48 m →', R.x+R.w, R.y+R.h+18);
+    ctx.fillText('← 横向 ±24 m', R.x+R.w, R.y+R.h+32);
+    /* ---------- 读数 ---------- */
+    const ent=a.reduce(function(acc,v){ return v > 0 ? acc - v*Math.log(v) : acc; },0);
+    const perp=Math.exp(ent);
+    read.innerHTML='深度分布 α = ['+a.map(function(v){return v.toFixed(3);}).join(', ')+']'
+      +'　｜　有效点数（困惑度）= <b>'+perp.toFixed(2)+'</b> / 5'
+      +'　｜　峰值体素 = 前方 <b>'+(peakK ? (parseInt(peakK.split(',')[0])*4+2) : 0)+' m</b>，权重 <b>'+peakV.toFixed(3)+'</b>'
+      +(uniform?'　｜　<b style="color:'+RED+'">OFT 模式：特征被摊薄到 5 格，峰值仅 0.20</b>':'');
+  }
+  function upd(){
+    dvS.textContent=parseFloat(slS.value).toFixed(1);
+    dvD.textContent=slD.value+' m';
+    draw();
+  }
+  slS.addEventListener('input',upd);
+  slD.addEventListener('input',upd);
+  btnU.addEventListener('click',function(){
+    uniform=!uniform;
+    btnU.classList.toggle('on',!uniform);
+    btnU.textContent=uniform?'恢复：LSS 学习分布':'对比：OFT 均匀涂抹';
+    upd();
+  });
+  upd();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RT-1 深度解读 · 13 万条真机数据喂出的机器人 Transformer</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="rt1">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 72 篇 · 机器人基础模型</div>
+<h1>RT-1：13 万条真机数据喂出的机器人 Transformer</h1>
+<div class="en">RT-1: Robotics Transformer for Real-World Control at Scale</div>
+<div class="meta"><span class="chip">Google Robotics · RSS 2023</span><span class="chip"><a href="https://arxiv.org/abs/2212.06817" target="_blank">arXiv 2212.06817</a></span><span class="chip">大规模真机数据 · 离散化动作 · 多任务策略</span><span class="chip">系列 72 / 111 篇</span></div>
+<p class="abstract">机器人学习长期困在「小数据、单任务」的范式：几百条演示、一个技能、换个环境就失效。RT-1 的回答是<b>规模化</b>：13 台机器人、17 个月采集 13 万+ 真实演示片段，覆盖 700+ 条自然语言指令，再用一个紧凑的 Transformer——<b>FiLM 条件化 EfficientNet + TokenLearner + 离散化动作头</b>——把所有任务装进同一个模型。结果：已见任务 <b>97%</b>、未见指令 <b>76%</b>、干扰物下 <b>83%</b>，还能吸收仿真与异构机器人数据。RT-1 首次系统证明了「数据规模 + 多样性 + 单一模型」在真机控制上的可行性，铺就了通往 RT-2 与 VLA 时代的道路。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">130k+</div><div class="k">真机演示片段（13 台机器人 × 17 个月）</div></div>
+<div class="hs"><div class="v">700+</div><div class="k">任务指令组合（744 条）</div></div>
+<div class="hs"><div class="v">97%</div><div class="k">已见任务成功率</div></div>
+<div class="hs"><div class="v">76%</div><div class="k">未见指令泛化成功率</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：机器人学习的数据困境</a></li>
+      <li><a href="#s2">数据引擎：13 台机器人、13 万片段、700+ 指令</a></li>
+      <li><a href="#s3">模型架构：FiLM-EfficientNet → TokenLearner → Transformer</a></li>
+      <li><a href="#s4">动作离散化与推理细节：11 维、256 bin、3Hz</a></li>
+      <li><a href="#s5">代码实现：RT-1 核心前向走读</a></li>
+      <li><a href="#s6">实验：97% / 76% / 83% / 59% 与数据消融</a></li>
+      <li><a href="#s7">局限：模仿学习的天花板与数据成本</a></li>
+      <li><a href="#s8">后续进展与总结：从 RT-1 到 VLA 时代</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="s1"><h2><span>01</span>背景：机器人学习的数据困境</h2>
+<p>2017 年之后，视觉与语言领域被同一个故事反复验证：<b>把 Transformer 喂给海量数据，泛化就会涌现</b>。但机器人学习始终没能复制这个故事——原因很朴素：<b>机器人数据不能从互联网上爬</b>。每一帧图像、每一个动作标签都必须由一台真实机器人在真实世界里花时间「活」出来。于是 2022 年之前的典型配置是：单任务、几十到几百条演示、实验室内小心翼翼的环境控制。这样的策略在训练分布内或许可用，一旦遇到新指令、新物体、新背景、甚至只是桌面上多了几个干扰物，成功率便断崖式下跌。</p>
+<p>当时的两个「规模化」先声恰好暴露了瓶颈。<b>BC-Z</b>（Google，2022）用 100 个任务、约 2.6 万条演示训练语言条件策略，已见任务尚可，但<b>未见指令成功率只有 19%</b>——语言条件并没有自动带来组合泛化。<b>Gato</b>（DeepMind，2022）走「通才 agent」路线，把游戏、对话、机器人数据全部序列化训练，模型够大（1.2B），但真机数据只占极小比例，已见任务也仅 65%。两条路都不通：光堆任务数量不够，光堆模型尺寸也不够。</p>
+<div class="callout"><span class="t">RT-1 的核心研究问题</span>一个单一模型，能否在<b>足够大规模、足够多样</b>的真机数据上训练后，同时做到：① 熟练执行数百条训练指令；② 泛化到「已见概念的新组合」指令；③ 对干扰物与新背景保持鲁棒？RT-1 用 3000+ 次真机评估给出了肯定答案。</div>
+<p>RT-1 的赌注因此非常明确：<b>把数据的规模和多样性同时推一个数量级，再用一个为实时控制量身设计的紧凑 Transformer 把它全部吃掉</b>。这个赌注背后是一个更深层的假设——机器人策略的泛化瓶颈首先是「数据工程」问题，其次才是「模型设计」问题。论文随后的消融（第 06 节）会证明这个假设相当有先见之明：<b>数据多样性比数据量更值钱</b>，而架构上的几个关键选择（FiLM 早期融合、离散化动作、ImageNet 预训练）每一个都价值十几个百分点的成功率。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="360" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">RT-1：视觉-语言 Transformer 机器人策略</text>
+<rect x="20" y="80" width="140" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="90.0" y="108.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">相机图像序列</text>
+<text x="90.0" y="124.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">历史 6 帧</text>
+<rect x="20" y="190" width="140" height="56" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="90.0" y="222.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">语言指令</text>
+<rect x="200" y="110" width="170" height="100" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="285.0" y="156.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">EfficientNet + FiLM</text>
+<text x="285.0" y="172.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">指令条件特征调制</text>
+<line x1="160" y1="112" x2="196" y2="140" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="160" y1="218" x2="196" y2="178" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="410" y="120" width="160" height="80" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="490.0" y="156.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">TokenLearner</text>
+<text x="490.0" y="172.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">81 → 8 token / 帧</text>
+<line x1="370" y1="160" x2="406" y2="160" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="610" y="120" width="150" height="80" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="685.0" y="156.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">Transformer</text>
+<text x="685.0" y="172.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">历史上下文</text>
+<line x1="570" y1="160" x2="606" y2="160" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="790" y="80" width="150" height="110" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="865.0" y="123.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">离散动作 token</text>
+<text x="865.0" y="139.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">11 维 × 256 桶</text>
+<text x="865.0" y="155.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">位置/旋转/夹爪/模式</text>
+<line x1="760" y1="160" x2="786" y2="150" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="790" y="230" width="150" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="865.0" y="262.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">机器人执行</text>
+<line x1="865" y1="190" x2="865" y2="226" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="30" y="336" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">13 万条真实机器人演示数据训练，泛化到新指令与场景</text>
+</svg>
+
+<figcaption>图 · RT-1 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>数据引擎：13 台机器人、13 万片段、700+ 指令</h2>
+<p>RT-1 的最大贡献其实不是模型，而是一台运转了 17 个月的<b>数据采集引擎</b>。硬件平台是 Everyday Robots（Alphabet 旗下，后并入 Google DeepMind）的移动操作机器人：一条 7 自由度机械臂 + 两指夹爪 + 全向移动底盘，头部单目相机。13 台这样的机器人组成采集车队，在一个仿真实厨房搭建的「机器人教室」（Robot Classroom，参照 Google 真实厨房 Kitchen1）里持续运转，由人类操作员遥操作完成各类任务，最终积累 <b>130k+ 条演示片段（episode）</b>。</p>
+<p>数据集的「任务」以<b>自然语言指令</b>为粒度组织：每个指令 = 技能动词 × 操作对象的组合，共 <b>744 条</b>（论文通称 700+）。技能覆盖桌面操作的常见原语：</p>
+<table>
+<tr><th style="width:26%">技能类别</th><th style="width:44%">指令示例</th><th>考察能力</th></tr>
+<tr><td>拾取 / 放置</td><td>「拿起可乐罐」「把苹果放进抽屉」</td><td>抓取与空间定位</td></tr>
+<tr><td>开合抽屉</td><td>「打开顶层抽屉」「关上抽屉」</td><td>关节物体操作</td></tr>
+<tr><td>容器交互</td><td>「把马克杯从抽屉里拿出来」</td><td>多阶段组合</td></tr>
+<tr><td>姿态调整</td><td>「把香蕉竖起来」「推倒水瓶」</td><td>精细放置与推力控制</td></tr>
+<tr><td>其他原语</td><td>「拉出餐巾纸」「打开罐子」</td><td>多样接触模式</td></tr>
+</table>
+<p>这套设计有两个刻意之处。其一，<b>指令空间是组合式的</b>：技能与对象来自有限词表，因此「未见指令」可以严格定义为「已见技能 × 已见对象的新组合」（如训练时见过「拿起苹果」和「拿起可乐」，测试时要求从没出现过的组合）——这让泛化评估可量化、可复现。其二，<b>任务间的数据量天然长尾</b>：常见任务演示多、稀有任务演示少，论文顺势把「截断长尾」（限制每个任务的演示上限）做成了数据量消融的实验旋钮（见第 06 节）。</p>
+<p>值得强调的成本数字：<b>13 台机器人 × 17 个月 ≈ 18.4 台·年</b>，折合平均每台每天产出约 21 条片段。这台「数据引擎」的运转成本是百万美元量级的——它既是 RT-1 成功的地基，也是其方法论最难被复现的部分（第 07 节局限会回到这一点）。数据后来以 CC-BY 4.0 协议随 Open X-Embodiment 开源，成为整个领域的公共资产。</p>
+</section>
+<section id="s3"><h2><span>03</span>模型架构：FiLM-EfficientNet → TokenLearner → Transformer</h2>
+<p>RT-1 的架构选择处处服务于一个硬约束：<b>真机实时控制</b>。机器人以 3Hz 的频率决策，意味着从图像进来到动作出去的全链路预算只有几百毫秒——这直接否决了大模型与自回归生成。最终架构是一条四段式流水线（总参数约 35M，Transformer 部分约 19M）：</p>
+<table>
+<tr><th style="width:22%">组件</th><th style="width:30%">选型</th><th>设计意图</th></tr>
+<tr><td>视觉骨干</td><td>EfficientNet-B3（ImageNet 预训练）</td><td>300×300 图像 → 9×9=81 个视觉 token；预训练带来泛化与鲁棒性（消融显示去掉它未见任务 -33%）</td></tr>
+<tr><td>语言条件化</td><td>USE 嵌入 + FiLM 逐层调制</td><td>指令经 Universal Sentence Encoder 编码，以 FiLM 注入 EfficientNet 各层——<b>早期融合</b>，让视觉特征「只为当前指令服务」</td></tr>
+<tr><td>Token 压缩</td><td>TokenLearner</td><td>81 → 8 token / 帧，学出来的空间注意力自动聚焦可操作物体</td></tr>
+<tr><td>时序决策</td><td>decoder-only Transformer（8 层）</td><td>6 帧历史 × 8 token = 48 token 上下文，非自回归地一次吐出全部动作维度</td></tr>
+</table>
+<h3><span class="no">3.1</span>FiLM：把语言「乘」进视觉</h3>
+<p>RT-1 不用 cross-attention 融合语言，而是用更轻的 <b>FiLM（Feature-wise Linear Modulation）</b>：语言嵌入 \(z\) 经小网络产生逐通道的缩放与平移参数，对视觉特征 \(h\) 做仿射调制：</p>
+$$\mathrm{FiLM}(h\mid z)=\gamma(z)\odot h+\beta(z) \tag{1}$$
+<div class="cap">在卷积骨干的多个中间层插入 FiLM，等于让指令从特征提取的早期就开始「指挥」视觉系统：与指令无关的物体特征被抑制，相关特征被放大。论文把这个「早期融合」与 Gato 的「晚期融合」对比，认为这是 RT-1 抗干扰物能力（83% vs Gato 43%）的关键来源之一——注意力可视化显示，模型各层的注意力稳定地聚焦在夹爪与目标物体的交互区域。</div>
+<h3><span class="no">3.2</span>TokenLearner：81 → 8 的可学习压缩</h3>
+<p>直接把 81 个空间 token 乘以 6 帧（486 个）塞进 Transformer，3Hz 预算根本不够用。TokenLearner 学习 \(S=8\) 组空间注意力权重 \(A_s\in[0,1]^{81}\)，对 token 做加权池化：</p>
+$$t_s=\sum_{j=1}^{81}A_{s,j}\,h_j,\qquad s=1,\dots,8 \tag{2}$$
+<div class="cap">每帧从 81 压到 8，6 帧共 48 个 token 进入 Transformer，序列长度缩短一个数量级，推理仅 15ms。这组注意力权重是端到端学出来的，天然倾向于「有操作可供性（affordance）」的区域。</div>
+<p>整条链路 <b>EfficientNet-B3 → FiLM（USE 条件）→ TokenLearner(8) → Transformer(6 帧 × 8) → 11×256 logits</b>，没有一寸多余的容量。RT-1 用事实证明：在数据规模到位的前提下，35M 的「小」模型足以驱动 700+ 任务——这为后来「数据优先、架构务实」的机器人基础模型路线定了调。</p>
+</section>
+<section id="s4"><h2><span>04</span>动作离散化与推理细节：11 维、256 bin、3Hz</h2>
+<p>RT-1 最具传承性的设计，是把连续机器人动作<b>变成语言模型式的离散 token 预测问题</b>。动作向量共 11 维：<b>7 维机械臂</b>（末端位置 \(x,y,z\)、姿态 roll/pitch/yaw、夹爪开合）+ <b>3 维底盘</b>（\(x,y\) 平移与偏航）+ <b>1 维模式切换</b>（控制臂 / 控制底盘 / 终止 episode，三选一离散变量）。除模式维外，每一维被均匀量化为 256 个 bin：</p>
+$$b_i=\Big\lfloor\frac{a_i-a_i^{\min}}{a_i^{\max}-a_i^{\min}}\times 255\Big\rceil,\qquad i=1,\dots,11 \tag{3}$$
+<p>于是策略变成一个 11 头分类器：每个头输出 256 路 softmax logits，用标准交叉熵训练：</p>
+$$\mathcal{L}(\theta)=-\sum_{i=1}^{11}\log p_\theta\!\big(a_i^{\text{bin}}\,\big|\,o_{t-5:t},\ell\big) \tag{4}$$
+<div class="cap">其中 \(o_{t-5:t}\) 为 6 帧图像历史，\(\ell\) 为语言指令。11 个维度<b>并行预测、不自回归</b>——论文试过自回归逐维生成，推理慢 2 倍以上且没有性能收益，于是放弃。推理时每个头取 argmax 的 bin 中心（或采样），反量化回连续值下发给控制器。</div>
+<p>为什么要牺牲精度做离散化？因为<b>演示数据的动作分布是多模态的</b>：面对同一个场景，人类操作员可能从左边绕、也可能从右边绕。单峰高斯回归会把两种演示「平均」成一个从不被执行的中间动作，而 256-bin 的 categorical 分布可以原样表达任意多峰形状。消融证实了这一点：把离散头换成连续高斯输出，已见任务成功率骤降约三成。这个「动作 token 化」思想后来被 RT-2 直接继承（动作变成 VLM 的词表 token），再被 π0 的 FAST tokenizer 改进，成为 VLA 的主流动作表示之一。</p>
+<div class="demo"><div class="demo-t">演示 1 · 为什么离散 256-bin 能赢单峰高斯</div><div class="demo-s">横轴是某一维连续动作（归一化到 [−1,1]），曲线是策略学到的动作分布。拖动滑杆改变演示数据中两种「解法」的混合比例 w（左峰 vs 右峰），切换两种动作头观察：离散 categorical（紫）能同时表达双峰；单峰高斯（红）把质量堆在两峰之间的「无人区」。</div>
+<canvas id="cv-bins" width="960" height="400"></canvas>
+<div class="demo-btns">
+<button class="btn on" data-bins="disc">离散 256-bin（RT-1）</button><button class="btn" data-bins="gauss">单峰高斯回归</button>
+<span class="dslider">双峰混合权重 w <input type="range" id="sl-w" min="10" max="90" value="55"><span class="dv" id="dv-w">0.55</span></span>
+</div>
+<div class="demo-read" id="read-bins"></div>
+<div class="demo-note">示意模型：真值分布为 w·N(−0.5, 0.08²) + (1−w)·N(0.6, 0.08²) 的双峰混合；高斯头按矩匹配拟合。w≈0.5 时高斯均值恰好落在两峰之间真实密度≈0 的区域——回归出的动作两种演示都不像，这正是消融中连续动作头大幅掉点的机理。</div></div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：RT-1 核心前向走读</h2>
+<p>RT-1 官方以 TensorFlow 开源（robotics-transformer 仓库），下面用 PyTorch 风格重写其前向链路的关键片段，覆盖三个核心机制：<b>FiLM 语言调制</b>、<b>TokenLearner 压缩</b>、<b>11×256 离散动作头</b>。代码为教学性简化（省略预训练权重加载与分词细节），张量形状与论文保持一致。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">rt1_policy.py · FiLM + TokenLearner + 离散动作头核心前向</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class FiLM(nn.Module):
+    """式(1): 用语言嵌入 z 对视觉特征做逐通道仿射调制 gamma*h + beta"""
+    def __init__(self, lang_dim, feat_ch):
+        super().__init__()
+        self.to_gamma = nn.Linear(lang_dim, feat_ch)   # 缩放参数 γ(z)
+        self.to_beta  = nn.Linear(lang_dim, feat_ch)   # 平移参数 β(z)
+
+    def forward(self, h, z):
+        # h: (B, C, H, W) 视觉特征;  z: (B, lang_dim) USE 语言嵌入
+        g = self.to_gamma(z)[:, :, None, None]         # 广播到空间维度
+        b = self.to_beta(z)[:, :, None, None]
+        return g * h + b                               # 指令"乘"进视觉
+
+class TokenLearner(nn.Module):
+    """式(2): 学习 S 组空间注意力, 把 81 个 token 压缩成 8 个"""
+    def __init__(self, dim, n_tokens=8):
+        super().__init__()
+        self.attn = nn.Sequential(                     # 逐位置打分 → softmax
+            nn.Conv2d(dim, n_tokens, kernel_size=1),   # 1x1 卷积产生 S 张注意力图
+            nn.Softmax(dim=1),
+        )
+
+    def forward(self, h):
+        # h: (B, C, H, W)，如 EfficientNet-B3 输出的 (B, D, 9, 9)
+        A = self.attn(h)                               # (B, S, H, W) 注意力权重
+        B, C, H, W = h.shape
+        h = h.flatten(2)                               # (B, C, HW=81)
+        A = A.flatten(2)                               # (B, S=8, 81)
+        return torch.bmm(A, h.transpose(1, 2))         # (B, 8, C) 加权池化
+
+class RT1(nn.Module):
+    """RT-1 主链路: 6 帧历史 x 8 token → Transformer → 11 维 x 256 bin"""
+    def __init__(self, d_model=256, n_layers=8, n_bins=256, n_act=11):
+        super().__init__()
+        self.backbone   = ...          # EfficientNet-B3 (ImageNet 预训练)
+        self.films      = ...          # 每个中间层一个 FiLM 模块
+        self.lang_enc   = ...          # Universal Sentence Encoder (冻结)
+        self.toklearn   = TokenLearner(d_model, n_tokens=8)
+        layer = nn.TransformerEncoderLayer(d_model, nhead=8, batch_first=True)
+        self.tf = nn.TransformerEncoder(layer, n_layers)   # decoder-only 等效实现
+        self.head = nn.Linear(d_model, n_act * n_bins)     # 离散动作头
+
+    def forward(self, imgs, instr):
+        # imgs: (B, T=6, 3, 300, 300) 图像历史;  instr: 指令文本
+        z = self.lang_enc(instr)                     # 语言条件（全局共享）
+        feats = self.backbone(imgs, films=self.films, z=z)  # FiLM 逐层调制
+        toks = self.toklearn(feats)                  # (B, T, 8, D) → 48 个 token
+        out = self.tf(toks.flatten(1, 2))            # (B, 48, D) 时序融合
+        logits = self.head(out[:, -8:])              # 取最近帧 → (B, 8, 11*256)
+        logits = logits.mean(dim=1).view(-1, 11, 256)  # (B, 11, 256)
+        # 训练: F.cross_entropy(logits[i], bin_label[i])，11 维交叉熵求和 (式 4)
+        # 推理: logits.argmax(-1) → bin 中心反量化 → 3Hz 下发
+        return logits</code></pre></div>
+<p>走读三个要点：① <b>FiLM 是「广播式」的</b>——语言向量只算一次，γ/β 在空间维度上广播，代价几乎为零，却让每一层视觉特征都与指令对齐；② <b>TokenLearner 的注意力图是 1×1 卷积学出来的</b>，不需要任何人工标注的「物体在哪」监督，端到端就能学会聚焦可操作区域；③ <b>输出头把 11 维动作当成 11 个并列的 256 分类问题</b>，损失直接求和——没有任何扩散、流匹配或自回归解码，这正是 15ms 推理时延的来源。官方实现还包含更多工程细节（动作归一化统计、模式维的三分类处理、推理服务化），这里从略。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：97% / 76% / 83% / 59% 与数据消融</h2>
+<p>RT-1 的评估本身也是规模化的：<b>超过 3000 次真实世界 trial</b>，是当时最大规模的机器人学习系统真机评估之一。评估沿四个轴展开：已见任务（seen）、未见指令（unseen，21 条「已见概念新组合」指令）、干扰物鲁棒性（30 个场景）、背景鲁棒性（22 个场景，含从未见过的新厨房与花纹桌布）。</p>
+<table>
+<caption>主结果（Table 2）：四轴成功率 %，括号内为与 RT-1 的差距</caption>
+<tr><th style="width:20%">模型</th><th class="num">已见任务</th><th class="num">未见指令</th><th class="num">干扰物</th><th class="num">新背景</th><th class="num">推理时延 (ms)</th></tr>
+<tr><td>Gato（1.2B）</td><td class="num">65 (−32)</td><td class="num">52 (−24)</td><td class="num">43 (−40)</td><td class="num">35 (−24)</td><td class="num">129</td></tr>
+<tr><td>BC-Z</td><td class="num">72 (−25)</td><td class="num">19 (−57)</td><td class="num">47 (−36)</td><td class="num">41 (−18)</td><td class="num">5.3</td></tr>
+<tr><td>BC-Z XL</td><td class="num">56 (−41)</td><td class="num">43 (−33)</td><td class="num">23 (−60)</td><td class="num">35 (−24)</td><td class="num">5.9</td></tr>
+<tr class="hl"><td>RT-1（ours）</td><td class="num">97</td><td class="num">76</td><td class="num">83</td><td class="num">59</td><td class="num">15</td></tr>
+</table>
+<p>三个观察值得咀嚼。① <b>模型大不等于强</b>：Gato 参数是 RT-1 的 30 多倍，四轴全输，且 129ms 的时延根本跑不了实时控制——真机数据的浓度远比参数量重要。② <b>BC-Z 的「未见指令 19%」与 RT-1 的「76%」</b>之间的鸿沟，不是语言条件化本身带来的（两者都用语言条件），而是数据多样性 × 架构（FiLM 早期融合 + ImageNet 预训练视觉）的乘积。③ <b>背景仍是最难的一轴</b>（59%），但已比次优基线高 18 个百分点；在新厨房 Kitchen1/Kitchen2 的真实场景三级泛化（L1 新台面布局 → L2 加未见干扰物 → L3 全新任务/物体/位置）中，RT-1 在所有级别上都是最强。</p>
+<h3><span class="no">6.1</span>异构数据：仿真与异构本体都能「吸收」</h3>
+<ul>
+<li><b>仿真数据</b>：混入 sim 数据不掉真机性能，而「只在仿真里见过的物体/任务」从 <b>23% → 87%</b>；涉及仿真物体 + 真实技能的未见指令从 <b>7% → 33%</b>——显著的 sim-to-real 迁移；</li>
+<li><b>Kuka 异构机器人数据</b>：混合训练后原任务仅掉 2%，而 bin-picking 任务从 <b>22% → 39%</b>（接近翻倍）；但只用 Kuka 数据训练的策略在 EDR 机器人上成功率为 <b>0%</b>——跨本体知识可以「借」，不能「白拿」，仍需目标本体的数据做桥接。这条结论直接催生了后来的 Open X-Embodiment。</li>
+</ul>
+<h3><span class="no">6.2</span>消融：每个设计决策都值多少钱</h3>
+<table>
+<caption>模型消融（Table 13 摘录）：去掉某组件后的四轴成功率 %</caption>
+<tr><th style="width:26%">变体</th><th class="num">已见</th><th class="num">未见</th><th class="num">干扰物</th><th class="num">结论</th></tr>
+<tr class="hl"><td>完整 RT-1</td><td class="num">97</td><td class="num">76</td><td class="num">83</td><td>—</td></tr>
+<tr><td>w/o ImageNet 预训练</td><td class="num">84 (−13)</td><td class="num">43 (−33)</td><td class="num">60 (−23)</td><td>泛化与鲁棒性的最大单点来源</td></tr>
+<tr><td>连续高斯动作头</td><td class="num">显著下降</td><td class="num">—</td><td class="num">—</td><td>离散化可表达多模态（见演示 1）</td></tr>
+<tr><td>w/o 大模型（31M→25M）</td><td class="num">89 (−8)</td><td class="num">62 (−14)</td><td class="num">77 (−6)</td><td>容量有用但非首要</td></tr>
+<tr><td>w/o 图像历史 / Transformer</td><td class="num" colspan="3">小幅均匀下降；历史主要帮助抗干扰</td><td>时序上下文有增益</td></tr>
+</table>
+<h3><span class="no">6.3</span>数据消融：多样性 &gt; 数量（本篇最重要的曲线）</h3>
+<p>论文用两种「减数据」方式解耦数量与多样性：<b>减数量</b>——对演示最多的任务设上限（每任务 ≤200 / ≤100 / ≤50 条，对应保留 51% / 37% / 22.5% 数据，任务数不变）；<b>减多样性</b>——砍掉演示最少的任务（保留 97% 数据但只剩 75% 任务）。结论堪称机器人学习的「Data 101」：<b>砍掉 25% 的任务（数据几乎没少）对泛化的伤害，约等于砍掉 49% 的数据</b>——多样性比数量更值钱。</p>
+<div class="demo"><div class="demo-t">演示 2 · 数据规模 vs 泛化：多样性是隐藏的横轴</div><div class="demo-s">横轴为训练数据量（log 刻度，1k→130k 片段），两条曲线为已见任务与未见指令的成功率随规模的饱和增长。拖动「指令多样性」滑杆：多样性以 γ≈2.3 的幂次折算成「有效数据量」（论文 Table 7：75% 多样性 ≈ 51% 数据量），泛化曲线整体左移/右移。虚线为 RT-1 实际规模锚点。</div>
+<canvas id="cv-scale" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">指令多样性 <input type="range" id="sl-div" min="50" max="100" value="100"><span class="dv" id="dv-div">100%</span></span>
+<button class="btn on" data-anchor="on">显示 130k 锚点</button><button class="btn" data-anchor="off">隐藏锚点</button>
+</div>
+<div class="demo-read" id="read-scale"></div>
+<div class="demo-note">示意曲线：logistic 饱和模型，在 130k 处锚定论文实测值（已见 97% / 未见 76%）；多样性折算指数 γ=2.3 由论文 Table 7 反推（去掉 25% 任务 ≈ 去掉 49% 数据）。中间刻度未逐点实测，趋势与论文「规模减小泛化下降更陡」的定性结论一致。</div></div>
+<p>最后是长程能力的「期末考」：把 RT-1 接入 <b>SayCan</b> 框架（LLM 负责把高层目标拆成技能序列，RT-1 负责逐条执行），在真实厨房中完成<b>长达 50 步</b>的超长程任务；Kitchen1 执行成功率 67%，且在从未见过的 Kitchen2 中几乎不掉点，而 SayCan+Gato 在 Kitchen2 成功率为 0。低层策略的泛化能力，就这样直接兑现成了高层规划系统的可用性。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：模仿学习的天花板与数据成本</h2>
+<ul>
+<li><b>纯模仿学习，能力被演示者封顶</b>：RT-1 是行为克隆，没有奖励、没有试错、没有「从失败中恢复」的数据闭环——策略上限就是人类操作员的水平，且复利误差问题只能靠数据覆盖硬扛；</li>
+<li><b>泛化限于「已见概念的新组合」</b>：76% 的未见指令成功率本质上是组合泛化（技能与物体都在训练集里出现过）；对从未见过的全新运动技能，RT-1 无能为力；</li>
+<li><b>无跨本体迁移</b>：Kuka 实验已经说明——离开 EDR 机器人本体，直接迁移成功率为 0。模型学到的「视觉-动作」映射与特定机械臂的运动学、相机位置强耦合；</li>
+<li><b>无高层推理与任务规划</b>：RT-1 只懂「执行单条技能指令」，长程任务必须外挂 SayCan 这样的 LLM 规划器；它本身不理解「为什么做」，也不具备反思能力；</li>
+<li><b>数据成本高不可攀</b>：13 台机器人 × 17 个月的采集引擎是百万美元级投入，全世界当时只有 Google 玩得起；「先把数据规模推上去」对绝大多数实验室不是可执行的策略——这也是后来开源数据集（OXE）与开源模型（Octo/OpenVLA）如此重要的原因；</li>
+<li><b>任务集偏「桌面抓取」</b>：技能以 pick-and-place 类为主，缺乏真正的灵巧操作（双手、工具使用、变形体）；3Hz 的控制频率也偏慢，难以应对动态场景。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：从 RT-1 到 VLA 时代</h2>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.12 · 本篇：RT-1</div>
+      <div class="tl-title">真机数据规模化的奠基之作</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2212.06817" target="_blank">arXiv 2212.06817</a>（RSS 2023）：13 台机器人 × 17 个月 × 13 万片段，证明「数据规模 + 多样性 + 单一 Transformer」在真机控制上可行。动作 token 化、FiLM 早期融合、TokenLearner 压缩成为后续 RT 系列的固定配方。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.07 · RT-2</div>
+      <div class="tl-title">从「机器人 Transformer」到「视觉-语言-动作模型」</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2307.15818" target="_blank">arXiv 2307.15818</a>（另见本系列 <a href="rt2.html">RT-2 精读</a>）：把骨干换成互联网预训练的 VLM（PaLI-X / PaLM-E），动作直接表示为词表 token 共训练——语义推理与涌现能力开始进入机器人策略，RT-1 的数据集成为其机器人侧的训练基座。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.10 · Open X-Embodiment / RT-X</div>
+      <div class="tl-title">把「数据引擎」变成全行业的公共资产</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2310.08864" target="_blank">arXiv 2310.08864</a>（另见本系列 <a href="rtx.html">RT-X 精读</a>）：联合 20+ 家机构、22 种本体、100 万+ 轨迹的统一数据集；RT-1-X 证明跨本体共训练能正向迁移，正面回应了 RT-1「无跨本体」的局限。RT-1 的 13 万片段以 CC-BY 4.0 并入其中。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.05–06 · Octo / OpenVLA</div>
+      <div class="tl-title">开源通用策略接过火炬</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2405.12213" target="_blank">Octo（arXiv 2405.12213）</a>与 <a href="https://arxiv.org/abs/2406.09246" target="_blank">OpenVLA（arXiv 2406.09246）</a>：基于 OXE 数据训练、权重全开源的通用机器人策略，把 RT-1 开创的「大规模多任务模仿」路线带给整个社区，让「数据引擎」不再是大厂专利。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.10 · π0</div>
+      <div class="tl-title">动作表示升级：流匹配替代离散 bin</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2410.24164" target="_blank">arXiv 2410.24164</a>（另见本系列 <a href="pi0.html">π0 精读</a>）：VLM + 流匹配动作专家，50Hz 高频灵巧控制。RT-1 的「256-bin 分类」完成了历史使命——多模态动作分布的建模被更平滑的生成式方法继承。</div>
+    </div>
+</div>
+<h3>总结</h3>
+<p>回看 RT-1，它的架构没有一项是全新发明——EfficientNet、FiLM、TokenLearner、Transformer、离散化动作，全部是现成积木。它真正的贡献是一个<b>被严格执行的赌注</b>：用 18.4 台·年的真机采集成本，把「规模 → 泛化」这条在视觉与语言领域被反复验证的曲线，第一次完整画在了机器人上。97% / 76% / 83% / 59% 这组数字的意义不在于绝对高度，而在于它证明了四个泛化轴都可以被数据「买」到；「多样性 &gt; 数量」的消融则给后来者留下了最值钱的采购指南。RT-1 的所有局限——单本体、无推理、模仿封顶、数据昂贵——都精准地变成了后续工作的论文标题：RT-2 解决语义与推理，OXE/RT-X 解决跨本体与数据成本，Octo/OpenVLA 解决可及性，π0 解决灵巧与高频，RECAP 类工作解决模仿封顶。在这个意义上，RT-1 是机器人基础模型时代真正的「第零篇」：它没有给出终点，但它画出了地图的第一条坐标轴——<b>数据</b>。</p>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Brohan, A., Brown, N., Carbajal, J., et al. <a href="https://arxiv.org/abs/2212.06817" target="_blank">RT-1: Robotics Transformer for Real-World Control at Scale</a>. RSS 2023.（本篇）</li>
+      <li>Brohan, A., et al. <a href="https://arxiv.org/abs/2307.15818" target="_blank">RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control</a>. 2023.07.（另见 <a href="rt2.html">RT-2 精读</a>）</li>
+      <li>Open X-Embodiment Collaboration. <a href="https://arxiv.org/abs/2310.08864" target="_blank">Open X-Embodiment: Robotic Learning Datasets and RT-X Models</a>. 2023.10.（另见 <a href="rtx.html">RT-X 精读</a>）</li>
+      <li>Jang, E., et al. <a href="https://arxiv.org/abs/2202.02005" target="_blank">BC-Z: Zero-Shot Task Generalization with Robotic Imitation Learning</a>. 2022.02.</li>
+      <li>Ahn, M., et al. <a href="https://arxiv.org/abs/2204.01691" target="_blank">Do As I Can, Not As I Say: Grounding Language in Robotic Affordances（SayCan）</a>. 2022.04.</li>
+      <li>RT-1 项目主页与开源代码：<a href="https://robotics-transformer1.github.io/" target="_blank">robotics-transformer1.github.io</a>.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE（每篇按资料卡实现） ================= */
+/* ================= 演示 1 · 离散 256-bin vs 单峰高斯 ================= */
+(function(){
+  const cv=document.getElementById('cv-bins'); if(!cv) return;
+  const read=document.getElementById('read-bins');
+  const sl=document.getElementById('sl-w'), dv=document.getElementById('dv-w');
+  let w=0.55, mode='disc';
+  const MU1=-0.5, MU2=0.6, SIG=0.08;
+  const N=function(x,m,s){ return Math.exp(-((x-m)*(x-m))/(2*s*s)); };
+  const truth=function(x){ return w*N(x,MU1,SIG)+(1-w)*N(x,MU2,SIG); };
+  function fit(){ // 矩匹配的单峰高斯
+    const m=w*MU1+(1-w)*MU2;
+    const v=w*(SIG*SIG+MU1*MU1)+(1-w)*(SIG*SIG+MU2*MU2)-m*m;
+    return [m, Math.sqrt(v)];
+  }
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], H=cw[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(a){ return M.l+iw*(a+1)/2; };
+    const peak=(Math.max(w,1-w)); // 密度峰值正比于此
+    const Y=function(d){ return M.t+ih*(1-d/(peak*1.18)); };
+    // 坐标轴与网格
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let a=-1;a<=1.001;a+=0.5){ ctx.fillText(a.toFixed(1), X(a), M.t+ih+17);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(X(a),M.t); ctx.lineTo(X(a),M.t+ih); ctx.stroke(); }
+    ctx.textAlign='left'; ctx.fillText('动作值（归一化 [-1,1]，共 256 个 bin）', M.l+iw/2-95, M.t+ih+34);
+    // 真值分布（灰底填充 = 演示数据）
+    ctx.beginPath(); ctx.moveTo(X(-1),Y(0));
+    for(let j=0;j<=200;j++){ const a=-1+2*j/200; ctx.lineTo(X(a),Y(truth(a))); }
+    ctx.lineTo(X(1),Y(0)); ctx.closePath();
+    ctx.fillStyle='rgba(138,144,163,.18)'; ctx.fill();
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.5; ctx.stroke();
+    // 模型曲线
+    const f=fit(), mf=f[0], sf=f[1];
+    const gdens=function(a){ return N(a,mf,sf)*SIG/sf; }; // 高斯 pdf，缩放到与 N(·,SIG) 同尺度
+    const model=(mode==='disc')?truth:gdens;
+    ctx.beginPath();
+    for(let j=0;j<=200;j++){ const a=-1+2*j/200;
+      if(j===0) ctx.moveTo(X(a),Y(model(a))); else ctx.lineTo(X(a),Y(model(a))); }
+    ctx.strokeStyle=(mode==='disc')?PUR:RED; ctx.lineWidth=2.6; ctx.stroke();
+    // argmax 标记
+    const aDisc=(w>=0.5)?MU1:MU2;
+    if(mode==='disc'){
+      ctx.fillStyle=PUR; ctx.beginPath(); ctx.arc(X(aDisc),Y(truth(aDisc)),5,0,7); ctx.fill();
+      ctx.textAlign='center'; ctx.fillText('argmax = '+aDisc.toFixed(1), X(aDisc), Y(truth(aDisc))-12);
+    }else{
+      ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(X(mf),Y(SIG/sf),5,0,7); ctx.fill();
+      ctx.strokeStyle=RED; ctx.setLineDash([4,4]); ctx.beginPath();
+      ctx.moveTo(X(mf),M.t+6); ctx.lineTo(X(mf),M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign='center'; ctx.fillText('μ = '+mf.toFixed(2), X(mf), M.t+16);
+    }
+    // 图例（右上角，避开左峰 argmax 标签）
+    ctx.textAlign='right'; ctx.font='12px sans-serif';
+    ctx.fillStyle=FAINT; ctx.fillText('■ 演示数据真值（双峰混合）', M.l+iw-10, M.t+16);
+    ctx.fillStyle=(mode==='disc')?PUR:RED;
+    ctx.fillText(mode==='disc'?'— 离散 256-bin categorical（复刻多模态）':'— 单峰高斯回归（矩匹配，质量落入无人区）', M.l+iw-10, M.t+34);
+    // 读数
+    const densAt=truth(mf)/peak;
+    read.innerHTML='w = <b>'+w.toFixed(2)+'</b> ｜ 离散头 argmax = <b>'+aDisc.toFixed(1)+'</b>（真实模式之一）'
+      +' ｜ 高斯拟合 μ = <b>'+mf.toFixed(3)+'</b>，σ = <b>'+sf.toFixed(3)+'</b>'
+      +' ｜ 高斯均值处真实密度 / 峰值 = <b>'+densAt.toFixed(3)+'</b>'
+      +(densAt<0.1?' <b style="color:'+RED+'">← 回归动作落在无人区！</b>':'');
+  }
+  document.querySelectorAll('[data-bins]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-bins]').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on'); mode=b.getAttribute('data-bins'); draw();
+    });
+  });
+  sl.addEventListener('input',function(){ w=sl.value/100; dv.textContent=w.toFixed(2); draw(); });
+  draw();
+})();
+
+/* ================= 演示 2 · 数据规模 vs 泛化 ================= */
+(function(){
+  const cv=document.getElementById('cv-scale'); if(!cv) return;
+  const read=document.getElementById('read-scale');
+  const sl=document.getElementById('sl-div'), dv=document.getElementById('dv-div');
+  let div=1.0, anchor=true;
+  const LX0=3.0, LX1=5.1139; // log10(1k) .. log10(130k)
+  const seen=function(lx){ return 0.996/(1+Math.exp(-2.0*(lx-3.3))); };
+  const unseen=function(lx){ const le=lx+Math.log10(Math.pow(div,2.3));
+    return 0.888/(1+Math.exp(-1.6*(le-4.0))); };
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], H=cw[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:20,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(lx){ return M.l+iw*(lx-LX0)/(LX1-LX0); };
+    const Y=function(v){ return M.t+ih*(1-v); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.textAlign='right';
+    for(let v=0;v<=1.001;v+=0.25){
+      ctx.fillText((v*100).toFixed(0)+'%', M.l-9, Y(v)+4);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(M.l,Y(v)); ctx.lineTo(M.l+iw,Y(v)); ctx.stroke();
+    }
+    ctx.textAlign='center';
+    const ticks=[[3.0,'1k'],[3.477,'3k'],[4.0,'10k'],[4.477,'30k'],[5.114,'130k']];
+    ticks.forEach(function(t){ ctx.fillText(t[1], X(t[0]), M.t+ih+17); });
+    ctx.fillText('训练数据量（真机演示片段，log 刻度）', M.l+iw/2, M.t+ih+34);
+    // 曲线
+    const plot=function(fn,color){
+      ctx.beginPath();
+      for(let j=0;j<=160;j++){ const lx=LX0+(LX1-LX0)*j/160;
+        if(j===0) ctx.moveTo(X(lx),Y(fn(lx))); else ctx.lineTo(X(lx),Y(fn(lx))); }
+      ctx.strokeStyle=color; ctx.lineWidth=2.6; ctx.stroke();
+    };
+    plot(seen,ACC); plot(unseen,PUR);
+    // 130k 锚点
+    if(anchor){
+      const xa=X(LX1);
+      ctx.strokeStyle=WARM; ctx.setLineDash([5,4]); ctx.beginPath();
+      ctx.moveTo(xa,M.t); ctx.lineTo(xa,M.t+ih); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(xa,Y(seen(LX1)),5,0,7); ctx.fill();
+      ctx.fillStyle=PUR; ctx.beginPath(); ctx.arc(xa,Y(unseen(LX1)),5,0,7); ctx.fill();
+      ctx.fillStyle=WARM; ctx.textAlign='right'; ctx.font='12px sans-serif';
+      ctx.fillText('RT-1 实际规模', xa-10, M.t+34);
+    }
+    // 图例
+    ctx.textAlign='left'; ctx.font='12px sans-serif';
+    ctx.fillStyle=ACC; ctx.fillText('— 已见任务', M.l+12, M.t+18);
+    ctx.fillStyle=PUR; ctx.fillText('— 未见指令（多样性 '+Math.round(div*100)+'%）', M.l+12, M.t+36);
+    // 读数
+    const eff=Math.pow(div,2.3);
+    read.innerHTML='130k 片段处：已见任务 <b>'+(seen(LX1)*100).toFixed(1)+'%</b>'
+      +' ｜ 未见指令 <b>'+(unseen(LX1)*100).toFixed(1)+'%</b>'
+      +' ｜ 多样性 '+Math.round(div*100)+'% ⇒ 有效数据量 ≈ <b>'+(eff*100).toFixed(1)+'%</b>（γ=2.3，论文：75% 任务 ≈ 51% 数据）';
+  }
+  document.querySelectorAll('[data-anchor]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-anchor]').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on'); anchor=(b.getAttribute('data-anchor')==='on'); draw();
+    });
+  });
+  sl.addEventListener('input',function(){ div=sl.value/100; dv.textContent=Math.round(div*100)+'%'; draw(); });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

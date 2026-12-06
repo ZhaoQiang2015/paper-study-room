@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · Data 数据管道</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dataloader">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 5 篇 · 训练篇</div>
+<h1>Data 数据管道——喂饱 GPU 的那条供给线</h1>
+<div class="en">torch.utils.data：Dataset / IterableDataset · Sampler · DataLoader 参数全景 · collate_fn · 多进程预取</div>
+<div class="meta"><span class="chip">torch.utils.data · PyTorch 2.x 稳定语义</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/data.html" target="_blank">pytorch.org/docs/stable/data.html</a></span><span class="chip">上承 nn 层与损失 · 下启 优化器与调度</span><span class="chip">PyTorch 5 / 13 篇</span></div>
+<p class="abstract">训练吞吐的瓶颈常常不在 GPU，而在<b>数据供给</b>：解码、增强、组 batch 这些 CPU 工作一旦跟不上，几千个 CUDA 核心就只能空转。PyTorch 用一组极小抽象把它工程化：<b>Dataset</b> 定义「第 i 个样本是什么」，<b>Sampler</b> 决定「按什么顺序取」，<b>DataLoader</b> 负责「组 batch、多进程、预取、锁页」的流水线。本篇由浅入深拆解：两种 Dataset 范式、WeightedRandomSampler 类别平衡权重公式、DataLoader 十七个构造参数、collate_fn 补齐变长序列、num_workers 的 fork/spawn 语义，以及 pin_memory + non_blocking 的 H2D 加速——最后用动画回答「num_workers 开到几才够」。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">2 类</div><div class="k">Dataset 抽象：map-style（__len__/__getitem__）与 iterable-style（__iter__）</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">17 个</div><div class="k">DataLoader 2.x 构造参数全景，本文拆解高频 10 个</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">2 批</div><div class="k">prefetch_factor 默认值：每 worker 预取的 batch 数，流水线深度来源</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">1 行</div><div class="k">pin_memory + non_blocking=True：H2D 拷贝与计算重叠的标准写法</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：数据管道在训练循环中的位置</a></li>
+<li><a href="#s2">核心概念：两种 Dataset、Sampler 与加权采样公式</a></li>
+<li><a href="#s3">API 全景：DataLoader 参数与 Sampler 家族</a></li>
+<li><a href="#s4">代码实战：变长序列 Dataset + 加权采样 + 多进程加载</a></li>
+<li><a href="#s5">可交互演示：数据管道流水线与 num_workers 瓶颈</a></li>
+<li><a href="#s6">常见坑：spawn、种子、pin_memory 误用与 Iterable 分片</a></li>
+<li><a href="#s7">与其它模块协作：缓存、DDP、AMP 与训练循环</a></li>
+<li><a href="#s8">小结与演化时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>05.1</span>定位：数据管道在训练循环中的位置</h2>
+<p>一个标准训练 step 可拆成两段：<b>取数</b>（读样本 → 解码 → 增强 → 组 batch → 拷贝到 GPU）与<b>计算</b>（前向 → 损失 → 反向 → 更新，见 <a href="optimizer.html">第 6 篇</a>）。理想情况下两者应<b>完全重叠</b>：GPU 在算第 t 个 batch 时，CPU 进程池已在准备第 t+1、t+2 个。DataLoader 存在的全部意义，就是把取数剥离到 worker 子进程、维护一条有深度的预取队列，让 GPU 永不等待。它值得单独成篇，因为是工程事故高发区：<code>nvidia-smi</code> 利用率呈锯齿，十有八九是数据断粮；shuffle 与 sampler 互斥、Iterable 多 worker 重复、种子未分化这类 bug 不报错只降质量；同段代码在 Linux（fork）正常、到 Win/macOS（spawn）就递归起进程崩溃——差一个 <code>if __name__ == '__main__'</code>。</p>
+<div class="callout"><div class="t">一句话定位</div>
+Dataset 回答「数据是什么」，Sampler 回答「按什么顺序给」，DataLoader 回答「怎么并行、成批、不停顿地送到 GPU」。三者都是<b>纯 CPU 侧</b>抽象：管道里的张量不进计算图——数据侧与 Autograd（<a href="autograd.html">第 2 篇</a>）的唯一接口，是喂进模型那一刻的输入张量。</div>
+</section>
+<section id="s2">
+<h2><span>05.2</span>核心概念：两种 Dataset、Sampler 与加权采样公式</h2>
+<h3><span class="no">2.1</span>map-style Dataset：随机访问的世界</h3>
+<p>绝大多数数据集继承 <code>Dataset</code>，实现两个魔术方法即可：<code>__len__</code> 返回总数，<code>__getitem__(idx)</code> 按索引返回一个样本（通常是 <code>(input, target)</code>）。「按下标随机访问」是 DataLoader 一切能力的地基：<b>正因为可随机访问，Sampler 才能自由决定顺序</b>——打乱、加权、子集、分布式切分，都只是生成不同的索引序列。</p>
+<h3><span class="no">2.2</span>IterableDataset：流式的世界</h3>
+<p>当数据无法随机访问（日志流、超大语料流式解压）或「第 i 个样本」没有定义时，继承 <code>IterableDataset</code> 实现 <code>__iter__</code>：DataLoader 不再传索引，直接驱动迭代器。代价同样明确——<b>没有 __len__ 就没有确切 epoch 边界</b>，shuffle 要靠 buffer 洗牌自实现，多 worker 下必须按 <code>get_worker_info()</code> 手动分片，否则每个 worker 各吐一份全量数据（详见 <a href="#s6">§6</a>）。</p>
+<h3><span class="no">2.3</span>Sampler：顺序的制定者</h3>
+<p>DataLoader 的 <code>shuffle=True</code> 并非自己洗牌，而是自动挂上 <code>RandomSampler</code>（False 时挂 <code>SequentialSampler</code>）。显式传入 <code>sampler</code> 即可接管顺序；处理<b>类别不平衡</b>最常用 <code>WeightedRandomSampler</code>：给每个样本一个权重，按归一化概率有放回抽取。经典配方是「按类别频率取倒数」——设类别 \(c\) 的样本数为 \(n_c\)，则样本 \(i\) 的权重与采样概率为：</p>
+<div class="formula"><div class="cap">类别平衡加权采样（WeightedRandomSampler 经典配方）</div>
+$$w_i = \frac{1}{n_{c(i)}}, \qquad P(\text{抽到样本 } i) = \frac{w_i}{\sum_{j=1}^{N} w_j} = \frac{1 / n_{c(i)}}{\sum_{c'} n_{c'} \cdot \frac{1}{n_{c'}}} = \frac{1}{C \cdot n_{c(i)}}$$</div>
+<p>右端揭示了本质：<b>每个类别被抽中的总概率都是 \(1/C\)</b>——少数类升采样、多数类降采样，epoch 内类别期望严格均衡。代价是有放回采样让少数类在一个 epoch 内重复出现，极不平衡时要结合增强防过拟合。<code>num_samples</code> 默认等于数据集大小，语义是「每 epoch 抽取次数」，可按需调整。</p>
+<h3><span class="no">2.4</span>流水线的吞吐模型</h3>
+<p>把取数与计算看成两级流水，step 时间近似为：</p>
+<div class="formula"><div class="cap">数据-计算重叠的吞吐上界</div>
+$$T_{\text{step}} \approx \max\big(T_{\text{data}},\; T_{\text{compute}}\big), \qquad T_{\text{data}} \approx \frac{\text{batch 准备时间}}{N_{\text{workers}}}$$</div>
+<p>num_workers 调参的第一性原理：<b>加 worker 只在 \(T_{\text{data}} &gt; T_{\text{compute}}\) 时有效</b>；数据侧不再是瓶颈后，继续加只增加内存与进程开销。每个 worker 还会提前预取 <code>prefetch_factor</code>（默认 2）个 batch，队列深度 = workers × prefetch_factor，即流水线缓冲容量。<a href="#s5">§5 的演示</a>把这条不等式做成了可拖滑杆观察的动画。</p>
+</section>
+<section id="s3">
+<h2><span>05.3</span>API 全景：DataLoader 参数与 Sampler 家族</h2>
+<p>DataLoader 共 17 个构造参数，高频约 10 个。按「组 batch → 顺序 → 并行 → 传输」归组（默认值均为 PyTorch 2.x）：</p>
+<div class="tblwrap"><table>
+<caption>DataLoader 构造参数全景（PyTorch 2.x，按语义分组）</caption>
+<thead><tr><th>参数</th><th>默认值</th><th>语义</th><th>实战建议</th></tr></thead>
+<tbody>
+<tr><td><code>dataset</code></td><td>—</td><td>Dataset 或 IterableDataset 实例</td><td>两种范式决定后续多数参数行为</td></tr>
+<tr class="hl"><td><code>batch_size</code></td><td class="num">1</td><td>每个 batch 的样本数</td><td>与显存、学习率联动调（见 <a href="optimizer.html">第 6 篇</a>）</td></tr>
+<tr><td><code>drop_last</code></td><td class="num">False</td><td>丢弃最后不足 batch_size 的尾批</td><td>BatchNorm 训练 / DDP 等长需求时设 True；评估务必 False</td></tr>
+<tr><td><code>collate_fn</code></td><td class="num">None</td><td>把样本列表合成 batch 的函数，默认 default_collate</td><td>变长序列 padding、自定义结构时重写</td></tr>
+<tr class="hl"><td><code>shuffle</code></td><td class="num">None</td><td>True 等价于挂 RandomSampler</td><td>与 sampler 互斥，二选一；IterableDataset 不支持</td></tr>
+<tr><td><code>sampler</code></td><td class="num">None</td><td>自定义索引/样本顺序（如 WeightedRandomSampler）</td><td>设置后 shuffle 必须为 None</td></tr>
+<tr><td><code>batch_sampler</code></td><td class="num">None</td><td>直接产出「索引的 batch」，与上面三者互斥</td><td>按长度分桶（bucket）等高级场景</td></tr>
+<tr><td><code>generator</code></td><td class="num">None</td><td>RandomSampler 的随机源</td><td>复现实验时手动 seed 后传入</td></tr>
+<tr class="hl"><td><code>num_workers</code></td><td class="num">0</td><td>加载子进程数；0 = 主进程内加载</td><td>经验起点 4～8 / 每 GPU；以 GPU 不饿为准，非越大越好</td></tr>
+<tr><td><code>prefetch_factor</code></td><td class="num">None→2</td><td>每个 worker 预取的 batch 数</td><td>队列深度 = workers × 该值；仅 num_workers&gt;0 有效</td></tr>
+<tr><td><code>persistent_workers</code></td><td class="num">False</td><td>epoch 结束后保留 worker 进程</td><td>epoch 短、样本小时必开，省掉反复 fork/spawn 开销</td></tr>
+<tr><td><code>worker_init_fn</code></td><td class="num">None</td><td>每个 worker 启动时的钩子（id 0..N-1）</td><td>分化 numpy/random 种子的标准入口</td></tr>
+<tr><td><code>multiprocessing_context</code></td><td class="num">None</td><td>fork / spawn / forkserver</td><td>Linux 默认 fork；CUDA 已在主进程初始化时需 spawn</td></tr>
+<tr><td><code>timeout</code></td><td class="num">0</td><td>从 worker 取 batch 的超时秒数，0 = 不限</td><td>网络盘 / 不稳定存储建议设正值以便暴露慢 worker</td></tr>
+<tr class="hl"><td><code>pin_memory</code></td><td class="num">False</td><td>collate 输出拷入锁页（pinned）内存</td><td>CUDA 训练建议 True，并配合 non_blocking=True</td></tr>
+<tr><td><code>pin_memory_device</code></td><td class="num">''</td><td>锁页到指定设备对应的 NUMA 节点</td><td>多 GPU 机器上设为当前 cuda 设备更优</td></tr>
+<tr><td><code>in_order</code></td><td class="num">None</td><td>Iterable 场景是否保证按 worker 顺序返回</td><td>False 可换取更高吞吐（允许乱序交付）</td></tr>
+</tbody>
+</table></div>
+<p>Sampler 家族一览（均可传入 <code>sampler=</code>）：</p>
+<div class="tblwrap"><table>
+<caption>Sampler 家族速查</caption>
+<thead><tr><th>Sampler</th><th>顺序语义</th><th>典型场景</th></tr></thead>
+<tbody>
+<tr><td><code>SequentialSampler</code></td><td>0..N-1 顺序</td><td>评估 / 验证集</td></tr>
+<tr><td><code>RandomSampler</code></td><td>随机置换（可有无放回）</td><td>shuffle=True 的默认实现</td></tr>
+<tr class="hl"><td><code>WeightedRandomSampler</code></td><td>按权重有放回抽 num_samples 次</td><td>类别不平衡升采样（公式见 §2）</td></tr>
+<tr><td><code>SubsetRandomSampler</code></td><td>给定索引子集内随机</td><td>快速划 train/val 子集</td></tr>
+<tr><td><code>BatchSampler</code></td><td>把另一 Sampler 的索引打包成批</td><td>长度分桶减少 padding 浪费</td></tr>
+<tr><td><code>DistributedSampler</code></td><td>按 rank 切分 + set_epoch 换洗牌种子</td><td>DDP 多卡（见 <a href="ddp.html">第 8 篇</a>）</td></tr>
+</tbody>
+</table></div>
+<div class="callout warm"><div class="t">两组互斥关系要记住</div>
+<code>shuffle</code> × <code>sampler</code> 互斥（同给抛 ValueError）；<code>batch_sampler</code> 与 <code>batch_size / shuffle / sampler / drop_last</code> 全部互斥（它把「成批」整个接管）。IterableDataset 下 shuffle/sampler 语义转移到 <code>__iter__</code> 内部，DataLoader 只负责并行驱动。</div>
+</section>
+<section id="s4">
+<h2><span>05.4</span>代码实战：变长序列 Dataset + 加权采样 + 多进程加载</h2>
+<p>下面是一段可直接运行的 PyTorch 2.x 示例：变长文本 Dataset、collate_fn 动态 padding、WeightedRandomSampler 平衡 9:1 类别分布、多进程 + 锁页内存 + 种子分化的标准配置。逐行注释：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">data_pipeline.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> random
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">import</span> torch
+<span class="kw">from</span> torch.utils.data <span class="kw">import</span> Dataset, DataLoader
+<span class="kw">from</span> torch.utils.data <span class="kw">import</span> WeightedRandomSampler
+<span class="kw">from</span> torch.nn.utils.rnn <span class="kw">import</span> pad_sequence
+
+<span class="kw">class</span> <span class="fn">TextDataset</span>(Dataset):
+    <span class="str">"""map-style：__len__ + __getitem__ 即构成合法数据集"""</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, n=<span class="num">10000</span>, imb=<span class="num">0.9</span>):
+        rng = np.random.default_rng(<span class="num">42</span>)
+        <span class="cm"># 9:1 类别不平衡的标签；长度 5~40 的变长 token 序列</span>
+        self.labels = (rng.random(n) &gt; imb).astype(np.int64)
+        self.seqs = [torch.from_numpy(rng.integers(<span class="num">0</span>, <span class="num">30000</span>, size=rng.integers(<span class="num">5</span>, <span class="num">41</span>)))
+                     <span class="kw">for</span> _ <span class="kw">in</span> range(n)]
+
+    <span class="kw">def</span> <span class="fn">__len__</span>(self):
+        <span class="kw">return</span> len(self.labels)          <span class="cm"># ① 样本总数，epoch 边界的依据</span>
+
+    <span class="kw">def</span> <span class="fn">__getitem__</span>(self, idx):
+        <span class="cm"># ② 只返回「一个样本」——成批是 collate_fn 的事，不要在这里 stack</span>
+        <span class="kw">return</span> self.seqs[idx], torch.tensor(self.labels[idx])
+
+<span class="kw">def</span> <span class="fn">collate_pad</span>(batch):
+    <span class="str">"""自定义 collate：变长序列动态 padding 到本 batch 最长"""</span>
+    seqs, labels = zip(*batch)                 <span class="cm"># batch 是 __getitem__ 返回值的列表</span>
+    padded = pad_sequence(seqs, batch_first=<span class="num">True</span>, padding_value=<span class="num">0</span>)  <span class="cm"># [B, L_max]</span>
+    lengths = torch.tensor([len(s) <span class="kw">for</span> s <span class="kw">in</span> seqs])                    <span class="cm"># 供 pack_padded_sequence</span>
+    <span class="kw">return</span> padded, torch.stack(labels), lengths
+
+<span class="kw">def</span> <span class="fn">seed_worker</span>(worker_id):
+    <span class="cm"># ③ 每个 worker 必须分化随机种子，否则 N 个 worker 产出完全相同的增强</span>
+    base = torch.initial_seed() % <span class="num">2</span>**<span class="num">32</span>     <span class="cm"># DataLoader 已为每 worker 设好 torch 种子</span>
+    np.random.seed(base); random.seed(base)      <span class="cm"># numpy / python 随机源手动对齐</span>
+
+<span class="kw">if</span> __name__ == <span class="str">'__main__'</span>:                    <span class="cm"># ④ spawn 平台（Win/macOS）的保命符</span>
+    ds = TextDataset()
+    <span class="cm"># ⑤ 类别平衡：w_i = 1/n_c(i)，每类期望被抽概率 1/C</span>
+    n0, n1 = np.bincount(ds.labels)
+    weights = torch.where(torch.tensor(ds.labels) == <span class="num">0</span>, <span class="num">1.0</span> / n0, <span class="num">1.0</span> / n1)
+    sampler = WeightedRandomSampler(weights, num_samples=len(ds), replacement=<span class="num">True</span>)
+
+    loader = DataLoader(
+        ds, batch_size=<span class="num">32</span>,
+        sampler=sampler,                       <span class="cm"># ⑥ 与 shuffle 互斥：传了 sampler 就别开 shuffle</span>
+        num_workers=<span class="num">4</span>,                         <span class="cm"># ⑦ 4 个子进程并行取数</span>
+        prefetch_factor=<span class="num">2</span>,                     <span class="cm"># ⑧ 队列深度 = 4 × 2 = 8 个 batch</span>
+        persistent_workers=<span class="num">True</span>,               <span class="cm"># ⑨ epoch 边界不重建 worker</span>
+        pin_memory=<span class="num">True</span>,                       <span class="cm"># ⑩ 锁页内存，配合 non_blocking 异步 H2D</span>
+        worker_init_fn=seed_worker,
+        drop_last=<span class="num">True</span>)                        <span class="cm"># 训练丢尾批，保证批形状恒定</span>
+
+    <span class="kw">for</span> epoch <span class="kw">in</span> range(<span class="num">2</span>):
+        <span class="kw">for</span> x, y, lengths <span class="kw">in</span> loader:
+            x = x.to(<span class="str">'cuda'</span>, non_blocking=<span class="num">True</span>)     <span class="cm"># ⑪ 锁页 + 异步 = 拷贝与计算重叠</span>
+            y = y.to(<span class="str">'cuda'</span>, non_blocking=<span class="num">True</span>)
+            <span class="cm"># logits = model(x, lengths) ... 进入第 6 篇的训练循环</span></code></pre></div>
+<p>三个细节：<b>其一</b>，<code>__getitem__</code> 不做 batch 级操作——DataLoader 收集 <code>batch_size</code> 个返回值成列表交给 <code>collate_fn</code>，「成批」只有这一个入口；<b>其二</b>，<code>pad_sequence</code> pad 到<b>本 batch 最长</b>而非全局最长，配合按长度分桶的 BatchSampler 可压低 padding 浪费；<b>其三</b>，worker 内 <code>torch.initial_seed()</code> 返回已分化的种子（base_seed + worker_id），用它驱动 numpy/random 即对齐三套随机源。</p>
+</section>
+<section id="s5">
+<h2><span>05.5</span>可交互演示：数据管道流水线与 num_workers 瓶颈</h2>
+<p>下面的动画把 §2.4 的吞吐模型做成可观察的流水线：左侧 24 个样本经 Sampler 洗牌、按 batch_size=4 打包，由 worker 队列并行搬运（加载时间带高斯抖动），送入右侧 GPU。点播放看流动，拖滑杆切 <b>num_workers = 0 / 2 / 4</b>，观察吞吐与瓶颈高亮变化。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 数据管道流水线：样本 → 洗牌 → 打包 → worker 并行 → GPU</div><div class="ds">num_workers=0 时加载与计算串行无法重叠；worker 增多后瓶颈转移到 GPU——再调大也没有收益</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="pipe-play" class="on">▶ 播放</button><button id="pipe-reset">↺ 重置</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">num_workers</span><input type="range" id="sl-workers" min="0" max="4" value="2" step="2"><span class="sl-val" id="sv-workers">2</span></div>
+<canvas id="cv-pipe" width="1040" height="440" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>正在加载（worker 忙）</span><span><i style="background:#4a5168"></i>等待 / 空闲</span><span><i style="background:#1e7f4f"></i>GPU 计算中</span><span><i style="background:#c0392b"></i>瓶颈高亮（饥饿 / 阻塞）</span></div>
+<div class="demo-read" id="pipe-msg"></div>
+<div class="demo-note">教学化仿真：单 batch 加载约 1.0s（含高斯抖动），GPU 单步约 0.9s；num_workers=0 时主进程串行执行「加载 → 计算」无法重叠。队列容量 = workers × prefetch_factor(2)。种子固定，重置可复现。</div>
+</div>
+</div>
+<p>读图要点：<b>0</b> 时主进程在「加载」与「计算」间来回切换，GPU 一半时间空转；<b>2</b> 时加载速率恰好压过消费速率，吞吐接近上限；<b>4</b> 时队列常年满仓、worker 频繁阻塞——瓶颈已转移到 GPU，再加 worker 只是浪费内存与 CPU，与 \(T_{\text{step}}\approx\max(T_{\text{data}},T_{\text{compute}})\) 的预测一致。</p>
+</section>
+<section id="s6">
+<h2><span>05.6</span>常见坑：spawn、种子、pin_memory 误用与 Iterable 分片</h2>
+<div class="callout red"><div class="t">坑 1 · Windows/macOS 上漏写 if __name__ == '__main__'</div>
+Linux 默认 <b>fork</b>：子进程继承父进程内存镜像；Windows/macOS 默认 <b>spawn</b>：每个 worker 要<b>重新 import 主模块</b>——若创建 DataLoader 的代码写在模块顶层，import 会再次执行它，递归 spawn 子进程，直接 <code>RuntimeError</code> 或进程爆炸。执行代码收进 <code>if __name__ == '__main__':</code> 是跨平台铁律；Jupyter 无 __main__ 语义，num_workers&gt;0 常需 spawn context 或干脆设 0。</div>
+<div class="callout warm"><div class="t">坑 2 · 所有 worker 用了同一个随机种子</div>
+fork 复制父进程随机状态：增强若用 <code>numpy.random</code> / <code>random</code> 且未在 worker 内重置种子，N 个 worker 产出<b>完全相同的随机序列</b>——增强退化成「每样本只有 N 种变体」。PyTorch 只为 torch 随机源做了分化（base_seed + worker_id），numpy/random 不管；标准解法就是 §4 的 <code>worker_init_fn</code> 三行。</div>
+<div class="callout warm"><div class="t">坑 3 · pin_memory=True 却没有 non_blocking，或对 GPU 张量滥用</div>
+锁页内存的收益只有一个：<b>让 .to('cuda') 可异步（non_blocking=True）</b>、拷贝与计算重叠；只开 pin_memory 不异步拷贝，只是白付锁页代价。反过来，若数据已在 GPU 上预处理（DALI、GPU decode），再开 pin_memory 无意义——pin 的对象是 CPU 张量。</div>
+<div class="callout purple"><div class="t">坑 4 · IterableDataset 多 worker 数据重复</div>
+IterableDataset 的 <code>__iter__</code> 在<b>每个 worker 里各跑一份</b>。若不在内部按 <code>get_worker_info()</code> 的 id/num_workers 切分（如 <code>itertools.islice(it, wid, None, nw)</code> 跳读），每个 worker 都吐出全量数据，模型把数据看了 N 遍而指标毫无异常——最难察觉的正确性 bug 之一。同理，Iterable 的 shuffle 只能用 buffer 洗牌近似。</div>
+<div class="callout green"><div class="t">坑 5 · num_workers 越大越好 & fork 内存膨胀</div>
+每个 worker 是完整进程：fork 的写时复制意味着 Dataset 在 __init__ 持有的大对象（如整表 numpy 数组）一旦被<b>写入</b>就触发整页复制，N 个 worker 内存成倍膨胀；大对象请用 <code>share_memory_()</code> 或 memmap 惰性加载。worker 过多还会引发上下文切换抖动——从 4 起步、观测 GPU 利用率，够用即停；epoch 很短时搭配 <code>persistent_workers=True</code> 消除反复建进程的开销。</div>
+</section>
+<section id="s7">
+<h2><span>05.7</span>与其它模块协作：缓存、DDP、AMP 与训练循环</h2>
+<ul>
+<li><b>与上游预处理</b>：torchvision <code>transforms</code> 挂在 <code>__getitem__</code> 里逐样本在线执行；HuggingFace <code>datasets</code> 的 <code>.map()</code> 思路相反——把确定性预处理<b>离线物化</b>进缓存（arrow/memmap），训练期只做随机增强。判断标准：耗时且确定的离线做，随机的在线做。</li>
+<li><b>与 nn 层（<a href="nnlayers.html">第 4 篇</a>）</b>：BatchNorm 对 batch 统计量敏感，训练 loader 常配 <code>drop_last=True</code> 避免尾批污染 running stats；评估 loader 必须 drop_last=False 覆盖全量。</li>
+<li><b>与优化器/调度（<a href="optimizer.html">第 6 篇</a>）</b>：<code>len(loader)</code> = ceil(N / batch_size)（drop_last 时 floor），是 OneCycleLR 等按 step 调度器 <code>total_steps = epochs × len(loader)</code> 的来源；batch_size 改变时学习率要联动缩放。</li>
+<li><b>与训练循环/AMP（<a href="trainloop.html">第 7 篇</a>）</b>：<code>pin_memory + non_blocking</code> 的异步拷贝只有在「拷完马上算」的紧凑循环里才有收益；H2D 拷贝应尽量放在 autocast 之外。</li>
+<li><b>与 DDP（<a href="ddp.html">第 8 篇</a>）</b>：多卡时 <code>DistributedSampler</code> 接管切分与洗牌，每个 epoch 开始必须 <code>sampler.set_epoch(epoch)</code> 换种子，否则各 rank 洗牌顺序相同、分片失效——DDP 最经典的静默 bug。</li>
+</ul>
+<div class="callout"><div class="t">性能自查清单</div>
+三板斧：① <code>nvidia-smi</code> 看利用率是否锯齿；② 跑「只取数不计算」的纯 loader benchmark；③ Profiler 看 <code>enumerate(DataLoader)</code> 的 GPU idle 间隙。先量化，再决定加 worker、开 persistent 还是换解码库（nvJPEG / WebP）。</div>
+</section>
+<section id="s8">
+<h2><span>05.8</span>小结与演化时间线</h2>
+<p>要点回顾：管道是<b>纯 CPU 侧</b>三层抽象——Dataset 定样本、Sampler 定顺序、DataLoader 定并行流水线；类别不平衡用 WeightedRandomSampler（\(w_i=1/n_{c(i)}\)）抽平类别期望；变长数据用 collate_fn 动态 padding；workers × prefetch_factor 决定预取深度，目标是 \(T_{\text{data}} \le T_{\text{compute}}\) 而非越大越好；跨平台务必 <code>__main__</code> 守护、种子务必分化、Iterable 务必分片。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016–2017</div><div class="tl-title">torch.utils.data 三件套诞生</div></div><div class="tl-body"><p>Dataset + DataLoader + Sampler 的最小抽象随 PyTorch 早期版本确立，沿用至今几乎未变——框架里最长寿的 API 设计之一。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019</div><div class="tl-title">IterableDataset 引入（1.2）</div></div><div class="tl-body"><p>为流式与超大数据补上第二范式：__iter__ 驱动、无索引语义；也带来多 worker 手动分片这一延续至今的负担。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020</div><div class="tl-title">persistent_workers + prefetch_factor（1.7）</div></div><div class="tl-body"><p>epoch 边界不再重建 worker，预取深度变为显式参数——「队列深度 = workers × prefetch」的心智模型自此成立。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2023</div><div class="tl-title">TorchData / DataLoader2 实验与回落</div></div><div class="tl-body"><p>官方曾以 DataPipe 重构数据栈（DataLoader2），因复杂度与生态惯性未成主流，其后归档；经典 DataLoader 确认为长期主路径——稳定语义本身就是特性。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2.x 至今</div><div class="tl-title">打磨期：pin_memory_device、in_order（本篇）</div></div><div class="tl-body"><p>2.x 不动主抽象，补齐 NUMA 感知锁页（pin_memory_device）、Iterable 乱序交付（in_order）等细节；性能重心转向解码库与缓存物化。</p><div class="kv"><span>Dataset / IterableDataset</span><span>17 个构造参数</span><span>workers × prefetch 预取队列</span><span>pin_memory + non_blocking</span></div></div></div>
+</div>
+<p>对系列的呼应：数据管道是训练篇的「供给线」，产出的 batch 张量正是 <a href="nnlayers.html">第 4 篇</a> 损失函数的输入、<a href="optimizer.html">第 6 篇</a> 优化器更新的数据来源；<code>len(loader)</code>、epoch 边界与 DistributedSampler 还将在第 6 篇调度、<a href="trainloop.html">第 7 篇</a> 训练循环与 <a href="ddp.html">第 8 篇</a> 分布式中再次出现——<b>看懂 DataLoader，后面三篇的工程细节都有落点</b>。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档. <i>torch.utils.data — Dataset / IterableDataset / DataLoader / Sampler API</i>. <a href="https://pytorch.org/docs/stable/data.html" target="_blank">pytorch.org/docs/stable/data.html</a>（本页参数语义的基准）</li>
+<li>PyTorch 官方文档. <i>Multi-processing best practices</i>. <a href="https://pytorch.org/docs/stable/notes/multiprocessing.html" target="_blank">pytorch.org/docs/stable/notes/multiprocessing.html</a>（fork / spawn 语义与 worker 行为）</li>
+<li>PyTorch 官方教程. <i>A guide on good usage of non_blocking and pin_memory() in PyTorch</i>. <a href="https://pytorch.org/tutorials/intermediate/pinmem_nonblock.html" target="_blank">pytorch.org/tutorials/intermediate/pinmem_nonblock.html</a>（锁页与异步 H2D 官方指南）</li>
+<li>PyTorch 官方文档. <i>Reproducibility — 随机性与 worker 种子</i>. <a href="https://pytorch.org/docs/stable/notes/randomness.html" target="_blank">pytorch.org/docs/stable/notes/randomness.html</a>（worker_init_fn 与 generator 的可复现配置）</li>
+<li>torchvision 官方文档. <i>Transforms v2</i>. <a href="https://pytorch.org/vision/stable/transforms.html" target="_blank">pytorch.org/vision/stable/transforms.html</a>（__getitem__ 内在线增强的标准工具）</li>
+<li>PyTorch 官方文档. <i>DistributedSampler</i>. <a href="https://pytorch.org/docs/stable/data.html#torch.utils.data.distributed.DistributedSampler" target="_blank">pytorch.org/docs/stable/data.html</a>（多卡切分与 set_epoch 语义，第 8 篇详述）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+(function(){
+  const cv=document.getElementById('cv-pipe'); if(!cv) return;
+  const ACC='#a16207', LINE='#4a5168', GRN='#1e7f4f', RED='#c0392b', FAINT='#8a90a3';
+  const msg=document.getElementById('pipe-msg');
+  const playBtn=document.getElementById('pipe-play');
+  const sl=document.getElementById('sl-workers'), sv=document.getElementById('sv-workers');
+
+  const N=24, BATCH=4, GPU_T=0.9, LOAD=1.0, PREFETCH=2, ASSEMBLE=0.08;
+  let rng, order, nextSample, batchFill, flash, lanes, queue, gpu;
+  let delivered, elapsed, epoch, starveT, blockT, prodT, dots, playing=false, lastTs=null;
+
+  function nw(){ return +sl.value; }
+  function nLanes(){ return Math.max(nw(),1); }
+  function cap(){ return serial()?1:nLanes()*PREFETCH; }
+  function serial(){ return nw()===0; }
+
+  function reshuffle(){
+    order=[]; for(let i=0;i<N;i++) order.push(i);
+    for(let i=N-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=order[i]; order[i]=order[j]; order[j]=t; }
+  }
+  function reset(){
+    rng=mulberry32(20240517);
+    reshuffle();
+    nextSample=0; batchFill=0; flash=[]; dots=[];
+    lanes=[]; for(let i=0;i<nLanes();i++) lanes.push({state:'idle',t:0,dur:LOAD});
+    queue=0; gpu={busy:false,t:0};
+    delivered=0; elapsed=0; epoch=1; starveT=0; blockT=0; prodT=0;
+    draw(); updateMsg();
+  }
+
+  function laneBusy(){ for(let i=0;i<lanes.length;i++) if(lanes[i].state!=='idle') return true; return false; }
+
+  function step(dt){
+    elapsed+=dt;
+    const paused = serial()&&(gpu.busy||laneBusy());
+    if(nextSample<N && !paused && batchFill<BATCH){
+      prodT+=dt;
+      if(prodT>=ASSEMBLE){
+        prodT=0;
+        flash.push({idx:order[nextSample], t:0.6});
+        nextSample++; batchFill++;
+      }
+    }
+    if(batchFill>=BATCH){
+      let free=-1;
+      for(let i=0;i<lanes.length;i++) if(lanes[i].state==='idle'){ free=i; break; }
+      if(free>=0){
+        batchFill=0;
+        const d=Math.max(0.4, LOAD*(1+0.3*gauss(rng)));
+        lanes[free]={state:'work',t:0,dur:d};
+        dots.push({seg:'b2w', lane:free, t:0, dur:0.35});
+      }
+    }
+    lanes.forEach(function(ln,i){
+      if(ln.state==='work'){
+        ln.t+=dt;
+        if(ln.t>=ln.dur){
+          if(queue<cap()){ queue++; ln.state='idle'; dots.push({seg:'w2q', lane:i, t:0, dur:0.3}); }
+          else { ln.state='blocked'; }
+        }
+      } else if(ln.state==='blocked'){
+        blockT+=dt;
+        if(queue<cap()){ queue++; ln.state='idle'; dots.push({seg:'w2q', lane:i, t:0, dur:0.3}); }
+      }
+    });
+    if(!gpu.busy && queue>0 && !(serial()&&laneBusy())){
+      queue--; gpu.busy=true; gpu.t=0; dots.push({seg:'q2g', t:0, dur:0.3});
+    }
+    if(gpu.busy){
+      gpu.t+=dt;
+      if(gpu.t>=GPU_T){ gpu.busy=false; delivered++; }
+    } else if(queue===0 && (laneBusy()||batchFill>0||nextSample<N)){
+      starveT+=dt;
+    }
+    if(nextSample>=N && batchFill===0 && !laneBusy() && queue===0 && !gpu.busy){
+      reshuffle(); nextSample=0; epoch++;
+    }
+    flash.forEach(function(f){ f.t-=dt; });
+    flash=flash.filter(function(f){ return f.t>0; });
+    dots.forEach(function(d){ d.t+=dt; });
+    dots=dots.filter(function(d){ return d.t<d.dur; });
+  }
+
+  function geom(W,H){
+    return {
+      ds:{x:W*0.02, y:H*0.24, w:W*0.115, h:H*0.56},
+      sm:{x:W*0.165, y:H*0.30, w:W*0.10, h:H*0.30},
+      bx:{x:W*0.30, y:H*0.30, w:W*0.095, h:H*0.30},
+      wk:{x:W*0.435, y:H*0.16, w:W*0.215, h:H*0.68},
+      qu:{x:W*0.685, y:H*0.24, w:W*0.085, h:H*0.52},
+      gp:{x:W*0.815, y:H*0.22, w:W*0.165, h:H*0.56}
+    };
+  }
+  function arrow(ctx,x1,y1,x2,y2,col){
+    ctx.strokeStyle=col||'#b9b2a0'; ctx.lineWidth=2; ctx.beginPath();
+    ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    const a=Math.atan2(y2-y1,x2-x1);
+    ctx.fillStyle=col||'#b9b2a0'; ctx.beginPath();
+    ctx.moveTo(x2,y2); ctx.lineTo(x2-9*Math.cos(a-0.42),y2-9*Math.sin(a-0.42));
+    ctx.lineTo(x2-9*Math.cos(a+0.42),y2-9*Math.sin(a+0.42)); ctx.closePath(); ctx.fill();
+  }
+  function laneY(g,i,n){ return g.wk.y+((i+0.5)/n)*g.wk.h; }
+
+  function draw(){
+    const out=fitCanvas(cv), ctx=out[0], W=out[1], H=out[2];
+    const g=geom(W,H);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    ctx.font='700 12px sans-serif'; ctx.textAlign='center';
+    const rate = elapsed>0.5 ? delivered/elapsed : 0;
+    ctx.fillStyle='#1c2033'; ctx.textAlign='left';
+    ctx.fillText('Epoch '+epoch+'　·　已交付 '+delivered+' batch　·　吞吐 '+rate.toFixed(2)+' batch/s　·　仿真 '+elapsed.toFixed(1)+'s', W*0.02, H*0.09);
+    ctx.textAlign='center';
+    ctx.fillStyle=LINE; ctx.fillText('① Dataset', g.ds.x+g.ds.w/2, g.ds.y-10);
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#d8d2c2';
+    ctx.beginPath(); ctx.roundRect(g.ds.x,g.ds.y,g.ds.w,g.ds.h,10); ctx.fill(); ctx.stroke();
+    const cols=4, rows=6, pad=g.ds.w*0.10;
+    const cw=(g.ds.w-pad*(cols+1))/cols, chh=(g.ds.h-pad*(rows+1))/rows;
+    for(let i=0;i<N;i++){
+      const cx=g.ds.x+pad+(i%cols)*(cw+pad), cy=g.ds.y+pad+Math.floor(i/cols)*(chh+pad);
+      let on=false; flash.forEach(function(f){ if(f.idx===i) on=true; });
+      ctx.fillStyle=on?ACC:'#e8e2d2';
+      ctx.beginPath(); ctx.roundRect(cx,cy,cw,chh,3); ctx.fill();
+      if(on){ ctx.strokeStyle=ACC; ctx.lineWidth=1.5; ctx.stroke(); }
+    }
+    arrow(ctx,g.ds.x+g.ds.w+3,g.ds.y+g.ds.h/2,g.sm.x-4,g.sm.y+g.sm.h/2);
+    ctx.fillStyle=LINE; ctx.fillText('② Sampler 洗牌', g.sm.x+g.sm.w/2, g.sm.y-10);
+    ctx.fillStyle='#f3efe3'; ctx.strokeStyle='#d8d2c2';
+    ctx.beginPath(); ctx.roundRect(g.sm.x,g.sm.y,g.sm.w,g.sm.h,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=LINE; ctx.font='11px sans-serif';
+    ctx.fillText('剩余 '+Math.max(0,N-nextSample)+' 样本', g.sm.x+g.sm.w/2, g.sm.y+22);
+    ctx.fillStyle=ACC; ctx.font='700 12px monospace';
+    const nxt=[]; for(let k=0;k<3&&nextSample+k<N;k++) nxt.push('#'+order[nextSample+k]);
+    ctx.fillText(nextSample<N?('下一抽 '+nxt.join(' ')):'（本 epoch 抽完）', g.sm.x+g.sm.w/2, g.sm.y+44);
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+    ctx.fillText('RandomSampler', g.sm.x+g.sm.w/2, g.sm.y+g.sm.h-12);
+    arrow(ctx,g.sm.x+g.sm.w+3,g.sm.y+g.sm.h/2,g.bx.x-4,g.bx.y+g.bx.h/2);
+    const fullNoLane = batchFill>=BATCH;
+    ctx.fillStyle=LINE; ctx.fillText('③ 打包 ×'+BATCH, g.bx.x+g.bx.w/2, g.bx.y-10);
+    ctx.fillStyle='#fff';
+    ctx.strokeStyle=fullNoLane?RED:'#d8d2c2'; ctx.lineWidth=fullNoLane?2.5:1;
+    ctx.beginPath(); ctx.roundRect(g.bx.x,g.bx.y,g.bx.w,g.bx.h,10); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+    for(let k=0;k<BATCH;k++){
+      ctx.fillStyle=k<batchFill?ACC:'#ece7d8';
+      ctx.beginPath(); ctx.roundRect(g.bx.x+g.bx.w*0.18, g.bx.y+g.bx.h*0.14+k*g.bx.h*0.2, g.bx.w*0.64, g.bx.h*0.13, 4); ctx.fill();
+    }
+    if(fullNoLane){
+      ctx.fillStyle=RED; ctx.font='700 10.5px sans-serif';
+      ctx.fillText('worker 全忙', g.bx.x+g.bx.w/2, g.bx.y+g.bx.h-8);
+    }
+    arrow(ctx,g.bx.x+g.bx.w+3,g.bx.y+g.bx.h/2,g.wk.x-4,g.wk.y+g.wk.h/2);
+    const nL=nLanes();
+    ctx.fillStyle=LINE; ctx.fillText(serial()?'④ 主进程（串行加载）':'④ worker × '+nL+'（预取深度 '+(nL*PREFETCH)+'）', g.wk.x+g.wk.w/2, g.wk.y-10);
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#d8d2c2';
+    ctx.beginPath(); ctx.roundRect(g.wk.x,g.wk.y,g.wk.w,g.wk.h,10); ctx.fill(); ctx.stroke();
+    lanes.forEach(function(ln,i){
+      const ly=laneY(g,i,nL), bw=g.wk.w*0.62, bx0=g.wk.x+g.wk.w*0.30;
+      ctx.fillStyle=LINE; ctx.font='700 11px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(serial()?'main':'W'+i, g.wk.x+g.wk.w*0.26, ly+4);
+      ctx.textAlign='center';
+      ctx.fillStyle='#eee9db';
+      ctx.beginPath(); ctx.roundRect(bx0,ly-8,bw,16,8); ctx.fill();
+      if(ln.state!=='idle'){
+        const p=Math.min(1,ln.t/ln.dur);
+        ctx.fillStyle=ln.state==='blocked'?RED:ACC;
+        ctx.beginPath(); ctx.roundRect(bx0,ly-8,Math.max(10,bw*p),16,8); ctx.fill();
+      }
+      if(ln.state==='blocked'){
+        ctx.fillStyle=RED; ctx.font='700 10px sans-serif';
+        ctx.fillText('阻塞·队列满', bx0+bw/2, ly-14);
+      }
+    });
+    arrow(ctx,g.wk.x+g.wk.w+3,g.wk.y+g.wk.h/2,g.qu.x-4,g.qu.y+g.qu.h/2);
+    const qcap=cap(), qFull=queue>=qcap;
+    ctx.fillStyle=LINE; ctx.fillText('⑤ 预取队列 ≤'+qcap, g.qu.x+g.qu.w/2, g.qu.y-10);
+    ctx.strokeStyle=qFull?RED:'#d8d2c2'; ctx.lineWidth=qFull?2.5:1;
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.roundRect(g.qu.x,g.qu.y,g.qu.w,g.qu.h,10); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+    for(let k=0;k<qcap;k++){
+      const sh=Math.min(26,(g.qu.h-14)/qcap-6);
+      const sy=g.qu.y+g.qu.h-8-(k+1)*(sh+6);
+      ctx.fillStyle=k<queue?GRN:'#ece7d8';
+      ctx.beginPath(); ctx.roundRect(g.qu.x+8,sy,g.qu.w-16,sh,4); ctx.fill();
+    }
+    arrow(ctx,g.qu.x+g.qu.w+3,g.qu.y+g.qu.h/2,g.gp.x-4,g.gp.y+g.gp.h/2);
+    const starving=!gpu.busy&&queue===0&&(laneBusy()||batchFill>0||nextSample<N);
+    ctx.fillStyle=LINE; ctx.fillText('⑥ GPU 训练', g.gp.x+g.gp.w/2, g.gp.y-10);
+    ctx.fillStyle='#fff';
+    ctx.strokeStyle=starving?RED:(gpu.busy?GRN:'#d8d2c2'); ctx.lineWidth=(starving||gpu.busy)?2.5:1;
+    ctx.beginPath(); ctx.roundRect(g.gp.x,g.gp.y,g.gp.w,g.gp.h,12); ctx.fill(); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle=LINE; ctx.font='700 13px sans-serif';
+    ctx.fillText('forward+backward', g.gp.x+g.gp.w/2, g.gp.y+30);
+    const bw2=g.gp.w*0.8, bx2=g.gp.x+g.gp.w*0.1, by2=g.gp.y+g.gp.h*0.52;
+    ctx.fillStyle='#eee9db';
+    ctx.beginPath(); ctx.roundRect(bx2,by2,bw2,20,10); ctx.fill();
+    if(gpu.busy){
+      ctx.fillStyle=GRN;
+      ctx.beginPath(); ctx.roundRect(bx2,by2,Math.max(12,bw2*gpu.t/GPU_T),20,10); ctx.fill();
+      ctx.fillStyle=GRN; ctx.font='700 11px sans-serif';
+      ctx.fillText('计算中 '+(gpu.t/GPU_T*100|0)+'%', g.gp.x+g.gp.w/2, by2+42);
+    } else if(starving){
+      const blink=0.55+0.45*Math.sin(elapsed*6);
+      ctx.globalAlpha=blink; ctx.fillStyle=RED; ctx.font='700 12px sans-serif';
+      ctx.fillText('GPU 饥饿：等 batch…', g.gp.x+g.gp.w/2, by2+42); ctx.globalAlpha=1;
+    } else {
+      ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+      ctx.fillText('空闲', g.gp.x+g.gp.w/2, by2+42);
+    }
+    dots.forEach(function(d){
+      const p=d.t/d.dur;
+      let x1,y1,x2,y2;
+      if(d.seg==='b2w'){ x1=g.bx.x+g.bx.w; y1=g.bx.y+g.bx.h/2; x2=g.wk.x; y2=laneY(g,d.lane,nL); }
+      else if(d.seg==='w2q'){ x1=g.wk.x+g.wk.w; y1=laneY(g,d.lane,nL); x2=g.qu.x+g.qu.w/2; y2=g.qu.y+g.qu.h/2; }
+      else { x1=g.qu.x+g.qu.w; y1=g.qu.y+g.qu.h/2; x2=g.gp.x; y2=g.gp.y+g.gp.h/2; }
+      ctx.fillStyle=ACC;
+      ctx.beginPath(); ctx.arc(x1+(x2-x1)*p, y1+(y2-y1)*p, 4.5, 0, 7); ctx.fill();
+    });
+  }
+
+  function updateMsg(){
+    const n=nw();
+    const rate=elapsed>0.5?(delivered/elapsed):0;
+    const sPct=elapsed>1?(starveT/elapsed*100):0;
+    const bPct=elapsed>1?(blockT/elapsed*100):0;
+    let verdict;
+    if(serial()){
+      verdict='主进程串行：加载 '+LOAD.toFixed(1)+'s 与 GPU 计算 '+GPU_T+'s <b>零重叠</b>，理论吞吐上限 ≈ '+(1/(LOAD+GPU_T)).toFixed(2)+' batch/s。';
+    } else if(sPct>bPct+8){
+      verdict='瓶颈在<b>数据侧</b>：GPU 饥饿占比 '+sPct.toFixed(0)+'%——增大 num_workers / prefetch_factor，或优化解码增强。';
+    } else if(bPct>3){
+      verdict='瓶颈在 <b>GPU 侧</b>：worker 阻塞占比 '+bPct.toFixed(0)+'%（预取队列常满）——再加 worker 无收益，应提速计算（AMP / compile）。';
+    } else {
+      verdict='供需基本平衡：数据速率恰好压过消费速率，这是 num_workers 的<b>经济点</b>。';
+    }
+    msg.innerHTML='num_workers=<b>'+n+'</b>　·　吞吐 <b>'+rate.toFixed(2)+'</b> batch/s　·　GPU 饥饿 <b>'+sPct.toFixed(0)+'%</b>　·　worker 阻塞 <b>'+bPct.toFixed(0)+'%</b><br>'+verdict;
+  }
+
+  function frame(ts){
+    if(!playing){ lastTs=null; return; }
+    if(lastTs===null) lastTs=ts;
+const dt=Math.min(0.05,(ts-lastTs)/1000)*1.6;
+    lastTs=ts;
+    step(dt); draw();
+    if((frame.k=(frame.k||0)+1)%20===0) updateMsg();
+    requestAnimationFrame(frame);
+  }
+  playBtn.addEventListener('click',function(){
+    playing=!playing;
+    playBtn.textContent=playing?'⏸ 暂停':'▶ 播放';
+    playBtn.classList.toggle('on',playing);
+    if(playing) requestAnimationFrame(frame);
+    else updateMsg();
+  });
+  document.getElementById('pipe-reset').addEventListener('click',function(){ reset(); });
+  sl.addEventListener('input',function(){
+    sv.textContent=sl.value;
+    reset();
+  });
+  reset();
+  playing=true; playBtn.textContent='⏸ 暂停';
+  requestAnimationFrame(frame);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

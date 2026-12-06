@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>目标条件策略与 HER · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlher">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>目标条件策略与 HER</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="goal">
+      <h2>策略知道想去哪里，回放知道实际到了哪里</h2>
+      <p>目标条件策略写作 \(\pi(a\mid s,g)\)，critic 同样使用目标 \(Q(s,a,g)\)。一次回放保存物理状态和动作、期望目标 \(g\) 及实际达到的目标 \(h(s')\)。例如位置任务可用距离阈值判断奖励。Gymnasium-Robotics 的公开接口分别提供 <code>observation</code>、<code>desired_goal</code> 与 <code>achieved_goal</code>。<a href="https://robotics.farama.org/content/multi-goal_api/">多目标环境接口</a></p>
+      <div class="rl-figure"><figure><figcaption>一段没有抵达原目标的轨迹</figcaption><p>原目标为 6。实际位置依次是 0 → 1 → 3 → 4。目标改标为 4 后，最后一步能提供一条真实的到达证据。</p></figure></div>
+    </section>
+    <section id="relabel">
+      <h2>用未来达到的位置为回放改标</h2>
+      <p>HER 的 future 策略从同回合、当前转移后得到的观测中抽取 \(g'=h(s_k)\)。保留原来的 \(s,a,s'\)，重新计算 \(r_g(s,a,s')\)。训练仍保留一部分原目标经验，以免数据集中只剩容易完成的替代目标。</p>
+      <p>这种复用要求给目标换标签后，已观测的物理转移仍然适用。目标若还改变路障、起点分布或渲染出的观测，就应先验证重标注是否定义了原环境能产生的样本。随机动力学也可能让“事后选到的成功”与真实目标条件下的概率分布不同。</p>
+      <p>重标注后重新计算依赖目标的奖励和终止。有些任务到达即终止，有些只把成功作为指标。与目标无关的故障和外部截断应按原规则处理。若新目标让更早的步结束，构造多步 target 时在新终止处折断。</p>
+    </section>
+    <section id="code">
+      <h2>用同一个奖励函数重算两列</h2>
+      <pre><code class="language-python">path = [0.0, 1.0, 3.0, 4.0]
+
+def reward(achieved, desired, tolerance=0.1):
+    return 0.0 if abs(achieved - desired) &lt;= tolerance else -1.0
+
+def rewards_for(path, desired):
+    return [reward(next_pos, desired) for next_pos in path[1:]]
+
+assert rewards_for(path, 6.0) == [-1.0, -1.0, -1.0]
+assert rewards_for(path, 4.0) == [-1.0, -1.0, 0.0]
+assert rewards_for(path, 3.0)[:2] == [-1.0, 0.0]</code></pre>
+      <p>把目标拼到 observation 只是网络输入的一步。实际 replay buffer 要保留轨迹索引，避免 future 抽样跨回合，且批内重标的 <code>goal</code> 必须同时写进当前和后继观测。</p>
+      <p>HER 适合 TD 类离策略更新，例如对目标条件化的 <a href="rlsac.html">SAC</a>。若换成 PPO，原动作的旧 log-prob 对应原目标，换目标后需要重新论证数据是否匹配策略梯度估计。</p>
+    </section>
+    <section id="diagnose">
+      <h2>用指定目标成功率检查迁移</h2>
+      <p>做三组对照。相同采样预算和 reward 定义下，比较纯稀疏奖励、HER 及另外设计的稠密奖励。记录真实指定目标的成功率、真实交互步数和回放里的重标比例。回放中的成功样本变多只说明训练信号变了。</p>
+      <details class="rl-review"><summary>如果原任务奖励全是 −1，改标最多能改哪些记录？</summary><p>只能为轨迹中确实到过的位置提供成功证据。对没进入的状态区域，仍需要探索、覆盖更广的示范或更好的初始策略。</p></details>
+      <p>从 <a href="rlexplore.html">探索</a>延伸到 <a href="rlfinetune.html">利用离线经验继续在线训练</a>，可把“去哪里采数据”与“如何重用采到的数据”分开实验。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

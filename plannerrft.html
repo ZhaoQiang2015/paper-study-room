@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlannerRFT 深度解读：闭环强化微调扩散规划器 · 论文精读 第 52 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#fdf1e7;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="plannerrft">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 52 篇 · 端到端自动驾驶</div>
+<h1>PlannerRFT：把扩散规划器送进「闭环驾校」——GRPO 微调遇上 10 倍速 GPU 仿真</h1>
+<div class="en">PlannerRFT: Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning</div>
+<div class="meta"><span class="chip">同济大学 / 上海创智学院 / HKU OpenDriveLab / 美团 / 理想汽车 · Li Hongchen / Li Tianyu / Li Hongyang 等 · CVPR 2026</span><span class="chip"><a href="https://arxiv.org/abs/2601.12901" target="_blank">arXiv 2601.12901</a></span><span class="chip">扩散规划 · GRPO · 闭环强化微调 · GPU 并行仿真</span><span class="chip">系列 52 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">端到端自动驾驶方向 · CVPR 2026（v1 2026-01-19）· 项目页 opendrivelab.com/PlannerRFT · 附录承诺 Apache 2.0 开源（地址未核实）</div>
+<p class="abstract">模仿学习训出的扩散规划器有个结构性矛盾：训练时看开环日志里的「标准答案」，上岗后却要在闭环里为每个动作买单——误差复合、因果混淆，开环高分不等于闭环不撞。PlannerRFT 把 IL 预训练的 Diffusion Planner 送进自建「闭环驾校」：<b>Policy-Guided Denoising</b> 在去噪中注入横/纵向正交解耦的残差偏移，一次采出多模态机动轨迹；去噪过程建模为 MDP，用 <b>GRPO</b> 按组内相对优势微调；独立 <b>Exploration Policy</b> 以 PPO 学习场景自适应的引导尺度；<b>survival reward</b> 只在未终止前缀上累积，救回硬场景中塌缩为零的训练信号。支撑这一切的是 <b>nuMax</b>——JAX 重写的 GPU 并行 nuPlan 模拟器，rollout 提速 <b>10 倍</b>：nuPlan 闭环 reactive 评测 Val14 <b>+1.66</b>、Test14-hard <b>+2.99</b>。部署时丢弃全部辅助模块，推理与原 planner 完全一致。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#c96a2b"><div class="v">+2.99</div><div class="k">nuPlan Test14-hard 闭环 reactive 提升（vs IL 预训练 planner）；Val14 +1.66</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">10×</div><div class="k">nuMax：JAX 重写的 GPU 并行 nuPlan，rollout 提速 10 倍</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">40M</div><div class="k">闭环微调环境步数：8×H100、144,494 个 nuPlan 场景</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">0 开销</div><div class="k">部署丢弃 Reference DiT 与探索策略，5 步 DDIM，推理与原 planner 一致</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开环训练、闭环上岗的鸿沟</a></li>
+<li><a href="#s2">核心思想：「生成–评估」式强化微调（RFT）</a></li>
+<li><a href="#s3">方法细节：引导去噪、探索策略与 nuMax</a></li>
+<li><a href="#s4">代码走读：plannerrft_rft.py 最小骨架</a></li>
+<li><a href="#s5">实验：nuPlan 闭环主结果</a></li>
+<li><a href="#s6">工程细节与常见坑</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开环训练、闭环上岗的鸿沟</h2>
+<p>端到端规划过去一年完成了范式换血：生成式规划取代单点回归成为主流。<a href="diffusiondrive.html">DiffusionDrive（第 47 篇）</a>用截断扩散把多模态规划压进实时档；<a href="diffusiondrivev2.html">DiffusionDriveV2（第 51 篇）</a>更进一步，把 GRPO 引入锚内/锚间采样，用开环奖励微调扩散规划器，刷出 NAVSIM 双榜纪录。但两条线有共同的天花板：<b>奖励是在开环日志上算的</b>——轨迹被直接打分，而不是真的「开出去」看结果。开环打分无法暴露误差复合：规划器每步都在自己从未见过的状态上决策，而这恰是模仿学习最脆弱的分布外区域。</p>
+<p>闭环强化学习路线并非没有先行者。<a href="rad.html">RAD（第 48 篇）</a>在 3DGS 数字孪生里跑大规模 PPO，把碰撞率降了 3 倍，但重建成本高、场景覆盖受限；<a href="recogdrive.html">ReCogDrive（第 49 篇）</a>用 NAVSIM 奖励做 DiffGRPO，仍属仿真外打分。真正的拦路虎是<b>仿真吞吐</b>：nuPlan 官方闭环模拟器跑在 CPU 上，一次 reactive 评测动辄数小时——RL 需要的千万级环境步在这套基建上根本无法想象。</p>
+<div class="callout"><div class="t">PlannerRFT 的两块基石</div>
+其一，<b>把 nuPlan 搬进 GPU</b>——nuMax 以 JAX 重写（Waymax/V-Max 路线），场景预缓存 + LQR 跟踪器，rollout 提速 10 倍；其二，<b>把扩散去噪显式建模为 MDP</b>——每步去噪都是一次「动作」，GRPO 组内优势天然适配「同场景采一组轨迹」的结构，survival reward 修补硬场景组内奖励全零的死穴。</div>
+<p>放在系列脉络里：DiffusionDriveV2 证明 GRPO 对扩散规划有效但停在开环，RAD 证明闭环 RL 有效但依赖 3DGS——PlannerRFT 把两者焊在一起。RL 基础可回看 <a href="rlppo.html">PPO</a> 与 <a href="rldqn.html">DQN</a> 两篇。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：「生成–评估」式强化微调（RFT）</h2>
+<p>PlannerRFT 的全流程可以概括为一台闭环「驾校」：<b>生成</b>——Policy-Guided Denoising 在去噪中注入横/纵向正交引导，对同一场景采出一组（G=8 条）多模态候选轨迹；<b>评估</b>——每条轨迹送进 nuMax 真实闭环 rollout，按 PDMS 分量累计奖励；<b>更新</b>——GRPO 组内相对优势加权梯度，微调扩散 planner，探索策略用 PPO 单独优化引导尺度；冻结的 Reference DiT 全程作参考，防止 RL 冲垮 IL 学到的驾驶先验。</p>
+<div class="arch-fig">
+<div class="af-t">训练流程图解 · PIPELINE</div>
+<svg viewBox="0 0 1080 300" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="m-pr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96a2b" fill-opacity=".6"/></marker></defs>
+<rect x="20" y="40" width="200" height="76" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-opacity=".5" stroke-width="1.4"/>
+<text x="120" y="70" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">IL 预训练</text>
+<text x="120" y="92" text-anchor="middle" font-size="12" fill="#4a5168">Diffusion Planner（DiT）</text>
+<rect x="20" y="160" width="200" height="64" rx="12" fill="#fff" stroke="#8a90a3" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="120" y="186" text-anchor="middle" font-size="13" font-weight="600" fill="#4a5168">Reference DiT（冻结）</text>
+<text x="120" y="206" text-anchor="middle" font-size="11.5" fill="#8a90a3">KL 防漂移</text>
+<rect x="300" y="40" width="230" height="76" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-opacity=".5" stroke-width="1.4"/>
+<text x="415" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">Policy-Guided Denoising</text>
+<text x="415" y="86" text-anchor="middle" font-size="11.5" fill="#4a5168">横/纵正交引导 · 5 步 DDIM</text>
+<text x="415" y="104" text-anchor="middle" font-size="11.5" fill="#8a90a3">同场景采 G=8 条候选轨迹</text>
+<rect x="300" y="160" width="230" height="64" rx="12" fill="#fff" stroke="#7b3fb8" stroke-opacity=".5" stroke-width="1.3"/>
+<text x="415" y="186" text-anchor="middle" font-size="13" font-weight="600" fill="#45246b">Exploration Policy（PPO）</text>
+<text x="415" y="206" text-anchor="middle" font-size="11.5" fill="#8a90a3">输出场景自适应 (η_lat, η_lon)</text>
+<rect x="610" y="40" width="200" height="76" rx="12" fill="#e9f5ee" stroke="#1e7f4f" stroke-opacity=".5" stroke-width="1.4"/>
+<text x="710" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4a33">nuMax 闭环仿真</text>
+<text x="710" y="86" text-anchor="middle" font-size="11.5" fill="#1d4a33">JAX GPU 并行 nuPlan</text>
+<text x="710" y="104" text-anchor="middle" font-size="11.5" fill="#1e7f4f">rollout 提速 10×</text>
+<rect x="890" y="40" width="170" height="76" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-opacity=".5" stroke-width="1.4"/>
+<text x="975" y="64" text-anchor="middle" font-size="14" font-weight="700" fill="#1c2033">GRPO 更新</text>
+<text x="975" y="86" text-anchor="middle" font-size="11.5" fill="#4a5168">组内相对优势</text>
+<text x="975" y="104" text-anchor="middle" font-size="11.5" fill="#8a90a3">survival reward</text>
+<path d="M220,78 L296,78" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#m-pr)"/>
+<path d="M530,78 L606,78" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#m-pr)"/>
+<path d="M810,78 L886,78" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#m-pr)"/>
+<path d="M975,116 C975,250 120,250 120,120" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#m-pr)"/>
+<text x="560" y="266" text-anchor="middle" font-size="12" fill="#c96a2b">梯度回传：只更新 Policy DiT</text>
+<path d="M415,160 L415,120" stroke="#7b3fb8" stroke-width="1.6" marker-end="url(#m-pr)"/>
+<path d="M120,160 L120,120" stroke="#8a90a3" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#m-pr)"/>
+</svg>
+<figcaption>图 1 · PlannerRFT 训练管线：引导去噪对同场景采 8 条候选，nuMax 闭环 rollout 产出 PDMS 奖励，GRPO 按组内优势更新 Policy DiT；部署时灰色与紫色模块全部丢弃</figcaption>
+</div>
+<p>三个设计让这台驾校「样本高效」。第一，<b>引导去噪即探索</b>：探索不在高斯噪声里盲目进行，而是被能量式分类器引导推向「变道/绕行/加减速」等有语义的机动方向——正交解耦让「换道」与「抢行」可独立调节。第二，<b>GRPO 天然适配多模态规划</b>：同组轨迹共享场景上下文，组内归一化免去价值网络，也抹平场景间难度差异。第三，<b>训练-部署解耦</b>：辅助模块只存在于训练期，部署就是原 Diffusion Planner，5 步 DDIM，延迟与 IL 版一致。</p>
+<div class="callout warm"><div class="t">一句话理解</div>
+IL 给的是「看别人怎么开」，RFT 补的是「自己开出去被记分」——Reference DiT 锁住 IL 先验，引导与探索策略训完即弃：所有开销留在训练侧，所有收益带进部署侧。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：引导去噪、探索策略与 nuMax</h2>
+<h3><span class="no">3.1</span>Policy-Guided Denoising：把探索注入去噪过程</h3>
+<p>扩散规划器的去噪链被显式建模为马尔可夫决策过程：状态是去噪步 \(t\) 的含噪轨迹 \(x_t\) 与场景上下文 \(c\)，动作是下一步去噪结果 \(x_{t-1}\)，一条完整去噪链就是一次 rollout。为了让采样跳出 IL 分布的「舒适区」，PlannerRFT 在每步去噪的均值上叠加<b>能量式分类器引导</b>的残差偏移，并把偏移分解到横向与纵向两个正交方向：</p>
+<div class="formula"><div class="cap">引导去噪：横/纵正交解耦的残差偏移</div>
+$$\tilde{x}_{t-1} = \mu_\theta(x_t,\, t,\, c) \;+\; \sigma_t \big( \eta_{lat}\, \Delta_{lat} \;+\; \eta_{lon}\, \Delta_{lon} \big)$$</div>
+<p>其中 \(\mu_\theta\) 是 DiT 预测的去噪均值，\(\sigma_t\) 是该步噪声尺度；\(\Delta_{lat}\) 沿车道法向推动轨迹（变道、绕行），\(\Delta_{lon}\) 沿行驶方向推拉（抢行、让行），方向由能量梯度 \(\nabla_x \log p(y\,|\,x)\) 式的分类器引导给出；\((\eta_{lat}, \eta_{lon})\) 控制探索幅度。正交解耦是关键：「换道」与「抢行」语义独立，混合引导只会产生折中的平庸轨迹，解耦后同一场景才能采出覆盖多模态机动的候选组。</p>
+<h3><span class="no">3.2</span>Exploration Policy：场景自适应的引导尺度</h3>
+<p>固定的 \((\eta_{lat}, \eta_{lon})\) 不可能适配所有场景：拥堵跟车需要细腻的纵向探索，无保护左转需要大胆的横向试探。PlannerRFT 用一个<b>独立小网络</b> \(\pi_\psi(\eta_{lat}, \eta_{lon}\,|\,s)\) 按场景输出引导尺度，并用 PPO 在闭环交互中直接优化——奖励同样是闭环表现，探索策略学到的正是「这种场景该用多大探索幅度」。PPO 的 clip 目标为：</p>
+<div class="formula"><div class="cap">PPO 裁剪目标（探索策略）</div>
+$$L_{clip} = \mathbb{E}_t\Big[ \min\big( r_t A_t,\; \mathrm{clip}(r_t,\, 1-\epsilon,\, 1+\epsilon)\, A_t \big) \Big],\qquad r_t = \frac{\pi_\psi(a_t|s_t)}{\pi_{\psi_{old}}(a_t|s_t)}$$</div>
+<p>\(r_t\) 是新旧策略概率比，\(\epsilon\) 为裁剪半径（细节见 <a href="rlppo.html">PPO</a> 篇）。关键的稳定性设计是<b>零初始化</b>：探索策略输出层初始为零，训练早期 \(\eta \approx 0\)，采样分布与 IL 预训练几乎重合，避免 RL 初期的随机探索直接把 planner 打崩。</p>
+<h3><span class="no">3.3</span>GRPO 微调与 survival reward</h3>
+<p>同场景的 \(G\) 条轨迹在 nuMax 中各自闭环 rollout 得到 \(R_1, \dots, R_G\)，GRPO 不用价值网络，直接组内归一化：</p>
+<div class="formula"><div class="cap">GRPO 组内相对优势</div>
+$$A_i = \frac{R_i - \mathrm{mean}(\{R_j\}_{j=1}^{G})}{\mathrm{std}(\{R_j\}_{j=1}^{G})},\qquad i = 1, \dots, G$$</div>
+<p>再按优势加权整条去噪链的似然梯度更新 Policy DiT（GRPO 母体为 DeepSeekMath；<a href="diffusiondrivev2.html">DiffusionDriveV2（第 51 篇）</a>用的是开环截断版）。但组内归一化有个隐蔽死穴：<b>硬场景中所有候选都失败</b>——8 条轨迹全部早早碰撞，terminal 奖励全零，均值与方差同时塌缩，最难的场景反而学不到东西。survival reward 的修法是只在<b>尚未终止的前缀</b>上累积奖励：</p>
+<div class="formula"><div class="cap">survival reward：失败前缀上的累计奖励</div>
+$$R_{surv} = \frac{1}{T_r}\sum_{\tau=1}^{T_r} R^{term}_\tau \prod_{j \le \tau} \mathbb{I}\big[R^{term}_j \neq 0\big]$$</div>
+<p>\(T_r\) 为 rollout 总步数，\(R^{term}_\tau\) 是第 \(\tau\) 步的终止奖励（碰撞/越界时归零），连乘指示保证一旦失败、后续步不再计分。效果是「<b>晚死优于早死</b>」：3 秒撞和 8 秒撞在 terminal 奖励下都是零分，survival 下后者显著更高——梯度被推向「延迟失败」，而延迟失败往往正是学会避让的第一步。</p>
+<h3><span class="no">3.4</span>nuMax：把 nuPlan 搬进 GPU</h3>
+<p>方法侧的一切都要靠基建侧兑现。nuMax 是基于 Waymax/V-Max 思路、用 JAX 重写的 <b>GPU 并行 nuPlan 模拟器</b>：场景数据离线预缓存，ego 跟踪用批量化的 LQR 跟踪器把高层轨迹转成低层控制，训练侧是 PyTorch-DDP 与 JAX 的混合管线，rollout 吞吐相对 CPU 版 nuPlan <b>提速 10 倍</b>。正是这 10 倍，把「144,494 个场景 × 40M 环境步 × 8×H100」从不可能变成一次训练 run 的配置单。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：plannerrft_rft.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方仓库地址未核实，仿真侧以 nuMax 抽象）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">plannerrft_rft.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">PlannerRFT</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, il_ckpt, G=<span class="num">8</span>, ddim_steps=<span class="num">5</span>):
+        self.policy    = DiffusionPlannerDiT.load(il_ckpt)   <span class="cm"># 待微调的 planner</span>
+        self.reference = DiffusionPlannerDiT.load(il_ckpt)   <span class="cm"># 冻结 Reference DiT</span>
+        self.reference.requires_grad_(<span class="kw">False</span>)
+        self.explore   = ExplorationPolicy(out_dim=<span class="num">2</span>)       <span class="cm"># → (η_lat, η_lon)</span>
+        nn.init.zeros_(self.explore.head.weight)              <span class="cm"># 零初始化保早期稳定</span>
+        nn.init.zeros_(self.explore.head.bias)
+        self.G, self.T = G, ddim_steps
+
+    <span class="kw">def</span> <span class="fn">guided_denoise</span>(self, scene, eta_lat, eta_lon):
+        x = self.policy.anchor_noise(scene)                   <span class="cm"># 锚点含噪轨迹</span>
+        <span class="kw">for</span> t <span class="kw">in</span> self.policy.ddim_schedule(self.T):           <span class="cm"># 5 步 DDIM</span>
+            mu, sigma = self.policy.step(x, t, scene)
+            d_lat = energy_grad(x, direction=<span class="st">'lat'</span>)        <span class="cm"># 横向：变道/绕行</span>
+            d_lon = energy_grad(x, direction=<span class="st">'lon'</span>)        <span class="cm"># 纵向：抢行/让行</span>
+            x = mu + sigma * (eta_lat * d_lat + eta_lon * d_lon)
+        <span class="kw">return</span> x                                             <span class="cm"># [G, T_future, 2]</span>
+
+    <span class="kw">def</span> <span class="fn">survival_reward</span>(self, term_rewards):
+        <span class="cm"># term_rewards: [G, T_r]，碰撞/越界后为零；只在未终止前缀累积</span>
+        alive = torch.cumprod((term_rewards != <span class="num">0</span>).float(), dim=<span class="num">1</span>)
+        <span class="kw">return</span> (term_rewards * alive).mean(dim=<span class="num">1</span>)
+
+<span class="kw">for</span> scene <span class="kw">in</span> numax.scenarios(n=<span class="num">144494</span>):                     <span class="cm"># JAX GPU 并行 nuPlan</span>
+    eta = rft.explore(scene)                                  <span class="cm"># 场景自适应引导尺度</span>
+    trajs = rft.guided_denoise(scene, eta[<span class="num">0</span>], eta[<span class="num">1</span>])        <span class="cm"># 一组 G=8 条候选</span>
+    R = rft.survival_reward(numax.rollout(scene, trajs))      <span class="cm"># 闭环 PDMS 分量 → [G]</span>
+    A = (R - R.mean()) / (R.std() + <span class="num">1e-8</span>)                    <span class="cm"># GRPO 组内相对优势</span>
+    loss_pi = -(A * logprob_of_denoise_chain(rft.policy)).mean()
+    loss_pi += kl_coef * kl_to_reference(rft.policy, rft.reference)  <span class="cm"># 防漂移</span>
+    ppo_update(rft.explore, reward=R.mean())                  <span class="cm"># PPO 单独优化探索策略</span>
+<span class="cm"># 部署：torch.save(rft.policy) —— reference 与 explore 全部丢弃</span></code></pre></div>
+<p>四个细节对应论文四根支柱：<code>guided_denoise</code> 里横/纵引导<b>正交叠加</b>在噪声尺度上，步进仍走 5 步 DDIM——推理路径与 IL planner 逐字节一致；<code>ExplorationPolicy</code> 输出层<b>零初始化</b>，第一轮采样分布≈IL 分布；<code>survival_reward</code> 用 <code>cumprod</code> 实现「失败即停表」，一行完成连乘指示；GRPO 优势对同场景 8 条轨迹归一化，跨场景难度差异被天然抹平。<code>numax.rollout</code> 跑在 JAX 侧，与 PyTorch-DDP 策略前向交替，靠混合管线压低 GPU 空转。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：nuPlan 闭环主结果</h2>
+<p>主结果一句话：<b>同一副 IL 预训练权重，闭环 RFT 之后在所有 nuPlan 闭环 reactive 划分上稳定提分</b>。基线为 IL 预训练 Diffusion Planner，协议为官方闭环 reactive（他车反应式回放）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · PlannerRFT vs IL 预训练 Diffusion Planner：闭环 reactive 提升（据论文主表整理）</caption>
+<tr><th>评测划分</th><th>协议</th><th class="num">提升（NR / 综合）</th><th class="num">提升（R）</th><th>说明</th></tr>
+<tr class="hl"><td>Val14</td><td>闭环 reactive</td><td class="num">+1.66</td><td class="num">—</td><td>验证划分，难度中等</td></tr>
+<tr class="hl"><td>Test14-hard</td><td>闭环 reactive</td><td class="num">+2.99</td><td class="num">—</td><td>困难子集提升最大——survival reward 的主场</td></tr>
+<tr class="hl"><td>Test14-random</td><td>闭环 reactive</td><td class="num">+1.62（NR）</td><td class="num">+3.17（R）</td><td>reactive（R）口径下增益翻倍</td></tr>
+</table></div>
+<p>三个读数值得记住：<b>越难涨得越多</b>——Test14-hard 的 +2.99 高于 Val14 的 +1.66，与 survival reward 的设计动机互为印证；<b>reactive 口径增益更大</b>——Test14-random 上 NR +1.62、R +3.17；<b>效率零退化</b>——部署模型就是原 planner，5 步 DDIM，收益全部内化进权重。定性层面，论文展示了两个涌现行为：遇行人<b>先等待再通过</b>、S 弯中<b>绕行静止车辆</b>——这类策略在 IL 数据里样本稀疏，是闭环试错学出来的新机动。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · GRPO 组采样沙盘：同一场景的 8 条候选与组内优势</div><div class="ds">ego（橙）前方车道有静止车（灰）。点「采样一组」按当前 η_lat / η_lon 采 8 条候选，右侧给出 PDMS 奖励条与组内归一化优势（正绿负红）；切换 survival / terminal，观察硬场景下 terminal 全零、优势塌缩（数值为确定性仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="grpo-sample">↻ 采样一组（G=8）</button>
+<button data-rm="terminal">terminal 奖励</button><button data-rm="survival" class="on">survival 奖励</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">η_lat（横向引导）</span><input type="range" id="sl-etalat" min="0" max="200" value="100"><span class="sl-val" id="sv-etalat">1.00</span></div>
+<div class="slide-wrap"><span class="sl-lab">η_lon（纵向引导）</span><input type="range" id="sl-etalon" min="0" max="200" value="100"><span class="sl-val" id="sv-etalon">1.00</span></div>
+<canvas id="cv-grpo" width="1040" height="480" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>正优势候选</span><span><i style="background:#c0392b"></i>负优势候选</span><span><i style="background:#8a90a3"></i>参考轨迹 / 静止障碍车</span><span><i style="background:#c96a2b"></i>ego</span></div>
+<div class="demo-read" id="grpo-read"></div>
+</div></div>
+<p>把滑杆推向两端可见引导尺度的两面性：η 太小，8 条候选挤在参考轨迹附近、组内优势趋同；η 太大，横向偏移过猛的轨迹扫到路缘、得分跳水。Exploration Policy 用 PPO 学的正是这条「按场景调温」的曲线。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>工程细节与常见坑</h2>
+<p>训练配置单：8×H100、40M 环境步、144,494 个 nuPlan 场景；PyTorch-DDP 跑策略、JAX 跑仿真交替前进。沉淀的坑至少四条：</p>
+<ul>
+<li><b>现象：硬场景组上梯度消失。</b>根因：terminal 奖励下 8 条候选全零，GRPO 组内归一化的均值与方差同时塌缩。最佳实践：survival reward 按未终止前缀累积，「晚失败 &gt; 早失败」的偏序把梯度救回来——Test14-hard 的 +2.99 主要来自这部分场景。</li>
+<li><b>现象：RL 初期得分断崖式下跌，随后再也回不去。</b>根因：随机初始化的探索策略一上来就输出大 η，采样分布远离 IL 流形。最佳实践：探索策略输出层<b>零初始化</b>，让 η 从 0 缓慢生长；冻结 Reference DiT 加 KL 约束拉住 Policy DiT。</li>
+<li><b>现象：仿真吞吐上去了，GPU 利用率却腰斩。</b>根因：PyTorch（策略）与 JAX（仿真）交替执行时的设备同步与数据搬运。最佳实践：场景预缓存 + 混合管线流水化，rollout 与梯度计算交叠，保住 10× 端到端提速。</li>
+<li><b>现象：闭环分数涨了，轨迹却不平滑。</b>根因：survival reward 只奖励「延迟失败」，对舒适性无直接约束。最佳实践：PDMS 分量保留舒适性项，reference KL 同时充当平滑正则。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · nuMax 为什么关键：CPU nuPlan vs GPU nuMax 竞速</div><div class="ds">点「开始竞速」观察 40M 环境步目标下两条曲线的吞吐差距：灰为 CPU 版 nuPlan（1×），橙为 nuMax（~10×）。滑杆调并行场景数（速率为示意仿真，10× 为论文口径）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="race-play">▶ 开始竞速</button><button id="race-pause" class="ghost">⏸ 暂停</button><button id="race-replay" class="ghost">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">并行场景数</span><input type="range" id="sl-par" min="64" max="4096" value="1024" step="64"><span class="sl-val" id="sv-par">1024</span></div>
+<canvas id="cv-race" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>nuPlan CPU（1×）</span><span><i style="background:#c96a2b"></i>nuMax JAX GPU（~10×）</span><span><i style="background:#1e7f4f"></i>40M 环境步目标线</span></div>
+<div class="demo-read" id="race-read"></div>
+</div></div>
+<p>一句话收束：闭环 RL 的算法创新只有配上仿真基建创新才成立——survival reward 解决「学什么」，零初始化与 Reference DiT 解决「怎么稳」，nuMax 解决「来不来得及」。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>代码尚未可核实</b>。附录承诺以 Apache 2.0 开源，但<b>截至 2026-11 GitHub 具体地址官方尚未公布、本页未能核实</b>，可用入口只有项目页 opendrivelab.com/PlannerRFT；第 4 节为示意骨架，复现数字请以官方 release 为准。</li>
+<li><b>提升是增量式的</b>。+1.66（Val14）到 +2.99（Test14-hard）是扎实的闭环增益，但幅度仍在个位数——闭环 reactive 里 IL 基线本就不弱，RL 微调更像「精修」而非「换脑」。各划分绝对得分建议查原文主表。</li>
+<li><b>survival reward 的激励语义有争议</b>。它奖励「延迟失败」而不直接惩罚「涉险」：激进抢行但 8 秒后才撞的轨迹可能得分高于保守让行却 3 秒蹭到的轨迹。「晚死优于早死」是否引入风险偏好，需要更细的分量约束与实车验证。</li>
+<li><b>闭环仿真≠真实世界</b>。nuPlan reactive 协议中他车以简单反应模型回放，与真实交通博弈差距明显；nuMax 解决了吞吐，没有解决保真，sim-to-real 仍需真实重建或路测兜底。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv v1（2601.12901，2026-01-19）为准；「+x.xx」均为相对 IL 预训练 Diffusion Planner 的闭环 reactive 提升；开源状态截至 2026-11 为「承诺 Apache 2.0、地址未核实」。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>端到端规划的 RL 化一年内完成三级跳：<a href="rad.html">RAD（第 48 篇）</a>证明闭环 RL 有效但依赖 3DGS；<a href="diffusiondrivev2.html">DiffusionDriveV2（第 51 篇）</a>证明 GRPO 对扩散规划有效但停在开环；PlannerRFT 把两者合流。它的真正遗产可能不是 +2.99，而是 <b>nuMax</b>——10× 的 GPU 并行 nuPlan 让社区第一次拥有「nuPlan 闭环 RL 自由」。同批后续里，<a href="simvta.html">SimVTA（第 53 篇）</a>把仿真器从打分器升级为监督信号发生器，<a href="lap.html">LAP（第 54 篇）</a>把规划压进 10 维潜空间换 10 倍推理提速——三篇合读，恰是「训练侧 RL 化 × 监督侧仿真化 × 推理侧潜空间化」的 2026 规划三岔口。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.03</div><div class="tl-title">DiffusionDrive：截断扩散规划实时化</div></div><div class="tl-body"><p>锚点截断 + 少步去噪，多模态规划首次跑进实时档（<a href="diffusiondrive.html">第 47 篇</a>）。PlannerRFT 的 IL 预训练基座。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.02–09</div><div class="tl-title">RAD / ReCogDrive：驾驶 RL 化双路线</div></div><div class="tl-body"><p><a href="rad.html">RAD（第 48 篇）</a>3DGS 孪生大规模 PPO；<a href="recogdrive.html">ReCogDrive（第 49 篇）</a>VLM 认知 + DiffGRPO 刷 NAVSIM——闭环与 GRPO 各自被验证，尚未合流。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.12</div><div class="tl-title">DiffusionDriveV2：开环截断 GRPO</div></div><div class="tl-body"><p>锚内/锚间组采样 + 开环奖励微调（<a href="diffusiondrivev2.html">第 51 篇</a>）——GRPO 进入规划器，但奖励仍不来自真实闭环。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.01</div><div class="tl-title">PlannerRFT：闭环 RFT + nuMax（本篇）</div></div><div class="tl-body"><p>引导去噪采多模态候选、GRPO 组内优势、survival reward 救硬场景；nuMax 提速 10×，40M 环境步微调：Test14-hard +2.99，部署零额外开销。</p><div class="kv"><span>Policy-Guided Denoising</span><span>GRPO + survival reward</span><span>PPO 探索策略</span><span>nuMax 10×</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.10</div><div class="tl-title">SimVTA：仿真器从打分器变监督源</div></div><div class="tl-body"><p>沿高分候选轨迹渲染未来视频，为世界动作模型提供外部监督（<a href="simvta.html">第 53 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">多智能体博弈与实车闭环</div></div><div class="tl-body"><p>更有博弈能力的背景 agent、nuMax 开源化、闭环 RL 策略的实车验证，是下一组悬念。</p></div></div>
+</div>
+<p>下一步阅读：算法根基看 <a href="rlppo.html">PPO</a> 与 GRPO 母体 DeepSeekMath；仿真监督线接 <a href="simvta.html">SimVTA（第 53 篇）</a>，推理加速线接 <a href="lap.html">LAP（第 54 篇）</a>。一句话总结：PlannerRFT 没有发明新的规划器，它发明的是让规划器「在闭环里挨打分」的驾校与教练——毕业后的学生看起来和入学时一模一样，只是开车稳了。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Li, H., Li, T., Li, H., et al. <i>PlannerRFT: Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning</i>. CVPR 2026 / arXiv:2601.12901.（本页主角；项目页 opendrivelab.com/PlannerRFT）</li>
+<li>Liao, B., Chen, S., Yin, H., et al. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025 Highlight / arXiv:2411.15139.（IL 预训练基座，<a href="diffusiondrive.html">第 47 篇</a>）</li>
+<li>Zou, J., Chen, S., Liao, B., et al. <i>DiffusionDriveV2: Reinforcement Learning-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving</i>. arXiv:2512.07745.（开环 GRPO 前身，<a href="diffusiondrivev2.html">第 51 篇</a>）</li>
+<li>Gao, H., Chen, S., Jiang, B., et al. <i>RAD: Training an End-to-End Driving Policy via Large-Scale 3DGS-based Reinforcement Learning</i>. NeurIPS 2025 / arXiv:2502.13144.（3DGS 闭环 RL 路线，<a href="rad.html">第 48 篇</a>）</li>
+<li>Li, Y., Xiong, K., Chen, S., et al. <i>ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving</i>. ICLR 2026 / arXiv:2506.08052.（NAVSIM 奖励 DiffGRPO 路线，<a href="recogdrive.html">第 49 篇</a>）</li>
+<li>Shao, Z., Sun, P., et al. <i>DeepSeekMath / GRPO: Group Relative Policy Optimization</i>. arXiv:2402.03300, 2024.（组内相对优势算法母体）</li>
+<li>Schulman, J., et al. <i>Proximal Policy Optimization Algorithms</i>. arXiv:1707.06347, 2017.（探索策略的优化器，<a href="rlppo.html">PPO 篇</a>）</li>
+<li>Gulino, C., Fu, J., Luo, W., et al. <i>Waymax: An Accelerated, Data-Driven Simulator for Large-Scale Autonomous Driving Research</i>. NeurIPS 2023 / arXiv:2310.08710.（nuMax 的 JAX 仿真母体）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#c96a2b', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：GRPO 组采样沙盘 ---------- */
+(function(){
+  const cv=document.getElementById('cv-grpo'); if(!cv) return;
+  const read=document.getElementById('grpo-read');
+  let seed=20260119, mode='survival', etaLat=1.0, etaLon=1.0, sample=0;
+  let trajs=[];
+  const G=8;
+  /* 生成候选：参考轨迹直行 40m，前方车道有静止车；off=横向偏移，g=纵向激进度 */
+  function genGroup(){
+    const rng=mulberry32(seed+sample*7919);
+    trajs=[];
+    for(let i=0;i<G;i++){
+      const off=(gauss(rng))*1.6*etaLat;               /* 横向偏移 ±~3m */
+      const g=Math.max(0.5,1+gauss(rng)*0.28*etaLon);  /* 纵向激进度 */
+      trajs.push({off:off,g:g});
+    }
+  }
+  /* 奖励（示意自洽）：|off|<1.0 判撞（时刻随 g 提前）；进度 0.5*g，舒适 -0.08*off^2，路缘 |off|>3.2 罚；
+     terminal 撞则全零；survival 按未撞前缀比例累积 */
+  function rewards(){
+    return trajs.map(function(t){
+      const collide=Math.abs(t.off)<1.0;
+      const tCol=collide?Math.max(0.25,0.9-0.35*(t.g-1)):1; /* 碰撞时刻（归一化） */
+      let base=0.35+0.5*t.g-0.08*t.off*t.off+(Math.abs(t.off)>3.2?-0.35:0);
+      let r;
+      if(mode==='terminal'){ r=collide?0:base; }
+      else { r=collide?base*tCol*0.6:base; }
+      return {r:Math.max(0,r),collide:collide,tCol:tCol};
+    });
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const rw=rewards();
+    const rs=rw.map(function(o){return o.r;});
+    const mean=rs.reduce(function(a,b){return a+b;},0)/G;
+    const sd=Math.sqrt(rs.reduce(function(a,b){return a+(b-mean)*(b-mean);},0)/G);
+    const adv=rs.map(function(r){return sd<1e-6?0:(r-mean)/sd;});
+    /* ---- 左：俯视场景 ---- */
+    const LW=W*0.52, padT=H*0.10, padB=H*0.08, vw=H-padT-padB; /* 场景区近似方形 */
+    const sx0=LW*0.10, sy0=padT;
+    const scale=vw/46; /* 46m 纵深 */
+    function X(m){ return sx0+LW*0.35+m*scale*1.9; }   /* 横向：米 → px */
+    function Y(d){ return sy0+vw-d*scale; }            /* 纵向：距离 → px */
+    /* 道路 */
+    ctx.fillStyle='#f2efe6'; ctx.fillRect(sx0,sy0,LW*0.7,vw);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.strokeRect(sx0,sy0,LW*0.7,vw);
+    ctx.strokeStyle='#c9c3b2'; ctx.setLineDash([7,6]);
+    ctx.beginPath(); ctx.moveTo(X(0),sy0); ctx.lineTo(X(0),sy0+vw); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('本车道',X(-1.75),sy0+vw+16); ctx.fillText('相邻车道',X(1.75),sy0+vw+16);
+    /* 静止障碍车：前方 26m 本车道 */
+    ctx.fillStyle='#8a90a3';
+    ctx.beginPath(); ctx.roundRect(X(-1.75)-11,Y(30)-5,22,42,5); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.fillText('静止',X(-1.75),Y(30)+18);
+    /* 参考轨迹（直行） */
+    ctx.strokeStyle='#b6bcc9'; ctx.lineWidth=2; ctx.setLineDash([5,5]);
+    ctx.beginPath(); ctx.moveTo(X(-1.75),Y(0)); ctx.lineTo(X(-1.75),Y(40)); ctx.stroke();
+    ctx.setLineDash([]);
+    /* 候选轨迹：bezier 从 (-1.75,0) 偏移到 (-1.75+off, 40) */
+    trajs.forEach(function(t,i){
+      const a=adv[i], col=a>=0?GRN:RED;
+      ctx.strokeStyle=col; ctx.globalAlpha=0.55+0.45*Math.min(1,Math.abs(a)); ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.moveTo(X(-1.75),Y(0));
+      ctx.bezierCurveTo(X(-1.75),Y(14),X(-1.75+t.off),Y(26),X(-1.75+t.off),Y(40));
+      ctx.stroke(); ctx.globalAlpha=1;
+      ctx.fillStyle=col; ctx.font='700 10px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('#'+(i+1),X(-1.75+t.off)+4,Y(40)-2);
+    });
+    /* ego */
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.roundRect(X(-1.75)-11,Y(2)-18,22,40,6); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('ego',X(-1.75),Y(2)+6);
+    /* ---- 右：奖励条与优势 ---- */
+    const rx0=W*0.60, rbw=W*0.30, rh=(H*0.72)/G;
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('PDMS 奖励（条）与组内归一化优势 A',rx0,H*0.075);
+    rw.forEach(function(o,i){
+      const y=H*0.12+i*rh, bw=Math.max(0.02,Math.min(1,o.r))*rbw;
+      const a=adv[i], col=a>=0?GRN:RED;
+      ctx.fillStyle=INKSOFT; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText('#'+(i+1),rx0-8,y+rh*0.55);
+      ctx.fillStyle=col; ctx.globalAlpha=0.85;
+      ctx.beginPath(); ctx.roundRect(rx0,y+2,bw,rh*0.5,4); ctx.fill(); ctx.globalAlpha=1;
+      ctx.fillStyle=INK; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText(o.r.toFixed(2),rx0+bw+6,y+rh*0.42);
+      ctx.fillStyle=col;
+      ctx.fillText('A '+(a>=0?'+':'')+a.toFixed(2)+(o.collide?' ✕撞':''),rx0+bw+6,y+rh*0.85);
+    });
+    /* ---- 状态行 ---- */
+    const allZero=rs.every(function(r){return r<1e-6;});
+    read.innerHTML='模式：<b>'+(mode==='survival'?'survival reward':'terminal 奖励')+'</b>｜组内奖励均值 <b>'+mean.toFixed(3)+'</b>，方差 '+(sd<1e-4?'<b style="color:#c0392b">≈0（优势塌缩）</b>':'<b>'+sd.toFixed(3)+'</b>')
+      +'｜η_lat='+etaLat.toFixed(2)+'、η_lon='+etaLon.toFixed(2)+'，碰撞 '+rw.filter(function(o){return o.collide;}).length+'/'+G
+      +(allZero?'｜terminal 下全组零分 → GRPO 无梯度，请切到 survival 观察前缀累积。'
+        :(sd<1e-4?'｜组内奖励无差异，GRPO 仍无有效梯度——调大 η 增加多样性。':'｜正优势轨迹被加权强化，负优势被压低——一次 RFT 迭代的梯度方向。'));
+  }
+  document.getElementById('grpo-sample').addEventListener('click',function(){ sample++; genGroup(); draw(); });
+  document.querySelectorAll('[data-rm]').forEach(function(b){
+    b.addEventListener('click',function(){ mode=b.dataset.rm;
+      document.querySelectorAll('[data-rm]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  document.getElementById('sl-etalat').addEventListener('input',function(e){ etaLat=e.target.value/100;
+    document.getElementById('sv-etalat').textContent=etaLat.toFixed(2); genGroup(); draw(); });
+  document.getElementById('sl-etalon').addEventListener('input',function(e){ etaLon=e.target.value/100;
+    document.getElementById('sv-etalon').textContent=etaLon.toFixed(2); genGroup(); draw(); });
+  window.addEventListener('resize',draw);
+  genGroup(); draw();
+})();
+
+/* ---------- 演示 2：nuMax 与 CPU nuPlan 的 rollout 竞速 ---------- */
+(function(){
+  const cv=document.getElementById('cv-race'); if(!cv) return;
+  const read=document.getElementById('race-read');
+  let playing=false, t=0, raf=null, par=1024;
+  const GOAL=40; /* 40M 环境步 */
+  /* 吞吐（M步/「秒」示意）：CPU 随并行度饱和于 0.55；GPU 线性爬到 ~5.5（端到端 ~10×） */
+  function thrCPU(){ return Math.min(0.55, 0.0009*par+0.12); }
+  function thrGPU(){ return Math.min(5.5, 0.0054*par+0.3); }
+  function reset(){ t=0; }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const padL=W*0.09, padR=W*0.05, padT=H*0.14, padB=H*0.18;
+    const pw=W-padL-padR, ph=H-padT-padB, TMAX=Math.max(10, GOAL/thrGPU()*1.25);
+    function sx(v){ return padL+pw*v/TMAX; }
+    function sy(v){ return padT+ph*(1-v/GOAL); }
+    /* 网格 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let g=0;g<=4;g++){ const y=padT+ph*g/4;
+      ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((GOAL*(1-g/4)).toFixed(0)+'M',padL-8,y+4); }
+    ctx.textAlign='center'; ctx.fillText('墙钟时间（示意）',padL+pw/2,padT+ph+34);
+    /* 目标线 */
+    ctx.strokeStyle=GRN; ctx.setLineDash([6,5]); ctx.beginPath();
+    ctx.moveTo(padL,sy(GOAL)); ctx.lineTo(padL+pw,sy(GOAL)); ctx.stroke(); ctx.setLineDash([]);
+    /* 曲线 */
+    function curve(thr,color){
+      ctx.strokeStyle=color; ctx.lineWidth=2.6; ctx.beginPath();
+      for(let k=0;k<=t;k+=0.2){ const x=sx(k), y=sy(Math.min(GOAL,thr*k));
+        if(k===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        if(thr*k>=GOAL) break; }
+      ctx.stroke();
+    }
+    curve(thrCPU(),FAINT); curve(thrGPU(),ACC);
+    /* 端点 */
+    const cC=Math.min(GOAL,thrCPU()*t), cG=Math.min(GOAL,thrGPU()*t);
+    function endpoint(x,y,v,color,lab){
+      ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(lab+' '+v.toFixed(1)+'M',Math.min(x+10,padL+pw-120),y-8);
+    }
+    endpoint(sx(Math.min(t,cC/thrCPU())),sy(cC),cC,FAINT,'nuPlan CPU');
+    endpoint(sx(Math.min(t,cG/thrGPU())),sy(cG),cG,ACC,'nuMax GPU');
+    /* 标题 */
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('累计环境步（目标 40M）· 并行场景 '+par,padL,H*0.07);
+    const ratio=thrGPU()/thrCPU();
+    read.innerHTML='并行 '+par+' 场景：nuMax 吞吐 <b>'+thrGPU().toFixed(2)+'</b> vs CPU <b>'+thrCPU().toFixed(2)+'</b>（M 步/单位时间，示意），加速比 <b>≈'+ratio.toFixed(1)+'×</b>。'
+      +(cG>=GOAL?'nuMax 已达成 40M 步——同预算下 CPU 仅完成 '+cC.toFixed(1)+'M（'+(cC/GOAL*100).toFixed(0)+'%）。论文口径端到端提速 <b>10×</b>，这正是 8×H100 闭环微调可行的前提。'
+        :'GPU 版随并行度线性爬升（场景预缓存 + 批量 LQR），CPU 版早早饱和——滑杆左拉，差距收窄但仍存在。');
+  }
+  function tick(){ if(!playing) return; t+=0.12; draw();
+    if(Math.min(GOAL,thrCPU()*t)>=GOAL && Math.min(GOAL,thrGPU()*t)>=GOAL){ playing=false; }
+    raf=requestAnimationFrame(tick); }
+  document.getElementById('race-play').addEventListener('click',function(){ if(!playing){ playing=true; tick(); } });
+  document.getElementById('race-pause').addEventListener('click',function(){ playing=false; if(raf)cancelAnimationFrame(raf); });
+  document.getElementById('race-replay').addEventListener('click',function(){ playing=false; if(raf)cancelAnimationFrame(raf); reset(); draw(); });
+  document.getElementById('sl-par').addEventListener('input',function(e){ par=+e.target.value;
+    document.getElementById('sv-par').textContent=par; reset(); draw(); });
+  window.addEventListener('resize',draw);
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FAST × SpatialVLA 深度解读 · 动作分词压缩与空间表征的 VLA 革新</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="fastspatial">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+  <div class="kicker">论文精读 · 机器人基础模型系列 · 双篇合读</div>
+  <h1>FAST × SpatialVLA：动作分词与空间表征的双重革新</h1>
+  <div class="en">FAST: Efficient Action Tokenization for VLAs &nbsp;×&nbsp; SpatialVLA: Exploring Spatial Representations for VLA</div>
+  <div class="meta">
+    <span class="chip">2025.01 · 同月双响</span>
+    <span class="chip">FAST: Physical Intelligence · UC Berkeley · Stanford</span>
+    <span class="chip">SpatialVLA: 上海AI Lab · 上海科技大学 · TeleAI（RSS 2025）</span>
+    <a class="chip" href="https://arxiv.org/abs/2501.09747" target="_blank">arXiv:2501.09747（FAST）↗</a>
+    <a class="chip" href="https://arxiv.org/abs/2501.15830" target="_blank">arXiv:2501.15830（SpatialVLA）↗</a>
+    <a class="chip" href="https://huggingface.co/physical-intelligence/fast" target="_blank">HF: physical-intelligence/fast ↗</a>
+    <a class="chip" href="https://spatialvla.github.io" target="_blank">SpatialVLA 项目页 ↗</a>
+  </div>
+  <p class="abstract">2025 年 1 月，两篇论文从两个正交方向同时回答了同一个问题：<b>自回归 VLA 的"动作接口"应该怎样设计？</b>FAST 把动作序列当作可压缩的时序信号——DCT 变换 + BPE 压缩，让 700 个 bin token 的 T 恤折叠序列缩到 53 个 token，自回归 VLA 首次能学会高频灵巧操作，训练提速 5 倍；SpatialVLA 则把空间结构同时注入输入端（Ego3D 位置编码，免外参标定）与输出端（自适应动作网格，8194 个空间动作 token），SimplerEnv 零样本 71.9% 超越 RT-2-X。一篇管"时间频率"，一篇管"空间几何"，合起来构成了 VLA 动作表征的完整新图景。</p>
+  <div class="hero-stats">
+    <div class="hs"><div class="v">700→53</div><div class="k">T 恤折叠序列 token 数（FAST 压缩 13.2×）</div></div>
+    <div class="hs"><div class="v">5×</div><div class="k">π0-FAST 相对扩散 π0 的训练提速</div></div>
+    <div class="hs"><div class="v">8194</div><div class="k">SpatialVLA 自适应空间动作 token 数</div></div>
+    <div class="hs"><div class="v">71.9%</div><div class="k">SpatialVLA 零样本 SimplerEnv 视觉匹配均值</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">背景：自回归 VLA 的"动作接口"问题</a></li>
+      <li><a href="#sec-fast">FAST：把动作序列当信号压缩</a></li>
+      <li><a href="#sec-fastplus">FAST+ 通用分词器与 π0-FAST</a></li>
+      <li><a href="#sec-ego3d">SpatialVLA（上）：Ego3D 位置编码</a></li>
+      <li><a href="#sec-grid">SpatialVLA（下）：自适应动作网格</a></li>
+      <li><a href="#sec-exp">实验对比</a></li>
+      <li><a href="#sec-limit">局限</a></li>
+      <li><a href="#sec-follow">后续进展：动作表征的军备竞赛</a></li>
+      <li><a href="#sec-sum">总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="sec-bg">
+  <div class="sec-no">01</div>
+  <h2>背景：自回归 VLA 的"动作接口"问题</h2>
+  <p>到 2024 年底，VLA 分裂成两大阵营。<b>离散派</b>（RT-2、OpenVLA）把每个动作维度均匀切成 256 个 bin，把机器人控制变成"下一个 token 预测"，直接复用 LLM 的全部基础设施；<b>连续派</b>（Octo 的扩散头、π0 的 flow matching 动作专家）则主张动作就该保持连续，用扩散/流匹配解码多峰分布。两派各有硬伤：</p>
+  <ul>
+    <li><b>离散派的序列爆炸</b>：每维每步一个 token。14 维、50 Hz 的 1 秒动作块 = <b>700 个 token</b>。高频灵巧任务上，自回归模型要预测的天文数字般冗长且高度冗余的序列，学习信号被稀释——FAST 的案例研究证明：naive binning 在高频数据上<b>完全训练不动</b>。</li>
+    <li><b>连续派的推理开销与结构割裂</b>：扩散头需要额外的动作专家模块与多步迭代去噪，且与 VLM 主干的"语言建模"本质脱节；FAST 论文还观察到扩散 π0 在 DROID 上经常<b>忽略语言指令</b>。</li>
+  </ul>
+  <p>2025 年 1 月出现的这两篇工作，没有继续在"离散 vs 连续"之间站队，而是问了一个更根本的问题：<b>动作信号的表征空间本身是不是错了？</b></p>
+  <ul>
+    <li><b>FAST（Physical Intelligence，1 月 16 日）</b>：动作序列是低冗余时序信号 → 用频率域压缩。DCT 把能量集中到少数低频系数，BPE 把稀疏系数矩阵无损压成稠密 token——这是把 JPEG 的思想搬到机器人动作上。</li>
+    <li><b>SpatialVLA（上海 AI Lab 等，1 月 26 日，RSS 2025）</b>：动作是 3D 空间中的运动 → 用空间几何表征。输入端用单目深度把像素反投影成 ego3D 坐标注入位置编码；输出端把动作转成球坐标，按数据分布等概率切分自适应网格——分箱线跟着数据密度走，而不是均匀铺开。</li>
+  </ul>
+  <div class="callout"><div class="t">一页速览</div><b>FAST</b> = 分位点归一化 → 逐维 DCT → γ 缩放取整稀疏化 → 低频优先展平 → BPE 无损压缩；FAST+ 在 100 万条 1 秒动作块上训练成通用分词器，π0-FAST 训练快 5×、Bussing 收敛快 3×，代价是推理 750ms/chunk。<b>SpatialVLA</b> = PaliGemma2 骨干 + ZoeDepth 深度反投影的 Ego3D 位置编码 + 球坐标高斯等概率自适应网格（V=8194）；1.1M 轨迹预训练（64×A100×10 天），SimplerEnv 零样本 71.9%/68.8% 超 RT-2-X，LIBERO 微调 78.1% 第一。</div>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="380" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">FAST × SpatialVLA：动作 token 化与 3D 空间建模</text>
+<rect x="20" y="56" width="450" height="300" rx="12" fill="#ffffff" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="36" y="80" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">FAST：高效动作 token 化</text>
+<rect x="50" y="110" width="190" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="145.0" y="141.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">连续动作序列</text>
+<line x1="145" y1="164" x2="145" y2="192" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="158" y="186" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">取低频系数</text>
+<rect x="50" y="196" width="190" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="145.0" y="227.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">DCT 离散余弦变换</text>
+<line x1="145" y1="250" x2="145" y2="278" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="50" y="282" width="190" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="145.0" y="313.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">BPE 压缩</text>
+<rect x="280" y="190" width="170" height="80" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="365.0" y="226.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">动作 token</text>
+<text x="365.0" y="242.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">与 VLM 词表兼容</text>
+<line x1="240" y1="305" x2="330" y2="272" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="280" y="312" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#1e7f4f" text-anchor="start">训练 / 推理提速 ↑</text>
+<rect x="490" y="56" width="450" height="300" rx="12" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="506" y="80" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">SpatialVLA：3D 空间结构注入</text>
+<rect x="520" y="110" width="190" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="615.0" y="141.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">相机观察 + 指令</text>
+<line x1="615" y1="164" x2="615" y2="192" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="520" y="196" width="190" height="54" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="615.0" y="219.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">Ego3D 位置编码</text>
+<text x="615.0" y="235.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">注入 3D 空间结构</text>
+<line x1="615" y1="250" x2="615" y2="278" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="520" y="282" width="190" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="615.0" y="313.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">VLA 骨干网络</text>
+<rect x="750" y="190" width="170" height="80" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="835.0" y="226.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">自适应动作网格</text>
+<text x="835.0" y="242.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">动作空间按任务离散</text>
+<line x1="710" y1="305" x2="786" y2="272" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="750" y="312" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">→ 机器人动作输出</text>
+</svg>
+
+<figcaption>图 · FAST × SpatialVLA 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-fast">
+  <div class="sec-no">02</div>
+  <h2>FAST：把动作序列当信号压缩</h2>
+  <h3><span class="no">2.1</span>案例研究：binning 在高频数据上崩坏</h3>
+  <p>FAST 论文先做了一组对照实验：取同一份动作数据，按 25～800 步/序列的不同采样率重采样，分别用 naive binning（256 bin/维/步）与 DCT 压缩 token 训练小型自回归策略。结果（论文 Fig. 3）：binning 方案在低频时预测误差尚可，<b>采样率越高误差越大</b>；DCT token 在所有频率下都保持低误差。原因很直观——binning 把同一物理轨迹切成越来越多的 token，相邻 token 高度相关却没有任何结构先验，模型把容量浪费在学习"下一步大概率不变"上。</p>
+  <h3><span class="no">2.2</span>管线五步：从原始动作到稠密 token</h3>
+  <p><b>第 1 步，分位点归一化</b>：训练集每维动作的 1% / 99% 分位点映射到 [-1, 1]——抗离群值，也让跨本体数据的量纲对齐。<b>第 2 步，逐维 DCT</b>：对每个动作维独立做离散余弦变换：</p>
+  <div class="formula">$$X_k=\sum_{n=0}^{H-1} x_n\cos\!\Big[\frac{\pi}{H}\big(n+\tfrac{1}{2}\big)k\Big],\qquad k=0,\dots,H-1$$<div class="cap">式 (1)：DCT-II。低频系数刻画轨迹整体形状，高频系数对应急变；平滑机器人动作的能量集中在少数低频系数上。</div></div>
+  <p><b>第 3 步，缩放取整稀疏化</b>：\(\hat X_k=\mathrm{round}(\gamma X_k)\)。缩放系数 \(\gamma\) 是唯一需要权衡的有损旋钮——\(\gamma\) 越小零系数越多、压缩越狠、重建误差越大。论文默认 \(\gamma=10\)。<b>第 4 步，低频优先展平</b>：\(|A|\times H\) 的系数矩阵按"列优先"（所有维度的低频在前）展平成整数序列——自回归预测时先定轨迹整体轮廓再补细节，rollout 更稳。<b>第 5 步，BPE 无损压缩</b>：对整数序列训练字节对编码（单数据集词表 1024），把成串的零与高频共现组合"压扁"成稠密 token。BPE 的唯一可学习部件是词表，训练只需几分钟。</p>
+  <div class="demo">
+    <div class="demo-t">演示 1 · DCT 稀疏化沙盒</div>
+    <div class="demo-s">合成一段 1 秒 50Hz 的单维灵巧动作（平滑移动 + 一次急停急转）。调节缩放系数 γ：左图看原始信号与重建，右图看 DCT 系数被"取整归零"的过程。γ 越小 token 越少但重建误差越大——这就是 FAST 论文 Appendix B 的压缩-保真权衡曲线。</div>
+    <canvas id="cv-dct" width="960" height="420"></canvas>
+    <div class="demo-btns">
+      <span class="dslider">缩放 γ <input type="range" id="dct-g" min="2" max="30" value="10" step="1"> <span class="dv" id="dct-gv">10</span></span>
+      <button class="btn on" data-sig="dex">灵巧动作（含急变）</button>
+      <button class="btn" data-sig="smooth">纯平滑动作</button>
+    </div>
+    <div class="demo-read" id="dct-read"></div>
+    <div class="demo-note">注：token 数为该 γ 下非零系数数的下界估计（BPE 会进一步压缩零串）；50Hz × 1s × 1 维的 naive binning 需 50 token。</div>
+  </div>
+  <h3><span class="no">2.3</span>压缩率实测</h3>
+  <div class="demo">
+    <div class="demo-t">演示 2 · 每个 1 秒动作块的 token 数（FAST 论文 Table I）</div>
+    <div class="demo-s">四个数据集、可比重建精度下的默认超参对比：naive binning 的 token 数随"维度 × 频率"线性爆炸，FAST 则恒定在每臂约 30 个——压缩率随频率升高而增大，50Hz 双臂 T 恤折叠达到 13.2×。</div>
+    <canvas id="cv-tokens" width="960" height="400"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" data-tk="abs">绝对 token 数</button>
+      <button class="btn" data-tk="ratio">压缩倍率</button>
+    </div>
+    <div class="demo-read" id="tk-read"></div>
+    <div class="demo-note">数据来源：FAST 论文 Table I（1 秒动作块，可比重建精度）。FAST 的 token 数近似"动作信号复杂度"的度量，与控制频率基本解耦。</div>
+  </div>
+</section>
+
+<section id="sec-fastplus">
+  <div class="sec-no">03</div>
+  <h2>FAST+ 通用分词器与 π0-FAST</h2>
+  <h3><span class="no">3.1</span>FAST+：一次训练，处处可用</h3>
+  <p>把上述管线在 <b>100 万个 1 秒动作块</b>上训练 BPE 词表（单臂/双臂/移动操作、关节与末端空间、多种控制频率），得到通用分词器 <b>FAST+</b>。它以 HuggingFace AutoProcessor 的形式发布，三行即可接入任何机器人：</p>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">fast_demo.py — FAST+ 三行上手</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">from transformers import AutoProcessor
+
+tokenizer = AutoProcessor.from_pretrained(
+    "physical-intelligence/fast", trust_remote_code=True)
+
+# 编码：action_chunk → [T, D] numpy 数组（先分位点归一化到 [-1,1]）
+tokens = tokenizer(action_chunk)          # → 变长 token 序列（每臂 ~30 个）
+
+# 在新数据上训练自己的 FAST 分词器也同样简单
+new_tokenizer = tokenizer.fit(action_dataset)</code></pre></div>
+  <p>论文 VI-C 节验证：FAST+ 作为黑盒分词器在各数据集上与"针对该数据集单独训练"的 FAST 表现相当——通用化不损失性能。</p>
+  <h3><span class="no">3.2</span>π0-FAST：自回归追平扩散，训练快 5×</h3>
+  <p>把 FAST 装到 π0 上（替换 flow matching 动作专家，改为语言建模头预测 FAST token），在 <b>1 万小时</b>跨本体数据上训练，与扩散版 π0 正面对比（论文 VI-E/VI-F）：</p>
+  <div class="tblwrap"><table>
+    <caption>表 1 · π0-FAST vs 扩散 π0（FAST 论文 VI-E/VI-F）</caption>
+    <tr><th>维度</th><th>扩散 π0（flow matching）</th><th>π0-FAST（自回归）</th></tr>
+    <tr><td>小数据集（LIBERO、T 恤折叠 &lt;50h）</td><td>相当</td><td>相当</td></tr>
+    <tr><td>大数据集（Table Bussing）</td><td>基线</td><td class="num"><b>收敛快 3×（更少训练步数）</b></td></tr>
+    <tr><td>DROID 零样本语言跟随</td><td>常忽略指令</td><td class="num"><b>更贴近指令</b></td></tr>
+    <tr><td>训练时间</td><td>基线</td><td class="num"><b>快至 5×</b></td></tr>
+    <tr class="hl"><td>推理延迟（1 秒动作块，RTX 4090）</td><td class="num">~100 ms（10 步去噪，300M 动作专家）</td><td class="num"><b>~750 ms</b>（30–60 个 token 自回归，走完整 2B LM 主干）</td></tr>
+  </table></div>
+  <p>解读：FAST 证明了<b>动作表征才是自回归 VLA 的关键瓶颈</b>——token 序列足够紧凑后，纯 next-token 预测既能学灵巧操作又能规模化成万小时数据；其代价（推理慢 7.5×）是 LLM 领域已被充分研究的问题（投机解码、量化等），论文将其留作后续工作——后来也的确被各类加速工作迅速补上。</p>
+  <div class="callout green"><div class="t">为什么压缩带来学习信号</div>自回归训练的损失是逐 token 平均的交叉熵。700 个 token 里绝大多数是"可预测的延续"，梯度被冗余淹没；压到 53 个 token 后，每个 token 都携带轨迹的实质决策信息——同一个模型、同一份数据，有效学习信号密度提升了一个数量级。</div>
+</section>
+
+<section id="sec-ego3d">
+  <div class="sec-no">04</div>
+  <h2>SpatialVLA（上）：Ego3D 位置编码</h2>
+  <h3><span class="no">4.1</span>问题：VLM 的 2D 特征不懂 3D 空间</h3>
+  <p>SigLIP 类视觉编码器给 VLA 提供了与语言对齐的 2D 语义特征，但机器人操作本质上是 3D 空间中的运动：物体在"左后方 20 厘米、高 5 厘米"处这种信息，2D patch 特征里并不显式存在。已有方案要么依赖相机外参标定（跨本体部署的噩梦），要么引入额外点云输入。SpatialVLA 的做法是：<b>用单目深度估计把每个像素反投影到相机坐标系，构造"自我中心 3D 坐标"，作为位置编码直接加到 2D 特征上</b>——不需要外参，不挑机器人。</p>
+  <h3><span class="no">4.2</span>数学形式</h3>
+  <p>给定观测图，先用 ZoeDepth 估计深度图 \(D\)，像素 \((u,v)\) 经相机内参反投影 \(\pi^{-1}\) 得到 ego3D 坐标：</p>
+  <div class="formula">$$\mathbf{p}(u,v)=\pi^{-1}\big(u,\,v,\,D(u,v)\big)=D(u,v)\cdot K^{-1}\,[u,\,v,\,1]^{\top}$$<div class="cap">式 (2)：像素 → ego3D 点。以相机为中心的坐标系天然跨本体一致。</div></div>
+  <p>把每个视觉 patch 对应的 3D 坐标 \(\mathbf{P}\in\mathbb{R}^{3\times h\times w}\) 经正弦函数 \(\gamma(\cdot)\) 与可学习 MLP 编码后与 SigLIP 特征相加：</p>
+  <div class="formula">$$\mathbf{O}_{3d}=\mathbf{X}+\mathbf{P}'=\mathbf{X}+\mathrm{MLP}\big(\boldsymbol{\gamma}(\mathbf{P})\big)$$<div class="cap">式 (3)：Ego3D 位置编码（论文式 (2)）。2D 语义与 3D 几何在特征层直接融合。</div></div>
+  <p>消融（论文 Table IV，Google Fractal + Bridge 混合上训练）：去掉 Ego3D，变体聚合场景成功率从 <b>81.6% / 79.2% 掉到 68.9% / 66.7%</b>——3D 注入对场景变化泛化的贡献是实打实的两位数。论文还发现一个小配方：冻结语言嵌入、让空间嵌入可训练且与其共享，既提性能又加快收敛。</p>
+</section>
+
+<section id="sec-grid">
+  <div class="sec-no">05</div>
+  <h2>SpatialVLA（下）：自适应动作网格</h2>
+  <h3><span class="no">5.1</span>动作的三路分解与球坐标化</h3>
+  <p>单臂 7 维动作 \(\mathbf{a}=\{x,y,z,\mathrm{roll},\mathrm{pitch},\mathrm{yaw},\mathrm{grip}\}\) 被拆成平移、旋转、夹爪三路；平移进一步转成<b>球坐标</b> \((\phi,\theta,r)\)，把"运动方向"与"运动距离"解耦。夹爪只有开/合两个 token；方向变量 \((\phi,\theta)\) 分得比距离 \(r\) 更密——因为操作里"往哪儿动"比"动多远"更需要精细。</p>
+  <h3><span class="no">5.2</span>等概率分箱：让数据分布决定网格线</h3>
+  <p>在整个预训练混合数据上统计各路动作变量，拟合高斯分布 \(\mathcal{N}(\mu^a,\Sigma^a)\)，然后以<b>每个区间概率质量相等</b>为原则切 \(M\) 个网格：</p>
+  <div class="formula">$$\int_{a_i}^{a_{i+1}}\! f(x)\,\mathrm{d}x=\frac{1}{M},\qquad i=1,\dots,M$$<div class="cap">式 (4)：自适应网格的切分原则（论文式 (4)），\(f(x)\) 为拟合高斯的概率密度——用 cdf/ppf 即可闭式求解。</div></div>
+  <p>直觉：高频动作区间（峰值处）网格密、量化误差小；长尾区间网格疏、不浪费词表。这与均匀分箱形成鲜明对比，也和 OpenVLA 的分位点离散化遥相呼应，但 SpatialVLA 把它做成了多变量、球坐标、带可学习嵌入的完整系统。最终词表：\(V=V_{\text{trans}}+V_{\text{rot}}+V_{\text{grip}}=4096+4096+2=8194\)；每步动作只需 <b>3 个 token</b>（平移、旋转、夹爪各一），chunk T=4 共 12 个空间动作 token。微调到新本体时，用新数据重新拟合高斯、重切网格即可——预训练的"空间动作知识"随之迁移。</p>
+  <div class="demo">
+    <div class="demo-t">演示 3 · 等概率分箱 vs 均匀分箱</div>
+    <div class="demo-s">以方向角 φ 的一维高斯为例：彩色竖线是自适应网格边界（每个区间概率 = 1/M），灰色是均匀分箱。调节网格数 M 与分布集中度 σ，观察自适应网格如何把分辨率集中到数据密集区，并实时对比两种方案的"有效 token 数"（bin 使用困惑度）与峰区网格宽度。</div>
+    <canvas id="cv-grid" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <span class="dslider">网格数 M <input type="range" id="grid-m" min="4" max="32" value="16" step="2"> <span class="dv" id="grid-mv">16</span></span>
+      <span class="dslider">σ <input type="range" id="grid-s" min="20" max="80" value="40" step="5"> <span class="dv" id="grid-sv">0.40</span></span>
+      <button class="btn on" data-gr="adapt">自适应网格</button>
+      <button class="btn" data-gr="unif">均匀网格</button>
+    </div>
+    <div class="demo-read" id="grid-read"></div>
+    <div class="demo-note">注：一维示意；论文中平移（φ,θ,r）与旋转（roll,pitch,yaw）各三路变量分别拟合高斯再组合成 4096+4096 个空间网格。</div>
+  </div>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">adaptive_grids.py — SpatialVLA 动作编解码（论文 Algorithm 1 精编）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python"># N: 每变量网格数   R: 取值范围（如 [-pi, pi]）
+# cdf: 累积分布函数  ppf: 分位点函数（cdf 的逆）
+for (mu, sigma), (R, N) in gaussians, grid_params:      # θ, φ, r, roll, pitch, yaw
+    P = linspace(cdf(R.lo, mu, sigma), cdf(R.hi, mu, sigma), N + 1)
+    G.x   = ppf(P, mu, sigma)      # 等概率网格坐标（式 4 的闭式解）
+    G.fea = Embedding(N, E)        # 每个网格的可学习嵌入
+G.add_gripper()                    # 夹爪：开 / 合 2 个网格
+G.linearization()                  # 3D 网格展平成 1 个 token id
+                                   # trans: N_θ·N_φ·N_r = 4096, rot: 4096, grip: 2
+
+# 编码：连续动作 → 3 个空间 token
+d_theta, d_phi, d_r = digitize(G, theta, phi, r)        # 平移 → 最近网格
+id_trans = linearize(d_theta, d_phi, d_r)               # 1 个 token
+id_rot   = linearize(d_roll, d_pitch, d_yaw)            # 1 个 token
+id_grip  = grip                                          # 1 个 token
+# 解码：网格中心 + 反球坐标变换回 (Δx, Δy, Δz, Δroll, Δpitch, Δyaw, grip)</code></pre></div>
+</section>
+
+<section id="sec-exp">
+  <div class="sec-no">06</div>
+  <h2>实验对比</h2>
+  <h3><span class="no">6.1</span>SimplerEnv 零样本：超越 RT-2-X</h3>
+  <div class="demo">
+    <div class="demo-t">演示 4 · SimplerEnv Google Robot 零样本评估（SpatialVLA 论文 Table I）</div>
+    <div class="demo-s">视觉匹配（左组）与变体聚合（右组）各三任务的平均成功率。SpatialVLA 零样本 71.9% / 68.8%，双双超过 RT-2-X（60.7% / 64.3%）与 RoboVLM（56.3% / 46.3%）；无 3D 注入的 OpenVLA、Octo-Base 在场景变化下大幅落后。悬停查看各模型数值。</div>
+    <canvas id="cv-simpler" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" data-sp="vm">Visual Matching</button>
+      <button class="btn" data-sp="va">Variant Aggregation</button>
+    </div>
+    <div class="demo-read" id="sp-read"></div>
+    <div class="demo-note">数据来源：SpatialVLA 论文 Table I（SimplerEnv，Google Robot；三任务为 Pick Coke Can / Move Near / Open-Close Drawer 的平均）。</div>
+  </div>
+  <h3><span class="no">6.2</span>更多评估</h3>
+  <ul>
+    <li><b>SimplerEnv WidowX（Table II）</b>：SpatialVLA 零样本平均 34.4%，微调后 42.7%（Bridge V2 微调）；Octo-Small 零样本 30.0%，OpenVLA 仅 1.0%。</li>
+    <li><b>LIBERO 微调（Table III）</b>：LoRA（r=32）+ 网格重切微调，四个套件平均 <b>78.1%</b> 排名第一；LIBERO-Spatial 达 <b>88.2%</b>；短板在 LIBERO-Long（缺长时程观测设计）。</li>
+    <li><b>真实 Franka 微调（Fig. 6）</b>：单任务 82%（Diffusion Policy 81% 相当，远超 OpenVLA/Octo）；指令跟随比 OpenVLA <b>+12%</b>（DP 仅 26%）；多任务混合训练 <b>57%</b> 领先。</li>
+    <li><b>真实 WidowX 零样本（Fig. 4）</b>：7 类场景 24 个任务；空间提示任务（如"把离机器人最近的毛绒玩具放到车上"）73%，含高度变化的 OOD 任务显著优于无深度方案（后者普遍 &lt;50%）。</li>
+    <li><b>部署</b>：单卡 RTX 4090，8.5GB 显存，约 <b>20 Hz</b>；预训练 1.1M 轨迹（OXE 子集 + RH20T，混合权重按实测性能调整），64×A100 × 10 天，batch 2048。</li>
+  </ul>
+  <h3><span class="no">6.3</span>两篇论文的数字对表</h3>
+  <div class="tblwrap"><table>
+    <caption>表 2 · FAST 与 SpatialVLA 关键数字一览</caption>
+    <tr><th></th><th>FAST / FAST+</th><th>SpatialVLA</th></tr>
+    <tr><td>核心对象</td><td>动作的<b>时间-频率</b>结构</td><td>动作的<b>空间-几何</b>结构</td></tr>
+    <tr><td>分词思想</td><td>DCT 压缩 + BPE（无损步）</td><td>球坐标 + 高斯等概率网格</td></tr>
+    <tr><td>token 规模</td><td class="num">每臂每 1s 块 ~30 个（变长）</td><td class="num">每步 3 个（平移/旋转/夹爪），词表 8194</td></tr>
+    <tr><td>通用化</td><td class="num">FAST+：1M 块训练，黑盒复用</td><td class="num">微调时按新数据重拟合高斯重切网格</td></tr>
+    <tr><td>骨干</td><td>任意自回归 VLA（π0、OpenVLA）</td><td>PaliGemma2（SigLIP + Gemma2）</td></tr>
+    <tr><td>旗舰结果</td><td class="num">π0-FAST：训练 5× 提速，性能追平扩散 π0</td><td class="num">SimplerEnv 零样本 71.9% 超 RT-2-X</td></tr>
+    <tr><td>主要代价</td><td class="num">推理 750ms/chunk（7.5× 慢于扩散）</td><td class="num">依赖单目深度质量；长时程任务弱</td></tr>
+  </table></div>
+</section>
+
+<section id="sec-limit">
+  <div class="sec-no">07</div>
+  <h2>局限</h2>
+  <ul>
+    <li><b>FAST 的推理延迟</b>：30–60 个自回归步走完 2B LM 主干，750ms/chunk，比扩散 π0 慢 7.5×；论文明确把 LLM 系加速技术（投机解码、量化）列为后续方向。</li>
+    <li><b>FAST 的有损性</b>：γ 取整不可逆，极端精细的力控抖动可能被抹掉；压缩率与保真的权衡需按任务调节。</li>
+    <li><b>SpatialVLA 的深度依赖</b>：ZoeDepth 单目深度的尺度漂移会直接污染 Ego3D 坐标；透明/反光物体上深度估计失真时性能缺乏保障。</li>
+    <li><b>SpatialVLA 的长时程短板</b>：单帧观测、无历史记忆，LIBERO-Long 明显落后；高斯假设对多峰动作分布（如左右对称抓取）的刻画也有上限。</li>
+    <li><b>两者尚未合体</b>：FAST 压时间、SpatialVLA 织空间——把"频域压缩 token"与"空间自适应网格"统一进同一个分词器，至今仍是开放问题。</li>
+  </ul>
+</section>
+
+<section id="sec-follow">
+  <div class="sec-no">08</div>
+  <h2>后续进展：动作表征的军备竞赛</h2>
+  <p>这两篇 2025 年 1 月的工作点燃了"动作 tokenization"赛道，之后一年里该方向迅速成为 VLA 研究的显学：</p>
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2023.07–09</span><span class="tl-name">RT-2 · 256-bin 均匀离散化</span><span class="tl-brief">动作 token 化的朴素起点</span></div>
+      <div class="tl-body"><p>每维每步均匀 256 bin，动作变成"语言"。简单、兼容 LLM，但序列冗长、高频失真——正是 FAST 要解决的痛点。</p>
+        <div class="kv"><span>arXiv:2307.15818</span><span>均匀分箱</span></div>
+        <a href="https://arxiv.org/abs/2307.15818" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.05–06</span><span class="tl-name">Octo · OpenVLA</span><span class="tl-brief">开源基座确立两条路线</span></div>
+      <div class="tl-body"><p>Octo 用扩散头保持连续动作；OpenVLA 沿用 256-bin 离散 token 但换上分位点分箱。离散 vs 连续之争公开化。</p>
+        <div class="kv"><span>arXiv:2405.12213</span><span>arXiv:2406.09246</span></div>
+        <a href="octo.html">Octo 精读 →</a> <a href="openvla.html">OpenVLA 精读 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.10</span><span class="tl-name">π0</span><span class="tl-brief">flow matching 动作专家</span></div>
+      <div class="tl-body"><p>连续路线的旗舰：3B VLM + 300M 动作专家，50Hz 输出。但 FAST 论文后来发现其 DROID 上语言跟随偏弱，且训练成本高。</p>
+        <div class="kv"><span>arXiv:2410.24164</span><span>flow matching</span></div>
+        <a href="pi0.html">本系列精读 →</a></div>
+    </div></div>
+    <div class="tl-item open"><div class="tl-card" style="border-left:3px solid var(--accent)">
+      <div class="tl-head"><span class="tl-date">2025.01</span><span class="tl-name">FAST × SpatialVLA（本篇）</span><span class="tl-brief">动作表征的双重革新</span></div>
+      <div class="tl-body"><p>同一月：FAST 用 DCT+BPE 把时间冗余压掉（π0-FAST 训练 5× 提速，后成为 π0.5 的默认分词器）；SpatialVLA 用 Ego3D + 自适应网格把空间结构注入（SimplerEnv 零样本超 RT-2-X）。</p>
+        <div class="kv"><span>arXiv:2501.09747</span><span>arXiv:2501.15830</span><span>RSS 2025</span></div>
+        <a href="https://arxiv.org/abs/2501.09747" target="_blank">FAST →</a> <a href="https://arxiv.org/abs/2501.15830" target="_blank">SpatialVLA →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.02</span><span class="tl-name">OpenVLA-OFT</span><span class="tl-brief">并行解码绕过自回归延迟</span></div>
+      <div class="tl-body"><p>用并行解码 + L1 回归头把离散 VLA 提速 26×——从侧面印证 FAST 指出的"自回归推理慢"是主要瓶颈，也给出了另一条解法。</p>
+        <div class="kv"><span>arXiv:2502.19645</span><span>26× 吞吐</span></div>
+        <a href="https://arxiv.org/abs/2502.19645" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.04</span><span class="tl-name">π0.5</span><span class="tl-brief">FAST 成为旗舰默认</span></div>
+      <div class="tl-body"><p>Physical Intelligence 的开放世界泛化模型 π0.5 直接采用 FAST 分词做高层子任务推理与低层动作生成——从"技巧"升格为"标准组件"。</p>
+        <div class="kv"><span>arXiv:2504.16054</span><span>CoRL 2025</span></div>
+        <a href="https://arxiv.org/abs/2504.16054" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.06–09</span><span class="tl-name">SmolVLA · VQ-VLA</span><span class="tl-brief">分词器成为独立研究对象</span></div>
+      <div class="tl-body"><p>SmolVLA 把高效 VLA 带到消费级硬件；VQ-VLA（ICCV 2025）系统研究学习型向量量化分词器的规模化——FAST 开创的"action tokenizer"正式成为与"骨干网络"并列的研究维度。</p>
+        <div class="kv"><span>arXiv:2506.01844</span><span>ICCV 2025</span></div>
+        <a href="https://arxiv.org/abs/2506.01844" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.10</span><span class="tl-name">X-VLA 等</span><span class="tl-brief">软提示与跨本体统一</span></div>
+      <div class="tl-body"><p>以软提示变压器统一跨本体动作空间，把"动作接口"问题继续向表征学习与参数高效迁移推进。</p>
+        <div class="kv"><span>arXiv:2510.10274</span><span>跨本体</span></div>
+        <a href="https://arxiv.org/abs/2510.10274" target="_blank">论文 →</a></div>
+    </div></div>
+  </div>
+</section>
+
+<section id="sec-sum">
+  <div class="sec-no">09</div>
+  <h2>总结</h2>
+  <p>FAST 与 SpatialVLA 共同改写了 VLA 的设计教科书：<b>动作分词不是工程细节，而是决定模型能否学会、能否规模化的核心算法选择</b>。FAST 证明时序压缩（DCT+BPE）能让自回归 VLA 在高频灵巧任务上死而复生、训练快 5 倍并走进 π0.5；SpatialVLA 证明空间几何（Ego3D + 等概率网格）能让 VLA 真正理解"哪里是哪里"，零样本超越大它近 20 倍的 RT-2-X。一个沿频率轴压缩冗余，一个沿空间轴对齐结构——合读这两篇，就掌握了 2025 年以后 VLA 动作表征的完整坐标系。</p>
+  <div class="callout purple"><div class="t">一句话</div>别再纠结离散还是连续——先把动作<b>表征对</b>：频率域压缩交给 FAST，空间域结构交给 SpatialVLA。</div>
+  <div class="callout"><div class="t">系列延伸</div>同主题篇章：<a href="pi0.html" style="color:inherit">π0</a>（FAST 的宿主模型）、<a href="openvla.html" style="color:inherit">OpenVLA</a>（256-bin 离散基线）与 <a href="octo.html" style="color:inherit">Octo</a>（扩散头路线）。</div>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>主要参考</b>
+    <ol>
+      <li>Pertsch, Stachowicz, Ichter, Driess, Nair, Vuong, Mees, Finn, Levine. <i>FAST: Efficient Action Tokenization for Vision-Language-Action Models</i>. arXiv:2501.09747, 2025.</li>
+      <li>Qu, Song, Chen et al. <i>SpatialVLA: Exploring Spatial Representations for Visual-Language-Action Model</i>. RSS 2025. arXiv:2501.15830.</li>
+      <li>FAST+ 分词器：huggingface.co/physical-intelligence/fast · SpatialVLA 项目页：spatialvla.github.io</li>
+      <li>Black et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. 2024.</li>
+      <li>Physical Intelligence. <i>π0.5: a VLA with Open-World Generalization</i>. CoRL 2025.</li>
+      <li>Kim et al. <i>OpenVLA: An Open-Source Vision-Language-Action Model</i>. CoRL 2024.</li>
+      <li>Octo Model Team. <i>Octo: An Open-Source Generalist Robot Policy</i>. RSS 2024.</li>
+      <li>Zitkovich et al. <i>RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control</i>. CoRL 2023.</li>
+      <li>Open X-Embodiment Collaboration. <i>Open X-Embodiment and RT-X Models</i>. ICRA 2024.</li>
+      <li>Kim et al. <i>Fine-tuning Vision-Language-Action Models: Optimizing Speed and Success</i>（OpenVLA-OFT）. 2025.</li>
+      <li>Mentzer et al. <i>Finite Scalar Quantization: VQ-VAE Made Simple</i>（FSQ）. ICLR 2024.</li>
+      <li>Bhat et al. <i>ZoeDepth: Zero-shot Transfer by Combining Relative and Metric Depth</i>. 2023.</li>
+      <li>Shukor et al. <i>SmolVLA: A VLA Model for Affordable and Efficient Robotics</i>. 2025.</li>
+      <li>Wang et al. <i>VQ-VLA: Improving VLAs via Scaling Vector-Quantized Action Tokenizers</i>. ICCV 2025.</li>
+    </ol>
+  </div>
+  <div style="margin-top:14px;color:var(--ink-faint);font-size:12.5px">本页为论文精读系列交互讲解页 · 内容基于公开论文与官方代码库整理，仅用于学习交流。</div>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1：DCT 稀疏化沙盒 ================= */
+(function(){
+const cv=document.getElementById('cv-dct');
+const H=50;
+let sigType='dex', gamma=10;
+const t=[]; for(let i=0;i<H;i++)t.push(i/H);
+function signal(){
+  const s=[];
+  for(let i=0;i<H;i++){
+    let v=0.6*Math.sin(2*Math.PI*1.5*t[i])+0.25*Math.sin(2*Math.PI*4*t[i]+1);
+    if(sigType==='dex'&&t[i]>0.6)v+=0.5;
+    s.push(v);
+  }
+  return s;
+}
+function dctII(x){ // orthonormal
+  const X=[];
+  for(let k=0;k<H;k++){
+    let s=0;
+    for(let n=0;n<H;n++)s+=x[n]*Math.cos(Math.PI/H*(n+0.5)*k);
+    X.push(s*Math.sqrt(k===0?1/H:2/H));
+  }
+  return X;
+}
+function idctII(X){
+  const x=[];
+  for(let n=0;n<H;n++){
+    let s=0;
+    for(let k=0;k<H;k++)s+=X[k]*Math.sqrt(k===0?1/H:2/H)*Math.cos(Math.PI/H*(n+0.5)*k);
+    x.push(s);
+  }
+  return x;
+}
+function draw(){
+  const [ctx,W,Hh]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,Hh);
+  const x=signal(), X=dctII(x);
+  const Xr=X.map(function(v){return Math.round(gamma*v)/gamma;});
+  const rec=idctII(Xr);
+  let nz=0; X.forEach(function(v){if(Math.abs(Math.round(gamma*v))>0)nz++;});
+  let mse=0; for(let i=0;i<H;i++)mse+=(rec[i]-x[i])*(rec[i]-x[i]);
+  const rmse=Math.sqrt(mse/H);
+  // 左：波形
+  const lw=W*0.46, L=46, R=14, T=30, B=30, pw=lw-L-R, ph=Hh-T-B;
+  ctx.strokeStyle=LINE;ctx.strokeRect(L,T,pw,ph);
+  ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='left';
+  ctx.fillText('原始信号（蓝）vs 重建（橙虚线）',L,T-10);
+  const ymax=1.3;
+  function Xp(i){return L+pw*i/(H-1);}
+  function Yp(v){return T+ph*(1-(v+ymax)/(2*ymax));}
+  ctx.beginPath();
+  for(let i=0;i<H;i++){const px=Xp(i),py=Yp(x[i]); i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.strokeStyle=ACC;ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.setLineDash([5,4]);
+  for(let i=0;i<H;i++){const px=Xp(i),py=Yp(rec[i]); i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.strokeStyle=WARM;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+  // 零线
+  ctx.strokeStyle=LINE;ctx.beginPath();ctx.moveTo(L,Yp(0));ctx.lineTo(L+pw,Yp(0));ctx.stroke();
+  // 右：系数
+  const rx=lw+30, rw=W-rx-16, rT=30, rB=30, rph=Hh-rT-rB;
+  ctx.strokeStyle=LINE;ctx.strokeRect(rx,rT,rw,rph);
+  ctx.fillStyle=FAINT;ctx.fillText('DCT 系数 |X_k|（灰=被取整归零，蓝=保留）',rx,rT-10);
+  const xmax=Math.max.apply(null,X.map(Math.abs))*1.05;
+  const bw=rw/H;
+  for(let k=0;k<H;k++){
+    const h=rph*Math.abs(X[k])/xmax;
+    ctx.fillStyle=Math.abs(Math.round(gamma*X[k]))>0?ACC:'#ddd8cb';
+    ctx.fillRect(rx+k*bw+0.5, rT+rph-h, bw-1, h);
+  }
+  document.getElementById('dct-read').innerHTML=
+    'γ = <b>'+gamma+'</b>：50 个系数中 <b>'+nz+'</b> 个非零（'+(nz/H*100).toFixed(0)+'%），重建 RMSE = <b>'+rmse.toFixed(4)+
+    '</b>。naive binning 需 <b>50</b> 个 token；FAST 思路下只需携带 '+nz+' 个非零系数的稀疏串，再经 BPE 压零——'+(sigType==='dex'?'急变会激发更多高频系数，γ 小时误差集中在跳变沿':'平滑信号能量集中在最低几个频率，压缩最狠')+'。';
+}
+document.getElementById('dct-g').addEventListener('input',function(){
+  gamma=+this.value; document.getElementById('dct-gv').textContent=this.value; draw();
+});
+document.querySelectorAll('[data-sig]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-sig]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); sigType=b.dataset.sig; draw();
+  });
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+
+<script>
+/* ================= 演示 2：FAST Table I token 压缩 ================= */
+(function(){
+const cv=document.getElementById('cv-tokens');
+const data=[
+  {name:'BridgeV2', sub:'7 维 · 5 Hz', naive:35, fast:20, r:1.75},
+  {name:'DROID', sub:'7 维 · 15 Hz', naive:105, fast:29, r:3.6},
+  {name:'Table Bussing', sub:'7 维 · 20 Hz', naive:140, fast:28, r:5.0},
+  {name:'T 恤折叠', sub:'14 维 · 50 Hz（双臂）', naive:700, fast:53, r:13.2},
+];
+let view='abs';
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  const L=56,R=20,T=34,B=66,pw=W-L-R,ph=H-T-B;
+  const ymax=view==='abs'?750:15;
+  ctx.strokeStyle=LINE;ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='right';
+  const step=view==='abs'?150:3;
+  for(let v=0;v<=ymax;v+=step){
+    const y=T+ph*(1-v/ymax);
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();
+    ctx.fillText(view==='abs'?(''+v):(v+'×'),L-8,y+4);
+  }
+  const gw=pw/data.length;
+  data.forEach(function(d,i){
+    const gx=L+gw*i;
+    if(view==='abs'){
+      const bw=Math.min(70,(gw-46)/2);
+      const h1=ph*d.naive/ymax, h2=ph*d.fast/ymax;
+      ctx.fillStyle='#c9cede';ctx.fillRect(gx+gw/2-bw-8,T+ph-h1,bw,h1);
+      ctx.fillStyle=ACC;ctx.fillRect(gx+gw/2+8,T+ph-h2,bw,h2);
+      ctx.fillStyle=INKSOFT;ctx.font='700 12px sans-serif';ctx.textAlign='center';
+      ctx.fillText(d.naive, gx+gw/2-bw/2-8, T+ph-h1-6);
+      ctx.fillText(d.fast, gx+gw/2+bw/2+8, T+ph-h2-6);
+      ctx.fillStyle=WARM;ctx.font='700 12px sans-serif';
+      ctx.fillText(d.r+'×', gx+gw/2, T+ph-h2-24);
+    } else {
+      const bw=Math.min(64,gw*0.42);
+      const h=ph*d.r/ymax;
+      ctx.fillStyle=ACC;ctx.fillRect(gx+gw/2-bw/2,T+ph-h,bw,h);
+      ctx.fillStyle=INK;ctx.font='700 13px sans-serif';ctx.textAlign='center';
+      ctx.fillText(d.r+'×', gx+gw/2, T+ph-h-7);
+    }
+    ctx.fillStyle=INK;ctx.font='700 12px sans-serif';ctx.textAlign='center';
+    ctx.fillText(d.name, gx+gw/2, T+ph+20);
+    ctx.fillStyle=FAINT;ctx.font='10.5px sans-serif';
+    ctx.fillText(d.sub, gx+gw/2, T+ph+36);
+    d._box={x:gx,y:T,w:gw,h:ph};
+  });
+  if(view==='abs'){
+    ctx.textAlign='left';ctx.font='11px sans-serif';
+    ctx.fillStyle='#c9cede';ctx.fillRect(L,H-16,10,10);
+    ctx.fillStyle=INKSOFT;ctx.fillText('naive binning（256 bin/维/步）',L+14,H-7);
+    ctx.fillStyle=ACC;ctx.fillRect(L+200,H-16,10,10);
+    ctx.fillStyle=INKSOFT;ctx.fillText('FAST（DCT+BPE）',L+214,H-7);
+  }
+  document.getElementById('tk-read').innerHTML = view==='abs'
+    ? 'naive token 数 = 维度 × 频率 × 1 秒，随频率线性爆炸；FAST 恒定在每臂约 <b>30</b> 个——它编码的是动作信号的<b>复杂度</b>而非时长。'
+    : '压缩倍率随控制频率升高而增大：5 Hz 的 BridgeV2 只有 1.75×，50 Hz 双臂的 T 恤折叠高达 <b>13.2×</b>——越是高频灵巧数据，时间冗余越大，FAST 收益越高。';
+  cv._data=data;
+}
+cv.addEventListener('mousemove',function(e){
+  if(!cv._data)return;
+  const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const d=cv._data.find(function(d){const b=d._box;return mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h;});
+  if(d){
+    TIP.style.display='block';TIP.style.left=(e.clientX+14)+'px';TIP.style.top=(e.clientY+10)+'px';
+    TIP.innerHTML='<b>'+d.name+'</b>（'+d.sub+'）<br>naive：'+d.naive+' token<br>FAST：'+d.fast+' token<br>压缩 <b>'+d.r+'×</b>';
+  } else TIP.style.display='none';
+});
+cv.addEventListener('mouseleave',function(){TIP.style.display='none';});
+document.querySelectorAll('[data-tk]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-tk]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); view=b.dataset.tk; draw();
+  });
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+
+<script>
+/* ================= 演示 3：自适应动作网格 ================= */
+(function(){
+const cv=document.getElementById('cv-grid');
+let M=16, sigma=0.40, mode='adapt';
+// erf 近似（Abramowitz-Stegun 7.1.26）
+function erf(x){
+  const s=x<0?-1:1; x=Math.abs(x);
+  const t=1/(1+0.3275911*x);
+  const y=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
+  return s*y;
+}
+function ncdf(x){return 0.5*(1+erf(x/(sigma*Math.SQRT2)));}
+function npdf(x){return Math.exp(-x*x/(2*sigma*sigma))/(sigma*Math.sqrt(2*Math.PI));}
+function nppf(p){ // 二分反解
+  let lo=-4*sigma, hi=4*sigma;
+  for(let i=0;i<60;i++){const mid=(lo+hi)/2; (ncdf(mid)<p)?lo=mid:hi=mid;}
+  return (lo+hi)/2;
+}
+function bounds(){
+  if(mode==='unif'){
+    const b=[]; for(let i=0;i<=M;i++)b.push(-1+2*i/M); return b;
+  }
+  const Flo=ncdf(-1),Fhi=ncdf(1),b=[];
+  for(let i=0;i<=M;i++)b.push(Math.max(-1,Math.min(1,nppf(Flo+(Fhi-Flo)*i/M))));
+  return b;
+}
+function stats(b){
+  // bin 使用困惑度 & 峰区(±σ)平均 bin 宽
+  let perp=0, masses=[];
+  for(let i=0;i<M;i++)masses.push(ncdf(b[i+1])-ncdf(b[i]));
+  const tot=masses.reduce(function(a,c){return a+c;},0);
+  masses=masses.map(function(m){return m/tot;});
+  masses.forEach(function(m){if(m>1e-9)perp-=m*Math.log(m);});
+  perp=Math.exp(perp);
+  let w=0,c=0;
+  for(let i=0;i<M;i++)if(b[i]>=-sigma&&b[i+1]<=sigma){w+=b[i+1]-b[i];c++;}
+  return {perp:perp, pk:c?w/c:NaN};
+}
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  const L=52,R=24,T=26,B=64,pw=W-L-R,ph=H-T-B;
+  const b=bounds();
+  // PDF 曲线
+  const ymax=Math.max(1/(sigma*2.5),1.1);
+  function X(x){return L+pw*(x+1)/2;}
+  function Y(y){return T+ph*(1-y/ymax);}
+  ctx.beginPath();
+  for(let i=0;i<=200;i++){
+    const x=-1+2*i/200, y=npdf(x);
+    i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y));
+  }
+  ctx.strokeStyle=INKSOFT;ctx.lineWidth=2;ctx.stroke();
+  ctx.lineTo(X(1),Y(0));ctx.lineTo(X(-1),Y(0));ctx.closePath();
+  ctx.fillStyle='rgba(43,74,203,0.07)';ctx.fill();
+  // ±σ 区间
+  ctx.fillStyle='rgba(201,106,43,0.10)';
+  ctx.fillRect(X(-sigma),T,X(sigma)-X(-sigma),ph);
+  ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='center';
+  ctx.fillText('±σ（约 68% 数据）',X(0),T+14);
+  // 网格线
+  for(let i=0;i<=M;i++){
+    const x=X(b[i]);
+    ctx.strokeStyle=(mode==='adapt'?(i%4===0?'#2b4acb':'#8aa0ea'):'#b9b2a2');
+    ctx.lineWidth=(mode==='adapt'&&i%4===0)?1.8:1;
+    ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();
+  }
+  ctx.strokeStyle=INKSOFT;ctx.beginPath();ctx.moveTo(L,T+ph);ctx.lineTo(W-R,T+ph);ctx.stroke();
+  ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='center';
+  ctx.fillText('动作变量（如方向角 φ，归一化到 [-1, 1]）',L+pw/2,T+ph+34);
+  const sA=stats(bounds());
+  // 对照数字：同时计算两种方案
+  const bak=mode;
+  const Flo=ncdf(-1),Fhi=ncdf(1),ba=[];
+  for(let i=0;i<=M;i++)ba.push(Math.max(-1,Math.min(1,nppf(Flo+(Fhi-Flo)*i/M))));
+  const bu=[]; for(let i=0;i<=M;i++)bu.push(-1+2*i/M);
+  const sa=stats(ba), su=stats(bu);
+  document.getElementById('grid-read').innerHTML=
+    'M = <b>'+M+'</b>，σ = <b>'+sigma.toFixed(2)+'</b>。自适应网格：每个 bin 恰好承载 <b>'+(100/M).toFixed(1)+'%</b> 概率质量，有效 token 数 <b>'+sa.perp.toFixed(1)+' / '+M+
+    '</b>，峰区 bin 宽 <b>'+sa.pk.toFixed(3)+'</b>；均匀网格：有效 token 数仅 <b>'+su.perp.toFixed(1)+' / '+M+'</b>（大量 bin 落在无数据区被浪费），峰区 bin 宽 <b>'+su.pk.toFixed(3)+'</b>。'+
+    (sigma<0.6?'σ 越小（动作越集中），均匀方案的浪费越触目惊心。':'σ 较大时两者接近——自适应的收益来自真实数据的长尾集中分布。');
+  cv._b=b;
+}
+document.getElementById('grid-m').addEventListener('input',function(){
+  M=+this.value; document.getElementById('grid-mv').textContent=this.value; draw();
+});
+document.getElementById('grid-s').addEventListener('input',function(){
+  sigma=+this.value/100; document.getElementById('grid-sv').textContent=sigma.toFixed(2); draw();
+});
+document.querySelectorAll('[data-gr]').forEach(function(bt){
+  bt.addEventListener('click',function(){
+    document.querySelectorAll('[data-gr]').forEach(function(x){x.classList.remove('on');});
+    bt.classList.add('on'); mode=bt.dataset.gr; draw();
+  });
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+
+<script>
+/* ================= 演示 4：SimplerEnv 零样本对比 ================= */
+(function(){
+const cv=document.getElementById('cv-simpler');
+const models=[
+  {name:'RT-1-X', vm:53.4, va:39.6, c:'#b9b2a2'},
+  {name:'RT-2-X', vm:60.7, va:64.3, c:'#7d95e8'},
+  {name:'Octo-Base', vm:16.8, va:1.1, c:'#e0a372'},
+  {name:'OpenVLA', vm:27.7, va:39.8, c:'#5b7fe0'},
+  {name:'RoboVLM（零样本）', vm:56.3, va:46.3, c:PUR},
+  {name:'SpatialVLA（零样本）', vm:71.9, va:68.8, c:ACC, hl:true},
+];
+let view='vm';
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  const L=52,R=18,T=30,B=64,pw=W-L-R,ph=H-T-B;
+  ctx.strokeStyle=LINE;ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='right';
+  for(let v=0;v<=80;v+=20){
+    const y=T+ph*(1-v/80);
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();
+    ctx.fillText(v+'%',L-7,y+4);
+  }
+  const gw=pw/models.length;
+  models.forEach(function(m,i){
+    const bw=Math.min(66,gw*0.5), x=L+gw*i+(gw-bw)/2, v=m[view], h=ph*v/80, y=T+ph-h;
+    ctx.fillStyle=m.c;ctx.fillRect(x,y,bw,h);
+    if(m.hl){ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.strokeRect(x-1.5,y-1.5,bw+3,h+3);}
+    ctx.fillStyle=INK;ctx.font='700 12.5px sans-serif';ctx.textAlign='center';
+    ctx.fillText(v+'%',x+bw/2,y-7);
+    ctx.fillStyle=m.hl?INK:INKSOFT;ctx.font=(m.hl?'700 ':'')+'10.5px sans-serif';
+    const nm=m.name.replace('（零样本）','');
+    ctx.fillText(nm,x+bw/2,T+ph+18);
+    if(m.hl){ctx.fillStyle=ACC;ctx.fillText('（零样本）',x+bw/2,T+ph+33);}
+    m._box={x:x,y:y,w:bw,h:h};
+  });
+  document.getElementById('sp-read').innerHTML = view==='vm'
+    ? '<b>Visual Matching</b>（仿真纹理对齐真机）：SpatialVLA 零样本 <b>71.9%</b>，超 RT-2-X 11.2 个点；Octo-Base 在 Google Robot 上仅 16.8%——训练混合里没有该本体时，无 3D 先验的模型难以迁移。'
+    : '<b>Variant Aggregation</b>（换背景/光照/桌面的变体场景）：SpatialVLA <b>68.8%</b> 依旧第一；Octo-Base 崩到 1.1%，凸显 2D 特征在场景扰动下的脆弱——这正是 Ego3D 消融掉 12 个点的场景。';
+  cv._data=models;
+}
+cv.addEventListener('mousemove',function(e){
+  if(!cv._data)return;
+  const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const m=cv._data.find(function(m){const b=m._box;return mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h;});
+  if(m){
+    TIP.style.display='block';TIP.style.left=(e.clientX+14)+'px';TIP.style.top=(e.clientY+10)+'px';
+    TIP.innerHTML='<b>'+m.name+'</b><br>Visual Matching：'+m.vm+'%<br>Variant Aggregation：'+m.va+'%';
+  } else TIP.style.display='none';
+});
+cv.addEventListener('mouseleave',function(){TIP.style.display='none';});
+document.querySelectorAll('[data-sp]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-sp]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); view=b.dataset.sp; draw();
+  });
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HunyuanWorld-Voyager 深度解读：RGB-D 世界一致视频扩散与点云世界缓存 · 论文精读 91</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#0f766e; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="voyager">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 106 篇 · 世界模型</div>
+<h1>HunyuanWorld-Voyager：给视频扩散装上一座点云记忆——RGB-D 联合生成的世界一致漫游</h1>
+<div class="en">Voyager: Long-Range and World-Consistent Video Diffusion for Explorable 3D Scene Generation</div>
+<div class="meta"><span class="chip">Tianyu Huang、Wangguandong Zheng、Tengfei Wang（通讯）等 · 腾讯混元 &amp; 哈工大 &amp; 港城大</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2506.04225" target="_blank">2506.04225</a>（2025.6 论文 · 2025.9 开源）</span><span class="chip">代码 · 权重开源（GitHub 约 1.6k stars）</span><span class="chip"><a href="https://github.com/Tencent-Hunyuan/HunyuanWorld-Voyager" target="_blank">Tencent-Hunyuan/HunyuanWorld-Voyager</a></span><span class="chip">系列 106 / 111 篇</span></div>
+<p class="abstract">视频生成模型做 3D 场景漫游有一个慢性病：<b>走出视野再回来，世界已经不是原来那个世界</b>——椅子挪了位、窗户变了形，长程几何一致性在逐帧生成中缓慢蒸发。Genie 一脉（<a href="genie.html">第 103 篇</a>）赌一致性可以从自回归中涌现；Voyager 给出相反的工程答案：把已经生成的世界<b>显式存成一座不断累积的点云缓存</b>，后续每一段的生成都以这座缓存沿新相机轨迹重投影出的 RGB-D 画面为条件。它是首个联合生成 RGB 与逐帧对齐深度的「世界一致」视频扩散框架：单张图片加一条自定义相机轨迹，即可产出可漫游的 3D 点云序列，无需 COLMAP 直接做 3D 重建，并在 WorldScore 基准（2000 个测试例）以综合 77.62 登顶第一。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#0f766e"><div class="v">77.62</div><div class="k">WorldScore 静态基准综合第一（2000 例），超第二名 WonderWorld 的 72.69</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">18.751</div><div class="k">RealEstate10K 新视角合成 PSNR（SSIM 0.715 / LPIPS 0.277），全面超 FlexWorld</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">49 帧</div><div class="k">单段生成 49 帧（512×768、50 步采样），自回归串接扩展至数分钟漫游</div></div>
+<div class="hs" style="--hc:#0f766e"><div class="v">100k+</div><div class="k">训练视频片段：RealEstate 74,766 + DL3DV 约 18,000 段 + UE 渲染 10,000+</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：视频生成的「世界失忆症」</a></li>
+<li><a href="#s2">核心思想：RGB-D 联合生成 + 世界缓存</a></li>
+<li><a href="#s3">架构与数据引擎：HunyuanVideo 底座的改造</a></li>
+<li><a href="#s4">代码走读：世界缓存的入库、剔除与重投影</a></li>
+<li><a href="#s5">主结果：WorldScore 登顶与新视角合成</a></li>
+<li><a href="#s6">消融：RGB-D 联合训练与控制块的贡献</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：视频生成的「世界失忆症」</h2>
+<p>把视频扩散模型当作「可探索世界」来用，想法天然诱人：给一张房间照片，让模型生成一段相机在其中穿行的视频，再把这些帧重建成 3D——生成与重建就此闭环。但 2024 年以来的一系列尝试（ViewCrafter、See3D、SEVA 等）都撞上同一堵墙：<b>模型只记得住最近几十帧</b>。DIAMOND（<a href="diamond.html">第 104 篇</a>）的 CSGO 引擎里转身 180° 场景就被「重新编造」；在真实场景漫游任务上，相机绕一圈回到起点，生成的桌椅门窗早已漂移——任何依赖帧间一致性的下游 3D 重建（COLMAP、3DGS）都会被这种漂移直接击穿。</p>
+<p>面对失忆症，学界分出两条路线。一条是<b>隐式</b>的：押注模型规模与自回归上下文足够大后一致性会涌现——Genie 3 的「约 1 分钟视觉记忆」是这条线的闭源顶点，学术侧则有给扩散世界模型外接特征记忆库的 WorldMem 式探索。另一条是<b>显式</b>的：既然模型记不住，就替它建一本「外部账本」——把生成过的内容固化成显式 3D 表示，之后每生成都去查账。这条思想在本序列有深厚土壤：UniSim（<a href="unisim.html">第 97 篇</a>）用神经传感器仿真显式维护场景状态，Vista（<a href="vista.html">第 101 篇</a>）在驾驶域把可控生成锚定在显式世界上。Voyager 把这条「显式表示 + 生成」的思想推进到<b>通用 3D 场景探索</b>。</p>
+<div class="callout warm"><div class="t">为什么必须联合生成深度？</div>
+只生成 RGB 再后补深度（单目深度估计）看似省事，实则埋雷：深度估计与 RGB 生成是两个独立模型，误差互不相关，重建时点云裂缝与重影层出不穷。Voyager 的关键决策是让扩散模型<b>一次前向同时吐出逐帧对齐的 RGB 与深度</b>——深度和颜色共享同一套潜空间生成过程，天然像素级对齐。消融（Table 4）证明这一步值 10 个点的相机控制分（74.98 → 85.04）。</div>
+<p>问题于是被精确表述为：（1）如何让 RGB-D 联合生成以「既有世界」为条件，而不是每次凭空重画？（2）这座显式世界账本如何随探索无限扩张而不爆炸？（3）生成结果能否直接反哺 3D 重建，跳过脆弱的 COLMAP 环节？Voyager 的三件套——世界一致视频扩散、世界缓存、深度直连 3DGS——分别对应这三问。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：RGB-D 联合生成 + 世界缓存</h2>
+<p>Voyager 的生成模型建立在 HunyuanVideo 的「双流→单流」混合 DiT 之上，用 3D-VAE 把 RGB 与深度压缩进潜空间联合建模。训练目标是标准的扩散去噪，但条件多了两样：相机轨迹与<b>世界缓存的重投影渲染</b>。形式上，第 \(k\) 段的生成以缓存渲染为条件：</p>
+<div class="formula"><div class="cap">世界一致 RGB-D 视频扩散（条件去噪目标）</div>
+$$\mathcal L=\mathbb E_{\,t,\,\epsilon\sim\mathcal N(0,I)}\Big\|\,\epsilon-\epsilon_\theta\big(z_t^{rgb},\,z_t^{d}\;\big|\;I_0,\;c_{1:T},\;\mathcal R(\mathcal C_{k-1},\,c_{1:T})\big)\,\Big\|^2$$
+<div class="formula-note"><p>\(z_t^{rgb},z_t^{d}\) 为加噪的 RGB 与深度潜变量，\(I_0\) 是首帧图像（latent 通道拼接实现 I2V），\(c_{1:T}\) 是用户给定的相机轨迹，\(\mathcal R(\mathcal C_{k-1},\,c_{1:T}\) 是从<b>世界缓存</b> \(\mathcal C_{k-1}\)（累积点云）沿轨迹重投影渲染出的条件帧序列。模型学的是「在已知世界几何的约束下补全未见区域」，而非凭空编造。</p></div></div>
+<p>世界缓存的入库与维护是第二个核心。每生成一帧 RGB-D，就将像素按深度反投影为世界坐标点云并入缓存：</p>
+<div class="formula"><div class="cap">RGB-D 反投影入库 与 点剔除规则</div>
+$$p_w = T_{cw}\,d(u,v)\,K^{-1}\begin{bmatrix}u\\ v\\ 1\end{bmatrix},\qquad \text{cull}(p)\ \Longleftrightarrow\ \mathbf n_p\cdot \mathbf v_p &lt; \cos 90^\circ = 0$$
+<div class="formula-note"><p>\(K\) 为相机内参，\(T_{cw}\) 为相机到世界位姿，\(d(u,v)\) 是生成的米制深度。剔除规则双管齐下：<b>可见性掩码</b>（被遮挡/出画区域的点不重复入库）加<b>法向-视角夹角 &gt;90°</b> 剔除（背面朝向相机的点视为不可靠观测而丢弃）——两条规则把缓存控制在百万级点以内，避免无限漫游时点云无界膨胀。</p></div></div>
+<p>长程探索则由「自回归逐段扩展 + 平滑采样」完成：第 \(k\) 段生成时，缓存 \(\mathcal C_{k-1}\) 提供前 \(k-1\) 段的全部几何记忆，生成完成后新帧入库得到 \(\mathcal C_k\)；段与段之间用 context-aware 的一致性采样抹平接缝。由此，任意长的相机轨迹都被切成「生成 49 帧 → 入库 → 重投影 → 再生成」的循环——<b>模型的记忆长度不再受注意力窗口限制，而受点云缓存的规模限制</b>，后者廉价得多。最终缓存可直接导出为点云、3DGS 或网格，生成到重建的闭环就此打通，全程无需 COLMAP。</p>
+<div class="callout"><div class="t">与 V-JEPA 2 的镜像对照</div>
+同属 2025 年 6 月，<a href="vjepa2.html">第 105 篇</a> V-JEPA 2 主张「预测应在抽象表征空间、远离像素」，Voyager 则主张「生成必须锚定显式几何、贴近像素与深度」。一个把世界压缩成表征，一个把世界固化成点云——两者共同划出了 2025 年世界模型方法论光谱的两极：一致性究竟应该藏在权重里，还是摆在账本上？</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与数据引擎：HunyuanVideo 底座的改造</h2>
+<p>Voyager 的生成基座是 HunyuanVideo 的「双流→单流」混合 DiT（基础模型公开为 13B 级，Voyager 本体参数量论文未明确给出），配 3D-VAE 做时空压缩；I2V 能力由首帧图像 latent 的通道拼接提供，相机轨迹经专门的<b>控制块</b>注入。围绕生成模型的是一条全自动数据引擎与一个随探索增长的世界缓存：</p>
+<div class="arch-fig">
+<div class="af-t">架构图解 · ARCHITECTURE</div>
+<img src="arch/voyager.svg" alt="HunyuanWorld-Voyager 架构：世界一致 RGB-D 视频扩散与点云世界缓存闭环" style="width:100%;height:auto;display:block">
+<div class="ac" style="font:400 12px/1.7 var(--sans);color:#8a90a3;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,32,51,.12)">图 · Voyager 方法总览——据 arXiv 2506.04225 §4 与官方仓库 README 重绘的示意图；数据流按原文归纳，布局为重排。</div>
+</div>
+<p>训练侧的<b>数据引擎</b>（§4.4）本身就是一条精巧的免标注流水线，值得逐条记录：</p>
+<ul>
+<li><b>VGGT 打头</b>：对每段视频估计相机位姿与粗深度——替代传统 COLMAP，处理野外视频的运动模糊与弱纹理；</li>
+<li><b>MoGE 精化</b>：单目鲁棒深度模型给出高质量相对深度；</li>
+<li><b>最小二乘视差对齐</b>：把 VGGT 的粗几何与 MoGE 的精深度在视差空间做最小二乘对齐，兼得两者；</li>
+<li><b>Metric3D 标定</b>：最后把相对深度标定到米制尺度——世界缓存里的点因此带真实物理尺度，重投影条件才有几何意义。</li>
+</ul>
+<p>整条流水线不需任何人工 3D 标注，产出超 10 万条训练片段：RealEstate10K 贡献 74,766 条室内漫游，DL3DV 精选 3,000 个视频切成约 18,000 段，另有 1,500 个 UE 场景渲染的超 10,000 条样本补足合成域。生成侧的工程数字同样明确：单段 49 帧（约 2 秒）、512×768 分辨率、50 步扩散采样；多段自回归串接把漫游扩展到数分钟。推理门槛不低——540p 最低 60GB 显存（推荐 80GB）；官方给出 xDiT 8×H20 并行方案，把单段延迟从 1925 秒压到 <b>288 秒（6.69× 加速）</b>。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：世界缓存的入库、剔除与重投影</h2>
+<p>按开源仓库（github.com/Tencent-Hunyuan/HunyuanWorld-Voyager）结构重建的最小骨架（示意代码，接口忠实于官方实现）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">voyager_cache.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">class WorldCache:
+    """点云世界缓存：生成帧逐帧入库，可见性 + 法向剔除控制膨胀"""
+    def __init__(self, max_points=2_000_000):
+        self.pts, self.rgb, self.nrm = [], [], []   # 点坐标 / 颜色 / 法向
+        self.max_points = max_points
+
+    def add_frame(self, rgb, depth, K, T_cw):
+        """RGB-D 帧 → 世界坐标点云，增量入库（免 COLMAP，深度自带米制尺度）"""
+        u, v = meshgrid(w=rgb.width, h=rgb.height)
+        p_c = depth[u, v, None] * (inv(K) @ stack([u, v, 1]))       # 反投影
+        p_w = (T_cw @ hom(p_c))[:, :3]
+        vis = visibility_mask(p_w, depth)                            # 遮挡/出画剔除
+        n   = estimate_normals(p_w)                                  # 局部平面拟合
+        view = normalize(p_w - T_cw[:3, 3])                          # 视线方向
+        keep = vis & (batched_dot(n, view) > 0)                      # 法向·视角夹角 <90°
+        self.pts.append(p_w[keep]); self.rgb.append(rgb[keep]); self.nrm.append(n[keep])
+        self._prune()                                                # 超容量时稀疏化
+
+    def render_condition(self, c_traj):
+        """沿新相机轨迹重投影缓存 → (RGB_cond, depth_cond, hole_mask) 条件帧"""
+        pts = cat(self.pts); cols = cat(self.rgb)
+        return [splat_project(pts, cols, K, c_traj[t]) for t in range(len(c_traj))]
+
+# ---------- 长程探索：自回归逐段扩展 ----------
+cache = WorldCache()
+I0, traj = load_image_and_trajectory()              # 单图 + 自定义相机轨迹
+for k, seg_traj in enumerate(split(traj, seg_len=49)):   # 49 帧/段
+    cond = cache.render_condition(seg_traj) if k else None          # 首段无缓存
+    rgb_d = hunyuan_video_dit.sample(                               # 50 步扩散采样
+        first_frame=I0 if k == 0 else prev_tail,   # 通道拼接 I2V / 段间平滑
+        camera=seg_traj, cache_render=cond,                        # 控制块注入
+        steps=50, size=(512, 768))
+    for f in range(49):
+        cache.add_frame(rgb_d.rgb[f], rgb_d.depth[f], K, seg_traj[f])  # 逐帧入库
+    prev_tail = rgb_d.tail(context_frames)         # context-aware 平滑衔接
+export(cache, formats=['ply', '3dgs', 'mesh'])     # 直接导出，打通生成→重建</code></pre></div>
+<p>三处实现细节值得停留：其一，<b>条件与产出共用同一座缓存</b>——生成器读的是缓存重投影，写的是新生成帧的入库点云，读写闭环保证「见过的世界不再重画」；其二，<b>剔除规则是长程可行性的关键</b>——可见性掩码挡住重复入库，法向-视角夹角 &gt;90° 挡住背面噪声点，两者合力把百万级点云的增长曲线压平，否则数分钟漫游后重投影渲染本身就会成为瓶颈；其三，<b>段间平滑靠上下文帧而非重新对齐</b>——context-aware 采样让第 \(k\) 段的开头继承第 \(k-1\) 段的结尾帧作为条件，几何对齐则由缓存保证，双保险之下接缝处既无内容跳变也无几何错位。这也预告了 §7 的代价：整条链路非实时，单段 50 步采样在单张 H20 上要约 1925 秒。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>主结果：WorldScore 登顶与新视角合成</h2>
+<p>Voyager 的主实验分两块：WorldScore 静态基准上的「世界生成」综合评测，与 RealEstate10K 上的「新视角合成 + 场景重建」实测。两组结果都以明显优势登顶：</p>
+<div class="tblwrap"><table>
+<caption>表 · Voyager 主结果（arXiv 2506.04225 Table 1 / Table 3）</caption>
+<thead><tr><th>基准 / 指标</th><th class="num">Voyager</th><th class="num">最佳基线</th><th>说明</th></tr></thead>
+<tbody>
+<tr class="hl"><td>WorldScore 综合（2000 测试例）</td><td class="num"><b>77.62</b></td><td class="num">72.69（WonderWorld）</td><td>静态基准总榜第一</td></tr>
+<tr><td>├ 相机控制 / 物体控制</td><td class="num"><b>85.95</b> / 66.92</td><td class="num">—</td><td>相机控制为强项</td></tr>
+<tr><td>├ 内容对齐 / 3D 一致性</td><td class="num">68.92 / <b>81.56</b></td><td class="num">—</td><td>3D 一致性是缓存的直接收益</td></tr>
+<tr><td>└ 光度 / 风格一致性 · 主观质量</td><td class="num">85.99 / 84.89 · <b>71.09</b></td><td class="num">—</td><td>主观质量为全方法最高</td></tr>
+<tr class="hl"><td>RealEstate10K 新视角合成（150 片段）</td><td class="num"><b>PSNR 18.751</b></td><td class="num">18.278（FlexWorld）</td><td>SSIM 0.715 / LPIPS 0.277 同步领先</td></tr>
+<tr><td>场景重建（Table 2）</td><td class="num"><b>最优</b></td><td class="num">全部基线 + VGGT 后处理</td><td>自带深度初始化点云的 3DGS 重建</td></tr>
+</tbody></table></div>
+<p>RealEstate10K 一项的对比面值得展开：See3D、ViewCrafter、SEVA、FlexWorld 同属「视频生成 + 新视角合成」路线，Voyager 在 PSNR / SSIM / LPIPS 三项上全面超过其中最强的 FlexWorld（18.751 vs 18.278 / 0.715 vs 0.693 / 0.277 vs 0.281）。更关键的是重建一环：因为生成帧自带逐帧对齐的米制深度，点云初始化不再需要 COLMAP 的脆弱匹配——用 Voyager 深度初始化的 3DGS 重建优于所有基线，甚至优于「基线 + VGGT 后处理」的组合。<b>生成质量与几何质量第一次在同一套输出里同时达标。</b></p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 点云世界缓存：漫游中的累积与剔除</div><div class="ds">俯视图示意：相机沿轨迹漫游（绿色视锥），RGB-D 帧反投影的点增量入库；切换「剔除规则」观察缓存膨胀速度差异——可见性掩码 + 法向·视角 &gt;90° 剔除是长程漫游的关键</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="wc-run">开始漫游</button><button id="wc-cull" class="on">剔除规则：开</button><button id="wc-reset" class="ghost">重置</button>
+</div>
+<canvas id="cv-wc" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#0f766e"></i>相机轨迹与视锥</span><span><i style="background:#7b3fb8"></i>缓存中的点云（按入库早晚着色）</span><span><i style="background:#c0392b"></i>被剔除的点（剔除关闭时入库）</span><span><i style="background:#c9c2ae"></i>房间几何</span></div>
+<div class="demo-read" id="wc-read"></div>
+<div class="demo-note">示意演示：真实系统中每帧 RGB-D 反投影数千至上万点，缓存控制在百万级；相机回到已探索区域时，重投影渲染（而非重新生成）提供条件——「走出去再回来，世界还在原地」。</div>
+</div>
+</div>
+<p>把两张成绩单合看，Voyager 的论证链清晰：世界缓存解决「一致性」（3D 一致性 81.56、光度 85.99），RGB-D 联合生成解决「重建可用性」（Table 2 全胜），HunyuanVideo 底座的生成质量解决「观感」（主观质量 71.09 全方法最高）。三者在 WorldScore 的八个分项里没有短板，才堆出综合 77.62 的第一名。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>消融：RGB-D 联合训练与控制块的贡献</h2>
+<p>Table 4 的消融把「世界一致性从哪里来」拆成了干净的三级阶梯（WorldScore 相机控制 / 3D 一致性两项）：</p>
+<div class="tblwrap"><table>
+<caption>表 · 消融：RGB-D 联合生成与控制块（arXiv 2506.04225 Table 4，WorldScore 分项）</caption>
+<thead><tr><th>配置</th><th class="num">相机控制</th><th class="num">3D 一致性</th><th>解读</th></tr></thead>
+<tbody>
+<tr><td>仅 RGB 条件生成</td><td class="num">74.98</td><td class="num">68.86</td><td>深度后补：几何与颜色两张皮</td></tr>
+<tr><td>+ RGB-D 联合训练</td><td class="num">85.04</td><td class="num">78.58</td><td>逐帧对齐深度：+10 点，最大单步收益</td></tr>
+<tr class="hl"><td>+ 相机控制块（全模型）</td><td class="num"><b>85.95</b></td><td class="num"><b>81.56</b></td><td>轨迹条件显式注入，再进一步</td></tr>
+</tbody></table></div>
+<p>两个结论一目了然：<b>RGB-D 联合训练是主菜</b>（相机控制 +10.06、3D 一致性 +9.72），证明「深度与颜色同一生成过程」远比「生成后补深度」有效；<b>控制块是精细调味</b>（再 +0.91 / +2.98），把相机轨迹从「弱引导」升级为「硬约束」。这张表也是论文最诚实的部分——它承认没有单点魔法，一致性是逐层堆出来的。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · RGB-D 联合生成与相机轨迹控制</div><div class="ds">拖动滑杆沿相机轨迹移动：左侧 RGB、右侧逐帧对齐深度图（程序化示意场景）；切换「仅 RGB」可看到深度与颜色的失配（重影/漂移）——对应消融第一行 74.98 vs 85.95 的差距</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">相机轨迹进度</span><input type="range" id="rg-t" min="0" max="100" value="15"><span class="sl-val" id="rg-tv">15%</span></div>
+<div class="btn-row">
+<button data-rgm="rgbd" class="on">RGB-D 联合生成（全模型 85.95）</button><button data-rgm="rgb">仅 RGB 条件（74.98）</button>
+</div>
+<canvas id="cv-rg" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#0f766e"></i>RGB 视图</span><span><i style="background:#2b4acb"></i>深度图（近亮远暗）</span><span><i style="background:#c0392b"></i>仅 RGB 时的深度失配</span></div>
+<div class="demo-read" id="rg-read"></div>
+<div class="demo-note">示意演示：轨迹为绕房间弧形移动 + 轻微抬升；「仅 RGB」模式下深度由独立单目估计后补，颜色与深度边缘随相机移动逐渐错位——正是 3D 一致性 68.86 → 81.56 差距的直观来源。</div>
+</div>
+</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>非实时</b>。49 帧一段、50 步扩散采样，单张 H20 约 1925 秒/段；即便 xDiT 8 卡并行压到 288 秒，交互形态仍是「先定相机轨迹、再等渲染」，而非 Genie 式逐帧实时操控——它是「可漫游的生成」，不是「可游玩的世界」。</li>
+<li><b>部署成本高</b>。540p 生成最低 60GB 显存、推荐 80GB（官方 README），个人工作站难以负担；参数量论文未公开（基座 HunyuanVideo 为 13B 级）。</li>
+<li><b>静态场景为主</b>。世界缓存假设几何一经入库不再变化——动态物体、可交互事件、物理演化的建模基本空白，目标是「场景漫游」而非「世界模拟」。</li>
+<li><b>长/复杂轨迹仍会漂移</b>。论文 §5 承认米制深度下大幅相机运动更难生成；多段自回归串接虽有缓存锚定，误差仍会沿轨迹缓慢累积——缓存缓解而非消灭了漂移。</li>
+<li><b>评测口径的争议</b>。WorldScore 综合分由八个分项加权而成，物体控制（66.92）与内容对齐（68.92）明显拖后腿；而 RealEstate10K 的 PSNR 18.75 绝对值并不高——「新视角合成达标」与「照片级真实」之间仍有距离，阅读时不应把「第一」等同于「解决」。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+Voyager 的贡献是把「显式 3D 一致性」这条路线做成了开源、可复现、带完整数据引擎的系统，并在两个公开基准上登顶。本页数字均取自 arXiv 2506.04225 与官方 GitHub README（检索时点约 1.6k stars）；两处演示为机制示意，精确读数以论文图表为准。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>Voyager 在脉络上的坐标：论文 2025 年 6 月（与 <a href="vjepa2.html">V-JEPA 2 第 105 篇</a>同月）、开源 2025 年 9 月（紧随 Genie 3 之后），是腾讯混元世界模型线 HunyuanWorld 1.0（2025.7）→ Voyager（2025.9）→ 后续 WorldMirror/WorldPlay 的关键节点，也是「显式几何缓存」对「隐式涌现一致性」阵营的正面回应。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">显式表示 + 生成的土壤：UniSim 与 Vista</div></div><div class="tl-body"><p>UniSim（<a href="unisim.html">第 97 篇</a>）用神经传感器仿真维护显式场景状态，Vista（<a href="vista.html">第 101 篇</a>）在驾驶域做高保真可控生成——「把生成锚定在显式世界上」的思想在自动驾驶域先行成熟。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">长程漂移成为公认瓶颈</div></div><div class="tl-body"><p>DIAMOND（<a href="diamond.html">第 104 篇</a>）的 CSGO 引擎「转身即失忆」，Genie（<a href="genie.html">第 103 篇</a>）一脉靠潜空间自回归硬扛一致性——抗漂移成为 2025 年世界模型的主战场。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.06</div><div class="tl-title">Voyager 论文发布（本篇）</div></div><div class="tl-body"><p>首个 RGB-D 联合生成的世界一致视频扩散框架：世界缓存 + 重投影条件，WorldScore 77.62 登顶，RealEstate10K 新视角合成全面领先，免 COLMAP 直接 3DGS 重建。</p><div class="kv"><span>WorldScore 77.62 第一</span><span>PSNR 18.751</span><span>点云世界缓存</span><span>免 COLMAP 重建</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08–09</div><div class="tl-title">Genie 3 与 Voyager 开源：两条路线的对位</div></div><div class="tl-body"><p>Genie 3 以闭源实时交互证明「涌现一致性」的上限；Voyager 一个月后开源代码权重，给出「显式几何缓存」的开源可复现答卷——一致性该藏在权重里还是摆在账本上，成为 2025 下半年的核心争论。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.7 →</div><div class="tl-title">腾讯混元世界模型线</div></div><div class="tl-body"><p>HunyuanWorld 1.0（2025.7）→ Voyager（2025.9）→ WorldMirror / WorldPlay 等后续工作——从单场景漫游走向更大规模、更可交互的世界生成。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：动态世界 · 实时化 · 与特征记忆合流</div></div><div class="tl-body"><p>把静态点云缓存扩展为可演化的动态世界表示、用蒸馏/缓存复用压低 50 步采样的延迟、与 WorldMem 式特征记忆机制互补——几何缓存与特征记忆两条解法大概率会在下一代模型里合流。</p></div></div>
+</div>
+<p>作为显式 3D 一致性路线的代表篇，Voyager 回答的是「世界失忆症」的工程版本：<b>别让模型记住世界——把世界记在模型外的点云账本上，每次生成前先查账。</b>账本越厚，漫游越远。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Huang, T., Zheng, W., Wang, T., et al. <i>Voyager: Long-Range and World-Consistent Video Diffusion for Explorable 3D Scene Generation</i>. arXiv:2506.04225, 2025.（本页主角；2025.9 代码与权重开源）</li>
+<li>Tencent Hunyuan. <i>HunyuanWorld-Voyager</i>. github.com/Tencent-Hunyuan/HunyuanWorld-Voyager · huggingface.co/tencent/HunyuanWorld-Voyager.（推理资源与 xDiT 加速数字来源）</li>
+<li>Kong, W., Tian, Q., Zhang, Z., et al. <i>HunyuanVideo: A Systematic Framework for Large Video Generative Models</i>. arXiv:2412.03603, 2024.（双流→单流混合 DiT 基座）</li>
+<li>Yu, H., Li, H., Yang, X., et al. <i>WonderWorld: Interactive 3D Scene Generation from a Single Image</i>. SIGGRAPH Asia 2025.（WorldScore 第二名 72.69）</li>
+<li>Google DeepMind. <i>Genie 3: A New Frontier for World Models</i>. 官方技术博客，2025.8.（隐式涌现一致性路线对照）</li>
+<li>Alonso, E., Jelley, A., Micheli, V., et al. <i>Diffusion for World Modeling: Visual Details Matter in Atari</i> (DIAMOND). NeurIPS 2024.（长程漂移问题背景，<a href="diamond.html">第 104 篇</a>）</li>
+<li>Assran, M., Bardes, A., et al. <i>V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning</i>. arXiv:2506.09985.（同期非生成式路线镜像，<a href="vjepa2.html">第 105 篇</a>）</li>
+<li>Wang, J., Chen, M., Karaev, N., et al. <i>VGGT: Visual Geometry Grounded Transformer</i>. CVPR 2025.（数据引擎的位姿/粗深度来源）</li>
+<li>Wang, R., Xu, H., Liu, H., et al. <i>MoGE: Unlocking Accurate Monocular Geometry Estimation</i>. CVPR 2025. · Hu, M., Yin, W., et al. <i>Metric3D v2</i>. TPAMI 2024.（鲁棒深度与米制标定）</li>
+<li>Zhou, T., Tucker, R., Flynn, J., Fyffe, G. &amp; Snavely, N. <i>Stereo Magnification: Learning View Synthesis Using Multiplane Images</i>（RealEstate10K 数据集出处）. SIGGRAPH 2018. · Ling, L., Sheng, Y., et al. <i>DL3DV-10K</i>. CVPR 2024.（训练数据来源）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#0f766e', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：点云世界缓存漫游 ---------- */
+(function(){
+  const cv=document.getElementById('cv-wc'); if(!cv) return;
+  const read=document.getElementById('wc-read');
+  const cullBtn=document.getElementById('wc-cull');
+  /* 房间：外墙 + 家具（线段集，含外法向） */
+  const WALLS=[
+    {x1:0.06,y1:0.08,x2:0.94,y2:0.08,nx:0,ny:1},
+    {x1:0.94,y1:0.08,x2:0.94,y2:0.92,nx:-1,ny:0},
+    {x1:0.94,y1:0.92,x2:0.06,y2:0.92,nx:0,ny:-1},
+    {x1:0.06,y1:0.92,x2:0.06,y2:0.08,nx:1,ny:0}];
+  const FURN=[
+    {x1:0.30,y1:0.30,x2:0.46,y2:0.30},{x1:0.46,y1:0.30,x2:0.46,y2:0.44},{x1:0.46,y1:0.44,x2:0.30,y2:0.44},{x1:0.30,y1:0.44,x2:0.30,y2:0.30},
+    {x1:0.66,y1:0.60,x2:0.80,y2:0.60},{x1:0.80,y1:0.60,x2:0.80,y2:0.76},{x1:0.80,y1:0.76,x2:0.66,y2:0.76},{x1:0.66,y1:0.76,x2:0.66,y2:0.60}];
+  FURN.forEach(s=>{ const dx=s.x2-s.x1, dy=s.y2-s.y1, L=Math.hypot(dx,dy)||1;
+    s.nx=-dy/L; s.ny=dx/L; }); /* 简化法向 */
+  const SEGS=WALLS.concat(FURN);
+  /* 环形相机轨迹 */
+  function traj(u){ const a=u*2*Math.PI;
+    return {x:0.5+0.22*Math.cos(a), y:0.5+0.24*Math.sin(a), th:a+Math.PI/2+0.6*Math.sin(2*a)}; }
+  let u=0, cache=[], culled=[], added=0, culledN=0, running=null, frame=0;
+  const rng=mulberry32(20250902);
+  function raySeg(cx,cy,dx,dy,s){
+    const rx=s.x2-s.x1, ry=s.y2-s.y1, den=dx*ry-dy*rx;
+    if(Math.abs(den)<1e-9) return null;
+    const t=((s.x1-cx)*ry-(s.y1-cy)*rx)/den, w=((s.x1-cx)*dy-(s.y1-cy)*dx)/den;
+    if(t>0 && w>=0 && w<=1) return t;
+    return null;
+  }
+  function step(){
+    const cam=traj(u); frame++;
+    const NRAY=26;
+    for(let i=0;i<NRAY;i++){
+      const a=cam.th+(i/NRAY-0.5)*1.5; /* 86° FOV */
+      const dx=Math.cos(a), dy=Math.sin(a);
+      let best=null, bs=null;
+      SEGS.forEach(s=>{ const t=raySeg(cam.x,cam.y,dx,dy,s);
+        if(t!==null && (best===null||t<best)){ best=t; bs=s; } });
+      if(best===null) continue;
+      const hx=cam.x+dx*best, hy=cam.y+dy*best;
+      /* 法向-视角夹角：>90°（背面）剔除 */
+      const vd={x:-dx,y:-dy};
+      const cosA=bs.nx*vd.x+bs.ny*vd.y;
+      const backface = cosA<=0;
+      const jx=(rng()-0.5)*0.006, jy=(rng()-0.5)*0.006;
+      if(backface){
+        culledN++;
+        if(cullBtn.classList.contains('on')) continue;      /* 剔除：不入库 */
+        culled.push({x:hx+jx,y:hy+jy,f:frame});             /* 剔除关闭：误入库 */
+      } else {
+        cache.push({x:hx+jx,y:hy+jy,f:frame}); added++;
+      }
+    }
+    if(cache.length>2600) cache.splice(0, cache.length-2600);  /* 容量剪枝 */
+    if(culled.length>900) culled.splice(0, culled.length-900);
+    u=(u+0.0035)%1;
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const mx=30, my=22, pw=W-2*mx, ph=H-2*my-24;
+    function X(x){return mx+x*pw;} function Y(y){return my+y*ph;}
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(mx,my,pw,ph);
+    /* 房间 */
+    ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=3;
+    WALLS.forEach(s=>{ ctx.beginPath(); ctx.moveTo(X(s.x1),Y(s.y1)); ctx.lineTo(X(s.x2),Y(s.y2)); ctx.stroke(); });
+    ctx.strokeStyle='#d8d2bf'; ctx.lineWidth=2.4;
+    FURN.forEach(s=>{ ctx.beginPath(); ctx.moveTo(X(s.x1),Y(s.y1)); ctx.lineTo(X(s.x2),Y(s.y2)); ctx.stroke(); });
+    /* 缓存点云 */
+    cache.forEach(p=>{ const age=Math.min(1,(frame-p.f)/600);
+      ctx.fillStyle='rgba(123,63,184,'+(0.85-0.55*age).toFixed(2)+')';
+      ctx.fillRect(X(p.x)-1.4, Y(p.y)-1.4, 2.8, 2.8); });
+    culled.forEach(p=>{ ctx.fillStyle='rgba(192,57,43,.5)';
+      ctx.fillRect(X(p.x)-1.4, Y(p.y)-1.4, 2.8, 2.8); });
+    /* 轨迹 */
+    ctx.strokeStyle='rgba(15,118,110,.35)'; ctx.lineWidth=1.4; ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    for(let k=0;k<=80;k++){ const p=traj(k/80); k?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)); }
+    ctx.stroke(); ctx.setLineDash([]);
+    /* 相机 + 视锥 */
+    const cam=traj(u);
+    ctx.fillStyle='rgba(15,118,110,.10)';
+    ctx.beginPath(); ctx.moveTo(X(cam.x),Y(cam.y));
+    for(let k=-8;k<=8;k++){ const a=cam.th+k/8*0.75;
+      ctx.lineTo(X(cam.x+Math.cos(a)*0.34), Y(cam.y+Math.sin(a)*0.34)); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle=ACC; ctx.lineWidth=1.6; ctx.stroke();
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(X(cam.x),Y(cam.y),5.5,0,7); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='700 12px ui-monospace,monospace'; ctx.textAlign='left';
+    const cullOn=cullBtn.classList.contains('on');
+    ctx.fillText('缓存点数 '+(cache.length+(cullOn?0:culled.length))+' · 累计剔除 '+culledN+' 点'+(cullOn?'（剔除开启）':'（剔除关闭：红点污染缓存）'), mx, H-8);
+  }
+  function tick(){ for(let k=0;k<3;k++) step(); draw();
+    const cullOn=cullBtn.classList.contains('on');
+    read.innerHTML='<b>漫游中</b>：每帧 RGB-D 反投影点云增量入库（紫色，随时间变淡）；法向-视角夹角 &gt;90° 的背面点'+(cullOn?'被剔除，缓存保持洁净':'<b style="color:#c0392b">未被剔除——红点混入缓存，重投影时将产生鬼影</b>')+'。相机绕场一周后回到已探索区域：条件来自缓存重投影，场景保持一致。';}
+  document.getElementById('wc-run').addEventListener('click', function(){
+    if(running){ clearInterval(running); running=null; this.textContent='开始漫游'; return; }
+    this.textContent='■ 暂停'; running=setInterval(tick, 90);
+  });
+  cullBtn.addEventListener('click', function(){
+    this.classList.toggle('on');
+    const on=this.classList.contains('on');
+    this.textContent='剔除规则：'+(on?'开':'关');
+    if(on) culled=[]; /* 重新开启时清掉污染点 */
+    draw();
+  });
+  document.getElementById('wc-reset').addEventListener('click', ()=>{
+    if(running){ clearInterval(running); running=null; document.getElementById('wc-run').textContent='开始漫游'; }
+    u=0; cache=[]; culled=[]; added=0; culledN=0; frame=0; draw();
+    read.innerHTML='点击「开始漫游」——相机沿轨迹移动，RGB-D 帧持续反投影入库；切换剔除规则观察缓存质量差异。';
+  });
+  window.addEventListener('resize', draw);
+  draw();
+  read.innerHTML='点击「开始漫游」——相机沿轨迹移动，RGB-D 帧持续反投影入库；切换剔除规则观察缓存质量差异。';
+})();
+/* ---------- 演示 2：RGB-D 联合生成 × 相机轨迹滑杆 ---------- */
+(function(){
+  const cv=document.getElementById('cv-rg'); if(!cv) return;
+  const read=document.getElementById('rg-read');
+  const sl=document.getElementById('rg-t'), sv=document.getElementById('rg-tv');
+  let mode='rgbd';
+  /* 场景：若干物体（世界坐标 x，深度 z，宽高，颜色） */
+  const OBJ=[
+    {x:-1.5,z:3.2,w:0.9,h:1.1,c:'#8fb8a8',n:'书架'},
+    {x:-0.2,z:2.2,w:1.1,h:0.7,c:'#c96a2b',n:'桌子'},
+    {x:0.5,z:2.6,w:0.5,h:0.9,c:'#7b3fb8',n:'椅子'},
+    {x:1.4,z:3.8,w:1.0,h:1.3,c:'#b23b3b',n:'柜子'},
+    {x:-0.9,z:4.6,w:0.8,h:0.8,c:'#2b4acb',n:'画框'}];
+  const rng=mulberry32(42);
+  const NOISE=OBJ.map(()=> (rng()-0.5));
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const t=parseInt(sl.value,10)/100;
+    const th=-0.55+t*1.15, lift=t*0.25;               /* 弧形轨迹 + 抬升 */
+    const half=W/2;
+    ['rgb','dep'].forEach((kind,pi)=>{
+      const ox=pi*half, ow=half, oh=H;
+      const mismatch = (mode==='rgb' && kind==='dep') ? 0.22*Math.sin(t*6.0) : 0; /* 仅 RGB：深度失配 */
+      const th2=th+mismatch;
+      /* 背景：墙面渐变 */
+      const g=ctx.createLinearGradient(0,0,0,oh);
+      if(kind==='rgb'){ g.addColorStop(0,'#e9e2d0'); g.addColorStop(0.62,'#d9cfae'); g.addColorStop(0.62,'#a89e83'); g.addColorStop(1,'#8d8469'); }
+      else { g.addColorStop(0,'#0d1b3f'); g.addColorStop(1,'#15295e'); }
+      ctx.fillStyle=g; ctx.fillRect(ox,0,ow,oh);
+      /* 远端窗户 */
+      const wx=ox+ow/2+Math.tan(-th2)*ow*0.9, wy=oh*0.16-lift*oh*0.35;
+      ctx.fillStyle=kind==='rgb'?'#f4e9c8':'#0a1430';
+      ctx.fillRect(wx-46, wy, 92, 74);
+      if(kind==='rgb'){ ctx.strokeStyle='#c9b98a'; ctx.lineWidth=3; ctx.strokeRect(wx-46,wy,92,74);
+        ctx.beginPath(); ctx.moveTo(wx,wy); ctx.lineTo(wx,wy+74); ctx.moveTo(wx-46,wy+37); ctx.lineTo(wx+46,wy+37); ctx.stroke(); }
+      /* 物体（按深度排序，远先近后） */
+      OBJ.slice().sort((a,b)=>b.z-a.z).forEach((o,oi)=>{
+        const px=ox+ow/2+ (o.x*0.42 - Math.tan(th2)*o.z*0.30) * ow*0.5;
+        const sc=1.7/o.z;
+        const bw=o.w*ow*0.42*sc, bh=o.h*oh*0.8*sc;
+        const by=oh*0.62-bh + (0.5-lift)*oh*0.10 + o.z*oh*0.045;
+        if(kind==='rgb'){
+          ctx.fillStyle=o.c; ctx.fillRect(px-bw/2, by, bw, bh);
+          ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(px-bw/2, by, bw*0.28, bh);
+          ctx.fillStyle='rgba(28,32,51,.75)'; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+          ctx.fillText(o.n, px, by+bh+13);
+        } else {
+          const v=Math.round(235-(o.z-2)/(4.6-2)*205);  /* 近亮远暗 */
+          ctx.fillStyle='rgb('+v+','+v+','+Math.min(255,v+10)+')';
+          ctx.fillRect(px-bw/2, by, bw, bh);
+          if(mode==='rgb'){ /* 失配红色镶边 */
+            ctx.strokeStyle='rgba(192,57,43,.85)'; ctx.lineWidth=2.5; ctx.setLineDash([4,3]);
+            ctx.strokeRect(px-bw/2-3, by-3, bw+6, bh+6); ctx.setLineDash([]);
+          }
+        }
+      });
+      /* 面板标签 */
+      ctx.fillStyle='rgba(28,32,51,.78)'; ctx.fillRect(ox+10, 10, 190, 26);
+      ctx.fillStyle='#fff'; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(kind==='rgb'?'RGB 视图（生成）':'深度图（'+(mode==='rgb'?'后补估计 · 失配':'逐帧对齐 · 联合生成')+'）', ox+18, 27);
+      if(pi===0){ ctx.strokeStyle=LINE; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(half,0); ctx.lineTo(half,H); ctx.stroke(); }
+    });
+    const deg=(th*57.3).toFixed(0);
+    read.innerHTML='<b>轨迹进度 '+Math.round(t*100)+'%</b>（视角 '+deg+'°，高度 +'+(lift*2).toFixed(1)+' m 示意）：'+
+      (mode==='rgbd'
+        ? 'RGB-D 联合生成——深度与颜色同一生成过程，物体边缘逐帧对齐，可直接反投影进世界缓存（相机控制 85.95 / 3D 一致性 81.56）。'
+        : '仅 RGB 条件——深度由独立模型后补，拖动滑杆可见深度边缘相对颜色漂移（红框失配）：重建时产生重影与裂缝（相机控制 74.98 / 3D 一致性 68.86）。');
+  }
+  sl.addEventListener('input', ()=>{ sv.textContent=sl.value+'%'; draw(); });
+  document.querySelectorAll('[data-rgm]').forEach(b=>{
+    b.addEventListener('click', ()=>{ document.querySelectorAll('[data-rgm]').forEach(x=>x.classList.toggle('on',x===b));
+      mode=b.dataset.rgm; draw(); });
+  });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

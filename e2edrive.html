@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NVIDIA E2E 深度解读：一个 CNN 从像素直出方向盘 · 论文精读 39</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="e2edrive">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 45 篇 · 端到端驾驶</div>
+<h1>端到端驾驶的原点：一个 CNN 从像素直出方向盘</h1>
+<div class="en">End to End Learning for Self-Driving Cars（Bojarski et al., NVIDIA, 2016）</div>
+<div class="meta"><span class="chip">NVIDIA · 2016 年 4 月</span><span class="chip">arXiv <a href="https://arxiv.org/abs/1604.07316" target="_blank">1604.07316</a></span><span class="chip">技术报告 · 被引 6900+</span><span class="chip">系列 45 / 111 篇</span></div>
+<p class="abstract">这是现代<b>端到端自动驾驶</b>的开山之作：一辆改装 Lincoln MKZ，前视三目相机，一个仅 9 层（归一化 + 5 卷积 + 3 全连接）的 CNN，从前视图像<b>直接回归方向盘转角</b>——没有车道线检测、没有目标框、没有高精地图、没有一行人工驾驶规则。NVIDIA 用约 <b>72 小时</b>多州、多天气的实车数据训练这套系统，在典型路线上做到约 <b>98% 时间自主转向</b>，在 Garden State Parkway 上完成 <b>10 英里零接管</b>，整套网络在 DRIVE PX 上以 <b>30 FPS</b> 实时运行。更深刻的是它的可视化发现：CNN <b>自学</b>出了道路边缘、车道线、前车这些「对驾驶有用」的特征——没有任何人标注过它们。从 1989 年的 ALVINN 到这篇论文，再到 CIL → CILRS → LBC → TransFuser → ST-P3（<a href="stp3.html">第 46 篇</a>）→ UniAD（<a href="uniad.html">第 39 篇</a>）→ VAD（<a href="vad.html">第 40 篇</a>）→ DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>），整条模仿学习驱动的端到端驾驶谱系，都从这里出发。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">9 层</div><div class="k">归一化层 + 5 卷积 + 3 全连接，25 万参数、2700 万连接</div></div>
+<div class="hs"><div class="v">72 h</div><div class="k">多州、多天气、多时段实车采集的人类驾驶数据</div></div>
+<div class="hs"><div class="v">98 %</div><div class="k">典型测试路线上仿真评测的自主转向时间占比</div></div>
+<div class="hs"><div class="v">30 FPS</div><div class="k">单台 DRIVE PX 车载计算机上的实时推理帧率</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：模块化栈的裂缝与 ALVINN 的旧梦</a></li>
+<li><a href="#s2">核心思想：把驾驶当作一个监督学习问题</a></li>
+<li><a href="#s3">架构与训练：三机位增广 + 9 层 CNN</a></li>
+<li><a href="#s4">代码走读：NvidiaNet 最小复现</a></li>
+<li><a href="#s5">实验一：仿真评测与 98% 自主率</a></li>
+<li><a href="#s6">实验二：实车路测与 salient 可视化</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与三十年脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：模块化栈的裂缝与 ALVINN 的旧梦</h2>
+<p>2016 年的自动驾驶主流是<b>模块化流水线</b>：感知（检测车辆、行人、车道线）→ 定位与高精地图 → 行为预测 → 规划 → 控制，每个模块单独研发、单独优化，再用人工定义的接口串起来。这套范式工程上可控，但有三道难以愈合的裂缝：</p>
+<ul>
+<li><b>误差级联</b>：感知端一个漏检，会在接口上被「坐实」，下游模块无法区分「真的没车」和「检测器没检到车」——接口丢失了不确定性；</li>
+<li><b>人工规则爆炸</b>：规划与控制依赖大量手写规则，长尾场景每出现一类就要补一条，永远补不完；</li>
+<li><b>优化目标错位</b>：每个模块优化自己的代理指标（检测 mAP、车道线 IoU），没有模块直接为「开得好」负责。</li>
+</ul>
+<p>但「跳过模块、端到端学习」的想法并不新。早在 <b>1989 年</b>，CMU 的 Dean Pomerleau 就用 <b>ALVINN</b> 做过同样的事：30×32 像素的相机图像喂进一个单隐层全连接网络，直接输出 45 路离散的转向指令，让 Navlab 测试车在路上自己开。ALVINN 证明了原理可行，却受限于当时的网络容量、数据规模与算力，始终停留在校园道路的演示级别，随后沉寂了二十多年。</p>
+<div class="callout warm"><div class="t">2016 年的时机</div>
+三样东西在 2012–2016 年间成熟：<b>大规模 CNN</b>（AlexNet 之后一统视觉）、<b>车载 GPU 算力</b>（DRIVE PX 把 CNN 推理塞进车里实时跑）、<b>便宜的数据采集</b>（改装车日常驾驶即标注）。NVIDIA 本质上是把 ALVINN 的直觉得到现代装备后<b>重做一次，并第一次推到真实开放道路</b>。</div>
+<p>这篇论文的标题里没有一个「new architecture」——网络朴素得近乎简陋。它真正的贡献是一个<b>范式命题</b>：驾驶这件事，可以被当作一个从像素到控制的纯监督学习问题来解决，而且系统会自己学出「该看哪里」。后面所有端到端驾驶工作——无论中间表示、模块化端到端还是扩散规划——都在与这个命题辩论。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：把驾驶当作一个监督学习问题</h2>
+<p>端到端学习把驾驶建模为条件映射 \(f: \mathcal X \to \mathcal A\)：输入前视图像 \(x\)，输出方向盘转角 \(a\)（论文只预测转向，速度由巡航系统与人工负责）。训练就是<b>行为克隆</b>（behavioral cloning）：收集人类司机的 \((x, a)\) 对，最小化回归损失：</p>
+<div class="formula"><div class="cap">行为克隆目标（steering regression）</div>
+$$\mathcal{L}(\theta)=\frac{1}{N}\sum_{i=1}^{N}\big\|\,f_\theta(x_i)-a_i\,\big\|^2,\qquad a=f_\theta(x)\;\;\text{（弧度，直接送给转向控制器）}$$</div>
+<p>这个想法的锋利之处在于它<b>不定义任何中间概念</b>。车道线、道路边界、前车、可行驶区域——这些在模块化栈里需要显式检测的对象，在这里全部内化为网络的隐层表示。网络的优化目标只有一个：像人一样打方向盘。凡是对这个目标有用的视觉线索，都会被梯度下降自动「发现」。这正是后来第 6 节 salient 实验中看到的：热区自动落在道路边缘与车道线上，而<b>训练集中没有任何一张图标注过车道线</b>。</p>
+<p>但朴素行为克隆有一个教科书级的缺陷——<b>协变量偏移</b>（covariate shift）：人类司机几乎永远行驶在车道中心附近，训练数据里很少出现「车已经偏离、需要救回来」的状态。一旦网络自己的误差把车带到分布外，它见过的全是「正确行驶」的画面，不知道如何恢复，误差会雪崩式累积。NVIDIA 给出的解法便宜而有效，由两个互补的机制组成：</p>
+<ul>
+<li><b>三机位记录</b>：车前同时装左、中、右三个相机，同一个人类转向标签挂到三张图上。左/右相机的画面天然就是「偏离中心的视角」，配上<b>平移修正后的转向标签</b>（朝车道中心多打一点），等于免费获得大量「恢复行为」样本；</li>
+<li><b>离线平移/旋转增广</b>：对已有图像做视角变换合成新视图，并按变换量相应调整转向标签，进一步覆盖偏离分布。</li>
+</ul>
+<div class="callout"><div class="t">一句话直觉</div>
+人类数据只示范「正确答案」，增广负责制造「错题本」。没有错题本，模型只会开「已经开对」的车；有了错题本，它才学会<b>从错误里开回来</b>。这个思想后来被系统化为一整个研究分支——DAgger 式的交互式数据聚合，至今仍是模仿学习的标准药方。</div>
+<p>值得注意的是整个学习系统的「单位经济学」：一次人类驾驶同时产出三份训练样本，增广再放大数倍；标签（方向盘转角）由车辆 CAN 总线<b>自动记录，零人工标注成本</b>。这使得「数据规模」第一次成为自动驾驶系统性能的主旋钮——这是这篇论文留给后世最重要的遗产之一。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：三机位增广 + 9 层 CNN</h2>
+<p>网络结构刻意保持简单：一层归一化（作为网络的第一层，允许用优化器自动调整归一化方式）、<b>5 层卷积</b>（前 3 层 5×5 stride 2 快速降采样，后 2 层 3×3 无步长提取细节）、<b>3 层全连接</b>（1164 → 100 → 50 → 10 → 1），输出单个方向盘转角值。全网约 <b>25 万参数、2700 万连接</b>，在 2016 年的嵌入式平台上绰绰有余。输入被裁剪缩放到 <b>66×200×3</b>（YUV 色彩空间）——裁掉天空与车头盖，只留路面区域。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 430" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker></defs>
+<text x="480" y="26" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">NVIDIA E2E：三机位记录 → 视角增广 → 9 层 CNN → 方向盘转角</text>
+<rect x="30" y="60" width="150" height="46" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="105" y="79" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">左相机</text>
+<text x="105" y="96" font-size="11" fill="#4a5168" text-anchor="middle">标签 + 右修正</text>
+<rect x="30" y="120" width="150" height="46" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.8"/>
+<text x="105" y="139" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">中相机（主视角）</text>
+<text x="105" y="156" font-size="11" fill="#4a5168" text-anchor="middle">人类转向标签</text>
+<rect x="30" y="180" width="150" height="46" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="105" y="199" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">右相机</text>
+<text x="105" y="216" font-size="11" fill="#4a5168" text-anchor="middle">标签 + 左修正</text>
+<rect x="30" y="252" width="150" height="52" rx="10" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="105" y="272" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">离线视角增广</text>
+<text x="105" y="289" font-size="11" fill="#4a5168" text-anchor="middle">平移/旋转 + 转角补偿</text>
+<rect x="240" y="120" width="120" height="52" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="300" y="141" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">裁剪 + 缩放</text>
+<text x="300" y="158" font-size="11" fill="#4a5168" text-anchor="middle">66×200 · YUV</text>
+<rect x="410" y="60" width="130" height="52" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="475" y="81" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">归一化层</text>
+<text x="475" y="98" font-size="11" fill="#4a5168" text-anchor="middle">可学习归一化</text>
+<rect x="410" y="140" width="130" height="110" rx="12" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="475" y="160" font-size="11" font-weight="bold" fill="#c96a2b" text-anchor="middle">5 × 卷积层</text>
+<text x="475" y="182" font-size="11.5" fill="#1c2033" text-anchor="middle">24 · 5×5 /s2</text>
+<text x="475" y="200" font-size="11.5" fill="#1c2033" text-anchor="middle">36 · 5×5 /s2</text>
+<text x="475" y="218" font-size="11.5" fill="#1c2033" text-anchor="middle">48 · 5×5 /s2</text>
+<text x="475" y="236" font-size="11.5" fill="#1c2033" text-anchor="middle">64 · 3×3 + 64 · 3×3</text>
+<rect x="590" y="140" width="130" height="110" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="655" y="160" font-size="11" font-weight="bold" fill="#2b4acb" text-anchor="middle">3 × 全连接层</text>
+<text x="655" y="182" font-size="11.5" fill="#1c2033" text-anchor="middle">1164</text>
+<text x="655" y="200" font-size="11.5" fill="#1c2033" text-anchor="middle">100</text>
+<text x="655" y="218" font-size="11.5" fill="#1c2033" text-anchor="middle">50 → 10</text>
+<text x="655" y="238" font-size="11" fill="#4a5168" text-anchor="middle">ELU 激活</text>
+<rect x="780" y="150" width="150" height="80" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="855" y="175" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">方向盘转角（弧度）</text>
+<text x="855" y="194" font-size="11" fill="#4a5168" text-anchor="middle">1/r 缩放 → 转向指令</text>
+<text x="855" y="214" font-size="11" fill="#1e7f4f" text-anchor="middle" font-weight="bold">30 FPS @ DRIVE PX</text>
+<line x1="180" y1="83" x2="236" y2="133" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#ao)"/>
+<line x1="180" y1="143" x2="236" y2="145" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#ao)"/>
+<line x1="180" y1="203" x2="236" y2="157" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#ao)"/>
+<path d="M180,278 C210,278 215,190 236,172" fill="none" stroke="#7b3fb8" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<line x1="360" y1="146" x2="406" y2="100" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="475" y1="112" x2="475" y2="136" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="540" y1="195" x2="586" y2="195" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="720" y1="195" x2="776" y2="192" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="480" y="330" font-size="11" fill="#8a90a3" text-anchor="middle">训练数据：约 72 小时实车记录（多州 / 多天气 / 多时段 / 多道路类型），弯道样本过采样平衡分布</text>
+<text x="480" y="350" font-size="11" fill="#c96a2b" text-anchor="middle">一次人类驾驶 → 左/中/右三份样本；离线增广再放大覆盖「偏离-恢复」分布</text>
+<text x="480" y="370" font-size="11" fill="#4a5168" text-anchor="middle">橙线＝三机位数据流；紫虚线＝增广数据；训练用 GPU 离线完成，推理在车载 DRIVE PX 实时运行</text>
+<text x="480" y="398" font-size="11" fill="#8a90a3" text-anchor="middle">部署闭环：相机帧 → CNN（30 FPS）→ 转角指令 → 车辆转向执行器；车速由人类 / 巡航系统负责</text>
+</svg>
+<figcaption>图 · NVIDIA E2E 系统总览——据论文 §Data Collection / Network Architecture 重绘的示意图，非官方复刻。</figcaption>
+</div>
+<p>数据与训练策略是这个系统的另一半灵魂：</p>
+<ul>
+<li><b>数据规模与多样性</b>：约 72 小时实车记录，覆盖多州的高速、州际公路、住宅区道路，含晴天、多云、雨天、雪天、雾天与不同光照时段——团队特意确保数据多样，而非追求单一条件下的干净；</li>
+<li><b>分布平衡</b>：真实驾驶中直线占绝对多数，直接训练会让网络偏向「永远打直」。训练前按路段类型对帧做采样（stratified sampling），<b>提升弯道等高转向信息帧的占比</b>；</li>
+<li><b>两阶段训练</b>：先在仿真器上预训练、验证管线，再迁移到真实数据——仿真同时充当安全评估环境（见第 5 节）；</li>
+<li><b>部署</b>：训练在离线 GPU 上完成；推理完全在车内一台 DRIVE PX 上运行，30 FPS 处理单目帧，输出转角经缩放后送转向执行器。</li>
+</ul>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 三机位增广：同一个人类标签如何变成三份「恢复」样本</div><div class="ds">切换相机视角，观察同一时刻的画面差异与转向标签修正；开启增广后覆盖度如何扩展</div></div>
+<div class="demo-body">
+<div class="btn-row" id="cam-btns">
+<button data-cam="0">左相机</button><button data-cam="1" class="on">中相机</button><button data-cam="2">右相机</button><button data-cam="3">三机位 + 增广覆盖</button>
+</div>
+<canvas id="cv-cam" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>当前视角下的车道位置</span><span><i style="background:#1e7f4f"></i>修正后的转向目标（回到车道中心）</span><span><i style="background:#8a90a3"></i>人类原始转向</span></div>
+<div class="demo-read" id="cam-read"></div>
+<div class="demo-note">示意演示：修正方向与恢复直觉忠实于论文，具体修正数值为示意——论文未公开精确偏移量，只说明「按视角差异相应调整转向标签」。</div>
+</div>
+</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：NvidiaNet 最小复现</h2>
+<p>按论文描述，这个网络在 PyTorch 里只有几十行——这正是它当年震撼业界的原因之一：整个「自动驾驶系统」的核心学习部件，小到可以放进一次课堂作业。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">nvidia_e2e.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn
+
+<span class="kw">class</span> <span class="fn">NvidiaNet</span>(nn.Module):
+    <span class="cm"># 9 层：归一化 + 5 卷积 + 3 全连接，约 25 万参数</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        <span class="fn">super</span>().__init__()
+        self.norm = nn.BatchNorm2d(<span class="num">3</span>)          <span class="cm"># 论文：归一化作为网络第一层（可学习）</span>
+        self.conv = nn.Sequential(
+            nn.Conv2d(<span class="num">3</span>,  <span class="num">24</span>, <span class="num">5</span>, stride=<span class="num">2</span>), nn.ELU(),   <span class="cm"># 66x200  → 31x98</span>
+            nn.Conv2d(<span class="num">24</span>, <span class="num">36</span>, <span class="num">5</span>, stride=<span class="num">2</span>), nn.ELU(),   <span class="cm">#        → 14x47</span>
+            nn.Conv2d(<span class="num">36</span>, <span class="num">48</span>, <span class="num">5</span>, stride=<span class="num">2</span>), nn.ELU(),   <span class="cm">#        → 5x22</span>
+            nn.Conv2d(<span class="num">48</span>, <span class="num">64</span>, <span class="num">3</span>),           nn.ELU(),   <span class="cm">#        → 3x20</span>
+            nn.Conv2d(<span class="num">64</span>, <span class="num">64</span>, <span class="num">3</span>),           nn.ELU(),   <span class="cm">#        → 1x18</span>
+            nn.Flatten())
+        self.fc = nn.Sequential(
+            nn.Linear(<span class="num">64</span>*<span class="num">1</span>*<span class="num">18</span>, <span class="num">1164</span>), nn.ELU(),
+            nn.Linear(<span class="num">1164</span>, <span class="num">100</span>),      nn.ELU(),
+            nn.Linear(<span class="num">100</span>,  <span class="num">50</span>),       nn.ELU(),
+            nn.Linear(<span class="num">50</span>,   <span class="num">10</span>),       nn.ELU(),
+            nn.Linear(<span class="num">10</span>,   <span class="num">1</span>))                 <span class="cm"># 输出：方向盘转角（弧度）</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, x):                        <span class="cm"># x: [B,3,66,200] YUV</span>
+        <span class="kw">return</span> self.fc(self.conv(self.norm(x)))
+
+<span class="cm"># ---------- 三机位 + 视角增广 ----------</span>
+<span class="kw">def</span> <span class="fn">load_sample</span>(rec):
+    cam = choice([<span class="st">'left'</span>, <span class="st">'center'</span>, <span class="st">'right'</span>])
+    img, steer = rec.frame(cam), rec.steering
+    steer += CAM_SHIFT[cam]                      <span class="cm"># 左/右机位 → 标签朝车道中心修正</span>
+    <span class="kw">if</span> rand() &lt; <span class="num">0.6</span>:                             <span class="cm"># 离线视角增广</span>
+        img, ds = view_transform(img)            <span class="cm"># 平移/旋转合成新视图</span>
+        steer += ds                              <span class="cm"># 同步补偿转角</span>
+    <span class="kw">return</span> crop_resize_yuv(img), steer           <span class="cm"># 66x200, YUV</span>
+
+<span class="cm"># ---------- 训练：纯行为克隆 ----------</span>
+<span class="kw">for</span> img, steer <span class="kw">in</span> stratified_loader:            <span class="cm"># 按路段类型采样，弯道过采样</span>
+    loss = mse(model(img), steer)
+    loss.backward(); opt.step()
+
+<span class="cm"># ---------- 推理：车载 DRIVE PX，30 FPS ----------</span>
+<span class="kw">while</span> driving:
+    steer_cmd = model(frame_center()) / r        <span class="cm"># 中相机单目 → 转角 → 缩放</span>
+    actuator.steer(steer_cmd)                    <span class="cm"># 车速由巡航系统 / 人类负责</span></code></pre></div>
+<p>三个细节值得停留：其一，<b>归一化层在网络内部</b>（论文用可学习的归一化，让优化器决定尺度），复现中常用 BatchNorm 近似；其二，<b>输入是 YUV 而非 RGB</b>，把亮度与色度解耦，对光照变化更稳健；其三，输出只有一个标量——整个系统的「世界观」被压缩进 10 维倒数第二层再到 1 维，这种极端的信息瓶颈既是它高效的原因，也是它能力的天花板（见第 7 节）。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：仿真评测与 98% 自主率</h2>
+<p>如何安全地评估一个学会开车的网络？NVIDIA 的第一步是把真实数据录下来，在<b>仿真器</b>里回放：仿真器按记录的相机帧渲染画面，网络的转向输出驱动虚拟车辆，一旦虚拟车偏离原轨迹超过阈值（横向约 1 米），就记一次「人工干预」，并把虚拟车重置回原轨迹继续。核心指标是<b>自主率</b>（autonomy）：</p>
+<div class="formula"><div class="cap">自主性指标（autonomy）</div>
+$$\text{autonomy}=\Big(1-\frac{\text{干预次数}\times 6\,\text{s}}{\text{总行驶时间}}\Big)\times 100\%$$</div>
+<p>其中 6 秒是团队估算的「一次人工接管所需的恢复时间」。这个指标的巧妙之处在于：它不需要真车冒险，却直接度量「人类多久需要救它一次」。在典型测试路线上，系统取得约 <b>98% 的自主率</b>——平均下来人类每几百秒才需要干预一次。</p>
+<p>论文还报告了一个关键的相关性观察：<b>仿真中转向预测的均方误差与自主率高度相关</b>——离线回归误差每降低一点，闭环自主率就上升一段。这给了后续十年模仿学习研究一个默认假设：把行为克隆的回归误差压下去，闭环表现就会好起来。直到很久以后，研究界才系统性地质疑这个假设（开环指标与闭环安全的脱节，见第 7 节与 <a href="stp3.html">第 46 篇</a>对开环评测的讨论）。</p>
+<p>定性结果同样超出预期：系统在<b>没有车道线的施工区、停车场、碎石路</b>上都能保持合理转向——这些场景恰恰是模块化栈里「规则写不全」的地方。它甚至能处理一些训练集中很少出现的情形，团队将此归因于数据多样性带来的泛化，而非任何显式的场景处理逻辑。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 自主率仪表盘：转向误差如何换算成「人类多久救一次」</div><div class="ds">拖动平均转向误差，观察仿真自主率曲线的变化（示意换算，基于论文报告的相关性形态）</div></div>
+<div class="demo-body">
+<div class="slide-wrap"><span class="sl-lab">平均转向误差</span><input type="range" id="sl-err" min="2" max="40" value="9"><span class="sl-val" id="sv-err">0.09 rad</span></div>
+<canvas id="cv-auto" width="1040" height="360" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="auto-read"></div>
+<div class="demo-note">示意曲线：定性反映论文「回归误差↓ → 自主率↑」的相关性与 98% 锚点，非论文原始数据点。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：实车路测与 salient 可视化</h2>
+<p>仿真之后是真车。论文记录了多次真实道路测试：改装 Lincoln MKZ 在新泽西州霍博肯（NVIDIA 办公室周边）的住宅区道路（含违停车辆、施工区）、多车道高速公路等场景完成自主转向，全程有人类安全员，速度由人类或巡航控制。最具标志性的数字是 <b>Garden State Parkway 上约 10 英里零接管</b>——系统从并入到驶出全程自己打方向。在高速匝道汇入、车道变换由人发出指令后，转向由系统完成。</p>
+<p>但比里程数字更有历史分量的是论文第二部分的可视化分析（团队在 2017 年的后续报告 <i>Explaining How a Deep Neural Network Trained with End-to-End Learning Steers a Car</i> 中进一步系统化）：用 <b>salient object</b> 方法——对输入图像的每个区域做遮挡或梯度扰动，观察转向输出的变化幅度——定位「网络到底在看哪里」。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · Salient 热区：CNN 自学的「注意力」落在哪里</div><div class="ds">切换场景，观察热区如何从「整张图」聚焦到道路边缘 / 车道线 / 前车；下方滑杆模拟训练进度</div></div>
+<div class="demo-body">
+<div class="btn-row" id="sal-btns">
+<button data-sc="0" class="on">直道 + 车道线</button><button data-sc="1">弯道</button><button data-sc="2">无车道线土路</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">训练程度</span><input type="range" id="sl-train" min="0" max="100" value="100"><span class="sl-val" id="sv-train">100%</span></div>
+<canvas id="cv-sal" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>salient 热区（转向输出对该区域最敏感）</span><span><i style="background:#4a5168"></i>场景元素（示意渲染）</span></div>
+<div class="demo-read" id="sal-read"></div>
+<div class="demo-note">示意可视化：忠实复现论文结论的形态——训练充分时热区集中在车道线/道路边缘/前车轮廓；未训练时弥散。</div>
+</div>
+</div>
+<p>结论清晰得近乎诗意：<b>热区自动落在车道线、道路边缘、前车尾部上</b>——没有任何人标注过这些概念，它们纯粹从「预测人类转向」中涌现。弱车道线场景下热区会退而跟随道路边缘与车辙。这为端到端方法提供了最早的「内在可解释性」证据，也启发了后来的可解释中间表示路线——ST-P3（<a href="stp3.html">第 46 篇</a>）与 UniAD（<a href="uniad.html">第 39 篇</a>）把这种「网络自己在看的东西」升级为显式输出的分割、占据与成本图。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>协变量偏移只是被缓解，未被解决</b>。三机位与增广只能覆盖「小幅偏离」的恢复，一旦进入更深的分布外状态（被别车逼离车道、异常施工布置），系统没有恢复依据。DAgger 式的交互式补数才是系统性药方，但成本高昂。</li>
+<li><b>开环指标 ≠ 闭环安全</b>。98% 自主率来自特定路线的仿真回放，与真实安全风险的关系松散；后来研究反复指出转向回归误差可以很低而闭环表现仍可能崩溃。这一问题在 nuScenes 开环评测时代被再次放大（<a href="stp3.html">第 46 篇</a>、<a href="vad.html">第 40 篇</a>均有讨论）。</li>
+<li><b>没有「意图」输入</b>。网络只知道「沿当前路开」，无法表达「下个路口左转」——论文里变道与选路由人类负责。后来的 CIL 用条件命令补上了这一环，才使「可指挥的端到端」成为可能。</li>
+<li><b>只控转向、不控速度</b>。完整驾驶需要纵横向联合控制；把油门刹车也交给网络后，风险与评测难度都上升一个量级。</li>
+<li><b>可解释性有限</b>。salient 图告诉你网络「在看哪」，但不能告诉你它「为什么这样决策」；对安全认证而言这远不够。这也是可解释中间表示路线（<a href="stp3.html">第 46 篇</a>）兴起的重要动机。</li>
+<li><b>单目前视、无多传感器冗余</b>。量产安全标准要求冗余感知，纯视觉单目方案在工程上无法单独达标。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+以今天的标准审视，这是一篇「演示性」多于「评测性」的论文：没有标准 benchmark、没有与模块栈的严格对照、许多关键数字（增广幅度、路线细节）未公开。但历史从不只奖励严谨——它证明了一个此前只被少数人相信的命题：<b>像素到控制的可学习映射可以在真实开放道路上工作</b>。此后十年端到端驾驶的全部繁荣与争吵，都在这张 9 层网络的延长线上。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与三十年脉络</h2>
+<p>从 ALVINN 到 UniAD，端到端驾驶走过了三十年。本篇站在这条线的现代起点上：它之后，研究沿三条支流展开——<b>模仿学习的系统化</b>（条件命令、离线数据、仿真 benchmark）、<b>可解释中间表示</b>（BEV 感知-预测-规划一体）、以及<b>生成式多模态规划</b>（扩散策略进入驾驶）。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">1989</div><div class="tl-title">ALVINN：端到端驾驶的史前回声</div></div><div class="tl-body"><p>30×32 图像 → 单隐层网络 → 转向指令，原理验证后沉寂二十年。算力、数据、网络容量三缺。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016.04</div><div class="tl-title">NVIDIA E2E：现代端到端驾驶开山（本篇）</div></div><div class="tl-body"><p>9 层 CNN 从像素直出方向盘；72 小时实车数据、三机位增广、98% 自主率、10 英里零接管；salient 可视化证明网络自学道路结构。行为克隆 + 数据增广成为此后十年的基础配方。</p><div class="kv"><span>9 层 CNN · 25 万参数</span><span>72h 实车数据</span><span>98% 仿真自主率</span><span>30 FPS @ DRIVE PX</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018</div><div class="tl-title">CIL：条件模仿学习 + CARLA benchmark</div></div><div class="tl-body"><p>加入高层导航命令作为条件，端到端第一次「可指挥」；CARLA 仿真器让评测标准化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019–2020</div><div class="tl-title">CILRS / LBC：蒸馏「会作弊的教师」</div></div><div class="tl-body"><p>LBC 让能访问仿真器真值的特权教师先学会开，再把知识蒸馏给纯传感器学生——「先炼后蒸」的驾驶版。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2021–2022</div><div class="tl-title">TransFuser / 闭环评测时代</div></div><div class="tl-body"><p>多模态 Transformer 融合相机与 LiDAR，CARLA 闭环 leaderboard 成为主战场——TransFuser 后来也成为 DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）的场景编码基座。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">ST-P3：可解释的感知-预测-规划一体</div></div><div class="tl-body"><p>把中间表示（BEV 分割、未来占据、成本图）作为模块接口，端到端不再黑盒（<a href="stp3.html">第 46 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">UniAD / VAD：规划导向的全栈框架</div></div><div class="tl-body"><p>UniAD 以 query 统一感知-预测-规划拿下 CVPR 最佳论文（<a href="uniad.html">第 39 篇</a>）；VAD 用向量化表示大幅提速（<a href="vad.html">第 40 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024–2025</div><div class="tl-title">生成式与世界模型时代</div></div><div class="tl-body"><p>DiffusionDrive 用截断扩散把多模态规划做到实时（<a href="diffusiondrive.html">第 47 篇</a>）；世界模型路线（<a href="worldmodels.html">第 92 篇</a>、<a href="drivewm.html">第 100 篇</a>、<a href="vista.html">第 101 篇</a>）与 VLM 慢思考（<a href="drivevlm.html">第 44 篇</a>）另辟蹊径——而它们的基因里都有 2016 年这张 9 层网络。</p></div></div>
+</div>
+<p>回看最持久的方法论遗产，反而不是「端到端」三个字，而是两件事：<b>数据工程先于架构工程</b>（三机位、增广、分布平衡贡献了大部分性能），以及<b>用可视化建立对黑盒的信任</b>。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Bojarski, M., Del Testa, D., Dworakowski, D., et al. <i>End to End Learning for Self-Driving Cars</i>. arXiv:1604.07316, 2016.（本页主角）</li>
+<li>Bojarski, M., Yeres, P., Choromanska, A., et al. <i>Explaining How a Deep Neural Network Trained with End-to-End Learning Steers a Car</i>. arXiv:1704.07911, 2017.（salient 可视化的系统化后续）</li>
+<li>Pomerleau, D. A. <i>ALVINN: An Autonomous Land Vehicle in a Neural Network</i>. NeurIPS 1989.（端到端驾驶的史前源头）</li>
+<li>Codevilla, F., Müller, M., López, A., et al. <i>End-to-End Driving via Conditional Imitation Learning</i>. ICRA 2018.（条件命令 + CARLA 评测）</li>
+<li>Codevilla, F., Santana, E., López, A. M., Gaidon, A. <i>Exploring the Limitations of Behavior Cloning for Autonomous Driving</i>. ICCV 2019.（CILRS，系统检讨行为克隆的失效模式）</li>
+<li>Chen, D., Zhou, B., Koltun, V., Krähenbühl, P. <i>Learning by Cheating</i>. CoRL 2019.（特权教师蒸馏路线）</li>
+<li>Chitta, K., Prakash, A., Jaeger, B., et al. <i>TransFuser: Imitation with Transformer-Based Sensor Fusion for Autonomous Driving</i>. TPAMI 2022.（多模态融合基座）</li>
+<li>Hu, S., Chen, L., Wu, P., et al. <i>ST-P3: End-to-end Vision-based Autonomous Driving via Spatial-Temporal Feature Learning</i>. ECCV 2022.（可解释中间表示，<a href="stp3.html">第 46 篇</a>）</li>
+<li>Hu, Y., Yang, J., Chen, L., et al. <i>Planning-oriented Autonomous Driving</i>. CVPR 2023 Best Paper.（UniAD，<a href="uniad.html">第 39 篇</a>）· Jiang, B., Chen, S., et al. <i>VAD: Vectorized Scene Representation for Efficient Autonomous Driving</i>. ICCV 2023.（<a href="vad.html">第 40 篇</a>）</li>
+<li>Ross, S., Gordon, G., Bagnell, D. <i>A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning</i>（DAgger）. AISTATS 2011.（协变量偏移的理论药方）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：三机位增广 ---------- */
+(function(){
+  const cv=document.getElementById('cv-cam'); if(!cv) return;
+  const read=document.getElementById('cam-read');
+  let cam=1;
+  const MSG=[
+    '<b>左相机</b>：画面里车道偏右——车「看起来」位于车道左侧。训练时标签朝右修正（绿箭头），等效于示范「偏左了就向右救」。',
+    '<b>中相机</b>：人类司机的真实视角，标签原样使用。数据的主体来自这里。',
+    '<b>右相机</b>：画面里车道偏左——车「看起来」位于车道右侧。标签朝左修正，等效于示范「偏右了就向左救」。',
+    '<b>三机位 + 增广</b>：三个视角再叠加离线平移/旋转增广（浅色幽灵视图），「偏离-恢复」分布被系统性覆盖——协变量偏移被低成本缓解。'];
+  /* 俯视场景：车道弯曲，三机位视锥 */
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const ox=W*0.30, oy=H*0.88, sc=Math.min(W,H)/420;
+    /* 地面与车道 */
+    ctx.fillStyle='#f3efe4'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#d8d2c2'; ctx.lineWidth=1;
+    for(let i=0;i<8;i++){ ctx.beginPath(); ctx.moveTo(0,i*H/8); ctx.lineTo(W,i*H/8); ctx.stroke(); }
+    /* 车道（俯视，两条边线） */
+    const lane=function(off){ ctx.beginPath();
+      for(let k=0;k<=60;k++){ const t=k/60; const y=oy-t*H*0.92; const x=ox+off+Math.sin(t*2.4)*60*sc*2.2;
+        k?ctx.lineTo(x,y):ctx.moveTo(x,y);} };
+    ctx.strokeStyle='#8a90a3'; ctx.lineWidth=3; lane(-70*sc*2); ctx.stroke(); lane(70*sc*2); ctx.stroke();
+    ctx.strokeStyle='#c9c2ae'; ctx.setLineDash([10,10]); lane(0); ctx.stroke(); ctx.setLineDash([]);
+    /* 自车 */
+    const ego=function(x,y,col){ ctx.fillStyle=col; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.roundRect(x-14,y-26,28,52,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.roundRect(x-9,y-16,18,12,3); ctx.fill(); };
+    const shifts=[-52*sc*2,0,52*sc*2];
+    if(cam<3){
+      /* 视锥 */
+      ctx.fillStyle='rgba(201,106,43,.14)';
+      ctx.beginPath(); ctx.moveTo(ox+shifts[cam],oy-30); ctx.lineTo(ox+shifts[cam]-90,H*0.05); ctx.lineTo(ox+shifts[cam]+90,H*0.05); ctx.closePath(); ctx.fill();
+      ego(ox+shifts[cam], oy-6, '#c96a2b');
+      /* 幽灵其他机位 */
+      [0,1,2].forEach(function(i){ if(i!==cam){ ctx.globalAlpha=.28; ego(ox+shifts[i],oy-6,'#8a90a3'); ctx.globalAlpha=1; }});
+      /* 转向箭头：人类（灰，向前）与修正（绿，朝中心） */
+      const ax=ox+shifts[cam], ay=oy-70;
+      ctx.strokeStyle='#8a90a3'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ax,ay-56); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ax-7,ay-46); ctx.lineTo(ax,ay-58); ctx.lineTo(ax+7,ay-46); ctx.stroke();
+      if(cam!==1){
+        const dir = cam===0? 1 : -1;
+        ctx.strokeStyle='#1e7f4f'; ctx.lineWidth=3.4;
+        ctx.beginPath(); ctx.moveTo(ax+dir*6,ay+26); ctx.quadraticCurveTo(ax+dir*40,ay+4, ax+dir*44,ay-40); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ax+dir*44-9,ay-30); ctx.lineTo(ax+dir*44,ay-42); ctx.lineTo(ax+dir*44+ (dir>0?1:-9),ay-32+(dir>0?0:2)); ctx.stroke();
+        ctx.fillStyle='#1e7f4f'; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+        ctx.fillText('标签朝车道中心修正', ax+dir*52, ay-10);
+      }
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(['左相机视角','中相机视角（真实）','右相机视角'][cam], W*0.72, H*0.12);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(['车在画面中偏左 → 教网络向右回正','标签 = 人类转角（原样）','车在画面中偏右 → 教网络向左回正'][cam], W*0.72, H*0.12+22);
+    } else {
+      /* 覆盖图：三机位 + 增广幽灵 */
+      const rng=mulberry32(7);
+      for(let g=0; g<14; g++){
+        const dx=(rng()-0.5)*170, dy=-(rng())*120;
+        ctx.globalAlpha=.16; ego(ox+dx, oy-40+dy, '#7b3fb8'); ctx.globalAlpha=1;
+      }
+      shifts.forEach(function(s,i){ ego(ox+s, oy-6, i===1?'#c96a2b':'#e0a466'); });
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('训练分布覆盖：三机位 × 平移/旋转增广', W*0.70, H*0.12);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText('紫色幽灵 = 增广合成的「偏离」样本，每个都带恢复标签', W*0.70, H*0.12+22);
+      ctx.fillText('覆盖越全 → 协变量偏移越小 → 闭环越稳', W*0.70, H*0.12+44);
+    }
+  }
+  function upd(){ read.innerHTML=MSG[cam]; draw(); }
+  document.querySelectorAll('[data-cam]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-cam]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      cam=+b.dataset.cam; upd();
+    });
+  });
+  upd();
+})();
+/* ---------- 演示 2：自主率仪表盘 ---------- */
+(function(){
+  const cv=document.getElementById('cv-auto'); if(!cv) return;
+  const read=document.getElementById('auto-read');
+  const sl=document.getElementById('sl-err'), sv=document.getElementById('sv-err');
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const err=+sl.value/100;
+    const gx=W*0.10, gy=H*0.14, gw=W*0.55, gh=H*0.66;
+    /* 网格 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let i=0;i<=5;i++){ const y=gy+gh*i/5;
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillText((100-i*10)+'%', gx-8, y+4); }
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('仿真自主率 vs 平均转向回归误差（示意）', gx, gy-12);
+    /* 曲线：autonomy = 100 - k*err^1.5 */
+    ctx.strokeStyle=WARM; ctx.lineWidth=3; ctx.beginPath();
+    for(let k=0;k<=60;k++){ const e=k/60*0.4;
+      const a=100-Math.pow(e/0.09,1.35)*2.0*100/100*2.0; /* anchor: e=0.09 → 98 */
+      const x=gx+gw*(e/0.4), y=gy+gh*(1-Math.max(0,a)/100);
+      k?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.stroke();
+    /* 当前点 */
+    const a=100-Math.pow(err/0.09,1.35)*2.0;
+    const px=gx+gw*(err/0.4), py=gy+gh*(1-Math.max(0,a)/100);
+    ctx.fillStyle='#fff'; ctx.strokeStyle=WARM; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(px,py,7,0,7); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([5,4]); ctx.strokeStyle=FAINT; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,gy+gh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='center';
+    [0,0.1,0.2,0.3,0.4].forEach(function(e){ ctx.fillText(e.toFixed(1), gx+gw*(e/0.4), gy+gh+18); });
+    ctx.fillText('平均转向误差 (rad)', gx+gw/2, gy+gh+36);
+    /* 右侧面板 */
+    const bx=W*0.72, bw=W*0.24;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(bx,gy,bw,gh,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('估算自主率', bx+bw/2, gy+30);
+    ctx.fillStyle=WARM; ctx.font='800 34px serif';
+    ctx.fillText(Math.max(0,a).toFixed(1)+'%', bx+bw/2, gy+72);
+    const per = Math.max(0,a)>0 ? Math.round(600/(100-Math.max(0,a)+0.001)/10)*10 : 0;
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+    ctx.fillText('≈ 每 '+per+' 秒一次人工干预', bx+bw/2, gy+100);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('（按 6 秒/干预折算）', bx+bw/2, gy+120);
+    /* 98% 锚点 */
+    ctx.strokeStyle=GRN; ctx.setLineDash([4,4]); const y98=gy+gh*(1-0.98);
+    ctx.beginPath(); ctx.moveTo(gx,y98); ctx.lineTo(gx+gw,y98); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='700 11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('论文报告锚点 ≈98%（误差≈0.09 rad）', gx+8, y98-6);
+    read.innerHTML='当前误差 <b>'+err.toFixed(2)+' rad</b> → 估算自主率 <b>'+Math.max(0,a).toFixed(1)+'%</b>。论文观察：回归误差每降一点，闭环自主率就升一段——这个「开环误差≈闭环能力」的假设此后十年被反复使用，也反复被质疑。';
+  }
+  sl.addEventListener('input', function(){ sv.textContent=(+sl.value/100).toFixed(2)+' rad'; draw(); });
+  sv.textContent='0.09 rad'; draw();
+})();
+/* ---------- 演示 3：Salient 热区 ---------- */
+(function(){
+  const cv=document.getElementById('cv-sal'); if(!cv) return;
+  const read=document.getElementById('sal-read');
+  const sl=document.getElementById('sl-train'), sv=document.getElementById('sv-train');
+  let sc=0;
+  const NAMES=['直道 + 车道线','弯道','无车道线土路'];
+  const MSG=[
+    '直道场景：热区精确贴合两条车道线——网络没学过「车道线」概念，但从转向监督中涌现了对它的敏感性。',
+    '弯道场景：热区跟着弯道的曲率走，外侧边缘权重更高——这正是决定转向角的几何量。',
+    '无车道线土路：没有标线时，热区退而跟随道路边缘与车辙——论文原文展示的「备胎特征」，证明表示是功能性的而非记忆性的。'];
+  function scene(ctx,W,H){
+    const iw=W*0.52, ih=H*0.78, ix=W*0.05, iy=H*0.12;
+    /* 天空/地面 */
+    ctx.fillStyle='#e8e4d6'; ctx.fillRect(ix,iy,iw,ih*0.42);
+    ctx.fillStyle='#cfc9b6'; ctx.fillRect(ix,iy+ih*0.42,iw,ih*0.58);
+    return [ix,iy,iw,ih];
+  }
+  function roadPts(kind){
+    /* 返回左右边缘曲线控制函数 t∈[0,1]（从近到远） */
+    if(kind===0) return [function(t){return [0.36+0.06*t, 0.98-0.62*t];}, function(t){return [0.64-0.06*t, 0.98-0.62*t];}];
+    if(kind===1) return [function(t){return [0.34+0.22*t, 0.98-0.62*t];}, function(t){return [0.62+0.18*t, 0.98-0.62*t];}];
+    return [function(t){return [0.30+0.10*t, 0.98-0.60*t];}, function(t){return [0.70-0.10*t, 0.98-0.60*t];}];
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const prog=+sl.value/100;
+    const [ix,iy,iw,ih]=scene(ctx,W,H);
+    const [L,R]=roadPts(sc);
+    /* 路面 */
+    ctx.fillStyle = sc===2 ? '#b9a98c' : '#8f8d84';
+    ctx.beginPath(); const p0=L(0); ctx.moveTo(ix+p0[0]*iw, iy+p0[1]*ih);
+    for(let k=0;k<=30;k++){ const t=k/30,p=L(t); ctx.lineTo(ix+p[0]*iw,iy+p[1]*ih); }
+    for(let k=30;k>=0;k--){ const t=k/30,p=R(t); ctx.lineTo(ix+p[0]*iw,iy+p[1]*ih); }
+    ctx.closePath(); ctx.fill();
+    /* 车道线（场景0/1） */
+    if(sc<2){ ctx.strokeStyle='#e8e2cf'; ctx.lineWidth=3;
+      [[0.5,0.5]].forEach(function(){ ctx.setLineDash([12,10]); ctx.beginPath();
+        for(let k=0;k<=30;k++){ const t=k/30; const lx=L(t)[0]+(R(t)[0]-L(t)[0])*0.5, ly=L(t)[1];
+          const x=ix+lx*iw, y=iy+ly*ih; k?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); ctx.setLineDash([]); });
+    }
+    /* 道路边缘线 */
+    ctx.strokeStyle='#ddd6c2'; ctx.lineWidth=2.5;
+    [L,R].forEach(function(F){ ctx.beginPath();
+      for(let k=0;k<=30;k++){ const t=k/30,p=F(t); const x=ix+p[0]*iw,y=iy+p[1]*ih; k?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); });
+    /* 热区：沿道路结构的高斯团 + 训练不足时的弥散噪声 */
+    const rng=mulberry32(11+sc);
+    const nNoise=Math.round(60*(1-prog));
+    for(let i=0;i<nNoise;i++){
+      const x=ix+rng()*iw, y=iy+rng()*ih, r=8+rng()*18;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,'rgba(201,106,43,'+(0.10+0.10*(1-prog))+')'); g.addColorStop(1,'rgba(201,106,43,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+    }
+    const nHot=Math.round(10+40*prog);
+    [L,R].forEach(function(F){
+      for(let i=0;i<nHot;i++){
+        const t=rng(); const p=F(t);
+        const x=ix+(p[0]+(rng()-0.5)*0.03)*iw, y=iy+(p[1]+(rng()-0.5)*0.02)*ih;
+        const r=(5+rng()*12)*(1-t*0.5);
+        const g=ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,'rgba(201,106,43,'+(0.18+0.35*prog)+')'); g.addColorStop(1,'rgba(201,106,43,0)');
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      }
+    });
+    ctx.strokeStyle=INK; ctx.lineWidth=1.2; ctx.strokeRect(ix,iy,iw,ih);
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('场景：'+NAMES[sc]+'（示意渲染 + 热区叠加）', ix, iy-10);
+    /* 右侧解释面板 */
+    const bx=W*0.63, bw=W*0.33, by=H*0.14;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(bx,by,bw,H*0.66,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('热区集中度（结构对齐度）', bx+16, by+26);
+    ctx.fillStyle='#e6e1d4'; ctx.beginPath(); ctx.roundRect(bx+16,by+38,bw-32,9,4); ctx.fill();
+    ctx.fillStyle=WARM; ctx.beginPath(); ctx.roundRect(bx+16,by+38,(bw-32)*prog,9,4); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    const lines = prog<0.4 ? ['训练初期：热区弥散全图，','网络尚未锁定道路结构。']
+      : prog<0.8 ? ['训练中：热区开始向','车道线/边缘收拢。']
+      : ['训练充分：热区精确贴合','对转向最有用的几何线索——','零人工标注的涌现特征。'];
+    lines.forEach(function(l,i){ ctx.fillText(l, bx+16, by+72+i*20); });
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('方法：遮挡/梯度扰动各区域，', bx+16, by+150);
+    ctx.fillText('测量转向输出的敏感度。', bx+16, by+168);
+    read.innerHTML=MSG[sc];
+  }
+  function upd(){ sv.textContent=sl.value+'%'; draw(); }
+  document.querySelectorAll('[data-sc]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-sc]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      sc=+b.dataset.sc; draw();
+    });
+  });
+  sl.addEventListener('input', upd);
+  upd();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

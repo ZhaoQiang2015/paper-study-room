@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ceres 后端 · 鲁棒 BA 与 Schur 补 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="slamba">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>Ceres 后端 · 鲁棒 BA 与 Schur 补</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="objective">
+  <h2>把相机参数和地图点接到同一条残差</h2>
+  <p>每条观测 \(u_{ij}\) 仅涉及第 i 台相机与第 j 个地图点。投影后的误差可用观测噪声白化，\(\rho\) 再降低外点对大残差的支配作用。以下 \(r_{ij}\) 是已白化残差。</p>
+  <div class="slam-math">\[\min_{\{T_i,P_j\}}\ \tfrac12\sum_{ij}\rho(\|r_{ij}\|^2),\qquad
+    r_{ij}=\Sigma_{ij}^{-1/2}\bigl[\pi(T_iP_j)-u_{ij}\bigr].\]</div>
+  <p>如果地图固定，优化变量可以只含当前位姿。如果同时求起点与整张单目地图，需要解决 gauge。常见做法是固定参考姿态，并给尺度找一个锚。滚动标定和时间差加入状态前，应检查它们与偏航、平移或焦距误差是否可辨识。</p>
+</section>
+<section id="schur">
+  <h2>按相机和地图点分块消元</h2>
+  <p>把线性化后的增量按 \((\Delta c,\Delta p)\) 分组。若每条观测只用一个点，点—点块 V 即由独立小块组成。在线性系统中先通过 V 表示点增量，再代回相机方程，得到 Schur 补。该推导假定所用点块可逆，例如加合适阻尼并排除退化块。</p>
+  <div class="slam-math">\[\begin{bmatrix}U&W\\W^\top&V\end{bmatrix}
+    \begin{bmatrix}\Delta c\\\Delta p\end{bmatrix}=-\begin{bmatrix}g_c\\g_p\end{bmatrix},
+    \quad(U-WV^{-1}W^\top)\Delta c=-g_c+WV^{-1}g_p.\]</div>
+  <p>相机解出后回代点增量。点少或相机少时可从稠密 Schur 基准开始，关键帧多且约束图稀疏时再尝试 sparse/iterative Schur。滑窗边缘化也可用消元，消掉的是以后想从状态中移除的变量，并将剩余信息加入先验。</p>
+</section>
+<section id="source">
+  <h2>源码 · Ceres 的 simple_bundle_adjuster</h2>
+  <ol class="gs-steps">
+    <li>在 <code>SnavelyReprojectionError</code> 读相机的 9 参数布局。前三维 angle-axis，随后平移、焦距与两项径向参数。</li>
+    <li>找到 <code>AutoDiffCostFunction&lt;SnavelyReprojectionError, 2, 9, 3&gt;</code>。每条观测的 2 维残差只连接 9 维相机块和 3 维点块。<code>AddResidualBlock</code> 把这种连接交给求解器。</li>
+    <li>示例配置 <code>DENSE_SCHUR</code>。自定义四元数位姿时，可用与内存顺序匹配的 <code>QuaternionManifold</code> 或 <code>EigenQuaternionManifold</code> 来保持单位四元数。Angle-axis 是另一种参数化。</li>
+  </ol>
+  <p class="slam-example">Ceres 的 Bundler 教学示例沿负 z 轴看场景，归一化坐标书写为 <code>-p_x/p_z</code>、<code>-p_y/p_z</code>。站内双相机实验使用正 z 向前与显式主点。移植残差前，先用一对已知三维点和像素验证坐标约定。</p>
+</section>
+<section id="lab">
+  <h2>代码 · 一个外点怎样拉偏横移</h2>
+  <pre data-filename="slam_math.py"><code class="language-python">def solve_lateral_position(observations, huber_delta=None):
+    """Only camera-right translation is varied. Map points and f_x are known."""
+    position = 0.0
+    for _ in range(20):
+        hessian, gradient = 0.0, 0.0
+        for world_x, depth, u in observations:
+            prediction = 400.0 * (world_x - position) / depth + 320.0
+            residual = prediction - u
+            jacobian = -400.0 / depth
+            weight = 1.0
+            if huber_delta is not None and abs(residual) &gt; huber_delta:
+                weight = huber_delta / abs(residual)
+            hessian += weight * jacobian**2
+            gradient += weight * jacobian * residual
+        position -= gradient / hessian
+    return position</code></pre>
+  <p>固定 5 m 深度。4 条观测来自真值 0.25 m，再加一条向右偏 80 px 的错误匹配。最小二乘估计 0.0500 m，设 Huber δ=4 px 后为 0.2375 m。在上述函数里，大残差的权重是 \(4/|r|\)，迭代用同一个像素 Jacobian。估计依然有小偏移，说明鲁棒化能减弱外点影响。</p>
+  <pre data-filename="run_checks.sh"><code class="language-bash">python3 experiments/slam_math.py</code></pre>
+  <p>应用到地图定位时，和几何匹配层一起查内点比例、像素白化、点的空间分布，再改鲁棒核。只有很多共线点或同纹理重复匹配时，偏差可能沿一个方向持续累积。</p>
+  <p class="slam-actions"><a href="experiments/slam_math.py" download>下载完整算例</a><a href="slam-gs-lab.html">查看一维更新实验</a><a href="ptfunc.html">回看向量化求导</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DreamerV3 深度解读 · 一套超参，制霸 150+ 任务</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{font-size:14.5px;color:var(--ink-soft);max-height:0;overflow:hidden;transition:max-height .35s ease}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 22px 14px}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dreamerv3">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 96 篇 · 世界模型（方向收官）</div>
+<h1>DreamerV3：一套超参，制霸 150+ 任务</h1>
+<div class="en">DreamerV3: Mastering Diverse Domains through World Models</div>
+<div class="meta"><span class="chip">Google DeepMind × 多伦多大学 · arXiv 2023 / <b>Nature 2025</b></span><span class="chip"><a href="https://arxiv.org/abs/2301.04104" target="_blank">arXiv 2301.04104</a></span><span class="chip">单一超参 · 鲁棒化技巧集 · 我的世界挖钻石</span><span class="chip">系列 96 / 111 篇</span></div>
+<p class="abstract">Dreamer 很强，但换个任务就要重调超参——「通用智能」不能靠人肉调参。DreamerV3 把一整套<b>鲁棒化技巧</b>熔于一炉：<b>symlog 变换</b>压掉奖励尺度差异、<b>离散表征与 KL 平衡</b>稳住学习、<b>百分位归一化</b>的价值函数、<b>自由比特</b>防后验坍缩——最终在 8 个领域 150+ 任务上用<b>同一组超参</b>全部达到或超越专门调优的方法，并在 Minecraft 中<b>完全不靠人类数据</b>从零挖到钻石（2019 年 MineRL 竞赛的悬赏难题）。它常被引为「世界模型路线通用性」的里程碑证据，也是本系列世界模型方向「智能体篇」的收官之作——此后方向将驶入自动驾驶主战场（<a href="unisim.html">第 97 篇</a>起）。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">150+</div><div class="k">同一组超参征服的任务数</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">8 域</div><div class="k">Atari · DMC · Minecraft · BSuite 等</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">1st</div><div class="k">无人类数据在 Minecraft 挖到钻石</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">Nature</div><div class="k">2025 年正式收录（vol. 640）</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：超参敏感是通用化的拦路虎</a></li>
+      <li><a href="#s2">方法总览：V2 骨架 + 鲁棒化全家桶</a></li>
+      <li><a href="#s3">symlog/symexp：跨数量级的奖励与预测统一</a></li>
+      <li><a href="#s4">学习稳定性：离散表征、KL 平衡、自由比特与 unimix</a></li>
+      <li><a href="#s5">价值与策略的鲁棒化：two-hot 价值与百分位归一</a></li>
+      <li><a href="#s6">代码实现：symlog 变换与两热价值编码</a></li>
+      <li><a href="#s7">实验：8 域 150+ 任务、Minecraft 钻石与规模定律</a></li>
+      <li><a href="#s8">局限、后续进展与收官总结</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：超参敏感是通用化的拦路虎</h2>
+<p>强化学习有一个房间里的大象：<b>算法论文里报告的高分，往往建立在为每个基准反复调参的基础上</b>。Atari 上的 DQN 系方法把奖励裁剪（reward clipping）到 \([-1,1]\)，这是它能训练的前提；但同一招搬到分数量级上千的游戏，等于告诉智能体「拿 1 分和拿 10000 分没有区别」。连续控制里，回报尺度的差异又会迫使研究者为不同任务选择不同的折扣因子、价值归一化方案乃至网络容量。即便是前两代 Dreamer——<a href="dreamer.html">Dreamer（本系列第 94 篇）</a> 与 DreamerV2——跨域应用时也仍需要针对任务调整超参。</p>
+<p>DeepMind 专门为诊断这些失败模式构建了 <b>BSuite</b> 基准：23 个环境、468 种配置，分别攻击信用分配、奖励尺度鲁棒性、随机性、记忆、泛化与探索六个软肋。它的潜台词很直白：<b>一个算法如果只在调好参的环境上成功，那只是「研究者智能」的胜利，不是「算法智能」的胜利</b>。DreamerV3 把这句话当成了设计纲领——让算法去适应问题，而不是让研究者去适应算法。</p>
+<div class="callout warm"><span class="t">奖励尺度失配的三个典型症状</span>
+<b>① 小奖励被淹没</b>：奖励量级 \(10^{-3}\) 时，预测损失的梯度微弱，价值学习慢到近乎停滞；<b>② 大奖励引爆梯度</b>：奖励量级 \(10^{3}\) 时，平方误差随幅值平方增长，一次更新就能冲垮网络；<b>③ 跨任务不可比</b>：同一组超参下，不同任务的损失量级差着几个数量级，学习率顾此失彼。这三个症状的共同根源是：<b>损失与梯度的尺度直接绑死在环境的数值尺度上</b>——而 DreamerV3 的全部鲁棒化技巧，本质上都是在切断这条绑定。</div>
+<p>问题的另一面是<b>探索</b>。2019 年 NeurIPS 的 MineRL 竞赛把「在 Minecraft 里从零挖到钻石」设为悬赏任务：它需要砍树、造工作台、逐级升级镐子的超长程因果链，奖励极度稀疏。当年没有任何参赛方案在不依赖人类数据的情况下做到；OpenAI 后来的 VPT 做到了，但代价是 7 万小时的人类游戏视频预训练。「不靠人类数据挖钻石」因此成为检验 RL 算法自主探索能力的事实标准之一——DreamerV3 选择了正面迎战。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">DreamerV3：鲁棒化工具箱 —— 一套固定超参征服 150+ 任务</text>
+<rect x="360" y="120" width="240" height="170" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="480" y="152" font-size="13" text-anchor="middle" font-weight="bold" fill="#1c2033">DreamerV3 核心</text>
+<text x="480" y="180" font-size="11" text-anchor="middle" fill="#4a5168">RSSM 世界模型（离散潜变量）</text>
+<text x="480" y="205" font-size="11" text-anchor="middle" fill="#4a5168">想象展开 H=15 步</text>
+<text x="480" y="230" font-size="11" text-anchor="middle" fill="#4a5168">Actor-Critic 在想象中训练</text>
+<text x="480" y="255" font-size="11" text-anchor="middle" fill="#4a5168">λ-return + 熵正则</text>
+<rect x="40" y="70" width="250" height="80" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="165" y="100" font-size="13" text-anchor="middle" fill="#1c2033">symlog 编码 / 解码</text>
+<text x="165" y="122" font-size="11" text-anchor="middle" fill="#4a5168">压缩跨域大动态范围</text>
+<text x="165" y="140" font-size="11" text-anchor="middle" fill="#4a5168">观察·奖励·价值统一处理</text>
+<rect x="40" y="250" width="250" height="80" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="165" y="280" font-size="13" text-anchor="middle" fill="#1c2033">离散化潜表征</text>
+<text x="165" y="302" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">32 组 × 32 类别 one-hot</text>
+<text x="165" y="320" font-size="11" text-anchor="middle" fill="#4a5168">比高斯更稳的组合式状态</text>
+<rect x="670" y="70" width="250" height="80" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="795" y="100" font-size="13" text-anchor="middle" fill="#1c2033">KL 平衡 + 自由比特</text>
+<text x="795" y="122" font-size="11" text-anchor="middle" fill="#4a5168">先验/后验分别缩放 KL</text>
+<text x="795" y="140" font-size="11" text-anchor="middle" fill="#4a5168">自由比特 1 nat 防塌缩</text>
+<rect x="670" y="250" width="250" height="80" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="795" y="280" font-size="13" text-anchor="middle" fill="#1c2033">价值百分位归一化</text>
+<text x="795" y="302" font-size="11" text-anchor="middle" fill="#4a5168">回报 two-hot 分布式回归</text>
+<text x="795" y="320" font-size="11" text-anchor="middle" fill="#4a5168">5%–95% 分位缩放，跨域稳健</text>
+<line x1="292" y1="120" x2="354" y2="170" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="292" y1="290" x2="354" y2="240" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="668" y1="120" x2="606" y2="170" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="668" y1="290" x2="606" y2="240" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="220" y="345" width="520" height="50" rx="10" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/>
+<text x="480" y="375" font-size="12" text-anchor="middle" fill="#1c2033">单一固定超参数 ⇒ 150+ 任务（Atari · DMC · Minecraft · 真实机器人）</text>
+<line x1="480" y1="292" x2="480" y2="339" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+</svg>
+
+<figcaption>图 · DreamerV3 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>方法总览：V2 骨架 + 鲁棒化全家桶</h2>
+<p>DreamerV3 的架构骨架几乎原样继承 DreamerV2：世界模型是一个 <b>RSSM</b>（Recurrent State-Space Model，循环状态空间模型），由编码器、循环动力学、解码器、奖励与回合继续预测头组成；行为学习完全发生在世界模型的<b>想象（imagination）</b>里——actor 与 critic 在长度为 \(H=15\) 的想象轨迹上用 actor-critic 训练，真实环境只负责提供训练世界模型的数据。三个网络并发训练，各司其职：</p>
+<ul>
+<li><b>世界模型</b>：把观测 \(x_t\) 编码为离散随机表征 \(z_t\)，循环状态 \(h_t\) 携带历史信息；给定动作预测下一步表征、奖励 \(\hat{r}_t\) 与回合标志 \(\hat{c}_t\)，并重建输入以保证表征信息量；</li>
+<li><b>Critic</b>：在想象轨迹上回归 \(\lambda\)-回报（\(\lambda=0.95\)，折扣horizon \(1/(1-\gamma)=333\)）；</li>
+<li><b>Actor</b>：最大化归一化回报的期望，加少量熵正则（\(3\times10^{-4}\)）维持探索。</li>
+</ul>
+<p>世界模型的训练目标由三部分构成——预测损失（重建观测、预测奖励与回合标志）、动态损失（让先验动力学追上后验）、表征损失（让后验表征可被动力学预测）：</p>
+$$\mathcal{L}(\phi) \;=\; \mathcal{L}_{\text{pred}}(\phi) \;+\; \beta_{\text{dyn}}\,\mathcal{L}_{\text{dyn}}(\phi) \;+\; \beta_{\text{rep}}\,\mathcal{L}_{\text{rep}}(\phi) \tag{1}$$
+<div class="cap">其中 \(\beta_{\text{dyn}}=1\)、\(\beta_{\text{rep}}=0.1\) 这组不对称权重本身就是「KL 平衡」思想的实现（见第 04 节）：对后验的约束弱、对动力学的约束强，防止表征学习被先验拖垮。</div>
+<p>真正的创新不在骨架，而在一整套让骨架<b>在所有域上都不再需要调参</b>的鲁棒化技巧。论文把它们称为 fixed hyperparameters 的支柱，下表是全景：</p>
+<div class="tblwrap"><table>
+<tr><th style="width:20%">技巧</th><th style="width:44%">做法</th><th>对付的失效模式</th></tr>
+<tr><td><b>symlog 观测</b></td><td>编码器输入、解码器目标统一走 symlog 压缩</td><td>向量观测（血量、库存、关节角）量级悬殊</td></tr>
+<tr><td><b>symexp two-hot 头</b></td><td>奖励与价值头在 symlog 空间输出 255 桶分布，交叉熵训练</td><td>奖励/回报跨 \(10^{-3}\!\sim\!10^{3}\) 数量级</td></tr>
+<tr><td><b>KL 平衡 + 自由比特</b></td><td>\(\beta_{\text{dyn}}{=}1/\beta_{\text{rep}}{=}0.1\) 不对称加权；KL 低于 1 nat 免罚</td><td>先验拖垮表征 / 后验坍缩成平凡解</td></tr>
+<tr><td><b>1% unimix</b></td><td>所有 categorical 分布混入 1% 均匀分布</td><td>离散码塌成死码、actor 动作分布过早尖峰</td></tr>
+<tr><td><b>百分位回报归一</b></td><td>按运行中的 5%–95% 分位数缩放 \(\lambda\)-回报</td><td>回报尺度随训练阶段漂移</td></tr>
+<tr><td><b>Critic EMA 正则</b></td><td>critic 向其自身指数滑动平均（decay 0.98）靠拢</td><td>价值 bootstrap 的自指震荡</td></tr>
+<tr><td><b>架构与优化器</b></td><td>Block GRU + RMSNorm + SiLU；LaProp 优化器 + 自适应梯度裁剪 AGC(0.3)</td><td>深层循环网络训练不稳、梯度尖刺</td></tr>
+</table></div>
+<p>与这份技巧清单同样重要的是<b>它刻意不用的东西</b>：无学习率退火、无优先回放、无 weight decay、无 dropout——所有任务共享同一份配置：batch \(16\times64\)、学习率 \(4\times10^{-5}\)、想象长度 15。论文的态度是：凡是需要按任务调的旋钮，就应该被算法内部的归一化机制取代。</p>
+</section>
+<section id="s3"><h2><span>03</span>symlog/symexp：跨数量级的奖励与预测统一</h2>
+<p>整套鲁棒化方案的地基是一对互为逆运算的变换。<b>symlog</b>（symmetric logarithm，对称对数）把任意实数压缩到对数量级，<b>symexp</b> 是它的精确逆：</p>
+$$\text{symlog}(x) = \text{sign}(x)\,\ln(|x|+1), \qquad \text{symexp}(x) = \text{sign}(x)\left(e^{|x|}-1\right) \tag{2}$$
+<div class="cap">两段渐近行为是全部关键：\(|x|\to 0\) 时 \(\text{symlog}(x)\approx x\)（小信号原样保留，不像 clip 那样抹平差异）；\(|x|\gg 1\) 时 \(\text{symlog}(x)\approx \text{sign}(x)\ln|x|\)（大信号被对数压缩）。并且它在原点光滑、处处可导。</div>
+<p>从梯度视角看更清楚。恒等映射 \(y=x\) 的梯度恒为 1，意味着损失对网络的反传强度<b>正比于奖励自身的量级</b>——这正是「小奖励淹没、大奖励爆炸」的数学根源。而 symlog 的导数为</p>
+$$\frac{\mathrm{d}}{\mathrm{d}x}\text{symlog}(x) = \frac{1}{|x|+1} \tag{3}$$
+<div class="cap">大数值的梯度按 \(1/(|x|{+}1)\) 自动衰减，小数值的梯度保持接近 1。网络在 symlog 空间里做回归，等价于对原始空间做了一种「按量级自适应缩步」的最小二乘。</div>
+<p>symlog 在 DreamerV3 里有四个落点：<b>① 观测编码器的输入</b>（低维向量观测先压一遍再进网络）；<b>② 解码器的重建目标</b>；<b>③ 奖励预测头的目标</b>；<b>④ critic 的回报目标</b>。注意一个微妙的设计：网络从不直接「输出 symlog 后的连续值再做 MSE」，而是<b>预测 symlog 空间上的离散分布</b>（two-hot，见第 05 节），取期望解码后再用 symexp 还原回原始尺度——压缩与分布化叠加，彻底免疫离群奖励。</p>
+<div class="demo"><div class="demo-t">演示 1 · symlog 的魔法：六种数量级，一种分布</div><div class="demo-s">拖动滑杆改变奖励尺度 s（\(10^{-3}\) 到 \(10^{3}\)）。上图是恒等映射 \(y=x\) 下的奖励分布（线性轴）：s 小时整簇样本塌成原点处一根细针（被淹没），s 大时摊开到数千（梯度爆炸）；下图是同批样本经 symlog 后的分布——不管 s 怎么变，形状始终完整，只是整体平移。</div>
+<canvas id="cv-symlog" width="960" height="420"></canvas>
+<div class="demo-btns">
+<span class="dslider">奖励尺度 s <input type="range" id="sl-scale" min="-3" max="3" step="0.25" value="0"><span class="dv" id="dv-scale">10^0 = 1</span></span>
+</div>
+<div class="demo-read" id="read-symlog"></div>
+<div class="demo-note">样本为固定随机种子生成的三峰混合奖励形状（200 个样本），仅作尺度示意；读数为精确解析计算。灰色细线为三个参照尺度（\(10^{-3}/1/10^{3}\)）的轮廓。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>学习稳定性：离散表征、KL 平衡、自由比特与 unimix</h2>
+<h3><span class="no">4.1</span>离散表征：32 × 32 的 categorical 潜变量</h3>
+<p>DreamerV2 的关键发现被 V3 完整继承：把随机表征 \(z_t\) 做成 <b>32 个 categorical 分布、每个 32 类</b> 的 one-hot 组（总计 \(32^{32}\) 种组合），比高斯潜变量更能表达环境的突变与多模态——Atari 里一颗子弹「撞上/没撞上」是离散的命/不命，不适合被高斯抹平。采样用 <b>straight-through 梯度</b>：前向取 one-hot 样本，反向把梯度原样抄给 logits，让离散采样可微。</p>
+<h3><span class="no">4.2</span>KL 平衡：别让先验拖垮表征</h3>
+<p>世界模型要让两个分布互相靠近：后验 \(q_\phi(z_t\,|\,h_t,x_t)\)（见了当前观测的「真相」）与先验 \(p_\phi(z_t\,|\,h_t)\)（动力学模型的「预测」）。朴素的 ELBO 用同一个 KL 同时训练两者，但二者地位并不对等：训练早期表征还在剧烈变化，若先验被同等强度地拽向后验，动力学就学成了「追逐移动靶」的震荡。Dreamer 的解法是 <b>KL 平衡（KL balancing）</b>——把两个方向拆开、不对称加权：</p>
+$$\mathcal{L}_{\text{KL}} \;=\; \underbrace{\alpha\,\mathrm{KL}\!\big(\text{sg}(q)\,\|\,p\big)}_{\text{动力学追后验（停梯度）}} \;+\; \underbrace{(1-\alpha)\,\mathrm{KL}\!\big(q\,\|\,\text{sg}(p)\big)}_{\text{后验向先验靠拢（停梯度）}} \tag{4}$$
+<div class="cap">取 \(\alpha\) 明显大于 \(1-\alpha\)，即「动力学快学、表征慢改」。DreamerV3 用损失权重直接实现同样的偏重：动态损失满权重 \(\beta_{\text{dyn}}=1\)，表征损失只给 \(\beta_{\text{rep}}=0.1\)（式 1）。\(\text{sg}(\cdot)\) 表示 stop-gradient。</div>
+<h3><span class="no">4.3</span>自由比特：给 KL 一个「免税额度」</h3>
+<p>KL 正则过强会诱发<b>后验坍缩</b>：模型干脆让 \(q\) 与 \(p\) 都变成不含信息的平凡分布——动力学确实「好预测」了，代价是什么都没记住。自由比特（free bits）给每个维度 1 nat 的免税额度：</p>
+$$\mathcal{L}_{\text{dyn}} \;=\; \max\!\big(1,\; \mathrm{KL}(\text{sg}(q)\,\|\,p)\big), \qquad \mathcal{L}_{\text{rep}} \;=\; \max\!\big(1,\; \mathrm{KL}(q\,\|\,\text{sg}(p))\big) \tag{5}$$
+<div class="cap">KL 低于 1 nat 时梯度为零——「已经压得够好了，别再压了」，把优化压力让给重建损失。这把「表征至少保留 1 nat 信息」从调参技巧变成了硬约束。</div>
+<h3><span class="no">4.4</span>1% unimix：给所有 categorical 留一口气</h3>
+<p>离散表征与 actor 的动作分布都有一个共同死法：<b>过早塌成 one-hot</b>——某些码字/动作的概率被打到数值零，logits 再无梯度，从此成为永不启用的「死码」。DreamerV3 给<b>所有</b> categorical（后验、先验、actor 的动作头）统一混入 1% 的均匀分布：\(\tilde{\pi} = 0.99\,\pi + 0.01\,\text{Uniform}\)。代价是 1% 的决策噪声，换来的是任何码字在任何时刻都保留着被重新启用的梯度通路。这一行代码级别的改动，是「同一组超参」能覆盖从 Atari 到 DMC 的隐形功臣。</p>
+</section>
+<section id="s5"><h2><span>05</span>价值与策略的鲁棒化：two-hot 价值与百分位归一</h2>
+<h3><span class="no">5.1</span>symexp two-hot：把回归改成分类</h3>
+<p>critic 与奖励头要回归的目标可能取 \(0.001\) 也可能是 \(-500\)——直接 MSE 回归必然重蹈尺度灾难。DreamerV3 的做法分三步：<b>①</b> 目标先做 symlog，落进有界的 symlog 空间 \([-20,20]\)；<b>②</b> 把该空间均匀切成 \(B=255\) 个桶，网络输出桶上的 softmax 分布，用交叉熵训练——回归问题被改写成分类问题，损失量级与目标数值彻底解耦；<b>③</b> 目标值落在两个相邻桶之间时，按线性插值把概率质量分给这两桶，即 <b>two-hot 编码</b>：</p>
+$$v \in [\,b_k,\, b_{k+1}\,]: \quad w_k = b_{k+1}-v, \qquad w_{k+1} = v-b_k, \qquad w_k + w_{k+1} = 1 \tag{6}$$
+<div class="cap">期望解码 \(\hat{v} = \sum_b p_b\, b\) 对 two-hot 目标<b>无偏</b>——模型只要输出与目标相同的分布，期望就精确等于 \(v\)；而 one-hot（最近桶）目标自带最大半桶宽（0.5 个 symlog 单位）的系统偏差。最后再经 symexp 还原到原始奖励尺度。</div>
+<div class="demo"><div class="demo-t">演示 2 · two-hot 编码：两个桶装下任意连续值</div><div class="demo-s">拖动滑杆改变 symlog 空间中的目标价值 v。绿色是 two-hot 目标分布——质量只落在 v 两侧相邻的两个桶上，权重为线性插值；红色三角是 one-hot（最近桶）方案的对照。右侧读数给出两种方案的解码值：two-hot 恒无偏，one-hot 有最多半个桶宽的偏差。</div>
+<canvas id="cv-twohot" width="960" height="380"></canvas>
+<div class="demo-btns">
+<span class="dslider">目标价值 v（symlog 空间） <input type="range" id="sl-v" min="-120" max="120" step="1" value="34"><span class="dv" id="dv-v">3.4</span></span>
+</div>
+<div class="demo-read" id="read-twohot"></div>
+<div class="demo-note">为便于展示，这里用 41 个桶（步长 1）演示原理；论文实际为 255 桶覆盖 [−20, 20]，分辨率高约 6 倍。读数中的「原始尺度」指 symexp(v) 还原后的回报值。</div></div>
+<h3><span class="no">5.2</span>百分位回报归一：跟着训练进度自适应</h3>
+<p>two-hot 解决了「目标的数值表达」，actor 侧还剩一个问题：优势/回报的量级会<b>随训练阶段漂移</b>——Minecraft 早期只有几分，后期动辄上百。固定系数归一化顾头不顾尾，DreamerV3 改用<b>运行中的分位数</b>：</p>
+$$\tilde{R}_t = \frac{R_t - S_{5}}{S_{95}-S_{5}} \tag{7}$$
+<div class="cap">\(S_{5}, S_{95}\) 是当前 batch 内 \(\lambda\)-回报的 5% 与 95% 分位数（以动量滑动更新）。分位数对离群值天然免疫（中位数不会被一个 1000 分的 episode 拉飞），且随训练自动放宽量程。actor 的熵正则（\(3\times10^{-4}\)）与这套归一化配合，使探索强度在所有域上保持同一量级。</div>
+<h3><span class="no">5.3</span>Critic EMA 正则：给自举加阻尼</h3>
+<p>价值学习是自举（bootstrapping）：critic 的回归目标里含 critic 自己的预测，目标随参数移动，容易自激震荡。DreamerV3 维护 critic 的一个<b>指数滑动平均副本</b>（decay 0.98），训练损失中额外加入「向 EMA 副本靠拢」的正则项——相当于给价值函数挂了一个低通滤波器，把高频抖动阻尼掉，同时不引入 target network 那种「隔 N 步硬同步」的额外超参。它与 two-hot 分类损失、百分位归一一起，构成价值侧的第三重稳定器。</p>
+</section>
+<section id="s6"><h2><span>06</span>代码实现：symlog 变换与两热价值编码</h2>
+<p>下面这段 PyTorch 风格的代码对应论文的两个核心组件：式 (2) 的 symlog/symexp 变换，与式 (6) 的 two-hot 价值头（编码、交叉熵损失、期望解码）。官方实现为 JAX（danijar/dreamerv3），此处为教学性重写，逻辑一一对应：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">twohot_value.py · symlog/symexp + two-hot 价值头核心片段</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def symlog(x):
+    # 对称对数压缩: |x| 小时 ≈ x, |x| 大时 ≈ sign(x)·ln|x|
+    # 作用: 把 1e-3 ~ 1e3 的奖励压进统一量程, 梯度按 1/(|x|+1) 自适应衰减
+    return torch.sign(x) * torch.log(torch.abs(x) + 1.0)
+
+def symexp(x):
+    # symlog 的精确逆变换, 用于把网络在 symlog 空间的预测还原回原始尺度
+    return torch.sign(x) * (torch.exp(torch.abs(x)) - 1.0)
+
+class TwoHotValue(torch.nn.Module):
+    """两热(two-hot)离散价值头: 255 个桶铺满 symlog 空间 [-20, 20]"""
+    def __init__(self, feat_dim, bins=255, low=-20.0, high=20.0):
+        super().__init__()
+        # 桶中心(等距); register_buffer 使其随模型存取但不参与训练
+        self.register_buffer('centers', torch.linspace(low, high, bins))
+        self.head = torch.nn.Linear(feat_dim, bins)   # 输出各桶 logits
+        self.low, self.high, self.bins = low, high, bins
+
+    def encode(self, ret):
+        """连续回报 -> two-hot 目标分布 (式 6)"""
+        v = symlog(ret).clamp(self.low + 1e-5, self.high - 1e-5)  # 先压进 symlog 空间
+        step = (self.high - self.low) / (self.bins - 1)           # 桶宽
+        u = (v - self.low) / step                                 # 连续桶坐标 [0, B-1]
+        lo = u.floor().long()                                     # 左邻桶下标
+        hi = (lo + 1).clamp(max=self.bins - 1)                    # 右邻桶下标(边界保护)
+        w_hi = (u - lo.float()).unsqueeze(-1)                     # 右桶权重 = 小数部分
+        w_lo = 1.0 - w_hi                                         # 左桶权重, 两者恒和为 1
+        tgt = torch.zeros(*v.shape, self.bins, device=v.device)
+        tgt.scatter_(-1, lo.unsqueeze(-1), w_lo)                  # 左桶放 w_lo
+        tgt.scatter_add_(-1, hi.unsqueeze(-1), w_hi)              # 右桶累加 w_hi
+        return tgt                                                # 期望解码恒等于 v (无偏)
+
+    def loss(self, feat, ret):
+        """交叉熵: 回归问题改写为 255 类分类, 损失量级与奖励数值解耦"""
+        logits = self.head(feat)
+        logp = F.log_softmax(logits, dim=-1)
+        return -(self.encode(ret) * logp).sum(-1).mean()
+
+    def decode(self, feat):
+        """推理: softmax 取期望(无偏) -> symexp 还原原始奖励尺度"""
+        p = F.softmax(self.head(feat), dim=-1)
+        return symexp((p * self.centers).sum(-1))</code></pre></div>
+<p>三个值得对照论文体会的细节：<b>①</b> 编码前先 <code>symlog</code> 再 clamp——离群奖励最多被压到桶边界，永远不会产生数值溢出；<b>②</b> <code>scatter_add_</code> 处理边界处两桶重合的退化情形（\(v\) 恰为整数桶坐标时 \(w_{hi}=0\)，天然安全）；<b>③</b> 解码走期望而非 argmax——分布的「软」信息（不确定性、多峰）被完整保留到 critic 的 bootstrap 目标里。这套「分类化价值」思路与 C51/分布式 RL 一脉相承，但 two-hot + symlog 的组合是 DreamerV3 把它打磨成「免调参」的关键一步。</p>
+</section>
+<section id="s7"><h2><span>07</span>实验：8 域 150+ 任务、Minecraft 钻石与规模定律</h2>
+<h3><span class="no">7.1</span>一套配置，八个基准</h3>
+<p>论文在 8 个基准、合计 150+ 任务上跑同一组超参（batch \(16\times64\)、lr \(4\times10^{-5}\)、想象长度 15，全程无退火无调度），覆盖连续/离散动作、像素/低维输入、稠密/稀疏奖励、确定性/随机/程序生成环境：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · DreamerV3 跨域结果总览（单一超参配置）</caption>
+<tr><th style="width:19%">基准</th><th style="width:13%">任务数</th><th style="width:15%">环境步预算</th><th>结论（对照为各域专门调优的方法）</th></tr>
+<tr><td>Proprio Control</td><td class="num">18</td><td class="num">500K</td><td><b>新 SOTA</b>，超 D4PG / DMPO / MPO</td></tr>
+<tr><td>Visual Control</td><td class="num">20</td><td class="num">1M</td><td><b>新 SOTA</b>，超 DrQ-v2 / CURL（且对手还需数据增强）</td></tr>
+<tr><td>Atari 100k</td><td class="num">26</td><td class="num">400K</td><td>超 IRIS / SPR / SimPLe；仅次于带在线搜索+优先回放+提前重置的 EfficientZero</td></tr>
+<tr><td>Atari 200M</td><td class="num">55</td><td class="num">200M</td><td>人类归一中位数 <b>302%</b>（DreamerV2 为 219%），超 Rainbow / IQN</td></tr>
+<tr><td>BSuite</td><td class="num">23（468 配置）</td><td class="num">—</td><td><b>新 SOTA</b>，超 Bootstrap DQN / Muesli；信用分配类提升最大</td></tr>
+<tr><td>Crafter</td><td class="num">1</td><td class="num">1M+</td><td><b>新 SOTA</b>，超 PPO(LSTM-SPCNN) / OC-SA / DreamerV2 / Rainbow</td></tr>
+<tr><td>DMLab</td><td class="num">30</td><td class="num">100M</td><td>50M 步即匹配并超过 IMPALA（后者用 <b>100 亿</b> 步训练）——200 倍样本效率差</td></tr>
+<tr class="hl"><td><b>Minecraft</b></td><td class="num">1</td><td class="num">1.6B</td><td><b>首次无人类数据从零挖到钻石</b>；PPO / Rainbow / IMPALA 全军覆没</td></tr>
+</table></div>
+<h3><span class="no">7.2</span>Minecraft：一条 12 级的技术树</h3>
+<p>挖钻石的难点不在「挖」，而在一条环环相扣的长程因果链，每一环都依赖前面所有环节且不给出近端奖励：</p>
+<div class="diagram" style="text-align:center;font-family:var(--mono);font-size:13.5px;line-height:2.1;color:var(--ink-soft)">
+🌲 砍树 → 木板 → 🛠 工作台 → 木镐 → ⛏ 采石 → 石镐 → 铁矿 → 🔥 熔炉 → 铁锭 → <b>铁镐</b> → 💎 <b>钻石</b>
+<div class="figcap">Minecraft 里程碑链（论文统计 12 个顺序成就）：工具每升一级才解锁下一级资源，钻石只产出在深层矿洞且必须用铁镐以上采集。</div>
+</div>
+<p>DreamerV3 仅凭内置的熵探索与想象训练，在 <b>1 亿环境步以内</b>所有种子都稳定解锁了钻石（训练总量 1.6B 步，单卡 V100 约 9 天）；同预算下 IMPALA、Rainbow、PPO 的钻石计数恒为零。对照 OpenAI 的 VPT：同样的结果，VPT 依赖 7 万小时人类视频预训练 + 针对性微调，DreamerV3 的数据表里<b>没有一帧人类操作</b>。2019 年 MineRL 竞赛（arXiv 1904.10079）悬而未决的悬赏，四年后被一套「不为 Minecraft 调一个参数」的通用算法拿走——这是全文最有传播力的一帧，也是 Nature 收录时的封面级结果。</p>
+<h3><span class="no">7.3</span>规模定律：更大模型 = 更高性能 + 更高样本效率</h3>
+<p>论文系统扫描了模型规模（官方配置从 1M 到 400M 参数，主实验用 200M 的 XL 档），得到两条对「世界模型路线」极有利的结论：</p>
+<ul>
+<li><b>增大模型同时提升最终性能与数据效率</b>——不同于许多 model-free 方法「更大网络更难训」，DreamerV3 的世界模型把容量增长顺畅地转化为学习曲线整体上移，未见过拟合或发散；</li>
+<li><b>增大梯度步数 / 环境步的比例（replay ratio）进一步提升数据效率</b>——算力可以可预期地兑换成样本效率，给实践者一条清晰的「加卡换数据」路线。</li>
+</ul>
+<p>这两条性质后来被反复引用为「世界模型具备类似 LLM 的可扩展性」的早期证据——算法的泛化责任从「人调超参」转移到了「模型吃算力」，而后者是可以用钱解决的。</p>
+</section>
+<section id="s8"><h2><span>08</span>局限、后续进展与收官总结</h2>
+<h3><span class="no">8.1</span>局限</h3>
+<ul>
+<li><b>算力账并不便宜</b>：「不调参」的代价是每个任务仍要完整训练——Minecraft 单卡 V100 约 9 天；1.6B 环境步对真机场景是天文数字（想象训练省的是「学习策略」的样本，不省「学世界模型」的样本）；</li>
+<li><b>想象长度只有 15 步</b>：长程信用分配依赖 critic 的 \(\lambda\)-回报折返，对超出折扣 horizon（333 步）的超长程任务，世界模型的想象并不直接规划到底；</li>
+<li><b>重建目标的隐性成本</b>：像素重建损失逼着表征记住视觉细节，在背景复杂/无关动态多的环境里容易浪费容量（后续 TD-MPC2、DreamerPro 等转向无重建或对比目标）；</li>
+<li><b>Atari 100k 仍未封顶</b>：面对带在线树搜索、优先回放、超参调度的 EfficientZero，「裸」DreamerV3 在低数据 regime 仍有差距——搜索与单智能体泛化尚未合体；</li>
+<li><b>探索靠熵与运气</b>：Minecraft 成功依赖世界模型+熵正则的隐式探索，没有显式新颖性奖励；Plan2Explore 式的「为好奇而想象」并未内建。</li>
+</ul>
+<h3><span class="no">8.2</span>后续进展</h3>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · DayDreamer</div>
+      <div class="tl-title">世界模型走上真实机器人</div></div>
+      <div class="tl-body"><p><a href="https://arxiv.org/abs/2206.14176" target="_blank">arXiv 2206.14176</a>：把 Dreamer 直接部署到四足、机械臂等真实硬件，1–2 小时在线交互学会任务——「想象训练」对样本的节省在真机上兑现，为后来 DreamerV3 的鲁棒化设计提供了真机场景的需求牵引。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.02 · Genie / Sora</div>
+      <div class="tl-title">世界模型进入视频生成时代</div></div>
+      <div class="tl-body"><p><a href="https://arxiv.org/abs/2402.15391" target="_blank">Genie（arXiv 2402.15391）</a>从互联网视频学出「可交互生成环境」——Dreamer 式「在潜空间里推演世界」的思想与生成式视频合流；同期的 Sora 把「世界模拟器」叙事推向大众。世界模型从 RL 子领域升格为通用 AI 基础设施，参见本系列 <a href="worldmodels.html">World Models 篇</a>。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024.12 · Genie 2</div>
+      <div class="tl-title">大规模基础世界模型</div></div>
+      <div class="tl-body"><p>Google DeepMind 发布 Genie 2：单张提示图生成可实时交互的 3D 一致世界，智能体可在其中用键盘鼠标行动——DreamerV3 证明的「世界模型里训策略」开始拥有<b>可生成的</b>世界模型载体。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025.04 · Nature 正式收录</div>
+      <div class="tl-title">Mastering diverse control tasks through world models</div></div>
+      <div class="tl-body"><p>DreamerV3 以 Nature 论文形式发表（vol. 640, 647–653，DOI 10.1038/s41586-025-08744-2），成为继 AlphaGo/MuZero 之后又一篇登上 Nature 的 RL 算法——「单一超参跨域」从 arXiv 主张升格为同行评议确认的里程碑。</p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2025 → · 与具身/机器人路线合流</div>
+      <div class="tl-title">世界模型成为 VLA 的「训练场与阅卷人」</div></div>
+      <div class="tl-body"><p>世界模型与本系列机器人篇正在合流：一方面 Genie 系/视频模型被用作 VLA 的策略评估器与想象训练场，另一方面 TD-MPC2、Dreamer 系持续向真机策略渗透——「先在世界里做梦，再在世界里行动」正从口号变成管线。作为世界模型「智能体篇」的收官之作，DreamerV3 提供的范式底座（潜空间想象 + 免调参鲁棒化）将在这些后续工作里反复现身；而世界模型的下一站，是自动驾驶——UniSim（<a href="unisim.html">第 97 篇</a>）、GAIA-1（<a href="gaia1.html">第 98 篇</a>）直到 Vista（<a href="vista.html">第 101 篇</a>）。</p></div>
+    </div>
+  </div>
+<h3><span class="no">8.3</span>收官总结</h3>
+<p>DreamerV3 的技术贡献可以浓缩成一句话：<b>把一切尺度问题交给变换，把一切稳定性问题交给归纳偏置，然后一组超参不再改动</b>。symlog/symexp 切断损失与奖励数值的绑定；two-hot 把回归改写成分类；KL 平衡、自由比特、unimix 把「训练世界模型的手艺」沉淀为公式；百分位归一与 EMA 让价值学习自适应于任务与阶段。没有单个技巧是惊世骇俗的，但它们合起来第一次让「通用 RL 算法」这个词有了实证内容——包括那颗没有人类数据、纯靠想象练出来的钻石。从 Ha &amp; Schmidhuber 的 World Models，到 PlaNet、Dreamer 三代，再到 Genie 与 Sora 掀起的视频世界模型浪潮，这个方向用七年时间走完了「玩具 → 通用算法 → 基础设施」的三级跳。世界模型方向至此收官；它与机器人、与生成式 AI 的故事，才刚刚开始。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Hafner, D., Pasukonis, J., Ba, J., Lillicrap, T. <a href="https://arxiv.org/abs/2301.04104" target="_blank">Mastering Diverse Domains through World Models（DreamerV3，本篇）</a>. arXiv:2301.04104, 2023.01；Nature vol. 640, 2025.04.</li>
+      <li>Hafner, D., Lillicrap, T., Norouzi, M., Ba, J. <a href="https://arxiv.org/abs/2010.02193" target="_blank">Mastering Atari with Discrete World Models（DreamerV2）</a>. arXiv:2010.02193, 2020.</li>
+      <li>Hafner, D., Lillicrap, T., Ba, J., Norouzi, M. <a href="https://arxiv.org/abs/1912.01603" target="_blank">Dream to Control: Learning Behaviors by Latent Imagination（Dreamer）</a>. arXiv:1912.01603, 2019 · 本系列 <a href="dreamer.html">Dreamer 篇</a>.</li>
+      <li>Wu, P., Escontrela, A., Hafner, D., Goldberg, K., Abbeel, P. <a href="https://arxiv.org/abs/2206.14176" target="_blank">DayDreamer: World Models for Physical Robot Learning</a>. arXiv:2206.14176, 2022.</li>
+      <li>Bruce, J. et al. <a href="https://arxiv.org/abs/2402.15391" target="_blank">Genie: Generative Interactive Environments</a>. arXiv:2402.15391, 2024 · 本系列 <a href="worldmodels.html">World Models 篇</a>.</li>
+      <li>Guss, W. H. et al. <a href="https://arxiv.org/abs/1904.10079" target="_blank">MineRL: A Large-Scale Dataset of Minecraft Demonstrations</a>. arXiv:1904.10079, 2019.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · symlog 的魔法 ================= */
+(function(){
+  const cv=document.getElementById('cv-symlog'); if(!cv) return;
+  const sl=document.getElementById('sl-scale'), dv=document.getElementById('dv-scale'), read=document.getElementById('read-symlog');
+  const rng=mulberry32(20230104);
+  const U=[];
+  for(let i=0;i<200;i++){
+    const r=rng(), g=gauss(rng);
+    let u;
+    if(r<0.55) u=g*0.35;            /* 主峰：稠密小奖励 */
+    else if(r<0.82) u=1.05+g*0.28;  /* 正峰 */
+    else u=-0.95+g*0.30;            /* 负峰 */
+    U.push(u);
+  }
+  const SY=function(x){ return Math.sign(x)*Math.log(Math.abs(x)+1); };
+  let s=1;
+  function fmt(v){
+    const a=Math.abs(v);
+    if(a>=1000) return v.toExponential(2);
+    if(a>=10) return v.toFixed(1);
+    if(a>=0.01) return v.toFixed(3);
+    if(a===0) return '0';
+    return v.toExponential(2);
+  }
+  function histo(vals, lo, hi, nb){
+    const c=new Array(nb).fill(0);
+    vals.forEach(function(v){
+      let k=Math.floor((v-lo)/(hi-lo)*nb);
+      if(k<0) k=0; if(k>=nb) k=nb-1;
+      c[k]++;
+    });
+    return c;
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:30,b:44}, iw=W-M.l-M.r;
+    const ph=(H-M.t-M.b-30)/2;
+    const panels=[
+      {y0:M.t,        h:ph, lo:-2600, hi:2600, tf:function(x){return x;},    title:'恒等映射 y = x（线性数值轴）', ticks:[-2000,-1000,0,1000,2000]},
+      {y0:M.t+ph+30,  h:ph, lo:-9.5,  hi:9.5,  tf:function(x){return SY(x);}, title:'symlog 映射后（线性数值轴）', ticks:[-9,-6,-3,0,3,6,9]}
+    ];
+    panels.forEach(function(P,pi){
+      const X=function(v){ return M.l+iw*(v-P.lo)/(P.hi-P.lo); };
+      ctx.strokeStyle=LINE; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(M.l,P.y0+P.h); ctx.lineTo(M.l+iw,P.y0+P.h); ctx.stroke();
+      ctx.strokeStyle='#d8d2c2';
+      ctx.beginPath(); ctx.moveTo(X(0),P.y0); ctx.lineTo(X(0),P.y0+P.h); ctx.stroke();
+      ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+      P.ticks.forEach(function(t){ ctx.fillText(String(t), X(t), P.y0+P.h+14); });
+      ctx.textAlign='left'; ctx.fillStyle=INKSOFT; ctx.font='700 12px sans-serif';
+      ctx.fillText(P.title, M.l, P.y0-9);
+      /* 三个参照尺度的轮廓 */
+      [0.001,1,1000].forEach(function(gs){
+        if(Math.abs(gs-s)<1e-12) return;
+        const vals=U.map(function(u){ return P.tf(gs*u); });
+        const c=histo(vals,P.lo,P.hi,90);
+        const mx=Math.max.apply(null,c)||1;
+        ctx.strokeStyle='rgba(138,144,163,.55)'; ctx.lineWidth=1; ctx.beginPath();
+        for(let k=0;k<90;k++){
+          const xm=P.lo+(P.hi-P.lo)*(k+0.5)/90;
+          const hh=c[k]/mx*(P.h*0.72);
+          ctx.moveTo(X(xm),P.y0+P.h); ctx.lineTo(X(xm),P.y0+P.h-hh);
+        }
+        ctx.stroke();
+      });
+      /* 当前尺度的填充直方图 */
+      const vals=U.map(function(u){ return P.tf(s*u); });
+      const c=histo(vals,P.lo,P.hi,90);
+      const mx=Math.max.apply(null,c)||1;
+      for(let k=0;k<90;k++){
+        if(!c[k]) continue;
+        const x0=P.lo+(P.hi-P.lo)*k/90, x1=P.lo+(P.hi-P.lo)*(k+1)/90;
+        const hh=c[k]/mx*(P.h*0.72);
+        ctx.fillStyle='rgba(43,74,203,.75)';
+        ctx.fillRect(X(x0)+0.5, P.y0+P.h-hh, Math.max(1,X(x1)-X(x0)-1), hh);
+      }
+      if(pi===0){
+        ctx.textAlign='right'; ctx.font='600 12px sans-serif';
+        ctx.fillStyle = s>=100 ? RED : (s<=0.01 ? WARM : INKSOFT);
+        const msg = s>=100 ? '⚠ 分布摊开到数千 → 损失/梯度随奖励量级爆炸'
+                  : (s<=0.01 ? '⚠ 分布塌成原点细针 → 小奖励被淹没'
+                  : 's=1 时一切正常——但换任务就等于换 s');
+        ctx.fillText(msg, M.l+iw, P.y0+14);
+      }else{
+        ctx.textAlign='right'; ctx.font='600 12px sans-serif'; ctx.fillStyle=GRN;
+        ctx.fillText('✓ 任意 s：形状保持，仅整体平移 ln(s)', M.l+iw, P.y0+14);
+      }
+    });
+    /* 图例 */
+    ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    ctx.fillStyle='rgba(43,74,203,.85)'; ctx.fillRect(M.l, H-24, 12, 10);
+    ctx.fillStyle=INKSOFT; ctx.fillText('当前尺度 s', M.l+17, H-15);
+    ctx.strokeStyle='rgba(138,144,163,.8)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(M.l+92,H-19); ctx.lineTo(M.l+104,H-19); ctx.stroke();
+    ctx.fillText('参照尺度 10⁻³ / 1 / 10³', M.l+110, H-15);
+  }
+  function upd(){
+    const k=parseFloat(sl.value);
+    s=Math.pow(10,k);
+    dv.textContent='10^'+(k%1===0?k:k.toFixed(2))+' = '+fmt(s);
+    let rmax=0; U.forEach(function(u){ rmax=Math.max(rmax, Math.abs(s*u)); });
+    const sy=SY(rmax);
+    read.innerHTML='样本最大 |r| = <b>'+fmt(rmax)+'</b> → 恒等映射输出量级 <b style="color:'+RED+'">'+fmt(rmax)+'</b>（反传梯度 ∝ r 本身）'+
+      ' · symlog 输出 <b style="color:'+GRN+'">'+sy.toFixed(2)+'</b>（梯度自动 ×'+(1/(rmax+1)).toExponential(1)+' 衰减）'+
+      ' · 跨 10⁻³~10³ 共六个数量级的输入，被统一压进 <b>±9.2</b> 的输出域';
+    draw();
+  }
+  sl.addEventListener('input', upd);
+  upd();
+})();
+</script>
+<script>
+/* ================= 演示 2 · two-hot 价值编码 ================= */
+(function(){
+  const cv=document.getElementById('cv-twohot'); if(!cv) return;
+  const sl=document.getElementById('sl-v'), dv=document.getElementById('dv-v'), read=document.getElementById('read-twohot');
+  const LO=-20, HI=20, STEP=1, NB=(HI-LO)/STEP+1;
+  let v=3.4;
+  const SE=function(x){ return Math.sign(x)*(Math.exp(Math.abs(x))-1); };
+  function fmt(v){
+    const a=Math.abs(v);
+    if(a>=1000) return v.toExponential(2);
+    if(a>=10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+  function draw(){
+    const ctxW=fitCanvas(cv), ctx=ctxW[0], W=ctxW[1], H=ctxW[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:58,r:20,t:26,b:44}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(b){ return M.l+iw*(b-LO)/(HI-LO); };
+    const Y=function(w){ return M.t+ih*(1-w); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let b=-20;b<=20;b+=5){
+      ctx.fillText(String(b), X(b), M.t+ih+17);
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(X(b),M.t); ctx.lineTo(X(b),M.t+ih); ctx.stroke();
+    }
+    ctx.textAlign='right';
+    [0,0.5,1].forEach(function(w){ ctx.fillText(w.toFixed(1), M.l-8, Y(w)+4); });
+    ctx.textAlign='left'; ctx.fillText('桶中心 b（symlog 空间，论文为 255 桶 / 此处 41 桶演示）→', M.l+2, M.t+ih+36);
+    ctx.save(); ctx.translate(16, M.t+ih/2); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('权重 w', 0, 0); ctx.restore();
+    /* 全部桶的底衬 */
+    const bw=iw/NB*0.6;
+    for(let i=0;i<NB;i++){
+      const b=LO+i*STEP;
+      ctx.fillStyle='#e8e3d6';
+      ctx.fillRect(X(b)-bw/2, Y(0.03), bw, ih*0.03);
+    }
+    /* two-hot 两桶 */
+    const lo=Math.floor(v), hi=lo+1, wHi=v-lo, wLo=1-wHi;
+    [[lo,wLo],[hi,wHi]].forEach(function(p){
+      if(p[0]<LO||p[0]>HI||p[1]<=0) return;
+      ctx.fillStyle=GRN;
+      ctx.fillRect(X(p[0])-bw/2, Y(p[1]), bw, ih*p[1]);
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(p[1].toFixed(2), X(p[0]), Y(p[1])-6);
+    });
+    /* 目标 v 位置虚线 */
+    ctx.strokeStyle=ACC; ctx.lineWidth=1.4; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(X(v),M.t); ctx.lineTo(X(v),M.t+ih); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=ACC; ctx.font='700 11.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('v = '+v.toFixed(1), X(v), M.t+46);
+    /* one-hot 对照标记 */
+    const oh=Math.round(v);
+    ctx.fillStyle=RED; ctx.beginPath();
+    ctx.moveTo(X(oh), M.t+26); ctx.lineTo(X(oh)-7, M.t+12); ctx.lineTo(X(oh)+7, M.t+12); ctx.closePath(); ctx.fill();
+    /* 图例 */
+    ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    ctx.fillStyle=GRN; ctx.fillRect(M.l+6, M.t+4, 11, 10);
+    ctx.fillStyle=INKSOFT; ctx.fillText('two-hot 目标分布（式 6）', M.l+22, M.t+13);
+    ctx.fillStyle=RED; ctx.beginPath();
+    const lx=M.l+176;
+    ctx.moveTo(lx+5, M.t+14); ctx.lineTo(lx, M.t+3); ctx.lineTo(lx+10, M.t+3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=INKSOFT; ctx.fillText('one-hot（最近桶）对照', lx+15, M.t+13);
+  }
+  function upd(){
+    v=parseInt(sl.value,10)/10;
+    dv.textContent=v.toFixed(1);
+    const lo=Math.floor(v), hi=lo+1, wHi=v-lo, wLo=1-wHi;
+    const oh=Math.round(v);
+    read.innerHTML='v = <b>'+v.toFixed(1)+'</b>（symexp 还原 ≈ 原始回报 <b>'+fmt(SE(v))+'</b>）'+
+      ' · two-hot：bin '+lo+' × '+wLo.toFixed(2)+' + bin '+hi+' × '+wHi.toFixed(2)+
+      ' → 期望解码 <b style="color:'+GRN+'">'+v.toFixed(2)+'</b>（误差 0）'+
+      ' · one-hot：bin '+oh+' → 解码 <b style="color:'+RED+'">'+oh.toFixed(1)+'</b>（偏差 '+Math.abs(v-oh).toFixed(1)+'，最多半桶宽）';
+    draw();
+  }
+  sl.addEventListener('input', upd);
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

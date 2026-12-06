@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · CUDA Graph 进阶</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+<style>
+/* 窄屏演示卡片适配 */
+.demo-body{padding:18px 20px 20px}
+@media(max-width:760px){.demo-head{flex-direction:column;align-items:stretch;gap:6px}.demo-head .dt{flex-shrink:0}.demo-body{padding:16px 14px 18px}}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudagraph">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 12 篇 · 进阶篇</div>
+<h1>CUDA Graph 进阶——把一千次启动，压成一次重放</h1>
+<div class="en">Stream Capture · cudaGraph_t · Instantiate &amp; Replay · Graph Update · Capture 禁止事项</div>
+<div class="meta"><span class="chip">CUDA Runtime · 启动机制</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#cuda-graphs" target="_blank">官方文档</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">CUDA 12 / 13 篇</span></div>
+<p class="abstract"><a href="cudastream.html">L6</a> 初见 CUDA Graph 时我们只说「它能消除启动开销」；本篇把这句话拆成完整的机制：<b>stream capture</b> 把一段流上的工作录制成拓扑图 <code>cudaGraph_t</code>，<b>instantiate</b> 把它编译成可执行图 <code>cudaGraphExec_t</code>，之后每次 <b>replay</b> 只需一次提交。收益的本质不是 kernel 变快——<b>Graph 不是融合，拓扑里的每个 kernel 照常逐个执行</b>——而是把 n 次 CPU→GPU 的提交开销压成 1 次，并让 GPU 前端按预编译的拓扑无缝衔接。本篇同时讲清代价：参数固化、graph update 的苛刻条件、capture 期间的一串禁止事项（默认流、同步调用、cudaMalloc），以及它不适用的场景。配套演示用双时间轴对照 launch 链与 graph replay 的控制路径。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">2018</div><div class="k">CUDA 10 引入 Graph API，机制沿用至今</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">3 步</div><div class="k">capture → instantiate → launch/replay 的生命周期</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">n → 1</div><div class="k">replay 把 n 个节点的提交压成一次（机制示意）</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">≠ 融合</div><div class="k">Graph 不合并 kernel：快的是控制路径，不是计算</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：启动开销为什么值得专门一篇</a></li>
+<li><a href="#s2">核心概念：捕获、实例化与重放</a></li>
+<li><a href="#s3">细节：参数固化、update 条件与捕获禁区</a></li>
+<li><a href="#s4">代码走读：capture → update → replay</a></li>
+<li><a href="#s5">交互演示：launch 链 vs graph replay</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">局限与可移植性边界</a></li>
+<li><a href="#s8">演进脉络与下一步</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：启动开销为什么值得专门一篇</h2>
+<p>前几篇都在优化 kernel 内部：<a href="cudaoccupancy.html">L9</a> 的驻留、<a href="cudatensorcore.html">L10</a> 的矩阵单元、<a href="cudapipeline.html">L11</a> 的供给流水线。但有一种开销在 kernel 之外：<b>每一次 launch，CPU 都要做参数校验、命令打包、提交队列，GPU 前端再做取指分发</b>——微秒级的固定成本，单个看无足轻重。问题在于现代工作负载的形状：推理服务里一个 decoder step 可能由上百个小 kernel 组成（逐点、归约、采样……），每个 kernel 只跑几微秒。此时 CPU 提交速度追不上 GPU 执行速度，GPU 在 kernel 之间「断炊」——nsys 时间轴上是一条虚线。这就是 <b>launch-bound（CPU bound）场景</b>，<a href="cudaperf.html">L7</a> 的 Roofline 管不到它，因为它根本不是 kernel 的账。</p>
+<p><a href="cudastream.html">L6</a> 介绍了 Graph 的用户视角，<a href="cudaeco.html">L8</a> 提到 torch.compile 的 cudagraph 模式「白嫖」了这套机制。本篇把视角沉到 API 层：图是怎么录制的、为什么必须固化参数、什么能更新什么不能、以及——同样重要的——什么时候不该用它。</p>
+<div class="callout"><div class="t">心智模型：点歌单 vs 唱片</div>
+普通 launch 链像现场点歌：每首结束，主持人（CPU）报幕、乐队（GPU）才起奏，报幕慢了就冷场。CUDA Graph 像把整场演出灌成唱片：录制（capture）一次，母带处理（instantiate）一次，之后每次演出按键即播（replay），曲目顺序分毫不差。代价同样明显：<b>唱片灌好后曲目改不了</b>——要换歌（改拓扑、换指针参数）就得重新灌录（重新 instantiate）。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：捕获、实例化与重放</h2>
+<h3><span class="no">2.1</span>三个对象与生命周期</h3>
+<p>CUDA Graph 的 API 围绕三个对象：<code>cudaGraph_t</code>（拓扑图：节点 + 依赖边的描述）、<code>cudaGraphExec_t</code>（可执行图：拓扑经 instantiate 编译、校验、预绑定后的产物）、以及构建拓扑的两条路径——<b>stream capture</b>（在流上「录制」实际发出的工作，最常用）与<b>显式图 API</b>（<code>cudaGraphAddKernelNode</code> 等手工搭图，适合生成代码）。生命周期四步：capture（或手工搭建）→ <code>cudaGraphInstantiate</code> → 反复 <code>cudaGraphLaunch</code> → 不再使用时 destroy。instantiate 是一次性开销，replay 越多次摊得越薄。</p>
+<h3><span class="no">2.2</span>节点与依赖边</h3>
+<p>图的节点类型覆盖流上能表达的工作：<b>kernel、memcpy、memset、子图（child graph）、event record/wait、host callback</b> 等；边是执行依赖。capture 的精髓在于：<b>流上的顺序与跨流 event 关系被自动转译成 DAG 的边</b>——capture 期间 fork 出的侧流（通过 event 与主流连接）会成为并行分支，replay 时 GPU 可并发执行无依赖的分支，这与 <a href="cudastream.html">L6</a> 的多流语义一一对应。</p>
+<div class="arch-fig"><div class="af-t">FIG 1 · 从 stream capture 到 replay 的控制路径</div>
+<svg viewBox="0 0 980 360" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,monospace">
+<defs><marker id="gr-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+<rect x="16" y="40" width="212" height="280" rx="12" fill="#fdfcf8" stroke="#c96a2b" stroke-width="1.8"/>
+<text x="122" y="68" font-size="13" font-weight="700" fill="#c96a2b" text-anchor="middle">① stream capture</text>
+<text x="30" y="96" font-size="11" fill="#4a5168">cudaStreamBeginCapture(s)</text>
+<g font-size="10.5" fill="#1c2033">
+<rect x="40" y="110" width="164" height="26" rx="5" fill="#c96a2b" opacity="0.8"/><text x="122" y="127" fill="#fff" text-anchor="middle">kernel A（被录制）</text>
+<rect x="40" y="144" width="164" height="26" rx="5" fill="#c96a2b" opacity="0.65"/><text x="122" y="161" fill="#fff" text-anchor="middle">memcpy D2D</text>
+<rect x="40" y="178" width="164" height="26" rx="5" fill="#c96a2b" opacity="0.8"/><text x="122" y="195" fill="#fff" text-anchor="middle">kernel B</text>
+</g>
+<text x="30" y="228" font-size="11" fill="#4a5168">cudaStreamEndCapture → 图</text>
+<text x="30" y="252" font-size="10.5" fill="#c0392b">录制期间：不真正执行</text>
+<text x="30" y="270" font-size="10.5" fill="#c0392b">禁止：同步 / 默认流 / cudaMalloc</text>
+<line x1="232" y1="180" x2="272" y2="180" stroke="#4a5168" stroke-width="1.6" marker-end="url(#gr-arr)"/>
+<rect x="278" y="40" width="212" height="280" rx="12" fill="#fdfcf8" stroke="#166534" stroke-width="1.8"/>
+<text x="384" y="68" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">② cudaGraph_t（DAG）</text>
+<circle cx="384" cy="110" r="17" fill="#166534"/><text x="384" y="115" font-size="11" fill="#fff" text-anchor="middle">A</text>
+<circle cx="384" cy="180" r="17" fill="#7b3fb8"/><text x="384" y="185" font-size="10" fill="#fff" text-anchor="middle">cpy</text>
+<circle cx="384" cy="250" r="17" fill="#166534"/><text x="384" y="255" font-size="11" fill="#fff" text-anchor="middle">B</text>
+<line x1="384" y1="127" x2="384" y2="163" stroke="#4a5168" stroke-width="1.4" marker-end="url(#gr-arr)"/>
+<line x1="384" y1="197" x2="384" y2="233" stroke="#4a5168" stroke-width="1.4" marker-end="url(#gr-arr)"/>
+<text x="300" y="300" font-size="10.5" fill="#4a5168">节点 = 操作；边 = 依赖</text>
+<line x1="494" y1="180" x2="534" y2="180" stroke="#4a5168" stroke-width="1.6" marker-end="url(#gr-arr)"/>
+<rect x="540" y="40" width="200" height="280" rx="12" fill="#fdfcf8" stroke="#166534" stroke-width="1.8"/>
+<text x="640" y="68" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">③ instantiate</text>
+<text x="554" y="100" font-size="11" fill="#4a5168">cudaGraphInstantiate</text>
+<text x="554" y="126" font-size="11" fill="#4a5168">→ cudaGraphExec_t</text>
+<g font-size="10.5" fill="#4a5168">
+<text x="554" y="160">· 校验拓扑与参数</text>
+<text x="554" y="182">· 预绑定 kernel / 指针</text>
+<text x="554" y="204">· 预生成 GPU 命令缓冲</text>
+<text x="554" y="226">· 一次性开销，摊销到</text>
+<text x="554" y="246">　每次 replay</text>
+</g>
+<line x1="744" y1="180" x2="784" y2="180" stroke="#4a5168" stroke-width="1.6" marker-end="url(#gr-arr)"/>
+<rect x="790" y="40" width="176" height="280" rx="12" fill="#edf5ec" stroke="#166534" stroke-width="2"/>
+<text x="878" y="68" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">④ replay ×N</text>
+<g font-size="10.5" fill="#1c2033">
+<text x="804" y="102">cudaGraphLaunch(exec)</text>
+<text x="804" y="124">一次提交，整图执行</text>
+</g>
+<rect x="812" y="142" width="132" height="26" rx="5" fill="#166534" opacity="0.9"/><text x="878" y="159" font-size="10.5" fill="#fff" text-anchor="middle">replay 1</text>
+<rect x="812" y="176" width="132" height="26" rx="5" fill="#166534" opacity="0.75"/><text x="878" y="193" font-size="10.5" fill="#fff" text-anchor="middle">replay 2</text>
+<rect x="812" y="210" width="132" height="26" rx="5" fill="#166534" opacity="0.6"/><text x="878" y="227" font-size="10.5" fill="#fff" text-anchor="middle">…</text>
+<text x="804" y="262" font-size="10.5" fill="#4a5168">参数/指针必须不变</text>
+<text x="804" y="282" font-size="10.5" fill="#4a5168">变了 → 走 update（§3）</text>
+</svg>
+<figcaption>图 1 · Graph 生命周期的四个阶段。capture 期间流上的工作被记录而不执行；拓扑经 instantiate 预编译为可执行图；之后每次 replay 只是一次提交。右侧红字标出全篇两条纪律的来源：录制禁区与参数固化。</figcaption></div>
+</section>
+<section id="s3">
+<h2><span>03</span>细节：参数固化、update 条件与捕获禁区</h2>
+<h3><span class="no">3.1</span>参数固化与 graph update</h3>
+<p>capture 把 kernel 的<b>启动参数快照</b>（grid/block 尺寸、每个实参的值——包括指针的数值）刻进节点。replay 时原样照发，所以「输入数据指针变了」必须显式处理。官方给的通道是 <code>cudaGraphExecUpdate</code>（及按节点的 <code>cudaGraphExecKernelNodeSetParams</code>）：在<b>拓扑不变</b>的前提下修改受支持的节点参数。可更新范围必须按官方表逐类核对：host 节点参数可以更新，memcpy 仅开放部分场景，memory allocation/free 节点则不能通过 exec update 修改；不满足条件时 update 返回错误并需<b>销毁后重新 instantiate</b>。工程惯例：输入输出缓冲区在 capture 前分配好并<b>全程复用</b>，变化的只是缓冲区内容——这正是 torch.compile cudagraph 模式维护静态输入/输出池的原因。</p>
+<h3><span class="no">3.2</span>capture 禁止事项</h3>
+<ul>
+<li><b>禁止同步操作</b>：<code>cudaStreamSynchronize / cudaMemcpy</code>（同步版）/ 任何 host 等待——capture 的流不真正执行，等待它没有意义，直接报 <code>cudaErrorStreamCaptureUnsupported</code>；</li>
+<li><b>禁止 legacy 默认流</b>：默认流（stream 0）的隐式同步语义与录制冲突，capture 必须在非默认流上进行（这也是 <a href="cudastream.html">L6</a> 建议所有工作走显式流的深层理由）；跨线程对默认流的隐式依赖同样会破坏 capture；</li>
+<li><b>禁止常规 cudaMalloc/cudaFree</b>：分配需要与驱动同步。解法是用<b>流序分配器</b> <code>cudaMallocAsync / cudaFreeAsync</code>（CUDA 11.2+），分配记录为图节点，由内存池按图生命周期复用——torch.compile 的 cudagraph 内存池即基于此；</li>
+<li><b>外部同步与未声明的依赖</b>：capture 期间其他流若没有通过 event 显式接入，其并发关系不会被录制，replay 时行为可能不同。</li>
+</ul>
+<h3><span class="no">3.3</span>Graph ≠ fusion，收益模型的边界</h3>
+<p>最容易产生的误解是「graph 把 kernel 合并了」。没有：拓扑里每个 kernel replay 时照常逐个启动执行，<b>计算路径一行未改</b>。省下的只是控制路径——CPU 侧的 n 次提交与 GPU 前端的命令间隙：</p>
+<div class="formula"><div class="cap">launch 链 vs graph replay 的完成时间模型（机制示意）</div>
+$$T_{\text{chain}}\approx n\cdot t_{\text{launch}}+\sum_{i=1}^{n} t_i,\qquad T_{\text{graph}}\approx t_{\text{submit}}+\sum_{i=1}^{n} t_i + t_{\text{inst}}\Big/ R$$
+<div class="formula-note"><p>\(n\) 为 kernel 数，\(t_{\text{launch}}\) 为单次启动的 CPU+间隙成本，\(t_i\) 为各 kernel 执行时长，\(t_{\text{submit}}\) 为一次 graph 提交成本，\(t_{\text{inst}}/R\) 为 instantiate 摊到 \(R\) 次 replay 的份额。推论一目了然：<b>单个 kernel 越长（\(t_i \gg t_{\text{launch}}\)），Graph 收益越趋近于零</b>——它是「小 kernel 长链」的专用药，不是通用加速手段；这也再次说明它与 <a href="cudaeco.html">L8</a> 的 kernel 融合（减少 kernel 数与内存往返）是正交的两类优化。</p></div></div>
+<p>另一个进阶能力是 <b>device graph launch</b>（sm_90）：在 device 端 kernel 里直接启动一个图，省掉回 host 的往返，用于动态循环等场景——本篇只点到为止，主流用法仍是 host 侧 replay。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：capture → update → replay</h2>
+<p>下面的骨架把第 2、3 节的机制落成代码：在非默认流上 capture 一条 saxpy 链，instantiate 后 replay；随后演示当标量参数变化时如何用 <code>cudaGraphExecKernelNodeSetParams</code> 原地更新（拓扑不变，免重新 instantiate）。内存使用 capture 前分配的固定缓冲区 + 流序分配器范式：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">graph_capture.cu（教学骨架）</span><button class="copybtn">复制</button></div><pre><code class="language-cpp">#include &lt;cuda_runtime.h&gt;
+#include &lt;cstdio&gt;
+
+__global__ void saxpy(float a, const float* x, float* y, int n){
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) y[i] = a * x[i] + y[i];
+}
+
+int main(){
+    int n = 1 &lt;&lt; 20;
+    const int T = 256, B = (n + T - 1) / T;
+    float *x, *y;
+    cudaStream_t s;  cudaStreamCreate(&amp;s);            // 必须非默认流
+    // capture 前把缓冲区备好：replay 期间指针不许变
+    cudaMallocAsync(&amp;x, n * 4, s);
+    cudaMallocAsync(&amp;y, n * 4, s);
+    float a = 2.0f;
+
+    // ---- ① capture：录制，不执行 ----
+    cudaGraph_t graph;
+    cudaStreamBeginCapture(s, cudaStreamCaptureModeGlobal);
+    for (int k = 0; k &lt; 8; ++k)                       // 8 个小 kernel 的链
+        saxpy&lt;&lt;&lt;B, T, 0, s&gt;&gt;&gt;(a, x, y, n);
+    cudaStreamEndCapture(s, &amp;graph);
+
+    // ---- ② instantiate：一次性编译 ----
+    cudaGraphExec_t exec;
+    cudaGraphInstantiate(&amp;exec, graph, nullptr, nullptr, 0);
+
+    // ---- ③ replay：每次只需一次提交 ----
+    for (int r = 0; r &lt; 100; ++r)
+        cudaGraphLaunch(exec, s);
+
+    // ---- ④ 参数变化（拓扑不变）：原地 update ----
+    a = 3.0f;
+    cudaGraphNode_t kn;  size_t nNodes = 1;
+    cudaGraphGetNodes(graph, &amp;kn, &amp;nNodes);           // 取第 0 个 kernel 节点
+    void* args[4] = { &amp;a, &amp;x, &amp;y, (void*)&amp;n };
+    cudaKernelNodeParams kp = {};
+    kp.func = (void*)saxpy;  kp.gridDim = B;  kp.blockDim = T;
+    kp.kernelParams = args;
+    cudaGraphExecKernelNodeSetParams(exec, kn, &amp;kp);   // exec 原地生效
+    cudaGraphLaunch(exec, s);                          // 新参数 replay
+
+    cudaStreamSynchronize(s);                          // capture 之外的同步才合法
+    cudaGraphExecDestroy(exec); cudaGraphDestroy(graph);
+    cudaFreeAsync(x, s); cudaFreeAsync(y, s); cudaStreamDestroy(s);
+    return 0;
+}
+// 编译：nvcc graph_capture.cu -lcuda
+// 对照实验：把 replay 循环换成 8×100 次普通 launch，用 nsys 看时间轴差异（§5）</code></pre></div>
+<p>读这段代码时盯三处：① 全程<b>没有</b>在 capture 区间里出现任何同步或分配调用（缓冲区提前备好）；② update 走的是「按节点改参数」而非重建图，拓扑纹丝不动；③ 指针 <code>x/y</code> 自始至终不变——变化的只是 <code>a</code> 的值与缓冲区里的数据，这是 graph 应用的标准姿势。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：launch 链 vs graph replay 的控制路径</h2>
+<p>下面的确定性仿真把第 3 节的公式画成双泳道时间轴：上方一组是<b>普通 launch 链</b>（CPU 逐个提交，GPU 等命令间隙断炊），下方一组是 <b>graph replay</b>（CPU 一次提交，GPU 无缝衔接）。拖动 kernel 数量、单 kernel 时长与单次 launch 开销，观察两条曲线的分岔点——注意把 kernel 时长拉大时，两者的差距迅速收敛，这正是「Graph 不是通用加速」的直观证明：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 控制路径对比：launch 链 vs graph replay（机制示意 · 确定性仿真）</div><div class="ds">模型参数为教学单位：GPU 端 kernel 严格串行；launch 开销只发生在 CPU 提交与命令间隙。不代表任何实测数字</div></div></div>
+<div class="demo-body">
+<canvas id="cv-graph" width="1040" height="520" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="gr-play" class="on">⏸ 暂停</button><button id="gr-reset">↺ 重播</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">kernel 数 n</span><input type="range" id="gr-n" min="4" max="32" step="1" value="16"><span class="sl-val" id="gr-nv">16</span></div>
+<div class="slide-wrap"><span class="sl-lab">单 kernel 时长 t_k</span><input type="range" id="gr-k" min="1" max="8" step="0.5" value="2"><span class="sl-val" id="gr-kv">2</span></div>
+<div class="slide-wrap"><span class="sl-lab">单 launch 开销 t_l</span><input type="range" id="gr-l" min="0.5" max="4" step="0.5" value="2"><span class="sl-val" id="gr-lv">2</span></div>
+<div class="legend"><span><i style="background:#c96a2b"></i>CPU 提交占用</span><span><i style="background:#166534"></i>GPU 执行 kernel</span><span><i style="background:#c0392b"></i>完成时刻游标</span><span><i style="background:#8a90a3"></i>GPU 空转（断炊）</span></div>
+<div class="demo-read msg" id="gr-msg"></div>
+<div class="demo-note">模型假设：kernel 在流上严格串行；graph 模式的 instantiate 一次性开销已摊销、不计入。本演示只对比控制路径结构，不输出「加速比」结论——真实收益以 nsys 时间轴测量为准。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 现象：BeginCapture 后第一个 memcpy 就报 cudaErrorStreamCaptureUnsupported</div>
+<b>根因</b>：capture 区间里调用了同步版 API（<code>cudaMemcpy</code>、<code>cudaStreamSynchronize</code>、<code>cudaDeviceSynchronize</code>）——录制中的流不真正执行，同步它没有意义。<b>最佳实践</b>：capture 前把 H2D/D2H 数据备好，capture 内只留纯 device 工作（kernel、memcpyAsync、memsetAsync）；审查被录代码里所有带 sync 语义的调用，包括藏在库调用里的。</div>
+<div class="callout red"><div class="t">坑 2 · 现象：在默认流上 capture，行为诡异甚至死锁</div>
+<b>根因</b>：legacy 默认流（stream 0）与所有流隐式同步，语义与录制模型冲突；其他线程对默认流的隐式依赖同样会穿透 capture 边界。<b>最佳实践</b>：capture 一律在 <code>cudaStreamCreate</code> 的显式流上进行；更根本的做法是把全项目的 kernel 都放到显式流（L6 的纪律），需要时用 per-thread 默认流编译选项（<code>--default-stream per-thread</code>）。</div>
+<div class="callout warm"><div class="t">坑 3 · 现象：capture 里调 cudaMalloc，报错或卡住</div>
+<b>根因</b>：常规分配要与驱动同步。正确工具是流序分配器 <code>cudaMallocAsync / cudaFreeAsync</code>——分配成为图节点，由内存池管理生命周期。<b>最佳实践</b>：capture 涉及的缓冲区要么提前分配并复用（本篇姿势），要么走 cudaMallocAsync；不要混用两套分配器给同一块图服务，释放顺序按流的顺序语义走。</div>
+<div class="callout warm"><div class="t">坑 4 · 现象：换了一批输入数据，replay 结果还是旧的</div>
+<b>根因</b>：指针参数在 capture 时固化——把数据拷到了<b>另一块</b>缓冲区，图里记录的指针还指着旧地址。<b>最佳实践</b>：输入输出缓冲区固定地址、只换内容（拷入同一指针）；必须换指针时走 cudaGraphExecKernelNodeSetParams / cudaGraphExecUpdate，且确认拓扑未变；拓扑或不受 update 支持的参数发生变化时，销毁后重新 instantiate。</div>
+<div class="callout warm"><div class="t">坑 5 · 现象：上了 Graph 之后性能毫无变化</div>
+<b>根因</b>：把 Graph 当融合用。kernel 本身又长又大时，启动开销占比趋零，第 3 节公式早已预言收益为零；甚至因为静态形状约束带来额外拷贝，反而变慢。<b>最佳实践</b>：先用 nsys 确认症状是「kernel 间隙 + CPU 提交占满」（launch-bound）再上图；kernel 粒度太碎应优先考虑 <a href="cudaeco.html">L8</a> 的融合，两者正交、先融合后 graph 才是正确顺序。</div>
+<div class="callout warm"><div class="t">坑 6 · 现象：迭代里有动态 shape / 控制流，图反复重建，比不用还慢</div>
+<b>根因</b>：shape 变化改变节点参数与拓扑，每轮重新 capture + instantiate 的代价远超省下的启动开销。<b>最佳实践</b>：graph 只套「形状稳定」的区段（如固定 batch 的推理 step）；动态区段留在图外；按 shape 分桶缓存多个 exec 图是工程上常见的折中。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 图外做同步与分配，图内只留 device 工作；② 缓冲区地址固化、内容替换；③ update 失败就重建，不硬撑；④ 先用 nsys 证明 launch-bound 再动手；⑤ 与 torch.compile 共处时理解其 cudagraph 内存池的静态输入约束，别在两个抽象层之间来回搬运指针。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与可移植性边界</h2>
+<ul>
+<li><b>静态性是本质约束而非实现缺陷</b>：拓扑、指针、shape 的固化换来 replay 的廉价。控制流依赖数据（早停、动态分支）、shape 逐迭代变化的工作负载天然不适合，硬套只会陷入「反复重建」的反模式（坑 6）；</li>
+<li><b>可观测性打折</b>：graph 内部的 kernel 在部分调试/剖析工具里的可见性弱于逐个 launch（需较新版本的 nsys/ncu 支持图节点级归因）；排查 graph 内部问题时，先退回普通 launch 复现是标准动作；</li>
+<li><b>跨组件协作的边界</b>：stream capture 会拦截捕获流以及通过 event 等方式与其建立捕获依赖的侧流上的工作，并非无条件拦截进程内所有 CUDA 调用；第三方库若在这些参与捕获的流上做了同步或非法默认流操作，capture 会直接失败——把相关第三方调用隔离到捕获区间之外，或用其官方提供的 graph-capturable 模式；</li>
+<li><b>本文数字为机制示意</b>：第 3 节公式与第 5 节仿真刻画的是结构关系（n 次提交压成 1 次），真实的 launch 开销因 CPU、驱动、负载而异，任何收益结论都必须以 nsys 实测为准。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>演进脉络与下一步</h2>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018</div><div class="tl-title">CUDA 10：CUDA Graphs 与 stream capture 登场</div></div><div class="tl-body"><p>graph / exec 两层对象、显式图 API 与 stream capture 共同确立「录制一次、重放千次」的生命周期——既有手工搭图路径，也有把存量流代码录制为图的路径。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019-2020</div><div class="tl-title">graph update 机制持续完善</div></div><div class="tl-body"><p>cudaGraphExecUpdate 系列逐步扩大可更新的节点参数范围，减少参数小幅变化时的重新实例化；具体可改项始终应以对应 CUDA 版本的官方表为准。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020-2021</div><div class="tl-title">CUDA 11：cudaMallocAsync 与流序分配</div></div><div class="tl-body"><p>流序分配器为 capture 内的合规内存分配提供路径（坑 3 的钥匙）；普通同步 cudaMalloc 仍应留在图外，不能把两种分配语义混为一谈。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022-2023</div><div class="tl-title">PyTorch 2.0：从发布预告到稳定版落地</div></div><div class="tl-body"><p>CUDA Graph 以「静态输入/输出池 + 自动 capture」的形态进入主流框架（呼应 <a href="cudaeco.html">L8</a>），普通用户不写一行 CUDA 也能吃到 replay 收益——代价是静态 shape 约束随之进入框架语义。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022-2023</div><div class="tl-title">CUDA 12.x：device graph launch 与条件节点</div></div><div class="tl-body"><p>CUDA 12.0 在 Hopper／sm_90 路径引入 device graph launch，允许 device 端图调度；后续条件节点等能力让图内出现受控的运行时分支——但主流通用路径仍是「稳定区段进图、动态区段留外」。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">下一步</div><div class="tl-title">L13 · Cluster 与分布式 Shared（系列收官）</div></div><div class="tl-body"><p>从 kernel 内部（L9-L11）到 kernel 之间（本篇），进阶篇最后一站走向 SM 之间：Hopper 的 thread block cluster 让一簇 block 共享彼此的 shared 内存。</p><div class="kv"><span>跨 SM 协作</span><span>DSMEM</span><span>收官篇</span></div></div></div>
+</div>
+<p>小结：CUDA Graph 的全部价值在控制路径——它让 CPU 从「逐 kernel 报幕」中解放，让 GPU 前端按预编译拓扑无缝衔接。它不加速任何单个 kernel，不替代融合，不适合动态负载；但在「小 kernel 长链 + 形状稳定」的场景，它是开销最低、收益最确定的一张牌。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#cuda-graphs" target="_blank">CUDA C++ Programming Guide · CUDA Graphs</a>——capture / instantiate / update / device graph launch 的权威参考。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/cuda-graphs/" target="_blank">Introducing CUDA Graphs</a>——Graph 设计动机与基本用法官方入门。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__GRAPH.html" target="_blank">CUDA Runtime API · Graph Management</a>——节点、更新与实例化的完整 API 清单。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/using-cuda-stream-ordered-memory-allocator-part-1/" target="_blank">Using the CUDA Stream-Ordered Memory Allocator</a>——cudaMallocAsync 与 capture 内存分配的解法。</li>
+<li>PyTorch 官方文档：<a href="https://pytorch.org/docs/stable/notes/cuda.html#cuda-graphs" target="_blank">CUDA Semantics · CUDA Graphs</a>——框架侧 cudagraph 模式与静态输入约束。</li>
+<li>NVIDIA 官方样例：<a href="https://github.com/NVIDIA/cuda-samples" target="_blank">cuda-samples 仓库</a>——StreamCapture / Graph 相关官方示例。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：launch 链 vs graph replay ================= */
+(function(){
+  const cv=document.getElementById('cv-graph'); if(!cv) return;
+  const msg=document.getElementById('gr-msg');
+  const $=function(id){return document.getElementById(id);};
+  let t=0, playing=true, lastTs=null;
+
+  function model(){
+    const n=+$('gr-n').value, tk=+$('gr-k').value, tl=+$('gr-l').value;
+    /* 普通链：kernel i 在提交完成 (i+1)*tl 且 GPU 空闲后开始 */
+    const chain={cpu:[],gpu:[],gaps:[]};
+    let e=0;
+    for(let i=0;i<n;i++){
+      chain.cpu.push([i*tl,(i+0.85)*tl]);
+      const s=Math.max(e,(i+1)*tl);
+      if(s>e) chain.gaps.push([e,s]);
+      e=s+tk; chain.gpu.push([s,e]);
+    }
+    /* graph：一次提交，GPU 无缝 */
+    const graph={cpu:[[0,tl]],gpu:[],gaps:[]};
+    let g=tl;
+    for(let i=0;i<n;i++){ graph.gpu.push([g,g+tk]); g+=tk; }
+    return {n:n,tk:tk,tl:tl,chain:chain,graph:graph,
+            chainFin:e, graphFin:g, cpuChain:n*tl, cpuGraph:tl,
+            span:Math.max(e,g)+1.5};
+  }
+  function lane(ctx,x0,x1,span,y,h,label,cpu,gpu,gaps,fin){
+    const X=function(tt){ return x0+(x1-x0)*tt/span; };
+    ctx.fillStyle='#1c2033'; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(label, x0-104, y+h/2+4);
+    ctx.fillStyle='rgba(28,32,51,.04)'; ctx.fillRect(x0,y,x1-x0,h);
+    /* GPU 空转段 */
+    ctx.fillStyle='rgba(138,144,163,.4)';
+    gaps.forEach(function(g){
+      ctx.fillRect(X(g[0]),y+4,Math.max(X(g[1])-X(g[0]),1),h-8);
+    });
+    cpu.forEach(function(c){
+      ctx.fillStyle='#c96a2b';
+      ctx.beginPath(); ctx.roundRect(X(c[0])+0.5,y+6,Math.max(X(c[1])-X(c[0])-1,1),h-12,4); ctx.fill();
+    });
+    gpu.forEach(function(c){
+      ctx.fillStyle='#166534';
+      ctx.beginPath(); ctx.roundRect(X(c[0])+0.5,y+6,Math.max(X(c[1])-X(c[0])-1,1),h-12,4); ctx.fill();
+    });
+    /* 完成旗标 */
+    ctx.strokeStyle='#c0392b'; ctx.setLineDash([4,3]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(X(fin),y-8); ctx.lineTo(X(fin),y+h+8); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#c0392b'; ctx.font='700 11px sans-serif';
+    ctx.fillText('完成 t='+fin.toFixed(1), Math.min(X(fin)+5,x1-86), y-12);
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const m=model();
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    ctx.textBaseline='alphabetic';
+    const x0=W*0.13, x1=W*0.97, span=m.span;
+    /* 组标题 */
+    ctx.fillStyle='#1c2033'; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('模式 A · 普通 launch 链（n 次提交）', x0, 44);
+    lane(ctx,x0,x1,span, 64,34,'CPU 提交', m.chain.cpu,[],[],m.chainFin);
+    lane(ctx,x0,x1,span,120,40,'GPU 执行', [],m.chain.gpu,m.chain.gaps,m.chainFin);
+    ctx.fillStyle='#1c2033'; ctx.font='700 13px sans-serif';
+    ctx.fillText('模式 B · graph replay（1 次提交）', x0, 226);
+    lane(ctx,x0,x1,span, 246,34,'CPU 提交', m.graph.cpu,[],[],m.graphFin);
+    lane(ctx,x0,x1,span,302,40,'GPU 执行', [],m.graph.gpu,[],m.graphFin);
+    /* CPU 提交次数标注 */
+    ctx.fillStyle='#8a90a3'; ctx.font='10.5px sans-serif';
+    ctx.fillText('CPU 占用合计 ≈ n·t_l = '+m.cpuChain.toFixed(1)+' 单位', x0, 178);
+    ctx.fillText('CPU 占用合计 ≈ t_l = '+m.cpuGraph.toFixed(1)+' 单位（instantiate 摊销另计）', x0, 360);
+    /* 时间游标 */
+    const X=function(tt){ return x0+(x1-x0)*tt/span; };
+    const xt=X(Math.min(t,span));
+    ctx.fillStyle='rgba(255,255,255,.72)'; ctx.fillRect(xt,36,x1-xt+4,322);
+    ctx.strokeStyle='#c0392b'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(xt,36); ctx.lineTo(xt,358); ctx.stroke();
+    /* 底部解读条 */
+    const by=396;
+    ctx.fillStyle='rgba(237,245,236,.9)';
+    ctx.beginPath(); ctx.roundRect(x0,by,x1-x0,86,10); ctx.fill();
+    ctx.fillStyle='#1c2033'; ctx.font='600 12px sans-serif'; ctx.textAlign='left';
+    const d=m.chainFin-m.graphFin;
+    const l1='GPU 完成时刻：launch 链 '+m.chainFin.toFixed(1)+' vs graph '+m.graphFin.toFixed(1)+'（相差 '+Math.abs(d).toFixed(1)+' 单位）';
+    let l2;
+    if(m.tk>=m.tl*2) l2='t_k ≥ 2·t_l：kernel 已足够长，两者差距收敛——Graph 不是通用加速，先考虑 L8 的融合';
+    else if(d>0) l2='t_k 较小、n 较大：典型的 launch-bound 场景，graph 的控制路径优势最明显';
+    else l2='当前参数下两者相当：kernel 执行时间是主导项，控制路径不是瓶颈';
+    ctx.fillText(l1, x0+16, by+28);
+    ctx.fillStyle='#166534';
+    ctx.fillText(l2, x0+16, by+52);
+    ctx.fillStyle='#8a90a3'; ctx.font='11px sans-serif';
+    ctx.fillText('红色虚线 = 各模式完成时刻；GPU 行灰色段 = 等待命令的空转（断炊）', x0+16, by+74);
+    /* 状态行 */
+    msg.innerHTML='n=<b>'+m.n+'</b>，t_k=<b>'+m.tk+'</b>，t_l=<b>'+m.tl+'</b> → launch 链：CPU 占用 <b>'+m.cpuChain.toFixed(1)+'</b>，GPU 完成 <b>'+m.chainFin.toFixed(1)+'</b>'
+      +'；graph：CPU 占用 <b>'+m.cpuGraph.toFixed(1)+'</b>，GPU 完成 <b>'+m.graphFin.toFixed(1)+'</b>'
+      +'<br>结论（机制示意）：Graph 把 <b>'+m.n+'</b> 次提交压成 1 次；收益随 t_k 增大而收敛，随 n 增大而放大';
+  }
+  function syncLabels(){
+    $('gr-nv').textContent=$('gr-n').value;
+    $('gr-kv').textContent=$('gr-k').value;
+    $('gr-lv').textContent=$('gr-l').value;
+  }
+  ['gr-n','gr-k','gr-l'].forEach(function(id){
+    $(id).addEventListener('input',function(){ syncLabels(); draw(); });
+  });
+  $('gr-play').addEventListener('click',function(){
+    const m=model(); if(t>=m.span) t=0;
+    playing=!playing; this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing);
+  });
+  $('gr-reset').addEventListener('click',function(){ t=0; playing=true;
+    $('gr-play').textContent='⏸ 暂停'; $('gr-play').classList.add('on'); });
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){ t+=dt*4; const m=model(); if(t>m.span){ playing=false; $('gr-play').textContent='▶ 播放'; $('gr-play').classList.remove('on'); } }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize',draw);
+  syncLabels(); requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

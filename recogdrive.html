@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReCogDrive 深度解读：VLM 认知 token 注入扩散规划，DiffGRPO 再推一步 · 论文精读 43</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#c96a2b; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="recogdrive">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 49 篇 · 端到端自动驾驶</div>
+<h1>ReCogDrive：把 VLM 的「认知」蒸馏成条件 token——扩散规划器与 DiffGRPO 的三级火箭</h1>
+<div class="en">ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving（ICLR 2026）</div>
+<div class="meta"><span class="chip">华中科技大学 · 小米汽车 · ICLR 2026</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2506.08052" target="_blank">2506.08052</a></span><span class="chip">开源 · xiaomi-research/recogdrive ★624</span><span class="chip">系列 49 / 111 篇</span></div>
+<p class="abstract">DriveVLM（<a href="drivevlm.html">第 44 篇</a>）证明了 VLM 的语义推理对驾驶有价值，但「快慢双系统」里语言空间与动作空间之间隔着一道不可微的墙——慢系统输出文字，快系统听不懂。ReCogDrive 把这道墙拆了：一个用 <b>230 万条驾驶认知 QA</b> 域适配过的 VLM（InternVL3-8B）不再输出文字轨迹，而是把<b>隐藏态作为「认知 token」经交叉注意力直接注入 DiT 扩散规划器</b>；规划器再用 NAVSIM 仿真器的 PDMS 作奖励做 <b>DiffGRPO</b> 强化微调。纯视觉拿下 <b>NAVSIM PDMS 90.8</b>（超相机+LiDAR 的 DiffusionDrive +2.7）与 <b>Bench2Drive DS 71.36</b> 双 SOTA，规划器推理仅 <b>0.075s</b>——比文本自回归轨迹输出快 7.8 倍。消融链 82.4 → 84.1 → 86.5 → 90.8 四级阶梯，每一级都有明确的归因。这是「VLM + 驾驶」从双系统走向「VLA 单系统 + RL 后训练」的标志性节点。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#c96a2b"><div class="v">90.8</div><div class="k">NAVSIM navtest PDMS（纯相机输入），超纯视觉前 SOTA PARA-Drive +6.8，超 DiffusionDrive +2.7</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">71.36</div><div class="k">Bench2Drive 闭环驾驶分数（CARLA 220 路线），SR 45.45%，多能力均值 42.03%</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">7.8 ×</div><div class="k">扩散规划器（0.0750s）vs 文本自回归轨迹输出（0.5839s）的加速比，且消除 0.01% 格式错误</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">230 万</div><div class="k">驾驶认知 QA 数据（12 个开源数据集 310 万经 Qwen2.5-VL 质控过滤），另加 NAVSIM 自动标注 77.5 万条</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：双系统的「语言墙」与模仿的天花板</a></li>
+<li><a href="#s2">核心思想：认知 token 条件化扩散 + DiffGRPO</a></li>
+<li><a href="#s3">架构与训练：三阶段数据管线与分层注入</a></li>
+<li><a href="#s4">代码走读：40 行看懂的认知条件 DiffGRPO</a></li>
+<li><a href="#s5">实验一：NAVSIM 与 Bench2Drive 双榜</a></li>
+<li><a href="#s6">实验二：消融四级火箭与效率</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与「VLA 单系统」脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：双系统的「语言墙」与模仿的天花板</h2>
+<p>2024 年 DriveVLM（<a href="drivevlm.html">第 44 篇</a>）把视觉语言模型引进驾驶时，选择了一个务实的妥协：<b>快慢双系统</b>——VLM 低频「慢思考」，输出场景理解与高层决策的文字描述；传统端到端模块高频「快执行」，把文字转译成轨迹。这套设计绕开了 VLM 的延迟问题，却埋下结构性瓶颈：<b>语义推理空间与数值动作空间之间是不可微的</b>。慢系统的推理被压缩成几个离散词语，快系统对「为什么这样开」一无所知；信息在语言接口处大量丢失，ORION 的消融（文本输出 42.23 DS vs 生成式 77.74 DS）已经量化了这堵墙的代价。</p>
+<p>与此同时，规划侧的另一条线在收敛：DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）证明<b>扩散模型是实时多模态规划的最佳载体</b>——2 步去噪、45 FPS、PDMS 88.1。但它有两个未竟之处：其一，纯模仿学习只监督「正样本」，对长尾危险场景没有惩罚机制；其二，它的「智能」全部来自驾驶数据本身，没有引入 VLM 在开放世界语料上学到的常识与推理先验。</p>
+<ul>
+<li><b>问题一：VLM 的知识如何进入动作？</b> 语言输出是离散、低频、有损的接口；隐藏态才是 VLM 真正的「认知」所在。要绕过语言墙，就要把条件信号从「文字」换成「特征」。</li>
+<li><b>问题二：模仿之后如何再进一步？</b> IL 的上限是专家分布。要超越，需要奖励信号与试错机制——即 RL 后训练。但扩散模型的多步采样使传统策略梯度难以回传，需要专门设计的算法（GRPO 的扩散适配版）。</li>
+</ul>
+<div class="callout warm"><div class="t">同系姊妹篇的分工</div>
+ReCogDrive 与 RAD（<a href="rad.html">第 48 篇</a>）出自同一个学术生态（HUST 系，分别与小米、地平线合作），且都在 2025 年回答「E2E 如何 RL 化」：RAD 把奖励建在 3DGS 数字孪生的物理事件上（碰撞/偏移，PPO），ReCogDrive 把奖励建在 NAVSIM 仿真器的 PDMS 分数上（DiffGRPO）。前者赢在输入真实感，后者赢在奖励稠密且与公共榜单对齐——两篇对照读，能看到「RL 化」命题下环境与奖励设计的完整权衡空间。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：认知 token 条件化扩散 + DiffGRPO</h2>
+<p>ReCogDrive 的第一块拼图是<b>条件接口的更换</b>。冻结的 InternVL3-8B（300M InternViT 视觉编码器 + Qwen2.5 语言骨干，驾驶域 SFT 3 epoch）处理多目图像与导航指令后，其<b>隐藏态 \(F_h\)</b> 不再被解码成文字，而是作为「认知 token」序列，经<b>交叉注意力</b>注入一个 16 层、hidden 384 的 DiT 扩散规划器——VLM 的世界知识以连续特征的形式直接进入轨迹生成过程。规划器对带噪轨迹 \(\tau_t\) 去噪，训练目标是标准的扩散重建（训练 100 步、推理仅 5 步）：</p>
+<div class="formula"><div class="cap">认知条件扩散规划器的训练目标（行为克隆阶段，200 epoch）</div>
+$$\mathcal L_{\mathrm{BC}}=\mathbb E_{\tau_0,\,t,\,\epsilon}\big\|\,\epsilon-\epsilon_\theta\big(\tau_t,\,t\;\big|\;\underbrace{F_h}_{\text{认知 token}},\;c_{\mathrm{ego}},\;\tau_{\mathrm{hist}}\big)\,\big\|^2$$</div>
+<p>其中历史轨迹 \(\tau_{\mathrm{hist}}\) 直接拼接进输入，自车状态 \(c_{\mathrm{ego}}\) 经 AdaLN 调制每一层——VLM 负责「看懂场景与意图」，DiT 负责「把意图落成平滑轨迹」。第二阶段是论文标题里的 R（Reinforced）：<b>DiffGRPO</b>。对每个场景采样 \(G\) 条轨迹，逐条放进 NAVSIM 仿真器算 PDMS 作奖励，组内标准化得到相对优势：</p>
+<div class="formula"><div class="cap">DiffGRPO：组相对优势 + 去噪步折扣 + BC 正则</div>
+$$A_i=\frac{r_i-\mathrm{mean}(\{r_j\}_{j=1}^{G})}{\mathrm{std}(\{r_j\}_{j=1}^{G})},\qquad \mathcal J=\mathbb E_i\Big[\sum_{t}\gamma^{\,t}\,\min\big(\rho_{i,t}A_i,\,\mathrm{clip}(\rho_{i,t},1\pm\epsilon)A_i\big)\Big]-\beta\,\mathcal L_{\mathrm{BC}}$$</div>
+<p>三个设计细节决定成败：<b>γ=0.6 按去噪步折扣</b>——越早的去噪步对最终轨迹影响越大，信用分配沿扩散链衰减；<b>BC 正则权重仅 0.001</b>——刚好锚住行为克隆学到的驾驶流形，不压制探索；<b>σ_min=0.02</b>——采样噪声下限防止后期探索坍缩。整个 RL 阶段只用 <b>10 epoch</b>，却把 PDMS 从 86.5 推到 90.8（+4.3，占消融链总增益的最大单跳）。</p>
+<div class="callout"><div class="t">为什么 GRPO 而不是 PPO？</div>
+扩散规划器的价值网络难以训练（状态是高维场景特征 + 带噪轨迹的混合），GRPO 用「同场景 G 条采样的组内对比」替代价值函数——这与 RAD（<a href="rad.html">第 48 篇</a>）的 PPO + 双价值头形成有趣对照：RAD 的动作空间是 61×61 离散小步，价值可学；ReCogDrive 的动作是整条连续轨迹的扩散链，组相对优势更稳。动作空间形态决定 RL 算法选型。</div>
+<div class="callout purple"><div class="t">「认知」到底贡献了什么？</div>
+论文自己的实验给出了诚实的答案：把 VLM 的高层指令 / CoT 文本输出拼进规划器，NAVSIM 上<b>无增益</b>（90.8 → 90.7）。也就是说，在线的语言推理对驾驶分数没有帮助——VLM 的贡献几乎全部来自<b>驾驶域预训练先验</b>（230 万 QA 喂出来的场景理解特征）。这不是贬低：把「认知」从「在线推理」重新定位为「离线蒸馏进特征的常识」，恰恰是 ReCogDrive 对 VLM×驾驶路线最重要的澄清。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：三阶段数据管线与分层注入</h2>
+<p>ReCogDrive 的系统分三层：<b>认知层</b>（驾驶域适配的 InternVL3-8B）、<b>规划层</b>（认知条件 DiT 扩散规划器）、<b>强化层</b>（DiffGRPO）。支撑认知层的是一条<b>三阶段分层数据管线</b>：从 12 个开源驾驶 QA 数据集汇集 310 万条问答，经模板改写扩充，再由 Qwen2.5-VL 自动打分（&lt;60 分丢弃）过滤到 230 万条，内容按「感知 → 动态理解 → 规划推理 → 反事实推理」四级认知分层组织，另加 NAVSIM 自动标注的 77.5 万条。VLM 在其上 SFT 3 epoch 后即<b>冻结</b>——之后所有训练都不再动它。</p>
+<div class="arch-fig">
+<div class="af-t">方法总览 · ARCHITECTURE</div>
+<img src="arch/recogdrive.svg" alt="ReCogDrive 架构图：VLM 认知 token 注入 DiT 扩散规划器，DiffGRPO 强化微调" style="width:100%;height:auto;display:block">
+<figcaption>图 · ReCogDrive 方法总览——据论文 §3（数据管线 / 认知条件扩散规划器 / DiffGRPO）重绘的示意图，非官方复刻。</figcaption>
+</div>
+<h3><span class="no">3.1</span>DiT 规划器的工程细节</h3>
+<p>扩散规划器是一个小而精的 DiT：16 层、hidden 384，标配 SwiGLU 激活、RMSNorm、RoPE 旋转位置编码与 QK-Norm 稳定训练。条件注入走三路：<b>认知 token</b> 经交叉注意力作 K/V；<b>历史轨迹</b>直接拼接输入序列；<b>自车状态</b>（速度、加速度、导航命令）经 AdaLN 逐层调制。训练时扩散链 100 步，推理截断到 <b>5 步</b>——比 DiffusionDrive 的 2 步略长，但因规划器本身小巧，单次规划仅 0.0750s。行为克隆阶段训 200 epoch 冷启动，之后交给 DiffGRPO。</p>
+<h3><span class="no">3.2</span>为什么冻结 VLM？</h3>
+<p>三个理由：其一，<b>稳定性</b>——RL 阶段的奖励信号（PDMS）若回传到 8B VLM，极易破坏驾驶域 SFT 学到的表征，且 8B 参数的 RL 更新成本巨大；其二，<b>模块化</b>——冻结后 VLM 成为可替换的认知前端，规划器与 RL 算法可以独立迭代；其三，<b>实验证据</b>——CoT 无增益的消融表明在线语言推理不是性能来源，那就没有必要让它参与梯度。冻结 VLM + 轻量规划器的组合也是整机 <b>13.3Hz</b> 的前提：对比 InternVL3-2B 直接输出轨迹仅 1.7Hz、8B 直出 0.9Hz，认知条件扩散路线把「能用 VLM 开车」从演示级推进到准实时级。</p>
+<h3><span class="no">3.3</span>训练资源与配方一览</h3>
+<p>全套训练在 <b>32×NVIDIA H20</b> 上完成：驾驶域 SFT 3 epoch → 扩散规划器行为克隆 200 epoch → DiffGRPO 10 epoch（组大小 G 条轨迹并行送 NAVSIM 评分）。这个配方里 RL 的算力占比极小——它更像一次「精准的考场特训」：用仿真器的判卷标准（PDMS）把模仿策略里残留的碰撞、越界、低效行为针对性磨掉。这与 RAD 的大规模 rollout（<a href="rad.html">第 48 篇</a>）形成互补：一个重环境真实感，一个重奖励-榜单对齐。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：40 行看懂的认知条件 DiffGRPO</h2>
+<p>按论文 §3–§4 重建的骨架（示意代码，官方实现见 xiaomi-research/recogdrive）。三条主线清晰可辨：冻结 VLM 取隐藏态、DiT 交叉注意力条件化、组相对优势的扩散链回传：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">recogdrive_cog.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ---------- 冻结的认知前端 ----------</span>
+vlm = <span class="fn">InternVL3_8B</span>().<span class="fn">eval</span>()              <span class="cm"># 驾驶域 SFT 3 epoch 后冻结（230 万认知 QA）</span>
+planner = <span class="fn">CognitiveDiT</span>(layers=<span class="num">16</span>, d=<span class="num">384</span>)  <span class="cm"># SwiGLU/RMSNorm/RoPE/QK-Norm；交叉注意力吃认知 token</span>
+
+<span class="kw">def</span> <span class="fn">cognitive_tokens</span>(imgs, nav_cmd):
+    <span class="kw">with</span> torch.no_grad():                <span class="cm"># 冻结：不回传梯度</span>
+        h = vlm(imgs, nav_cmd)           <span class="cm"># 多目图像 + 导航指令 → 隐藏态</span>
+    <span class="kw">return</span> h.hidden_states[-<span class="num">1</span>]          <span class="cm"># F_h：认知 token 序列（条件 K/V）</span>
+
+<span class="cm"># ---------- 阶段 2：行为克隆（200 epoch） ----------</span>
+<span class="kw">for</span> imgs, cmd, tau_gt, ego, hist <span class="kw">in</span> loader:
+    F_h = <span class="fn">cognitive_tokens</span>(imgs, cmd)
+    t = randint(<span class="num">0</span>, <span class="num">100</span>); eps = randn_like(tau_gt)
+    tau_t = sqrt_ab[t] * tau_gt + sqrt_1m_ab[t] * eps   <span class="cm"># 100 步扩散链加噪</span>
+    eps_hat = planner(tau_t, t, kv=F_h, adaln=ego, concat=hist)
+    <span class="fn">backward</span>(mse(eps_hat, eps))          <span class="cm"># L_BC：认知条件噪声预测</span>
+
+<span class="cm"># ---------- 阶段 3：DiffGRPO（10 epoch） ----------</span>
+<span class="kw">for</span> scene <span class="kw">in</span> navsim_scenes:
+    F_h = <span class="fn">cognitive_tokens</span>(scene.imgs, scene.cmd)
+    G = <span class="num">8</span>                                <span class="cm"># 组内采样 G 条轨迹</span>
+    taus, logps = <span class="fn">ddim_sample</span>(planner, F_h, steps=<span class="num">5</span>, n=G, sigma_min=<span class="num">0.02</span>)
+    r = [navsim.<span class="fn">pdms</span>(scene, tau) <span class="kw">for</span> tau <span class="kw">in</span> taus]   <span class="cm"># 仿真器打分</span>
+    A = (r - mean(r)) / (std(r) + <span class="num">1e-8</span>)            <span class="cm"># 组内标准化优势</span>
+    loss = <span class="num">0</span>
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(G):
+        <span class="kw">for</span> t <span class="kw">in</span> <span class="fn">range</span>(<span class="num">5</span>):                <span class="cm"># 去噪步按 γ=0.6 折扣回传</span>
+            rho = <span class="fn">exp</span>(logps[i][t] - logps_old[i][t])
+            loss -= <span class="num">0.6</span>**t * <span class="fn">min</span>(rho*A[i], clip(rho, <span class="num">0.8</span>, <span class="num">1.2</span>)*A[i])
+    loss += <span class="num">0.001</span> * <span class="fn">bc_loss</span>(planner, F_h, scene.tau_gt)  <span class="cm"># BC 正则锚住人类流形</span>
+    <span class="fn">backward</span>(loss)</code></pre></div>
+<p>把这段代码与 DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）并排看，能读出两代方法的完整差异：DiffusionDrive 的解码器条件只有 BEV/agent/map 感知特征，ReCogDrive 的条件里多了 <code>F_h</code>——一个读过 230 万条驾驶 QA 的 VLM 的场景理解；DiffusionDrive 的训练止于模仿损失，ReCogDrive 的循环里多了 <code>navsim.pdms</code>——每条采样轨迹都要被仿真器判卷，好与坏直接变成梯度。而与 RAD（<a href="rad.html">第 48 篇</a>）对照，RL 的载体从 PPO 双价值头换成组相对优势——<b>没有价值网络，没有环境重建，一组采样 + 一次排名就是全部</b>，这正是 GRPO 系方法工程上迷人的原因。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：NAVSIM 与 Bench2Drive 双榜</h2>
+<p>NAVSIM navtest 是本栏目公认的规划主战场（PDMS 口径见 <a href="diffusiondrive.html">第 47 篇</a>的说明）。ReCogDrive 以<b>纯相机输入</b>拿到 90.8——注意对照表里它是唯一不用 LiDAR 的前列方法：</p>
+<div class="tblwrap"><table>
+<caption>NAVSIM navtest 主结果（PDMS 及子项，越高越好）</caption>
+<thead><tr><th>方法</th><th>输入</th><th class="num">NC</th><th class="num">DAC</th><th class="num">TTC</th><th class="num">Comf</th><th class="num">EP</th><th class="num">PDMS</th></tr></thead>
+<tbody>
+<tr><td>PARA-Drive（<a href="paradrive.html">第 43 篇</a>）</td><td>相机</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">84.0</td></tr>
+<tr><td>InternVL3-8B 直接轨迹微调</td><td>相机</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">83.3</td></tr>
+<tr><td>DiffusionDrive（<a href="diffusiondrive.html">第 47 篇</a>）</td><td>相机 + LiDAR</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">88.1</td></tr>
+<tr><td>WoTE</td><td>相机 + LiDAR</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">88.3</td></tr>
+<tr class="hl"><td>ReCogDrive（本文）</td><td>相机</td><td class="num">97.9</td><td class="num">97.3</td><td class="num">94.9</td><td class="num">100</td><td class="num">87.3</td><td class="num">90.8</td></tr>
+</tbody>
+</table></div>
+<p>三组对比各自回答一个问题：对 <b>InternVL3-8B 直出轨迹</b>（83.3，+7.5）——证明「认知条件 + 扩散动作头」远优于「让 VLM 用语言空间输出轨迹」，语言墙的真实代价是 7.5 个 PDMS；对 <b>PARA-Drive</b>（84.0，+6.8）——纯视觉赛道内刷新 SOTA，且差距是断代级的；对 <b>DiffusionDrive</b>（88.1，+2.7）——少一个 LiDAR 反而更高，认知先验与 RL 后训练补上了传感器的亏。扩展指标 EPDMS 83.6（DDC 99.5、车道保持 LK 96.6 均为 SOTA）同样超过 ARTEMIS 的 83.1。</p>
+<p>第二战场是 <b>Bench2Drive</b>（CARLA 真闭环，220 条路线）：<b>驾驶分数 DS 71.36、成功率 SR 45.45%</b>，多能力均值 42.03%，其中紧急制动 69.09%、交通标志 71.34。CARLA 的反应式交通与 NAVSIM 的非反应式评测互补，说明该方法不是「榜单特调」——尽管 RL 奖励来自 NAVSIM，能力仍迁移到了另一个引擎的闭环场景。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 认知 token 注入下的 5 步去噪：意图如何落进轨迹</div><div class="ds">切换驾驶指令（直行 / 左转 / 避让），点击「去噪一步」：观察带噪轨迹如何在认知条件引导下 5 步内收敛到语义正确的模式</div></div>
+<div class="demo-body">
+<div class="btn-row" id="rc-btns">
+<button data-cmd="0" class="on">认知指令：直行通过</button><button data-cmd="1">认知指令：左转</button><button data-cmd="2">认知指令：避让绕行</button><button id="rc-step">▶ 去噪一步</button><button id="rc-reset">↺ 重置噪声</button>
+</div>
+<canvas id="cv-rc1" width="1040" height="420" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>带噪轨迹（G=6 条采样）</span><span><i style="background:#c96a2b"></i>认知条件引导的收敛方向</span><span><i style="background:#1e7f4f"></i>5 步后的最终轨迹族</span></div>
+<div class="demo-read" id="rc1-read"></div>
+<div class="demo-note">示意演示：轨迹与噪声为程序化生成；去噪步数（训练 100 / 推理 5）与「条件即认知 token」的机制对齐论文 §3。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融四级火箭与效率</h2>
+<p>论文的消融链是教科书级的归因实验，每一级只动一个变量：</p>
+<div class="tblwrap"><table>
+<caption>NAVSIM PDMS 消融链（逐级叠加，同基座）</caption>
+<thead><tr><th>阶段</th><th>新增组件</th><th class="num">PDMS</th><th class="num">Δ</th><th>归因</th></tr></thead>
+<tbody>
+<tr><td>纯轨迹 SFT</td><td>—（VLM 直接回归轨迹）</td><td class="num">82.4</td><td class="num">—</td><td>语言空间输出轨迹的基线</td></tr>
+<tr><td>+ 驾驶预训练</td><td>230 万认知 QA 域适配</td><td class="num">84.1</td><td class="num">+1.7</td><td>场景理解先验入血</td></tr>
+<tr><td>+ 扩散规划器</td><td>认知条件 DiT（BC 200 epoch）</td><td class="num">86.5</td><td class="num">+2.4</td><td>动作空间从语言换成连续去噪</td></tr>
+<tr class="hl"><td>+ DiffGRPO</td><td>PDMS 奖励组相对 RL（10 epoch）</td><td class="num">90.8</td><td class="num">+4.3</td><td>仿真判卷磨掉长尾危险行为</td></tr>
+</tbody>
+</table></div>
+<p>注意增益的分布：<b>RL 单跳 +4.3 超过前两级之和</b>。这复现了 RAD（<a href="rad.html">第 48 篇</a>）的论断——模仿学习的天花板真实存在，闭环奖励是捅破它的唯一杠杆；不同的是 ReCogDrive 的奖励直接来自评测仿真器，效率更高、也更引发「过拟合榜单」的讨论（见 <a href="#s7">局限</a>）。</p>
+<p>效率数字同样关键：扩散规划器单次规划 <b>0.0750s</b>，对比文本自回归输出轨迹的 0.5839s，<b>7.8× 加速</b>，且自回归路线存在 0.01% 的格式错误（输出非法轨迹），扩散路线在结构上不存在这个问题；整机频率约 <b>13.3Hz</b>（对比 InternVL3-2B 直出 1.7Hz、8B 直出 0.9Hz）。VQA 能力也未被规划训练侵蚀：DriveLM GPT-Score <b>67.30</b>（超 GPT-4o 的 67.27），DriveBench 平均 <b>56.71</b>（GPT-4o 51.96）——认知前端依然「会说话」，只是开车时不必说。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · DiffGRPO 奖励曲线：10 epoch 从 86.5 到 90.8</div><div class="ds">点击「训练一个 epoch」：观察组内 G=8 条轨迹的 PDMS 分布（散点）与组均值曲线（橙线）如何随 RL 推进上移；虚线为 BC 基线 86.5</div></div>
+<div class="demo-body">
+<div class="btn-row"><button id="rc2-epoch">▶ 训练一个 epoch</button><button id="rc2-auto">⏩ 自动训完</button><button id="rc2-reset">↺ 重置</button></div>
+<canvas id="cv-rc2" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>组内采样轨迹 PDMS（G=8）</span><span><i style="background:#c96a2b"></i>组均值（奖励曲线）</span><span><i style="background:#1e7f4f"></i>组内最优</span></div>
+<div class="demo-read" id="rc2-read"></div>
+<div class="demo-note">示意演示：奖励序列为对齐论文实测锚点（86.5 → 90.8，RL 10 epoch）的插值加噪；组内散点用于展示 GRPO「组内对比」的优势估计来源。</div>
+</div>
+</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>VLM 的在线推理被证明无用</b>。CoT 文本引导在 NAVSIM 上无增益（90.8 → 90.7），VLM 实质上退化为「大号特征提取器」——「认知框架」的叙事强于机制证据，驾驶分数依赖的是预训练先验而非推理过程。</li>
+<li><b>官方承认的输入局限</b>。附录明示当前设计难以处理多相机输入的扩展与视频帧序列——时序建模仅靠历史轨迹拼接，与 StreamPETR（<a href="streampetr.html">第 41 篇</a>）一系的流式时序融合相比是简化。</li>
+<li><b>延迟仍偏高</b>。13.3Hz 对非 VLM 方法（DiffusionDrive 45 FPS 级）仍是数量级差距；8B VLM 前向是整机瓶颈，上车需蒸馏或裁剪。</li>
+<li><b>奖励过拟合 NAVSIM 的风险</b>。RL 奖励完全绑定 PDMS——EPDMS 时代已被多篇论文指出该指标体系可被针对性优化（reward hacking）；Bench2Drive 的迁移结果部分缓解了疑虑，但不能完全排除。</li>
+<li><b>仅仿真评测，未实车验证</b>。两个榜单（NAVSIM / Bench2Drive）都是仿真；与 RAD 的虚实一致性实验（<a href="rad.html">第 48 篇</a>）相比，本方法缺少「孪生到真实」的证据链。</li>
+<li><b>数据管线的隐性成本</b>。230 万 QA 的自动生成与质控依赖 Qwen2.5-VL 的判分质量；反事实推理等高层标注的正确性难以人工抽查，错误标签会被 SFT 固化。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+ReCogDrive 最硬的贡献其实不是 90.8 这个数字，而是两个澄清：<b>其一，VLM 进驾驶的正确接口是隐藏态而非文字</b>——7.5 PDMS 的差距为「语言墙」定了价；<b>其二，扩散规划器是 RL 后训练的绝佳载体</b>——5 步短链 + 组相对优势让驾驶 RL 第一次又便宜又稳定。至于「认知」一词的成色，论文自己的 CoT 消融已经给出了比审稿人更诚实的答案。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与「VLA 单系统」脉络</h2>
+<p>ReCogDrive 处在两条脉络的交点：VLM 驾驶的「双系统 → 单系统」演化，与 E2E 规划的「模仿 → RL 后训练」转向。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">UniAD / VAD：规划导向的开环栈</div></div><div class="tl-body"><p>UniAD（<a href="uniad.html">第 39 篇</a>）与 VAD（<a href="vad.html">第 40 篇</a>）确立 NAVSIM 所继承的规划指标脉络；PARA-Drive（<a href="paradrive.html">第 43 篇</a>）随后把纯视觉基线推到 84.0——ReCogDrive 的直接对照。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024</div><div class="tl-title">DriveVLM：快慢双系统</div></div><div class="tl-body"><p>VLM 低频慢思考 + 传统模块快执行（<a href="drivevlm.html">第 44 篇</a>）——首次引入语义推理，但语言接口不可微，信息在文字处丢失。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.11</div><div class="tl-title">DiffusionDrive：扩散规划器实时化</div></div><div class="tl-body"><p>截断扩散 2 步去噪、PDMS 88.1（<a href="diffusiondrive.html">第 47 篇</a>）——ReCogDrive 规划层的直接思想来源；扩散策略谱系可上溯 DDPM（<a href="ddpm.html">第 55 篇</a>）与机器人 Diffusion Policy（第 82 篇）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.02</div><div class="tl-title">RAD：RL 化的 3DGS 路线</div></div><div class="tl-body"><p>数字孪生 + PPO（<a href="rad.html">第 48 篇</a>）——与 ReCogDrive 同年的 RL 化双路线之一，环境真实感换榜单对齐度。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.06</div><div class="tl-title">ReCogDrive：认知 token × 扩散 × DiffGRPO（本篇）</div></div><div class="tl-body"><p>VLM 隐藏态条件化 DiT 规划器 + PDMS 奖励组相对 RL：NAVSIM PDMS 90.8、Bench2Drive DS 71.36 双 SOTA，0.075s 规划、13.3Hz 整机。ICLR 2026 录用，代码与数据全开源。</p><div class="kv"><span>PDMS 90.8（纯视觉）</span><span>DS 71.36 / SR 45.45%</span><span>消融链 +1.7/+2.4/+4.3</span><span>230 万认知 QA</span><span>RL 仅 10 epoch</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.12 →</div><div class="tl-title">DiffusionDriveV2 与推理 VLA 时代</div></div><div class="tl-body"><p>DiffusionDriveV2 把 GRPO 推到 PDMS 91.2；NVIDIA Alpamayo-R1 以「因果链推理 + 扩散动作专家」把单系统 VLA 做到实车 99ms——ReCogDrive 的「认知条件 + RL 后训练」配方正在成为 2026 年驾驶 VLA 的默认模板。</p></div></div>
+</div>
+<p>放眼整个系列，ReCogDrive 与机器人栏目的 VLA 主线（OpenVLA、π 系，第 60–72 篇）正在快速合拢：<b>冻结大模型先验 + 小型生成式动作头 + 组相对 RL 后训练</b>，这套三段式在驾驶与机器人两个领域被独立发现、彼此印证。下一次范式跃迁大概率发生在「认知层」本身——当 VLM 的在线推理真正对动作产生增益（而不只是预训练先验），「认知驾驶」才算名副其实。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Li, Y., Xiong, K., Chen, S., et al. <i>ReCogDrive: A Reinforced Cognitive Framework for End-to-End Autonomous Driving</i>. ICLR 2026 / arXiv:2506.08052.（本页主角，代码：github.com/xiaomi-research/recogdrive，模型与数据见 HuggingFace）</li>
+<li>Liao, B., Chen, S., Yin, H., et al. <i>DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving</i>. CVPR 2025 Highlight.（扩散规划器思想基座，<a href="diffusiondrive.html">第 47 篇</a>）</li>
+<li>Chen, Z., Wu, J., Wang, W., et al. <i>InternVL: Scaling up Vision Foundation Models and Aligning for Generic Visual-Linguistic Tasks</i>（InternVL3）. CVPR 2024 / arXiv 2025.（认知前端骨干：300M InternViT + Qwen2.5）</li>
+<li>Shao, Z., Sun, P., et al. <i>DeepSeekMath / GRPO: Group Relative Policy Optimization</i>. arXiv:2402.03300, 2024.（组相对优势算法源头，DiffGRPO 的母体）</li>
+<li>Tian, X., Gu, J., Li, B., et al. <i>DriveVLM: The Convergence of Autonomous Driving and Large Vision-Language Models</i>. CoRL 2024.（快慢双系统前作，<a href="drivevlm.html">第 44 篇</a>）</li>
+<li>Weng, X., Khatri, R., et al. <i>PARA-Drive: Parallelized Architecture for Real-time Autonomous Driving</i>. CVPR 2024.（纯视觉前 SOTA 84.0，<a href="paradrive.html">第 43 篇</a>）</li>
+<li>Dauner, D., Hallgarten, M., Geiger, A., Chitta, K. <i>Parting with Misconceptions about Learning-based Vehicle Motion Planning</i>（NAVSIM）. CoRL 2023；Cao, W., et al. <i>Pseudo-Simulation for Autonomous Driving</i>（NAVSIM v2 / EPDMS）. CoRL 2025.（评测基准与奖励来源）</li>
+<li>Jia, X., Yang, Z., Li, Q., et al. <i>Bench2Drive: Towards Multi-Ability Benchmarking of Closed-Loop End-to-End Autonomous Driving</i>. NeurIPS 2024.（CARLA 闭环 220 路线评测）</li>
+<li>Gao, H., Chen, S., et al. <i>RAD: Training an End-to-End Driving Policy via Large-Scale 3DGS-based Reinforcement Learning</i>. NeurIPS 2025.（RL 化双路线之 3DGS 线，<a href="rad.html">第 48 篇</a>）</li>
+<li>Sima, C., Renz, K., Chitta, K., et al. <i>DriveLM: Driving with Graph Visual Question Answering</i>. ECCV 2024.（DriveLM GPT-Score 67.30 对比基准）</li>
+<li>Zou, J., Chen, S., Liao, B., et al. <i>DiffusionDriveV2: RL-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving</i>. arXiv:2512.07745, 2025.（同系 RL 化续作，PDMS 91.2）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= ReCogDrive 演示 IIFE ================= */
+
+/* ---------- 演示 1：认知 token 条件化的 5 步去噪 ---------- */
+(function(){
+  const cv=document.getElementById('cv-rc1'); if(!cv) return;
+  const read=document.getElementById('rc1-read');
+  let cmd=0, step=0;
+  const NAMES=['直行通过','左转','避让绕行'];
+  /* 每种认知指令的目标轨迹族（贝塞尔控制点，归一化坐标） */
+  const TARGETS=[
+    [[0,0],[0.22,0],[0.46,0],[0.70,0]],
+    [[0,0],[0.16,-0.02],[0.28,-0.22],[0.34,-0.44]],
+    [[0,0],[0.18,0.06],[0.34,0.16],[0.52,0.20]]];
+  function bez(p,t){ const u=1-t; return [u*u*u*p[0][0]+3*u*u*t*p[1][0]+3*u*t*t*p[2][0]+t*t*t*p[3][0],
+                                           u*u*u*p[0][1]+3*u*u*t*p[1][1]+3*u*t*t*p[2][1]+t*t*t*p[3][1]]; }
+  const G=6;
+  /* 每条采样轨迹的固定噪声（mulberry32 可复现） */
+  const JIT=[];
+  for(let c=0;c<3;c++){ const r=mulberry32(100+c); const arr=[];
+    for(let g=0;g<G;g++){ const js=[]; for(let k=0;k<=30;k++){ js.push([gauss(r)*0.09,gauss(r)*0.13]); } arr.push(js); }
+    JIT.push(arr); }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#f3efe4'; ctx.fillRect(0,0,W,H);
+    /* 路口场景 */
+    ctx.fillStyle='#ddd7c6';
+    ctx.fillRect(W*0.06,H*0.40,W*0.88,H*0.32);
+    ctx.fillRect(W*0.28,H*0.04,W*0.18,H*0.36);
+    ctx.strokeStyle='#bdb6a2'; ctx.setLineDash([10,8]); ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(W*0.06,H*0.56); ctx.lineTo(W*0.94,H*0.56); ctx.stroke(); ctx.setLineDash([]);
+    /* 障碍物（避让模式用） */
+    if(cmd===2){ ctx.fillStyle='#c0392b'; ctx.globalAlpha=.8;
+      ctx.beginPath(); ctx.roundRect(W*0.52,H*0.585,W*0.05,H*0.075,4); ctx.fill(); ctx.globalAlpha=1;
+      ctx.fillStyle='#fff'; ctx.font='700 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('障碍',W*0.545,H*0.63); }
+    const ox=W*0.14, oy=H*0.615, sx=W*0.74, sy=H*0.86;
+    /* 自车 */
+    ctx.fillStyle=WARM; ctx.strokeStyle=INK; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(ox-22,oy-11,44,22,6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='700 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('ego',ox,oy+4);
+    const k=step/5, amp=(1-k);          /* 剩余噪声随去噪步衰减 */
+    const tgt=TARGETS[cmd];
+    /* 目标方向参考虚线 */
+    ctx.strokeStyle='rgba(201,106,43,.55)'; ctx.setLineDash([5,5]); ctx.lineWidth=1.6;
+    ctx.beginPath();
+    for(let i=0;i<=30;i++){ const p=bez(tgt,i/30);
+      const x=ox+p[0]*sx, y=oy+p[1]*sy; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    /* G 条采样轨迹：噪声 × 剩余幅度 */
+    for(let g=0;g<G;g++){
+      ctx.strokeStyle= step>=5 ? '#1e7f4f' : '#8a90a3';
+      ctx.lineWidth= step>=5 ? 2.6 : 1.6; ctx.globalAlpha= step>=5? 0.9:0.75;
+      ctx.beginPath();
+      for(let i=0;i<=30;i++){ const p=bez(tgt,i/30), j=JIT[cmd][g][i];
+        const x=ox+(p[0]+j[0]*amp)*sx, y=oy+(p[1]+j[1]*amp)*sy;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+      ctx.stroke(); ctx.globalAlpha=1;
+    }
+    /* 状态面板 */
+    const px=W*0.68, py=H*0.05, pw=W*0.28, ph=H*0.30;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(px,py,pw,ph,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('认知条件：「'+NAMES[cmd]+'」', px+16, py+24);
+    ctx.fillStyle=INKSOFT; ctx.font='12px ui-monospace,monospace';
+    ctx.fillText('去噪进度：'+step+' / 5 步（推理截断）', px+16, py+44);
+    ctx.fillText('剩余噪声 σ ≈ '+(amp*100).toFixed(0)+'%', px+16, py+62);
+    ctx.fillText('条件来源：冻结 VLM 隐藏态 F_h', px+16, py+80);
+    ctx.fillStyle=WARM; ctx.font='700 12px ui-monospace,monospace';
+    ctx.fillText(step>=5?'✓ 轨迹族收敛到语义正确模式':'… DiT 交叉注意力吸收认知 token', px+16, py+100);
+    if(step>=5){
+      read.innerHTML='<b>5 步完成</b>：6 条采样轨迹全部收敛到「'+NAMES[cmd]+'」模式——认知 token 经交叉注意力把 VLM 的场景理解注入每一步去噪；切换指令，同一噪声会收敛到不同模式（条件化生成的本质）。单次规划仅 <b>0.0750s</b>。';
+    } else {
+      read.innerHTML='点击「去噪一步」（共 5 步，训练链 100 步推理截断到 5）。当前指令：<b>'+NAMES[cmd]+'</b>——注意噪声轨迹如何被条件信号逐步「拉」向语义正确的模式盆地。';
+    }
+  }
+  document.querySelectorAll('[data-cmd]').forEach(function(b){
+    b.addEventListener('click', function(){ cmd=+b.dataset.cmd; step=0;
+      document.querySelectorAll('[data-cmd]').forEach(function(x){ x.classList.toggle('on', +x.dataset.cmd===cmd); });
+      draw(); });
+  });
+  document.getElementById('rc-step').addEventListener('click', function(){ if(step<5){ step++; draw(); } });
+  document.getElementById('rc-reset').addEventListener('click', function(){ step=0; draw(); });
+  draw();
+})();
+
+/* ---------- 演示 2：DiffGRPO 奖励曲线（10 epoch） ---------- */
+(function(){
+  const cv=document.getElementById('cv-rc2'); if(!cv) return;
+  const read=document.getElementById('rc2-read');
+  const EPOCHS=10, G=8, BC=86.5, FINAL=90.8;
+  /* 组均值：从 86.5 饱和式爬升到 90.8（对齐论文消融链末跳 +4.3） */
+  function meanAt(e){ const k=(1-Math.exp(-e/3.2))/(1-Math.exp(-EPOCHS/3.2)); return BC+(FINAL-BC)*k; }
+  /* 每 epoch 的组内散点（固定种子） */
+  const rng=mulberry32(2506);
+  const scatter=[];
+  for(let e=0;e<=EPOCHS;e++){ const arr=[]; const spread=0.55*(1-e/(EPOCHS*1.6));
+    for(let g=0;g<G;g++) arr.push(meanAt(e)+gauss(rng)*spread);
+    scatter.push(arr); }
+  let cur=0, timer=null;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    const gx=W*0.08, gy=H*0.12, gw=W*0.62, gh=H*0.70;
+    const VMIN=85.5, VMAX=92;
+    const X=function(e){ return gx+gw*e/EPOCHS; };
+    const Y=function(v){ return gy+gh*(1-(v-VMIN)/(VMAX-VMIN)); };
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px ui-monospace,monospace';
+    for(let i=0;i<=5;i++){ const v=VMIN+(VMAX-VMIN)*i/5, y=Y(v);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(v.toFixed(1), gx-8, y+4); }
+    ctx.textAlign='center';
+    for(let e=0;e<=EPOCHS;e+=2) ctx.fillText(e+'', X(e), gy+gh+18);
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('DiffGRPO 强化微调：NAVSIM PDMS 奖励 vs RL epoch（γ=0.6 · BC 0.001 · σ_min=0.02）', gx, gy-14);
+    /* BC 基线虚线 */
+    ctx.strokeStyle=FAINT; ctx.setLineDash([6,5]); ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(gx,Y(BC)); ctx.lineTo(gx+gw,Y(BC)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('BC 基线 86.5（+扩散规划器）', gx+gw-4, Y(BC)-8);
+    /* 目标虚线 */
+    ctx.strokeStyle=GRN; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(gx,Y(FINAL)); ctx.lineTo(gx+gw,Y(FINAL)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.fillText('实测收敛 90.8', gx+gw-4, Y(FINAL)-8);
+    /* 已训 epoch 的散点与均值曲线 */
+    for(let e=0;e<=cur;e++){
+      scatter[e].forEach(function(v){
+        ctx.fillStyle='rgba(138,144,163,.55)';
+        ctx.beginPath(); ctx.arc(X(e)+(rng()-0.5)*10, Y(v), 3, 0, 7); ctx.fill(); });
+      /* 组内最优 */
+      const best=Math.max.apply(null,scatter[e]);
+      ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(X(e), Y(best), 4, 0, 7); ctx.fill();
+    }
+    if(cur>0){
+      ctx.strokeStyle=WARM; ctx.lineWidth=3; ctx.beginPath();
+      for(let e=0;e<=cur;e++){ const y=Y(meanAt(e)); e===0?ctx.moveTo(X(e),y):ctx.lineTo(X(e),y); }
+      ctx.stroke();
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(X(cur),Y(meanAt(cur)),5.5,0,7); ctx.fill();
+    }
+    /* 右侧面板 */
+    const px=W*0.76, pw=W*0.20;
+    ctx.fillStyle='#fff'; ctx.strokeStyle=LINE; ctx.beginPath(); ctx.roundRect(px,gy,pw,gh,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('RL epoch：'+cur+' / '+EPOCHS, px+14, gy+28);
+    ctx.fillStyle=WARM; ctx.font='800 30px serif';
+    ctx.fillText(meanAt(cur).toFixed(1), px+14, gy+66);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText('组均值 PDMS', px+14, gy+84);
+    ctx.fillStyle=INKSOFT; ctx.font='800 20px serif';
+    ctx.fillText('+'+(meanAt(cur)-BC).toFixed(1), px+14, gy+116);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.fillText('相对 BC 基线增益', px+14, gy+134);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText(cur>=EPOCHS?'✓ 实测：10 epoch 收敛 +4.3':'RL 进行中（BC 正则 0.001 防漂移）', px+14, gy+162);
+    if(cur>=EPOCHS){
+      read.innerHTML='<b>10 epoch 完成</b>：组均值 PDMS <b>86.5 → 90.8（+4.3）</b>，单跳超过消融链前两级之和（+1.7、+2.4）。GRPO 的优势来自组内对比——每个 epoch 的 8 个散点互相作基线，无需价值网络；组内最优（绿点）与均值的差距随训练收窄，策略逐步收敛到高质量模式。';
+    } else {
+      read.innerHTML='已训练 <b>'+cur+'</b> / 10 epoch。灰点 = 同场景采样的 G=8 条轨迹的 PDMS，橙线 = 组均值（GRPO 对其做组内标准化得优势），绿点 = 组内最优。';
+    }
+  }
+  document.getElementById('rc2-epoch').addEventListener('click', function(){ if(cur<EPOCHS){ cur++; draw(); } });
+  document.getElementById('rc2-auto').addEventListener('click', function(){
+    if(timer) return;
+    timer=setInterval(function(){ if(cur<EPOCHS){ cur++; draw(); } else { clearInterval(timer); timer=null; } }, 350);
+  });
+  document.getElementById('rc2-reset').addEventListener('click', function(){
+    if(timer){ clearInterval(timer); timer=null; } cur=0; draw();
+    read.innerHTML='点击「训练一个 epoch」或「自动训完」：观察 DiffGRPO 如何用 NAVSIM PDMS 奖励把行为克隆策略（86.5）推到 90.8。';
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DAB-DETR 深度解读 · 查询即动态锚框</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:16.5px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft);padding:0 22px}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="dabdetr">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 3 篇 · 目标检测 · DETR 家族</div>
+<h1>DAB-DETR：查询即动态锚框</h1>
+<div class="en">DAB-DETR: Dynamic Anchor Boxes are Better Queries for DETR</div>
+<div class="meta"><span class="chip">IDEA × 港中文 × 清华 · ICLR 2022</span><span class="chip"><a href="https://arxiv.org/abs/2201.12329" target="_blank">arXiv 2201.12329</a></span><span class="chip">动态锚框 · 查询设计 · 收敛加速</span><span class="chip">系列 3 / 111 篇</span></div>
+<p class="abstract">DETR 用 300 个可学习查询（learnable queries）取代了锚框与 NMS，却也埋下了一个隐患：这些查询是<b>没有任何空间先验的纯参数</b>，交叉注意力必须从零学起"该往哪儿看"，训练因此慢到需要 500 个 epoch。DAB-DETR 给出的回答干净而深刻——把查询显式分解为<b>内容查询 + 4 维动态锚框</b> \( (x, y, w, h) \)：锚框提供"在哪儿、多大"的位置先验，内容特征负责"是什么"；锚框在解码器中<b>逐层精修</b>（每层加一个 MLP 预测的残差），宽、高还以高斯核形式调制注意力图。效果立竿见影：R50 骨干 50 epoch 即达 45.7 AP，超过训练 500 epoch 的 DETR。更重要的是，这篇论文给出了一个<b>统一视角</b>——Deformable DETR、Conditional DETR 等变体都能被看作"查询 = 内容 + 位置"框架下的不同实例，为随后 DN-DETR、DINO 的爆发铺平了道路。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">45.7 AP</div><div class="k">COCO val · R50 · 仅 50 epoch</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">≈10×</div><div class="k">训练轮次压缩：500 → 50 epoch</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">4 维</div><div class="k">锚框查询 (x, y, w, h) 同时建模位置与尺度</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">1 个</div><div class="k">统一视角：查询 = 内容 + 位置，解释整个 DETR 家族</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：DETR 查询的两难</a></li>
+      <li><a href="#s2">统一视角：查询 = 内容 + 位置（锚框）</a></li>
+      <li><a href="#s3">DAB 设计：4 维锚框查询与逐层精修</a></li>
+      <li><a href="#s4">宽高调制：让注意力知道框的大小</a></li>
+      <li><a href="#s5">代码实现：锚框精修与正弦位置嵌入</a></li>
+      <li><a href="#s6">实验：主表、收敛曲线、锚框可视化</a></li>
+      <li><a href="#s7">局限：随机初始化与匹配不稳定</a></li>
+      <li><a href="#s8">后续进展与总结：从 DN-DETR 到 DINO</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：DETR 查询的两难</h2>
+<p>DETR（2020）把目标检测重写为一个<b>集合预测</b>问题：一张图进、一组框出，匈牙利匹配（Hungarian matching）做一对一分配，全程无需锚框、无需 NMS。这个范式优雅至极，却有一个尽人皆知的痛点——<b>收敛极慢</b>。在 COCO 上，Faster R-CNN 约 36 个 epoch 即可收敛，DETR 却需要 500 个 epoch 才拿到 42.0 AP，训练成本接近一个数量级。</p>
+<p>慢在哪里？DAB-DETR 的作者把矛头指向了 DETR 最标志性的组件——<b>object query</b>。在 DETR 里，300 个查询是一组与图像内容完全无关的可学习 embedding。作者做了一个关键实验：把 DETR 的查询拆成"内容部分"和"位置部分"分别替换、分别可视化交叉注意力图，发现每个查询实际负责的是<b>图像中一块固定位置附近、特定尺度的区域</b>——查询骨子里就在扮演"软锚框"的角色。问题在于，这个角色是<b>隐式</b>的：位置信息被压在与内容特征纠缠在一起的 embedding 里，模型必须先学会"把位置从内容里解出来"，再学会"用位置去注意力"，每一步都要消耗大量训练步数。</p>
+<div class="callout warm"><span class="t">查询的两难</span>
+不给查询任何空间先验（DETR 的可学习 embedding），交叉注意力就得全局盲目搜索，收敛慢；可一旦给查询绑定死板的空间先验（传统锚框 + RoI 池化），又丢掉了 DETR"全局软匹配"的灵活性与端到端优雅。<b>能不能让查询带着位置先验出生，同时保留逐层调整位置的自由？</b>这就是 DAB-DETR 的出发点。</div>
+<p>此前的工作已经在这个两难里各踩过一只脚：Conditional DETR 从内容特征里预测一个二维参考点来构造空间查询，收敛加速但仍只有"点"；Anchor DETR 把查询锚定到手工设计的锚点 pattern 上，同样是二维点；Deformable DETR 用参考点做稀疏采样并逐层精修，证明了"位置可更新"的价值，却没把参考点当作查询本身来理解。DAB-DETR 的贡献在于把这些散点收成一条线：<b>点不够，框才完整——查询就该是一个 4 维动态锚框</b>。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">DAB-DETR：动态锚框查询 + 宽高调制交叉注意力</text><rect x="20" y="180" width="100" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="212.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">输入图像</text><rect x="150" y="180" width="110" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="205.0" y="204.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">CNN 骨干</text><text x="205.0" y="219.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">ResNet</text><rect x="290" y="180" width="140" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="360.0" y="204.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Transformer 编码器</text><text x="360.0" y="219.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多尺度特征</text><rect x="460" y="90" width="330" height="240" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/><text x="474" y="112" text-anchor="start" font-size="12" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">解码器（逐层精修锚框）</text><rect x="500" y="140" width="250" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="625.0" y="164.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">解码器层 L</text><text x="625.0" y="179.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">宽高 (w,h) 调制交叉注意力</text><rect x="500" y="225" width="250" height="48" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="625.0" y="253.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">锚框精修 Δ(x,y,w,h)</text><rect x="520" y="340" width="220" height="44" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="630.0" y="358.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">动态锚框查询 (x,y,w,h)</text><text x="630.0" y="373.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">位置先验</text><rect x="830" y="180" width="110" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="885.0" y="204.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">检测头</text><text x="885.0" y="219.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">类别+框</text><polyline points="120,208 150,208" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="260,208 290,208" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="430,208 470,208 470,168 500,168" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="625,196 625,225" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="750,249 775,249 775,168 750,168" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="630,340 630,273" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="750,180 772,180 772,208 830,208" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><text x="625" y="300" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">精修结果作为下一层锚框</text><text x="625" y="120" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"></text><text x="885" y="250" text-anchor="middle" font-size="10" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">逐层输出</text></svg>
+<figcaption>图 · DAB-DETR 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>统一视角：查询 = 内容 + 位置（锚框）</h2>
+<p>DAB-DETR 最有理论分量的部分，是给整个 DETR 家族提供了一个统一的查询观。在解码器的交叉注意力里，query 和 key 都可以分解为内容项与位置项之和：</p>
+$$\text{Attn}_{qk} \propto \exp\!\Big(\tfrac{1}{\sqrt{d}}\,(C_q + P_q)(C_k + P_k)^{\top}\Big) \tag{1}$$
+<div class="cap">展开后得到四项：内容-内容、内容-位置、位置-内容、位置-位置。DETR 的各种变体，区别只在于"位置项 \(P_q\) 怎么构造、含不含显式空间坐标、能不能逐层更新"。</div>
+<p>沿着这两个维度——<b>位置查询的形式</b>与<b>是否逐层更新</b>——整个家族被整齐地排进了一张表：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · "查询 = 内容 + 位置"框架下的 DETR 家族谱系（据论文 Table 1 / Fig. 8 整理）</caption>
+<tr><th style="width:20%">模型</th><th style="width:30%">位置查询的形式</th><th style="width:12%">空间维度</th><th style="width:16%">逐层更新位置？</th><th>备注</th></tr>
+<tr><td>DETR</td><td>可学习 embedding（位置与内容纠缠）</td><td>无显式坐标</td><td>否</td><td>收敛最慢，500 epoch</td></tr>
+<tr><td>Conditional DETR</td><td>从内容特征预测的二维参考点 → 空间查询</td><td>2D 点</td><td>否</td><td>解耦内容/位置，收敛加速</td></tr>
+<tr><td>Anchor DETR</td><td>手工锚点 pattern 的正弦编码</td><td>2D 点</td><td>否</td><td>每个锚点配多 pattern</td></tr>
+<tr><td>Deformable DETR</td><td>参考点（reference point）</td><td>2D 点</td><td><b>是</b>（逐层精修）</td><td>参考点服务于稀疏采样，未视作查询本体</td></tr>
+<tr class="hl"><td><b>DAB-DETR</b></td><td><b>动态锚框 (x, y, w, h)</b>，即查询本身</td><td><b>4D 框</b></td><td><b>是</b>（逐层精修）</td><td>位置先验完整：中心 + 尺度</td></tr>
+</table></div>
+<p>这张表解释了为什么"4 维框"是自然的终点：二维参考点只回答"目标在哪儿"，却回答不了"目标多大"。而检测恰恰是一个同时回归中心与尺度的任务——<b>宽、高信息理应在第一层注意力计算时就参与进来</b>，而不是等到最后的回归头才出现。Deformable DETR 之所以收敛快，在 DAB 的视角下正是因为它"偷偷"引入了可更新的位置先验；DAB-DETR 则把这个洞见推到台前：把位置查询直接参数化为锚框，并让框在解码层间流动、被内容特征不断修正。</p>
+</section>
+<section id="s3"><h2><span>03</span>DAB 设计：4 维锚框查询与逐层精修</h2>
+<p>形式上，DAB-DETR 的每个查询是一个二元组 \(q_q = (C_q,\, A_q)\)：内容查询 \(C_q\in\mathbb{R}^{d}\) 是可学习 embedding，负责"是什么"；位置查询不再是一个抽象的 embedding，而是一个<b>显式的 4 维锚框</b> \(A_q=(x_q, y_q, w_q, h_q)\in[0,1]^4\)（中心坐标 + 宽、高，均归一化），负责"在哪儿、多大"。锚框经正弦位置嵌入与一个 MLP 映射成位置向量，再参与注意力计算：</p>
+$$\text{PE}(A_q) = \big[\,\phi_{d/4}(x_q);\ \phi_{d/4}(y_q);\ \phi_{d/4}(w_q);\ \phi_{d/4}(h_q)\,\big],\qquad \phi_{d}(p)_{2i}=\sin\!\frac{p}{T^{2i/d}},\ \ \phi_{d}(p)_{2i+1}=\cos\!\frac{p}{T^{2i/d}} \tag{2}$$
+<div class="cap">每个坐标分量各占 \(d/4\) 维正弦编码（\(T\) 为温度基数），拼接后正好 \(d\) 维；再经一层 MLP 得到位置查询 \(P_q\)。尺度分量 \(w,h\) 通常在 log 域编码，以保证乘法关系变成加法关系。</div>
+<p>第二个关键设计是<b>逐层精修（layer-by-layer refinement）</b>：第 \(l\) 层解码器输出的内容特征，不仅要预测最终的类别与框偏移，还要回过头来修正下一层使用的锚框本身：</p>
+$$A_q^{l+1} = A_q^{l} + \Delta A_q^{l},\qquad \Delta A_q^{l} = \mathrm{MLP}\big(F_q^{l}\big) \tag{3}$$
+<div class="cap">实现上在 sigmoid 逆空间中相加（即 \(A^{l+1}=\sigma(\sigma^{-1}(A^{l})+\Delta^{l})\)），保证坐标始终落在 \([0,1]\)；精修后的锚框对梯度 detach，避免层间梯度相互污染。这与级联 R-CNN 的"逐级提纯"异曲同工，但发生在同一个权重共享的解码器内部。</div>
+<p>由此，解码过程获得了一个漂亮的物理解释：<b>300 个软锚框从初始布局出发，逐层收缩、平移、变形，向真实目标聚拢</b>。初始几层完成粗定位（中心快速对齐），后面几层精修尺度与边界——这正是论文可视化中观察到的行为。下面的演示把这个过程压缩成一条滑杆：</p>
+<div class="demo"><div class="demo-t">演示 1 · 锚框逐层精修：从 16.7% 中心偏移到 IoU 0.93</div><div class="demo-s">灰色细框是 3 个真实目标；浅灰大虚线框是 3 个查询的初始锚框 \(A^0\)（与图像无关的全局初始化）；彩色实线是第 \(l\) 层精修后的锚框 \(A^l\)。拖动滑杆或点击播放，观察锚框逐层收缩平移向真值靠拢；下方实时给出平均中心偏移与平均 IoU。精修量按指数衰减模拟（残差 \(\propto 0.55^{\,l}\)），布局由固定随机种子生成。</div>
+<canvas id="cv-anchor" width="960" height="400"></canvas>
+<div class="demo-btns">
+<span class="dslider">解码层 <input type="range" id="sl-layer" min="1" max="6" value="1" step="1"><span class="dv" id="dv-layer">l = 1</span></span>
+<button class="btn" id="btn-anchor-play">▶ 播放逐层精修</button>
+</div>
+<div class="demo-read" id="read-anchor"></div>
+<div class="demo-note">示意模拟：真实模型中 \(\Delta A\) 由 MLP 从内容特征预测、逐层 detach；此处用"剩余误差 × 0.55"的指数收缩近似其定性行为（对应论文 Fig. 5 的锚框演化可视化）。固定种子 mulberry32(42) 保证每次打开布局一致。</div></div>
+<p>为什么逐层精修有效？第一，<b>位置先验逐层变好，注意力搜索空间逐层收窄</b>——第一层还在全局范围内找目标，第三层之后每个查询只需在自己框内精看细节，学习信号高度聚焦；第二，锚框为匈牙利匹配提供了稳定的"分工"：每个查询从一开始就绑定一块空间区域，查询之间的竞争减少了盲目性；第三，精修是<b>级联式</b>的，等价于把"粗检测 → 精检测"的迭代压缩进了 6 层解码器，无需额外的 RoI 头。消融实验（见第 6 节表 3）显示，仅"锚框逐层更新"一项就带来 <b>+1.7 AP</b>（44.0 → 45.7）。</p>
+<div class="callout"><span class="t">与传统锚框的本质区别</span>
+DAB 的锚框不是用来滑窗枚举、事后做 NMS 的候选，而是<b>可微、可学习、随层流动</b>的查询组件：初始化是一组全局共享的可学习参数（而非每张图的密集网格），更新量由内容特征动态预测。它把"锚框"从一个手工先验变成了一个可优化的状态变量。</div>
+</section>
+<section id="s4"><h2><span>04</span>宽高调制：让注意力知道框的大小</h2>
+<p>仅有 (x, y) 的参考点无法告诉注意力"该看多大范围"。DAB-DETR 把宽、高以<b>高斯核</b>的形式注入交叉注意力：对查询 \(q\) 与特征图上位置 \(k\) 之间的位置相似度，乘上一个以锚框宽高为带宽的调制项：</p>
+$$M_{qk} = \exp\!\Big(-\tfrac{(x_q - x_k)^2}{w_q^{2}} - \tfrac{(y_q - y_k)^2}{h_q^{2}}\Big),\qquad \text{Attn}_{qk} = \mathrm{softmax}_k\!\Big(\tfrac{Q_q K_k^{\top}}{\sqrt{d}} \odot M_{qk}\Big) \tag{4}$$
+<div class="cap">几何含义：以锚框中心为均值、以 (w, h) 为两轴标准差的二维高斯。框越大，注意力允许的范围越宽；框越小，注意力被迫聚焦。尺度信息由此"前置"到注意力计算阶段，而不是只在回归头里出现。论文同时引入温度调节（temperature tuning），单独控制位置相似度项的锐度，避免位置项在 softmax 里被内容项淹没。</div>
+<p>这个设计与逐层精修形成了闭环：锚框越准，高斯窗口就框得越准；窗口框得越准，内容特征提取越聚焦，下一层的 \(\Delta A\) 就预测得越准。论文的消融（表 3）给出量化证据：去掉宽高调制，AP 从 45.7 掉到 45.0（−0.7）；去掉温度调节掉到 44.4（−1.3）；两者都去掉、退回纯二维点查询则只剩 44.0——<b>"点"与"框"的差距就是 1.0 个 AP</b>，而这 1.0 个 AP 几乎不花任何额外计算。</p>
+<div class="callout green"><span class="t">一句话总结 DAB 的三件套</span>
+<b>4 维锚框</b>把位置先验补全（中心 + 尺度）；<b>逐层精修</b>让先验随层变好（粗定位 → 精修边界）；<b>宽高调制</b>让尺度先验直接进入注意力（窗口随框自适应）。三者都把"空间归纳偏置"还给了查询，于是 DETR 不再需要用几百个 epoch 去重新发明几何。</div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：锚框精修与正弦位置嵌入</h2>
+<p>DAB-DETR 对 DETR 的改动出奇地小——解码器每层多出"由锚框生成位置查询"和"由内容特征回写锚框"两个动作。下面的核心片段按官方实现（IDEA-Research/DAB-DETR 与 detrex 复现）的思路整理：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">dab_detr.py · 4 维正弦位置嵌入 + 逐层锚框精修</span><button class="copybtn">复制</button></div><pre><code class="language-python">import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+def gen_sine_embed(pos: torch.Tensor, d_model: int = 256,
+                   scale: float = 2 * math.pi, temperature: float = 10000) -> torch.Tensor:
+    """4 维锚框 (x, y, w, h) 的正弦位置嵌入。
+
+    pos: (B, N, 4)，归一化坐标；每个分量各占 d_model/4 维，
+    拼接后正好 d_model 维，供后续 MLP 生成位置查询。
+    """
+    assert pos.size(-1) == 4
+    dim_t = torch.arange(d_model // 8, dtype=torch.float32, device=pos.device)
+    dim_t = temperature ** (2 * dim_t / (d_model // 4))          # 每个分量的频率基
+    pos = pos * scale                                            # 坐标整体缩放到 [0, 2pi]
+    sine = pos[..., None] / dim_t                                # (B, N, 4, d/8)
+    pe = torch.stack((sine.sin(), sine.cos()), dim=-1).flatten(-2)  # (B, N, 4, d/4)
+    return pe.flatten(-2)                                        # (B, N, d_model)
+
+
+class DABDecoderLayer(nn.Module):
+    """带动态锚框的解码层：内容查询 tgt 与位置锚框 ref_anchor 解耦流动。"""
+
+    def __init__(self, d_model=256, nhead=8):
+        super().__init__()
+        self.self_attn = nn.MultiheadAttention(d_model, nhead, batch_first=True)
+        self.cross_attn = nn.MultiheadAttention(d_model, nhead, batch_first=True)
+        self.ffn = nn.Sequential(nn.Linear(d_model, 2048), nn.ReLU(), nn.Linear(2048, d_model))
+        self.norm1 = nn.LayerNorm(d_model)
+        self.norm2 = nn.LayerNorm(d_model)
+        self.norm3 = nn.LayerNorm(d_model)
+        # 锚框 -> 位置查询；内容特征 -> 锚框残差，两个小 MLP 是 DAB 的全部新增参数
+        self.pos_mlp = nn.Sequential(nn.Linear(d_model, d_model), nn.ReLU(), nn.Linear(d_model, d_model))
+        self.ref_delta = nn.Linear(d_model, 4)
+
+    def forward(self, tgt, memory, ref_anchor):
+        # tgt: (B, N, C) 内容特征;  memory: (B, HW, C) 编码特征;  ref_anchor: (B, N, 4)
+        query_pos = self.pos_mlp(gen_sine_embed(ref_anchor))     # 锚框生成位置查询 (B, N, C)
+
+        # 1) 自注意力: query/key 同时含内容与位置, value 只用内容
+        q = k = tgt + query_pos
+        tgt2 = self.self_attn(q, k, value=tgt)[0]
+        tgt = self.norm1(tgt + tgt2)
+
+        # 2) 交叉注意力: 位置查询决定"看哪儿", 宽高经高斯核调制注意力图(式 4, 此处略)
+        tgt2 = self.cross_attn(tgt + query_pos, memory, memory)[0]
+        tgt = self.norm2(tgt + tgt2)
+        tgt = self.norm3(tgt + self.ffn(tgt))
+
+        # 3) 锚框逐层精修: 在 sigmoid 逆空间加残差, 再 sigmoid 回 [0,1]
+        delta = self.ref_delta(tgt)                              # (B, N, 4)
+        new_anchor = (delta + inverse_sigmoid(ref_anchor)).sigmoid()
+        return tgt, new_anchor.detach()                          # detach 隔断层间梯度
+
+
+def inverse_sigmoid(x, eps=1e-5):
+    x = x.clamp(eps, 1 - eps)
+    return torch.log(x / (1 - x))
+</code></pre></div>
+<p>三个值得注意的工程细节：其一，<b>锚框初始值是可学习参数</b>（所有图像共享同一组 \(A^0\)），经若干 epoch 后收敛到一组"数据集统计意义上的常见位置与尺度"，这正是演示 1 中初始虚线框的来源；其二，<b>精修后的锚框必须 detach</b>，否则第 \(l\) 层的损失会通过锚框路径绕过内容特征直接梯度回传，破坏逐层提纯的训练动力学；其三，宽高调制（式 4）在官方实现中作用于交叉注意力的位置相似度分支，与内容分支相乘后再过 softmax——实现上只是对 attention logits 的一次逐元素缩放，<b>零额外参数</b>。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：主表、收敛曲线、锚框可视化</h2>
+<h3><span class="no">6.1</span>主表：50 epoch 打平 500 epoch</h3>
+<div class="tblwrap"><table>
+<caption>表 2 · COCO val2017 主结果（R50 骨干；AP 均为论文/官方仓库口径）</caption>
+<tr><th style="width:30%">方法</th><th class="num" style="width:14%">训练 epoch</th><th class="num" style="width:12%">查询数</th><th class="num" style="width:10%">AP</th><th>要点</th></tr>
+<tr><td>DETR-R50</td><td class="num">500</td><td class="num">300</td><td class="num">42.0</td><td>基线：收敛慢的代表</td></tr>
+<tr><td>DETR-DC5-R50</td><td class="num">500</td><td class="num">300</td><td class="num">43.3</td><td>增大特征分辨率，仍要 500 epoch</td></tr>
+<tr><td>Conditional DETR-R50</td><td class="num">50</td><td class="num">300</td><td class="num">41.0</td><td>2D 条件空间查询</td></tr>
+<tr><td>Anchor DETR-R50</td><td class="num">50</td><td class="num">300</td><td class="num">42.1</td><td>2D 锚点 pattern</td></tr>
+<tr><td>DAB-DETR-R50</td><td class="num">50</td><td class="num">300</td><td class="num">42.2</td><td>同查询数下已超所有 2D 点方案</td></tr>
+<tr class="hl"><td><b>DAB-DETR-R50（+query pattern）</b></td><td class="num"><b>50</b></td><td class="num"><b>900</b></td><td class="num"><b>45.7</b></td><td><b>超过 500 epoch 的 DETR/DETR-DC5</b></td></tr>
+<tr><td>Deformable DETR-R50（多尺度）</td><td class="num">50</td><td class="num">300</td><td class="num">46.3</td><td>稀疏采样 + 2D 参考点</td></tr>
+<tr><td>DAB-Deformable-DETR-R50</td><td class="num">50</td><td class="num">300</td><td class="num">46.8</td><td>换 4D 锚框查询再 +0.5；官方加强配置（多尺度改进版）可达 48.7</td></tr>
+</table></div>
+<p>三个读表要点：第一，<b>45.7 vs 42.0 是"1/10 训练量反超"而不是"同预算小胜"</b>——DAB-DETR 用 50 个 epoch 就把 DETR 500 个 epoch 的成绩甩在身后 3.7 个 AP，论文标题里"收敛加速"的成色十足；第二，在查询数完全对齐（300）时，DAB 仍领先 Anchor DETR / Conditional DETR 约 1 个 AP，说明增益来自"4 维框"本身而非堆查询；第三，DAB 的查询观是<b>可移植</b>的：把 Deformable DETR 的 2D 参考点换成 4D 动态锚框（DAB-Deformable-DETR），同设置再涨 0.5 AP，证明"锚框即查询"是一个正交于注意力形式的通用改进。</p>
+<h3><span class="no">6.2</span>收敛曲线与锚框可视化</h3>
+<p>论文的收敛曲线显示，DAB-DETR 的 AP 曲线从头就压在 DETR 上方：约 20 epoch 时 DAB 已逼近 DETR 收敛后的水平，40 epoch 学习率衰减后迅速饱和——收敛快不是"终点相同、路径更陡"这么简单，而是<b>每个阶段都更高效</b>。更直观的是锚框演化可视化（论文 Fig. 5）：初始锚框散布在图像各处、尺度偏大；经过 1–2 层解码，中心迅速吸附到目标上；3 层之后中心几乎不动，只剩宽高的微调；到第 6 层，框与真值几乎重合——演示 1 模拟的正是这种"先定心、后修边"的级联行为。</p>
+<h3><span class="no">6.3</span>消融：每个组件都在挣钱</h3>
+<div class="tblwrap"><table>
+<caption>表 3 · DAB-DETR 组件消融（论文 Table 3，同一默认设置）</caption>
+<tr><th style="width:24%">位置查询形式</th><th style="width:16%">锚框逐层精修</th><th style="width:16%">宽高调制注意力</th><th style="width:14%">温度调节</th><th class="num" style="width:10%">AP</th><th>结论</th></tr>
+<tr class="hl"><td>4D 锚框</td><td>✓</td><td>✓</td><td>✓</td><td class="num">45.7</td><td>完整模型</td></tr>
+<tr><td>4D 锚框</td><td>✗</td><td>✓</td><td>✓</td><td class="num">44.0</td><td>逐层精修 <b>+1.7</b></td></tr>
+<tr><td>4D 锚框</td><td>✓</td><td>✗</td><td>✓</td><td class="num">45.0</td><td>宽高调制 <b>+0.7</b></td></tr>
+<tr><td>2D 锚点</td><td>✓</td><td>—</td><td>✓</td><td class="num">44.0</td><td>4D 框 vs 2D 点 <b>+1.0</b></td></tr>
+<tr><td>4D 锚框</td><td>✓</td><td>✓</td><td>✗</td><td class="num">44.4</td><td>温度调节 <b>+1.3</b></td></tr>
+</table></div>
+<p>对照第 2 节的统一视角，这张消融表实际上是在逐格验证框架：2D 点 → 4D 框（+1.0）、静态位置 → 动态精修（+1.7）、无尺度感知 → 高斯调制（+0.7/+1.3），"查询里能塞进去的空间先验"每多一分，AP 就涨一分。而可学习 embedding（DETR 原始方案，连显式坐标都没有）则被证明是所有方案里最弱的——这正是"动态锚框是更好的查询"这句标题的完整证据链。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：随机初始化与匹配不稳定</h2>
+<ul>
+<li><b>初始锚框与图像内容无关</b>：\(A^0\) 是一组全局共享的可学习参数，对所有图像一视同仁。面对目标分布差异大的图像，第一层解码器实际在"替初始化擦屁股"。这一局限直接催生了后来的两阶段（two-stage）与查询选择（query selection）方案——用编码器输出的 top-K 候选框作为内容感知的初始锚框，DINO 将其发扬光大。</li>
+<li><b>匈牙利匹配的不稳定性没有被解决</b>：DAB 加速了"注意力在哪儿看"的学习，但一对一匹配本身仍是离散、抖动、epoch 间不一致的——同一个目标在不同 epoch 可能匹配到不同的查询，监督信号自相矛盾。DN-DETR 随后证明这是 DETR 家族收敛慢的<b>另一半病因</b>，并用去噪训练补上。</li>
+<li><b>45.7 的成绩依赖 900 个查询</b>（300 锚框 × 3 pattern）：查询数翻三倍带来计算与内存的同步上涨；在 300 查询对齐预算下，DAB-DETR 是 42.2 AP，优势收敛到 0.1–1.2 AP 的量级。</li>
+<li><b>单尺度特征的固有短板仍在</b>：原版 DAB-DETR 只用骨干最后一层特征，小目标 AP 依旧偏弱；多尺度要靠与 Deformable 注意力组合（DAB-Deformable-DETR）来补齐。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：从 DN-DETR 到 DINO</h2>
+<p>DAB-DETR 之后，"查询设计"成为 DETR 家族最肥沃的一亩田，两年之内接连开花结果：</p>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.05 · DETR</div>
+      <div class="tl-title">端到端集合预测的起点</div></div>
+      <div class="tl-body"><p>用 Transformer 解码器 + 匈牙利匹配取代锚框与 NMS，范式优雅但收敛极慢（R50 需 500 epoch，42.0 AP），"查询为什么难学"成为悬案。<a href="https://arxiv.org/abs/2005.12872" target="_blank">arXiv 2005.12872</a></p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.10 · Deformable DETR（ICLR 2021）</div>
+      <div class="tl-title">稀疏采样注意力 + 可更新参考点</div></div>
+      <div class="tl-body"><p>多尺度可变形注意力解决小目标与算力问题，2D 参考点逐层精修——DAB 视角下"最早的可更新位置先验"，50 epoch 达 46.3 AP。<a href="https://arxiv.org/abs/2010.04159" target="_blank">arXiv 2010.04159</a></p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.01 · DAB-DETR（ICLR 2022，本篇）</div>
+      <div class="tl-title">查询 = 内容 + 4D 动态锚框</div></div>
+      <div class="tl-body"><p>把位置查询显式参数化为锚框 (x, y, w, h)，逐层精修 + 宽高调制注意力，50 epoch 45.7 AP；并提出统一解释 DETR 变体的查询视角。<a href="https://arxiv.org/abs/2201.12329" target="_blank">arXiv 2201.12329</a></p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.03 · DN-DETR（CVPR 2022）</div>
+      <div class="tl-title">去噪训练：治匹配不稳定的另一半病</div></div>
+      <div class="tl-body"><p>指出匈牙利匹配的不一致才是收敛慢的深层原因；向解码器注入加噪真值框/标签做去噪辅助任务，收敛再加速一倍，与 DAB 正交可叠加。<a href="https://arxiv.org/abs/2203.01305" target="_blank">arXiv 2203.01305</a></p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.03 · DINO（ICLR 2023）</div>
+      <div class="tl-title">集大成者：DAB 的锚框 + DN 的去噪 + 查询选择</div></div>
+      <div class="tl-body"><p>继承 DAB 的 4D 锚框查询，融合对比去噪（CDN）、混合查询选择（用编码器 top-K 初始化锚框，正是本篇 s7 局限的直接回应）与"框向前看两次"，R50 仅 36 epoch 达 51.2 AP，首次让 DETR 家族站上 50+。<a href="https://arxiv.org/abs/2203.03605" target="_blank">arXiv 2203.03605</a></p></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · Grounding DINO</div>
+      <div class="tl-title">把锚框查询带进开放世界</div></div>
+      <div class="tl-body"><p>在 DINO 架构上引入语言模态，用文本查询做开放词汇检测（zero-shot COCO 52.5 AP），成为 Grounding 系列与诸多多模态检测器的底座。<a href="https://arxiv.org/abs/2303.05499" target="_blank">arXiv 2303.05499</a></p></div>
+    </div>
+</div>
+<h3><span class="no">8.1</span>总结</h3>
+<p>回看这条脉络，DAB-DETR 的历史地位不在于某一个数字，而在于它<b>把"查询"这个 DETR 最神秘的黑箱拆成了两半</b>：内容是学出来的，位置是给出来的——而且位置给得越具体（点 → 框）、越能流动（静态 → 逐层精修）、越早介入计算（回归头 → 注意力核），模型就学得越快。45.7 AP / 50 epoch 的数字两年后被 DINO、H-DETR、RT-DETR 们不断刷新，但"动态锚框作为查询"的设计已经沉淀为整个家族的标准件：今天你打开任何一份现代 DETR 变体的代码，解码器里那个被逐层精修的 reference box，都是 DAB-DETR 留下的指纹。它的局限（内容无关的初始化、匹配抖动）同样富有成果——正是这两处缺口，分别长出了查询选择与去噪训练。一篇好论文的标志，莫过于连它的短板都变成了后人的路标。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Shilong Liu, Feng Li, Hao Zhang, Xu Yang, Xianbiao Qi, Hang Su, Jun Zhu, Lei Zhang. <a href="https://arxiv.org/abs/2201.12329" target="_blank">DAB-DETR: Dynamic Anchor Boxes are Better Queries for DETR</a>. ICLR 2022（arXiv:2201.12329）· <a href="https://github.com/IDEA-Research/DAB-DETR" target="_blank">官方代码</a>.</li>
+      <li>Carion et al. <a href="https://arxiv.org/abs/2005.12872" target="_blank">End-to-End Object Detection with Transformers（DETR）</a>. ECCV 2020.</li>
+      <li>Zhu et al. <a href="https://arxiv.org/abs/2010.04159" target="_blank">Deformable DETR: Deformable Transformers for End-to-End Object Detection</a>. ICLR 2021.</li>
+      <li>Feng Li et al. <a href="https://arxiv.org/abs/2203.01305" target="_blank">DN-DETR: Accelerate DETR Training by Introducing Query DeNoising</a>. CVPR 2022.</li>
+      <li>Hao Zhang et al. <a href="https://arxiv.org/abs/2203.03605" target="_blank">DINO: DETR with Improved DeNoising Anchor Boxes for End-to-End Object Detection</a>. ICLR 2023.</li>
+      <li>Shilong Liu et al. <a href="https://arxiv.org/abs/2303.05499" target="_blank">Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</a>. ECCV 2024.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · 锚框逐层精修 ================= */
+(function(){
+  const cv=document.getElementById('cv-anchor'); if(!cv) return;
+  const sl=document.getElementById('sl-layer'), dv=document.getElementById('dv-layer'), read=document.getElementById('read-anchor');
+  /* ---- 固定种子布局（与正文一致：mulberry32(42)） ---- */
+  const rng=mulberry32(42);
+  const GT=[],A0=[];
+  for(let i=0;i<3;i++){
+    GT.push({cx:0.16+0.68*rng(), cy:0.20+0.58*rng(), w:0.14+0.16*rng(), h:0.14+0.16*rng()});
+  }
+  GT.forEach(function(g){
+    let ax=g.cx+(rng()-0.5)*0.55, ay=g.cy+(rng()-0.5)*0.55;
+    const aw=g.w*(1.7+1.3*rng()), ah=g.h*(1.7+1.3*rng());
+    ax=Math.min(Math.max(ax,aw/2+0.02),1-aw/2-0.02);
+    ay=Math.min(Math.max(ay,ah/2+0.02),1-ah/2-0.02);
+    A0.push({cx:ax,cy:ay,w:aw,h:ah});
+  });
+  const COLS=[ACC,WARM,PUR], NAMES=['查询 A','查询 B','查询 C'];
+  let L=1, playing=false, timer=null;
+
+  function boxAt(l){
+    const r=Math.pow(0.55,l);
+    return A0.map(function(a,i){
+      const g=GT[i];
+      return {cx:a.cx*r+g.cx*(1-r), cy:a.cy*r+g.cy*(1-r), w:a.w*r+g.w*(1-r), h:a.h*r+g.h*(1-r)};
+    });
+  }
+  function iou(b,g){
+    const x1=Math.max(b.cx-b.w/2,g.cx-g.w/2), y1=Math.max(b.cy-b.h/2,g.cy-g.h/2);
+    const x2=Math.min(b.cx+b.w/2,g.cx+g.w/2), y2=Math.min(b.cy+b.h/2,g.cy+g.h/2);
+    const inter=Math.max(0,x2-x1)*Math.max(0,y2-y1);
+    return inter/(b.w*b.h+g.w*g.h-inter+1e-9);
+  }
+  function render(){
+    const c=fitCanvas(cv), ctx=c[0], W=c[1], H=c[2];
+    ctx.clearRect(0,0,W,H);
+    const M={l:40,r:30,t:44,b:36}, iw=W-M.l-M.r, ih=H-M.t-M.b;
+    const X=function(u){ return M.l+iw*u; }, Y=function(v){ return M.t+ih*v; };
+    /* 场景纸面 */
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(M.l,M.t,iw,ih);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.strokeRect(M.l,M.t,iw,ih);
+    /* 网格 */
+    ctx.strokeStyle='#f0ede2'; ctx.beginPath();
+    for(let g=1;g<6;g++){ ctx.moveTo(M.l+iw*g/6,M.t); ctx.lineTo(M.l+iw*g/6,M.t+ih); }
+    for(let g=1;g<4;g++){ ctx.moveTo(M.l,M.t+ih*g/4); ctx.lineTo(M.l+iw,M.t+ih*g/4); }
+    ctx.stroke();
+    /* 图例 */
+    ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    let lx=M.l+2;
+    ctx.strokeStyle=FAINT; ctx.lineWidth=1.2; ctx.strokeRect(lx,M.t-24,16,12);
+    ctx.fillStyle=INKSOFT; ctx.fillText('真值框', lx+22, M.t-14); lx+=72;
+    ctx.setLineDash([5,4]); ctx.strokeStyle='#b9b2a0'; ctx.strokeRect(lx,M.t-24,16,12); ctx.setLineDash([]);
+    ctx.fillStyle=INKSOFT; ctx.fillText('初始锚框 A⁰', lx+22, M.t-14); lx+=104;
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.2; ctx.strokeRect(lx,M.t-24,16,12);
+    ctx.fillStyle=INKSOFT; ctx.fillText('第 l 层锚框 Aˡ（精修后）', lx+22, M.t-14);
+    /* 真值框（细灰边） */
+    GT.forEach(function(g){
+      ctx.strokeStyle=FAINT; ctx.lineWidth=1.4;
+      ctx.strokeRect(X(g.cx-g.w/2), Y(g.cy-g.h/2), iw*g.w, ih*g.h);
+    });
+    /* 初始锚框（大虚线） */
+    A0.forEach(function(a,i){
+      ctx.setLineDash([6,5]); ctx.strokeStyle='#b9b2a0'; ctx.lineWidth=1.4;
+      ctx.strokeRect(X(a.cx-a.w/2), Y(a.cy-a.h/2), iw*a.w, ih*a.h);
+      ctx.setLineDash([]);
+    });
+    const boxes=boxAt(L);
+    /* 历史层残影 */
+    for(let j=1;j<L;j++){
+      const bj=boxAt(j);
+      bj.forEach(function(b,i){
+        ctx.globalAlpha=0.14; ctx.strokeStyle=COLS[i]; ctx.lineWidth=1.6;
+        ctx.strokeRect(X(b.cx-b.w/2), Y(b.cy-b.h/2), iw*b.w, ih*b.h);
+        ctx.globalAlpha=1;
+      });
+    }
+    /* 当前层锚框 + 中心连线 */
+    boxes.forEach(function(b,i){
+      const g=GT[i];
+      /* 中心偏移连线 */
+      ctx.strokeStyle=COLS[i]; ctx.lineWidth=1.2; ctx.setLineDash([3,4]);
+      ctx.beginPath(); ctx.moveTo(X(b.cx),Y(b.cy)); ctx.lineTo(X(g.cx),Y(g.cy)); ctx.stroke();
+      ctx.setLineDash([]);
+      /* 锚框 */
+      ctx.strokeStyle=COLS[i]; ctx.lineWidth=2.4;
+      ctx.strokeRect(X(b.cx-b.w/2), Y(b.cy-b.h/2), iw*b.w, ih*b.h);
+      /* 中心点 */
+      ctx.fillStyle=COLS[i];
+      ctx.beginPath(); ctx.arc(X(b.cx),Y(b.cy),4,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.stroke();
+      /* 标签 */
+      ctx.font='700 11.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(NAMES[i], X(b.cx-b.w/2)+4, Y(b.cy-b.h/2)+14);
+    });
+    /* 层标签 */
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('解码层 l = '+L+' / 6', M.l+iw-2, M.t-14);
+  }
+  function updRead(){
+    const boxes=boxAt(L);
+    let off=0, mi=0;
+    boxes.forEach(function(b,i){
+      off+=Math.hypot(b.cx-GT[i].cx, b.cy-GT[i].cy);
+      mi+=iou(b,GT[i]);
+    });
+    off/=3; mi/=3;
+    dv.textContent='l = '+L;
+    read.innerHTML='剩余精修系数 0.55<sup>'+L+'</sup> = <b>'+Math.pow(0.55,L).toFixed(3)+'</b> · 平均中心偏移 <b>'+(off*100).toFixed(2)+'%</b>（初始 16.69%）· 平均 IoU <b>'+mi.toFixed(3)+'</b>（初始 0.180）—— 先定心、后修边，锚框逐层吸附真值';
+  }
+  function upd(){ render(); updRead(); }
+  sl.addEventListener('input', function(){ L=+sl.value; upd(); });
+  document.getElementById('btn-anchor-play').addEventListener('click', function(){
+    if(playing){ playing=false; clearInterval(timer); this.textContent='▶ 播放逐层精修'; return; }
+    playing=true; this.textContent='⏸ 暂停';
+    if(L>=6){ L=1; sl.value=1; upd(); }
+    timer=setInterval(function(){
+      L++;
+      if(L>=6){ L=6; playing=false; clearInterval(timer); document.getElementById('btn-anchor-play').textContent='▶ 播放逐层精修'; }
+      sl.value=L; upd();
+    }, 850);
+  });
+  upd();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

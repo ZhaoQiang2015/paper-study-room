@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLMDet 深度解读：让大语言模型当开放词汇检测器的老师 · 论文精读 第 12 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="llmdet">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 12 篇 · 目标检测 · DETR 家族</div>
+<h1>LLMDet：让大语言模型当检测器的「老师」——长描述监督炼出开放词汇强表征</h1>
+<div class="en">LLMDet: Learning Strong Open-Vocabulary Object Detectors under the Supervision of Large Language Models</div>
+<div class="meta"><span class="chip">中山大学 + 阿里通义实验室 + 鹏城/琶洲实验室 · Fu Shenghao / Yang Qize 等 · CVPR 2025</span><span class="chip"><a href="https://arxiv.org/abs/2501.18954" target="_blank">arXiv 2501.18954</a></span><span class="chip">开放词汇 · LLM 监督 · 长 caption 蒸馏</span><span class="chip">系列 12 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · CVPR 2025 · 代码、模型与 GroundingCap-1M 数据集全部开源（620 stars）</div>
+<p class="abstract">开放词汇检测的训练信号一直停留在「名词短语」级别——GLIP 与 <a href="groundingdino.html">Grounding DINO（第 6 篇）</a>把检测重构为短语接地，CapDet、DetCLIPv3 进一步把 caption 数据统一进训练，但监督文本仍短而干：一张内容丰富的图，检测器只被告知「这里有猫、沙发、杯子」。LLMDet 问了一个顺势而难的问题：<b>能不能让一个大语言模型给检测器「讲课」？</b>做法是在开放词汇检测器（MM-Grounding-DINO 基座）旁边挂一个 0.5B 的 LLM，联合训练三件事：接地检测、<b>图像级长 caption 生成</b>（平均 115 词）、<b>区域级短语生成</b>；LLM 的语言监督经梯度反向增强检测器表征，推理时把 LLM 整个丢掉、<b>零额外开销</b>。配套的 GroundingCap-1M 数据集（<b>1120k</b> 图文四元组，caption 由 Qwen2-VL-72B 生成并经幻觉过滤）是这套监督的燃料。结果：LVIS minival 零样本 fixed AP，Swin-T <b>44.7 vs 基线 41.4（+3.3）</b>、Swin-B 48.3（+3.8）、Swin-L 51.1（+14.3，口径见第 7 节）；稀有类 APr 最高 <b>+17.0</b>；COCO <b>55.6 AP（+5.2）</b>。训练只用 8×NVIDIA L20 约 2 天。本篇拆解「一师两课」的联合训练机制、两级生成各自的价值，以及长 caption 为什么专治稀有类。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">44.7 AP</div><div class="k">LVIS minival 零样本（Swin-T），+3.3 vs MM-GDINO-T；稀有类 APr 37.3（+3.1）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">55.6 AP</div><div class="k">COCO 闭集微调（+5.2 vs MM-GDINO）；COCO-O 分布偏移 36.1（+2.1）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">115 词</div><div class="k">GroundingCap-1M 平均 caption 长度；1120k 样本由 Qwen2-VL-72B 生成 + 幻觉过滤</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">≈0 开销</div><div class="k">推理时 LLM 整体丢弃；教师仅 0.5B（LLaVA-OneVision 的 Qwen2-0.5B），8×L20 训 2 天</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开放词汇检测的「短文本天花板」</a></li>
+<li><a href="#s2">核心思想：一师两课——LLM 的两级语言监督</a></li>
+<li><a href="#s3">架构与训练：projector 对齐 + 联合微调</a></li>
+<li><a href="#s4">代码走读：llmdet_distill.py 最小骨架</a></li>
+<li><a href="#s5">实验一：LVIS / COCO / ODinW 主结果</a></li>
+<li><a href="#s6">实验二：消融——两级监督与 caption 质量</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开放词汇检测的「短文本天花板」</h2>
+<p>闭集检测的词汇表钉死在分类头里：Faster R-CNN（<a href="fasterrcnn.html">第 7 篇</a>）的 21 类、RetinaNet（<a href="retinanet.html">第 8 篇</a>）的 80 类。开放词汇检测把分类头换成「区域特征与文本嵌入的相似度」，类别空间从此是自由输入的自然语言。这条路线由三波工作铺成：GLIP（2022）把检测重构为短语接地，统一了检测数据与接地数据；<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>把深度跨模态融合插进 DINO 系检测器，成为精度标杆；<a href="yoloworld.html">YOLO-World（第 9 篇）</a>则把同一能力压进实时 YOLO 管线。到 2024 年初，OpenMMLab 复现的 MM-Grounding-DINO（MM-GDINO）以干净的工程实现成为社区事实标准基座。</p>
+<p>但无论哪条路线，<b>训练期的语言监督都是「短文本」</b>：类别名、名词短语、顶多一句接地短句。一张图里「一只戴着红色项圈的暹罗猫趴在落地窗边的亚麻沙发上」这样丰富的语义，被压成 "cat. sofa." 两个词。检测器学到的是「词 → 区域」的对齐，却学不到词与词之间的属性、关系、场景上下文——而这些恰恰是<b>稀有类</b>泛化的关键：稀有类没有足够框样本，只能靠语言先验「描述出来」。</p>
+<div class="callout"><div class="t">一个不对称的资源</div>
+2024–2025 年，大语言模型（及其多模态版本 Qwen2-VL、LLaVA-OneVision）已经把「看图说话」做到了白菜价：72B 模型可以给一张图写出 115 词、带属性与关系的详细描述。检测训练却只啃「名词短语」这块饼干——<b>语言监督的信息带宽被白白浪费了</b>。LLMDet 的切入点正是把这带宽接上：让 LLM 的生成式监督流进检测器的训练回路。</div>
+<p>此前并非没人想到 caption 监督：CapDet 把密集 caption 与检测统一训练，DetCLIPv3 用 caption 数据扩充概念覆盖。但它们用的是<b>现成短 caption</b>（AltText 风格，十几词、噪声大），且生成器与检测器之间没有「老师-学生」式的表征传递。LLMDet 的三步走由此清晰：用强多模态 LLM（Qwen2-VL-72B）离线造出<b>百万级长 caption 数据集</b>；训练时把小 LLM（0.5B）挂在检测器旁<b>联合生成</b>；推理时老师下课，学生独立工作。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：一师两课——LLM 的两级语言监督</h2>
+<p>LLMDet 的方法论一句话：<b>训练时让 LLM 给检测器上两门课，推理时老师退休</b>。检测器（MM-GDINO：Swin 主干 + 跨模态融合 + 接地检测头）保持不变，旁边挂一个带 LoRA 的 LLM（Qwen2-0.5B，来自 LLaVA-OneVision-0.5b-ov），两者通过一个轻量 projector 相连。联合训练的总损失是三项之和：</p>
+<div class="formula"><div class="cap">LLMDet 联合训练目标</div>
+$$\mathcal{L} = \mathcal{L}_{\mathrm{ground}} + \lambda_{\mathrm{img}}\,\mathcal{L}_{\mathrm{cap}}^{\mathrm{img}} + \lambda_{\mathrm{reg}}\,\mathcal{L}_{\mathrm{cap}}^{\mathrm{reg}}$$</div>
+<p>其中 \(\mathcal{L}_{\mathrm{ground}}\) 是接地检测损失（区域-文本对齐 + 框回归），沿用 MM-GDINO；后两项是「两门课」的语言建模损失。第一课是<b>图像级长 caption 生成</b>：把整幅特征图经 projector 映射进 LLM 输入空间，自回归地预测 Qwen2-VL-72B 写好的长描述：</p>
+<div class="formula"><div class="cap">图像级 caption 损失（LLM 吃整幅特征图）</div>
+$$\mathcal{L}_{\mathrm{cap}}^{\mathrm{img}} = -\sum_{t=1}^{T} \log P_{\theta}\big(y_t \,\big|\, y_{&lt;t},\ \mathrm{Proj}(F_{p4}, F_{p5})\big)$$</div>
+<p>第二课是<b>区域级短语生成</b>：取匈牙利匹配中被评为正样本的目标 query，让它作为 LLM 侧新插入 cross-attention 层的查询，回查整幅特征图后生成该区域的自然语言短语：</p>
+<div class="formula"><div class="cap">区域级 cross-attention（LLM 内新增、从零训练）</div>
+$$\mathrm{ObjAttn}(Q_{\mathrm{obj}}, F) = \mathrm{softmax}\!\left(\frac{Q_{\mathrm{obj}}\,\big(W_K F\big)^{\top}}{\sqrt{d}}\right) W_V F$$</div>
+<p>两个细节决定成败：其一，<b>两级生成分别前向</b>——图像级吃全图特征、区域级吃目标 query，共享同一个 LLM 但分开跑，避免显存爆炸；其二，projector 不能从零跟着联合训练瞎学，必须先用 LCS 558k 重述数据做 <b>Step 1 对齐</b>（冻结检测器与 LLM，只训 projector），否则稀有类 APr 直接掉 3.5 个点（第 6 节消融）。</p>
+<div class="callout warm"><div class="t">为什么「长」caption 能治稀有类？</div>
+稀有类（LVIS 长尾）框样本极少，检测器从框里学不到多少；但语言先验可以「借语义」——长 caption 里「戴着红色项圈的暹罗猫」把属性、部位、场景关系全写出来，检测器为配合 LLM 把这句话生成对，必须在视觉特征里编码这些细粒度线索。第 6 节消融显示：两级生成全开时 APr 从 33.4 涨到 <b>37.3（+3.9）</b>，而整体 AP 只 +0.9——增益几乎全在长尾上。</div>
+<p>推理阶段的设计哲学与 <a href="yoloworld.html">YOLO-World（第 9 篇）</a>的「先提示后检测」异曲同工：<b>昂贵的东西只留在训练期</b>。LLM、projector、cross-attention 层全部丢弃，检测器前向与 MM-GDINO 逐字节相同——零额外延迟、零额外显存，所有增益都「蒸」进了权重。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：projector 对齐 + 联合微调</h2>
+<p>LLMDet 的训练分两阶段，外加一条离线数据生产线。先造燃料：<b>GroundingCap-1M</b> 把四个来源拼成 1120k 四元组——COCO 210k、V3Det 166k、GoldG 437k、LCS 307k——每条 =（图像，短接地文本，框，LLM 长 caption）。长 caption 由 Qwen2-VL-72B 离线生成，平均 115 词；生成后经<b>幻觉过滤</b>（caption 中出现的名词必须能在接地文本/框类别里找到依据），找不到依据的臆测句删除，caption 过短（&lt;100 token）则重新生成。这条管线隐性成本不低，但只付一次。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<img src="arch/llmdet.svg" alt="LLMDet 架构图" style="width:100%">
+<div class="ac">图 1 · LLMDet 总览：检测器（MM-GDINO 基座）经 projector 接入 0.5B LLM 教师；图像级长 caption 与区域级短语两条生成通路反向监督检测器（绿色虚线为梯度回流）；推理时红色区域整体丢弃，检测成本与基线完全相同</div>
+</div>
+<p><b>Step 1：对齐 projector</b>。冻结检测器与 LLM，只训 projector——它把检测器 p4/p5 特征映射进 LLM 的词嵌入空间。用 LCS 558k 重述（recap）数据做图像 captioning 预对齐。这一步跳过会付出 <b>APr -3.5</b> 的代价：两个模态的表示空间没有对齐时，LLM 的监督信号是「失焦」的。</p>
+<p><b>Step 2：联合微调</b>。三股损失同流：接地损失训练检测本身；图像级 caption LM 损失让整幅特征图「可被讲述」；区域级短语 LM 损失让每个正样本 query「可被描述」。LLM 侧用 LoRA 微调（保住预训练语言能力，也压显存）；区域级通路在 LLM 内部插入<b>从零训练的 cross-attention 层</b>，让目标 query 能回查特征图细节。两级分开前向，8×NVIDIA L20、batch 16、150k iterations，约 2 天训完。</p>
+<p>推理阶段整条橙色通路（见上图）丢弃：剩下的就是原生 MM-GDINO 检测器，接 LVIS 1203 类词表或任意自定义词汇直接出框。这也是 LLMDet 与「VLM 当检测器用」（如直接 prompt Qwen2-VL 出框）的本质区别——<b>LLM 是训练期的老师，不是推理期的引擎</b>。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：llmdet_distill.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现基于 MMDetection，已开源）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">llmdet_distill.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">LLMDet</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.detector  = MMGroundingDINO()       <span class="cm"># Swin + 跨模态融合 + 接地头</span>
+        self.projector = MLPProjector()          <span class="cm"># p4/p5 特征 → LLM 输入空间</span>
+        self.llm       = Qwen2_05B(lora=<span class="kw">True</span>)    <span class="cm"># 教师：仅 0.5B + LoRA</span>
+        self.llm.insert_cross_attn(trainable=<span class="kw">True</span>)  <span class="cm"># 区域级：从零训练的 cross-attn</span>
+
+    <span class="cm"># ---------- Step 1：冻结检测器与 LLM，只对齐 projector ----------</span>
+    <span class="kw">def</span> <span class="fn">align_step</span>(self, img, recap):          <span class="cm"># LCS 558k 图像 captioning</span>
+        <span class="kw">with</span> no_grad(): f4, f5 = self.detector.visual_feats(img)
+        tok = self.projector([f4, f5])           <span class="cm"># 视觉 token 序列</span>
+        <span class="kw">return</span> self.llm.lm_loss(tok, recap)    <span class="cm"># 只回传到 projector</span>
+
+    <span class="cm"># ---------- Step 2：接地 + 两级生成 联合微调 ----------</span>
+    <span class="kw">def</span> <span class="fn">joint_step</span>(self, img, short_text, boxes, long_cap):
+        out = self.detector(img, short_text)     <span class="cm"># 接地前向：对齐 + 框回归</span>
+        L_ground = out.loss_align + out.loss_bbox
+        pos_q  = out.queries[out.pos_mask]       <span class="cm"># 匹配为正样本的目标 query</span>
+        tok    = self.projector([out.p4, out.p5])
+        L_img  = self.llm.lm_loss(tok, long_cap)               <span class="cm"># 课①：图像级长 caption</span>
+        L_reg  = self.llm.region_lm_loss(pos_q, out.p4,        <span class="cm"># 课②：区域级短语</span>
+                     short_text_phrases)   <span class="cm"># cross-attn 回查特征图（分开前向）</span>
+        <span class="kw">return</span> L_ground + <span class="num">1.0</span> * L_img + <span class="num">1.0</span> * L_reg
+
+<span class="cm"># ---------- 数据：GroundingCap-1M 四元组 ----------</span>
+<span class="kw">for</span> img, boxes, nouns <span class="kw">in</span> source_loader:        <span class="cm"># COCO/V3Det/GoldG/LCS 1120k</span>
+    cap = qwen2vl_72b.caption(img)               <span class="cm"># 离线：长 caption，平均 115 词</span>
+    cap = filter_hallucination(cap, nouns)       <span class="cm"># 臆测句删除；&lt;100 token 重生成</span>
+    save(img, nouns, boxes, cap)
+
+<span class="cm"># ---------- 推理：老师退休，学生独立 ----------</span>
+model = LLMDet.load_joint()
+model.llm = model.projector = <span class="kw">None</span>             <span class="cm"># 整体丢弃，零推理开销</span>
+boxes = model.detector(img, vocab_lvis_1203)     <span class="cm"># 44.7 AP @ LVIS minival 零样本</span></code></pre></div>
+<p>三个工程细节值得细读：其一，<code>align_step</code> 与 <code>joint_step</code> 分离——projector 先在「不动主干」的条件下把两个表示空间对齐，否则联合训练初期 LLM 的梯度会把检测器特征带偏（消融：APr -3.5）；其二，<code>region_lm_loss</code> 里的 cross-attention 是<b>在 LLM 内部新插的层、从零训练</b>，目标 query 经它回查特征图，相当于让 LLM「指着框问这里是什么」；其三，两级生成<b>分开两次前向</b>而不是拼成一次——显存峰值只由单条路决定，这就是 0.5B 教师也能在 8 卡 L20 上两天训完的原因。<code>filter_hallucination</code> 则是数据侧的关键闸门：caption 里的名词必须能被接地标注佐证，消融显示不删臆测句会掉 0.3 AP / 2.3 APr。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：LVIS / COCO / ODinW 主结果</h2>
+<p>主战场是 LVIS minival 的<b>完全零样本</b>评估（fixed AP 口径，与 MM-GDINO 官方一致）。三档主干对同结构基线的对位比较：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · LVIS minival 零样本 fixed AP（据论文 Table 2 整理，基线为 MM-GDINO 同档）</caption>
+<tr><th>主干</th><th class="num">基线 AP</th><th class="num">LLMDet AP</th><th class="num">ΔAP</th><th class="num">基线 APᵣ</th><th class="num">LLMDet APᵣ</th><th class="num">ΔAPᵣ</th></tr>
+<tr class="hl"><td>Swin-T</td><td class="num">41.4</td><td class="num">44.7</td><td class="num">+3.3</td><td class="num">34.2</td><td class="num">37.3</td><td class="num">+3.1</td></tr>
+<tr class="hl"><td>Swin-B</td><td class="num">44.5</td><td class="num">48.3</td><td class="num">+3.8</td><td class="num">37.5</td><td class="num">40.8</td><td class="num">+3.3</td></tr>
+<tr><td>Swin-L</td><td class="num">36.8 *</td><td class="num">51.1</td><td class="num">+14.3</td><td class="num">28.1 *</td><td class="num">45.1</td><td class="num">+17.0</td></tr>
+</table></div>
+<p style="font-size:12.5px;color:var(--ink-faint)">* Swin-L 行的基线 MM-GDINO-L（36.8）异常低——论文自承是对方预训练数据缺 V3Det 所致，该 +14.3 不宜当作方法真实增益（详见第 7 节）。T/B 两档的 +3.3 / +3.8 才是干净的信号。</p>
+<p>横向铺开，LLMDet 在四个基准上同时收分：<b>ODinW 零样本</b> 13 数据集 52.1（基线 52.5，略低）、35 数据集 <b>23.8 全体最高</b>（基线 23.1）；<b>COCO 闭集微调</b> 55.6 AP vs 50.4（<b>+5.2</b>），分布偏移基准 COCO-O 36.1 vs 34.0（+2.1）；<b>指代表达</b> RefCOCO val <b>69.5</b>（vs 66.0），RefCOCOg val 72.1（vs 72.6 略低）。完整 LVIS val 上 Swin-T 34.9 AP / 26.0 APr、Swin-L 42.0 / 31.6。增益的分布非常一致：<b>稀有类与 grounding 类指标大涨，常见类与部分迁移基准持平或略升</b>——长 caption 监督补的正是语义长尾。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 长 caption 监督强度：caption 越长，稀有类越赚</div><div class="ds">拖动「caption 平均长度」滑杆，观察 LVIS 零样本 AP 与 APᵣ 的响应曲线；锚点为论文消融真实读数（短文本 43.2 → Qwen2-VL-72B 长 caption 44.5，APᵣ 33.4→37.3）</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">caption 平均长度（词）<input type="range" id="lm-len" min="0" max="115" value="115"><span class="dv" id="lm-len-v">115 词</span></div>
+<button data-lc="apr" class="on">APᵣ（稀有类）</button><button data-lc="ap">整体 AP</button><button data-lc="both">两者</button></div>
+<canvas id="cv-lm-len" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>APᵣ 响应（稀有类增益陡）</span><span><i style="background:#c96a2b"></i>整体 AP 响应（平缓）</span><span><i style="background:#8a90a3"></i>论文锚点：短文本 / LLaVA-7B / Qwen-72B caption</span></div>
+<div class="msg" id="lm-len-msg"></div>
+</div></div>
+<p>读表要点：LLMDet 的 +3.3 AP 不是靠换主干、加数据堆出来的——检测器、训练步数、数据（除 caption 外）与基线逐项对齐，唯一变量是<b>训练期多了个 LLM 老师</b>。COCO +5.2 则说明语言监督的视觉先验连闭集任务也能兑现，与 YOLO-World 预训练迁移 COCO 的结论互相印证。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：消融——两级监督与 caption 质量</h2>
+<p>消融（Swin-T，LVIS minival 零样本）把两门课的功劳分开记账：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 监督配置与 caption 质量消融（据论文 Table 4/5 整理）</caption>
+<tr><th>配置</th><th class="num">AP</th><th class="num">APᵣ</th><th>结论</th></tr>
+<tr><td>MM-GDINO-T 基线</td><td class="num">41.4</td><td class="num">33.4 *</td><td>无 LLM 监督</td></tr>
+<tr><td>仅 grounding 微调（同数据同步数）</td><td class="num">43.8</td><td class="num">—</td><td>数据本身值 +2.4</td></tr>
+<tr><td>+ 仅区域级短语生成</td><td class="num">43.7</td><td class="num">—</td><td>单独无效</td></tr>
+<tr><td>+ 仅图像级长 caption 生成</td><td class="num">44.0</td><td class="num">—</td><td>单独 +0.2</td></tr>
+<tr class="hl"><td>两级生成全开（完整 LLMDet）</td><td class="num">44.7</td><td class="num">37.3</td><td>AP +0.9，APᵣ +3.9——协同全在长尾</td></tr>
+<tr><td>caption 换 LLaVA-OneVision-7B 生成</td><td class="num">43.6</td><td class="num">—</td><td>比 Qwen2-VL-72B caption 低 0.9 AP / 5.1 APᵣ</td></tr>
+<tr><td>caption 退化回原始短文本</td><td class="num">43.2</td><td class="num">—</td><td>长 caption 值 +1.3 AP</td></tr>
+<tr><td>不删 caption 臆测句</td><td class="num">44.2</td><td class="num">35.0</td><td>幻觉过滤值 0.3 AP / 2.3 APᵣ</td></tr>
+<tr><td>projector 不做 Step 1 预对齐</td><td class="num">—</td><td class="num">-3.5</td><td>对齐是稀有类增益前提</td></tr>
+<tr><td>去掉 LCS 数据</td><td class="num">42.8</td><td class="num">—</td><td>重述数据是 projector 的燃料</td></tr>
+<tr><td>教师升级 Qwen2-1.5B</td><td class="num">44.6</td><td class="num">—</td><td>vs 0.5B 的 44.4——LLM 规模几乎无收益</td></tr>
+</table></div>
+<p style="font-size:12.5px;color:var(--ink-faint)">* 消融同炉基线的 APᵣ（33.4）与表 1 官方复现口径（34.2）略有出入，此处以论文消融节原始读数为准。</p>
+<p>这张表藏着 LLMDet 最反直觉的发现：<b>教师越大越没用</b>。Qwen2-1.5B 只比 0.5B 好 0.2 AP——瓶颈不在教师的「智商」，而在<b>监督带宽</b>：只要 caption 写得足够长足够准（这是 72B 离线标注器的活儿），小小的 0.5B 学生老师已足够把语义压进检测器。这也解释了为什么推理可以无损丢弃 LLM：老师的作用是塑造表征，不是参与决策。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 教师-学生 logits：语言监督把稀有类「点亮」</div><div class="ds">切换常见类 / 稀有类，拖动训练进度，观察 LLM 教师（上）与检测器学生（下）对目标类别的打分分布如何逐渐对齐——稀有类的学生置信度从「不敢给分」被拉到「敢于确认」（示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-ts="rare" class="on">稀有类（如 "ferret"）</button><button data-ts="common">常见类（如 "dog"）</button>
+<div class="dslider">训练进度<input type="range" id="ts-p" min="0" max="100" value="100"><span class="dv" id="ts-p-v">100%</span></div>
+</div>
+<canvas id="cv-ts" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#c96a2b"></i>LLM 教师对正确类的 logit（语义先验强）</span><span><i style="background:#2b4acb"></i>检测器学生对正确类的 logit</span><span><i style="background:#8a90a3"></i>干扰类 logit（被压低的竞争项）</span></div>
+<div class="msg" id="ts-msg"></div>
+</div></div>
+<p>消融的另一个教训是<b>数据质量即上限</b>：caption 从 Qwen2-VL-72B 换成 7B 标注器，APᵣ 直接掉 5.1——监督信号里的每一处幻觉与遗漏，都会经 LM 损失原样写进检测器表征。LLMDet 开源 GroundingCap-1M 的意义正在于此：把最昂贵的一步（72B 离线标注 + 幻觉过滤）一次性做完，后来者可以直接复用。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>Swin-L 行的 +14.3 AP 有口径水分</b>。对比基线 MM-GDINO-L 只有 36.8 AP，异常低——论文自承是对方预训练数据缺 V3Det 所致。LLMDet-L 的 51.1 本身很强，但「+14.3」不宜引用为方法增益；干净的对照是 T/B 档的 +3.3 / +3.8。</li>
+<li><b>性能高度依赖 caption 质量与幻觉控制</b>。构建 GroundingCap-1M 需要 Qwen2-VL-72B 级别的离线标注器加一套过滤/重生成管线，隐性成本不低；消融显示换 7B 标注器掉 0.9 AP / 5.1 APr，不删臆测句再掉 2.3 APr——方法的天花板由数据工程而非算法本身决定。</li>
+<li><b>增益分布不均衡</b>。提升集中在稀有类与 grounding 指标；ODinW13 反而略低于基线（52.1 vs 52.5），RefCOCOg 也略低（72.1 vs 72.6）。对「常见类已经饱和」的应用场景，LLM 监督的边际价值有限。</li>
+<li><b>「LLM 引导」只是训练期监督</b>。推理时 LLM 整体丢弃，检测器并不真的「理解」语言——它学到的是被语言监督塑过形的视觉表征。期待推理期推理能力（组合、否定、计数）的读者会落空。</li>
+<li><b>LLM 规模放大无收益，与直觉相悖</b>。1.5B 教师仅比 0.5B 好 0.2 AP。这既是好消息（便宜）也是隐忧：如果监督带宽才是瓶颈，那么继续堆教师规模、堆 caption 长度的收益曲线在哪里饱和，论文没有给出答案。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 CVPR 2025 正式版与 arXiv v1 为准；LVIS 零样本为 minival fixed AP 口径，与其他论文的 full-val 数字不可直接横比。Swin-L 行基线异常问题已在表 1 与上文双重标注。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>LLMDet 发布后，「LLM 当训练期老师」迅速成为开放词汇检测的活跃方向：CVPR 2026 一批工作（NoOVD、SRA-Det、WeDetect、ViTPrompt 等）沿着「训练期用大模型监督、推理期保持纯检测器」的范式继续推进。GroundingCap-1M 作为公开资产的价值可能超过方法本身——它把「72B 长 caption 标注」这个最贵环节变成了可复用基础设施。</p>
+<p>放回系列脉络，LLMDet 是开放词汇检测「精度路线」的直系延续：<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>确立短语接地范式，MM-GDINO 成为基座；<a href="yoloworld.html">YOLO-World（第 9 篇）</a>走实时浅融合路线。LLMDet 则证明：<b>不改变检测器、只在训练期加语言监督带宽，还能再挤出 3+ AP</b>。它与系列后两篇形成有趣分工：<a href="deim.html">DEIM（第 11 篇）</a>与 <a href="deimv2.html">DEIMv2（第 13 篇）</a>从匹配与主干侧压榨实时检测的精度上限，LLMDet 从监督信号侧压榨开放词汇的语义上限——两条战线最终在「实时开放词汇检测」（OV-DEIM 等）处会师。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">GLIP：检测重构为短语接地</div></div><div class="tl-body"><p>区域-词对齐统一检测与接地数据，开放词汇预训练范式确立——但监督止步于短语。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">Grounding DINO：深融合精度标杆</div></div><div class="tl-body"><p>跨模态 Transformer 融合 + 子句级对比（<a href="groundingdino.html">第 6 篇</a>）；监督信号仍是短文本。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">CapDet / DetCLIPv3：caption 统一训练</div></div><div class="tl-body"><p>把密集 caption 数据并入检测训练，概念覆盖扩大；但 caption 短、噪声大，生成与检测之间无表征传递。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.01</div><div class="tl-title">MM-Grounding-DINO：社区标准基座</div></div><div class="tl-body"><p>OpenMMLab 高质量复现 Grounding DINO，成为后续开放词汇工作（含本篇）的统一出发点。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.01</div><div class="tl-title">LLMDet：LLM 当训练期老师（本篇）</div></div><div class="tl-body"><p>0.5B LLM + 两级生成监督 + GroundingCap-1M（1120k × 115 词）；LVIS 零样本 +3.3 AP / APr +3.1（Swin-T），推理零开销。</p><div class="kv"><span>图像级长 caption</span><span>区域级短语生成</span><span>projector 两阶段对齐</span><span>推理丢弃 LLM</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.09</div><div class="tl-title">DEIMv2：自监督主干接入实时 DETR</div></div><div class="tl-body"><p>另一战线的精度压榨：DINOv3 + 无参数 STA，八档尺寸全谱 SOTA（<a href="deimv2.html">第 13 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">训练期大模型监督成为标配？</div></div><div class="tl-body"><p>CVPR 2026 的 NoOVD / SRA-Det / WeDetect / ViTPrompt 延续同一范式；OV-DEIM 把开放词汇推进实时档——两条战线开始汇合。</p></div></div>
+</div>
+<p>一句话总结：检测器学不会的东西，可能不是模型不够大，而是老师讲得不够细——LLMDet 把「看图说话」变成「以说促看」，开放词汇检测的训练信号从此从短语升级到段落。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Fu, S., Yang, Q., Mo, Q., Yan, J., Wei, X., Meng, J., Xie, X., Zheng, W.-S. <i>LLMDet: Learning Strong Open-Vocabulary Object Detectors under the Supervision of Large Language Models</i>. CVPR 2025, pp. 14987–14997. arXiv:2501.18954.（本页主角）</li>
+<li>Liu, S., Zeng, Z., Ren, T., et al. <i>Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</i>. ECCV 2024. arXiv:2303.05499.（精度路线标杆，<a href="groundingdino.html">第 6 篇</a>）</li>
+<li>Li, L. H., Zhang, P., Zhang, H., et al. <i>Grounded Language-Image Pre-training (GLIP)</i>. CVPR 2022. arXiv:2112.03857.（短语接地预训练开创者）</li>
+<li>Zhao, T., Li, X., He, B., et al. <i>MM-Grounding-DINO（OpenMMLab 复现）</i>. 2024.（本篇基座与对照基线）</li>
+<li>Cheng, T., Song, L., Ge, Y., et al. <i>YOLO-World: Real-Time Open-Vocabulary Object Detection</i>. CVPR 2024. arXiv:2401.17270.（实时开放词汇对照，<a href="yoloworld.html">第 9 篇</a>）</li>
+<li>Wang, B., Chen, Z., Yang, Y., et al. <i>CapDet: Unifying Dense Captioning and Open-World Detection Pretraining</i>. CVPR 2024 · Yao, L., Han, J., Liang, X., et al. <i>DetCLIPv3</i>. CVPR 2024.（caption 统一训练前作）</li>
+<li>Wang, P., Bai, S., Tan, S., et al. <i>Qwen2-VL: Enhancing Vision-Language Model's Perception of the World at Any Resolution</i>. arXiv:2409.12191.（GroundingCap-1M 的 72B 标注器）</li>
+<li>Li, B., Zhang, Y., Guo, D., et al. <i>LLaVA-OneVision: Easy Visual Task Transfer</i>. arXiv:2408.03326.（0.5B 教师 LLM 来源）</li>
+<li>Gupta, A., Dollár, P., Girshick, R. <i>LVIS: A Dataset for Large Vocabulary Instance Segmentation</i>. CVPR 2019 · Krishna, R., et al. <i>Visual Genome / GoldG</i>.（评测基准与接地数据来源）</li>
+<li>Kamath, A., Singh, M., LeCun, Y., et al. <i>MDETR: Modulated Detection for End-to-End Multi-Modal Understanding</i>. ICCV 2021. arXiv:2104.12763.（接地检测 Transformer 先声）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：长 caption 监督强度与稀有类增益 ---------- */
+(function(){
+  const cv=document.getElementById('cv-lm-len'); if(!cv) return;
+  const msg=document.getElementById('lm-len-msg');
+  let len=115, mode='apr';
+  /* 论文消融锚点：caption 词数 → [AP, APr] */
+  const ANCHORS=[[10,43.2,33.4],[60,43.6,34.9],[115,44.7,37.3]];
+  function interp(n,idx){
+    if(n<=ANCHORS[0][0]) return ANCHORS[0][idx];
+    for(let i=0;i<ANCHORS.length-1;i++){
+      const a=ANCHORS[i], b=ANCHORS[i+1];
+      if(n<=b[0]){ const t=(n-a[0])/(b[0]-a[0]); return a[idx]+t*(b[idx]-a[idx]); }
+    }
+    return ANCHORS[ANCHORS.length-1][idx];
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const padL=W*0.09, padR=W*0.06, padT=H*0.14, padB=H*0.16;
+    const pw=W-padL-padR, ph=H-padT-padB;
+    const apMin=42.4, apMax=45.2, arMin=32.6, arMax=38.0;
+    function xy(n,ap,apr){
+      const x=padL+pw*n/115;
+      return {x:x, yap:padT+ph*(1-(ap-apMin)/(apMax-apMin)), yar:padT+ph*(1-(apr-arMin)/(arMax-arMin))};
+    }
+    /* 网格 */
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let g=0;g<=4;g++){
+      const y=padT+ph*g/4;
+      ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+pw,y); ctx.stroke();
+      ctx.fillText((arMin+(arMax-arMin)*(1-g/4)).toFixed(1), padL-8, y+4);
+      ctx.fillText((apMin+(apMax-apMin)*(1-g/4)).toFixed(1), padL+pw+34, y+4);
+    }
+    ctx.textAlign='center';
+    for(let n=0;n<=115;n+=23){ const x=padL+pw*n/115; ctx.fillText(n+'', x, padT+ph+18); }
+    ctx.fillText('caption 平均长度（词）', padL+pw/2, padT+ph+36);
+    ctx.fillStyle=FAINT; ctx.textAlign='left'; ctx.fillText('APᵣ →', 8, padT-6);
+    ctx.textAlign='right'; ctx.fillText('AP →', W-8, padT-6);
+    /* 曲线 */
+    function curve(idx,color){
+      ctx.strokeStyle=color; ctx.lineWidth=2.5; ctx.beginPath();
+      for(let n=0;n<=115;n+=2){
+        const p=xy(n,interp(n,1),interp(n,2));
+        const y=idx===1?p.yap:p.yar;
+        if(n===0) ctx.moveTo(p.x,y); else ctx.lineTo(p.x,y);
+      }
+      ctx.stroke();
+    }
+    if(mode!=='apr') curve(1,'#c96a2b');
+    if(mode!=='ap') curve(2,ACC);
+    /* 锚点 */
+    ANCHORS.forEach(function(a){
+      const p=xy(a[0],a[1],a[2]);
+      if(mode!=='apr'){ ctx.fillStyle='#c96a2b'; ctx.beginPath(); ctx.arc(p.x,p.yap,4,0,7); ctx.fill(); }
+      if(mode!=='ap'){ ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(p.x,p.yar,4,0,7); ctx.fill(); }
+    });
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    const labs=['短文本 43.2/33.4','7B caption 43.6','Qwen-72B caption 44.7/37.3'];
+    ANCHORS.forEach(function(a,i2){ const p=xy(a[0],a[1],a[2]); ctx.fillText(labs[i2], p.x, Math.min(p.yap,p.yar)-12); });
+    /* 当前滑杆位置 */
+    const ap=interp(len,1), apr=interp(len,2), p=xy(len,ap,apr);
+    ctx.strokeStyle=INK; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(p.x,padT); ctx.lineTo(p.x,padT+ph); ctx.stroke(); ctx.setLineDash([]);
+    if(mode!=='apr'){ ctx.fillStyle='#c96a2b'; ctx.beginPath(); ctx.arc(p.x,p.yap,6,0,7); ctx.fill(); }
+    if(mode!=='ap'){ ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(p.x,p.yar,6,0,7); ctx.fill(); }
+    msg.innerHTML='caption 平均 <b>'+len+' 词</b>：预估 LVIS 零样本 AP ≈ <b>'+ap.toFixed(2)+'</b>，APᵣ ≈ <b>'+apr.toFixed(2)+'</b>。'
+      +(len>=100?'完整长 caption（Qwen2-VL-72B，115 词）把稀有类 APr 从 33.4 拉到 37.3——长尾增益是整体增益的 4 倍。'
+      :len>=50?'中等长度 caption：语义开始丰富，但属性与关系描述仍不完整，APᵣ 增益未完全兑现。'
+      :'短文本/类名级监督：与 GLIP、Grounding DINO 时代同源，稀有类只能靠框样本硬学。');
+  }
+  document.getElementById('lm-len').addEventListener('input',function(e){ len=+e.target.value;
+    document.getElementById('lm-len-v').textContent=len+' 词'; draw(); });
+  document.querySelectorAll('[data-lc]').forEach(function(b){
+    b.addEventListener('click',function(){ mode=b.dataset.lc;
+      document.querySelectorAll('[data-lc]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  draw();
+})();
+
+/* ---------- 演示 2：LLM 教师-学生 logits 对齐 ---------- */
+(function(){
+  const cv=document.getElementById('cv-ts'); if(!cv) return;
+  const msg=document.getElementById('ts-msg');
+  const rng=mulberry32(20250131);
+  let kind='rare', prog=100;
+  const CATS_R=['ferret','mongoose','okapi','quokka','axolotl','tapir'];
+  const CATS_C=['dog','cat','person','car','bird','chair'];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const cats=(kind==='rare'?CATS_R:CATS_C);
+    const t=prog/100;
+    const teach=kind==='rare'?5.4:6.2;           /* 教师正确类 logit（语义先验恒定强） */
+    const stu0=kind==='rare'?0.6:4.6;             /* 学生初始 logit：稀有类不敢给分 */
+    const stu1=kind==='rare'?4.9:6.0;             /* 训练满后 */
+    const stu=stu0+(stu1-stu0)*t;
+    const distract=kind==='rare'?2.8-1.6*t:3.2-2.0*t;
+    const rowH=H/2, n=cats.length, bw=Math.min(46,(W*0.36)/n);
+    [['教师 LLM logits（上）',0],['检测器学生 logits（下）',1]].forEach(function(row){
+      const y0=rowH*row[1], base=y0+rowH*0.78;
+      ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(row[0], W*0.05, y0+rowH*0.14);
+      cats.forEach(function(c,i){
+        const x=W*0.16+i*(W*0.72)/n+bw/2;
+        const isTrue=i===0;
+        let v;
+        if(isTrue) v=row[1]===0?teach+gauss(rng)*0.12:stu+gauss(rng)*0.15;
+        else v=(row[1]===0?distract+1.2:distract)+gauss(rng)*0.35;
+        v=Math.max(0.2,v);
+        const h=(v/7.5)*rowH*0.6;
+        ctx.fillStyle=isTrue?(row[1]===0?'#c96a2b':ACC):FAINT;
+        ctx.beginPath(); ctx.roundRect(x-bw/2, base-h, bw, h, 5); ctx.fill();
+        ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+        ctx.fillText(c, x, base+16);
+        ctx.fillStyle=isTrue?INK:FAINT; ctx.font='700 10.5px ui-monospace,monospace';
+        ctx.fillText(v.toFixed(1), x, base-h-6);
+      });
+    });
+    /* softmax 后正确类置信度 */
+    const pT=Math.exp(teach)/(Math.exp(teach)+5*Math.exp(distract+1.2));
+    const pS=Math.exp(stu)/(Math.exp(stu)+5*Math.exp(distract));
+    msg.innerHTML=(kind==='rare'
+      ?'稀有类 "'+cats[0]+'"：教师凭语言先验始终敢给高分（logit≈'+teach.toFixed(1)+'）；学生从 '+stu0.toFixed(1)+' 被监督拉到 <b>'+stu.toFixed(1)+'</b>——softmax 置信度 <b>'+(pS*100).toFixed(0)+'%</b>（教师 '+(pT*100).toFixed(0)+'%）。训练进度 '+prog+'%。'
+      :'常见类 "'+cats[0]+'"：框样本充足，学生本就接近教师（'+stu.toFixed(1)+' vs '+teach.toFixed(1)+'），LLM 监督的边际增益小——这解释了消融中增益集中在 APr 的现象。');
+  }
+  document.querySelectorAll('[data-ts]').forEach(function(b){
+    b.addEventListener('click',function(){ kind=b.dataset.ts;
+      document.querySelectorAll('[data-ts]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  document.getElementById('ts-p').addEventListener('input',function(e){ prog=+e.target.value;
+    document.getElementById('ts-p-v').textContent=prog+'%'; draw(); });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

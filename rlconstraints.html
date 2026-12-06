@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>约束 RL 与成本预算 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlconstraints">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>约束 RL 与成本预算</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="cmdp">
+      <h2>把奖励最大化和成本预算分开定义</h2>
+      <p>约束马尔可夫决策过程可以写成 \(\max_\pi J_R(\pi)\) 且 \(J_C(\pi)\le d\)。例如仿真中的移动体希望尽快到达，触碰一个禁入区域就记一次成本。先写清成本是每次累计、每回合是否发生，还是折扣和。预算 \(d\) 使用同一单位。</p>
+      <p>\[J_R=\mathbb E_\pi\left[\sum_t\gamma^t r_t\right],\qquad J_C=\mathbb E_\pi\left[\sum_t\gamma_c^t c_t\right].\]</p>
+      <p>期望预算反映一批回合的平均表现。如果关心单回合超限频率，要另记事件 \(\mathbf{1}[\sum_t c_t&gt;d_{\rm episode}]\)。若关心远端尾部，可按问题定义分位或尾期望。先选明白指标，再选方法。</p>
+    </section>
+    <section id="lagrangian">
+      <h2>约束超预算时提高成本权重</h2>
+      <p>\[\mathcal L(\pi,\lambda)=J_R(\pi)-\lambda(J_C(\pi)-d),\qquad \lambda\leftarrow[\lambda+\eta(\widehat J_C-d)]_+.\]</p>
+      <p>actor 在给定乘子下优化奖励减去成本。若实现 reward critic 与 cost critic，两边各自估计对应的优势，再组装 \(A_R-\lambda A_C\)。乘子根据回合级成本更新。成本批均有噪声，更新太快会在激进和保守之间震荡。</p>
+      <p>CPO 在每次梯度更新里考虑估计的成本约束和 KL 信赖域。它的近可行性分析有假设，样本估计、函数近似和部署分布会影响实证表现。阅读时把优化约束、测试期预算和实际事件率分别记录。</p>
+    </section>
+    <section id="example">
+      <h2>一个混合策略能提高多少奖励</h2>
+      <p>教学环境只有两种策略。甲的期望奖励与成本为 (6, 0)，乙为 (10, 0.4)。每回合以概率 \(p\) 执行乙，则奖励是 \(6+4p\)，成本是 \(0.4p\)。预算 0.1 决定 \(p\le0.25\)。</p>
+      <pre><code class="language-python">from math import isclose
+
+budget = 0.1
+p = budget / 0.4
+reward, cost = 6 + 4 * p, 0.4 * p
+assert isclose(p, 0.25) and isclose(reward, 7) and isclose(cost, budget)
+
+def update_multiplier(value, observed_cost, limit, rate):
+    return max(0.0, value + rate * (observed_cost - limit))
+
+assert isclose(update_multiplier(0.5, 0.18, 0.1, 0.25), 0.52)</code></pre>
+      <p>0.25 是该玩具模型的可行混合比例。真实采样中还要记录约束估计的波动。若一组运行的成本均值略低于预算但区间较宽，结论应同样保留这份不确定性。</p>
+    </section>
+    <section id="protocol">
+      <h2>分别展示回报、成本和超限率</h2>
+      <ol><li>先用固定控制策略校验成本单位和生命周期，逐回合检查日志。</li><li>给同一个仿真任务跑奖励基线和乘子版本，保存同样的环境预算、起点和种子。</li><li>绘制 reward–cost 散点、逐种子的尾部事件和乘子曲线。比较约束是否满足以及满足时的收益。</li></ol>
+      <details class="rl-review"><summary>平均成本 0.1，意味着每个回合成本都不超过 0.1 吗？</summary><p>检查概率分布。例如十分之一回合成本为 1，其余为 0，同样均值是 0.1。若不能接受这类尾部事件，需要额外的逐回合约束与评测。</p></details>
+      <p>进一步阅读 <a href="rldist.html">回报分布</a>和 <a href="rleval.html">带区间的评估</a>。原文的约束定义与更新细节见 CPO 论文。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

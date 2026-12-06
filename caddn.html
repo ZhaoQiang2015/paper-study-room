@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CaDDN：给每个像素一个「深度分布」 · 论文精读 15</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+
+<body data-page="article" data-entry="caddn">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 18 篇 · 3D 感知与 BEV 表示</div>
+<h1>CaDDN：给每个像素一个「深度分布」</h1>
+<div class="en">CaDDN: Categorical Depth Distribution Network for Monocular 3D Object Detection</div>
+<div class="meta"><span class="chip">滑铁卢大学 · CVPR 2021</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2103.01100" target="_blank">2103.01100</a></span><span class="chip">KITTI 单目榜第一（发布时）</span><span class="chip">系列 18 / 111 篇</span></div>
+<p class="abstract">单目 3D 检测的全部困难归结为一个词：<b>深度</b>。此前的方案要么让 2D 检测器硬回归深度（不准），要么先估深度图再造伪点云（信息瓶颈 + 无法端到端）。CaDDN 提出第三条路：为每个像素预测一个<b>分类深度分布</b>——不赌单一深度值，而是保留「物体在各深度上的概率」——再用外积把图像特征按分布抬升到视锥、经三线性采样压入体素、坍缩成 BEV 特征图，最后接高效的单阶段检测头。深度分布由投影 LiDAR 点显式监督，与检测损失<b>端到端联合优化</b>。这套「分类深度 + 显式监督 + 外积抬升」三件套随后成为整个 BEV 感知谱系（LSS → BEVDet → BEVDepth）的标准配置。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">19.17 / 13.41</div><div class="k">KITTI test 车辆 3D AP|R40（Easy / Moderate），发布时单目方法第一</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">+7.60 AP</div><div class="k">显式深度分布监督一项带来的 val Moderate 提升（消融最大单跳）</div></div>
+<div class="hs" style="--hc:#c96a2b"><div class="v">LID</div><div class="k">线性递增离散化：相对量化误差全深度均衡，优于 UD / SID</div></div>
+<div class="hs" style="--hc:#7b3fb8"><div class="v">首个</div><div class="k">Waymo Open Dataset 上的单目 3D 检测结果（2021.03）</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：单目 3D 检测的信息瓶颈</a></li>
+      <li><a href="#s2">算法一：分类深度分布与 LID 离散化</a></li>
+      <li><a href="#s3">算法二：视锥抬升 → 体素 → BEV 坍缩</a></li>
+      <li><a href="#s4">检测头与端到端联合训练</a></li>
+      <li><a href="#s5">代码走读：caddn.py 核心骨架</a></li>
+      <li><a href="#s6">实验：KITTI 主表与五步消融链</a></li>
+      <li><a href="#s7">局限：速度、远距与监督依赖</a></li>
+      <li><a href="#s8">后续进展与总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="s1"><h2><span>01</span>背景：单目 3D 检测的信息瓶颈</h2>
+<p>单目 3D 目标检测的任务极其「不讲理」：从<b>一张 RGB 图像</b>回归出物体的 3D 位置、尺寸与朝向。它之所以诱人，是因为相机便宜、量产车标配；它之所以困难，是因为图像在成像时把深度维度「拍扁」了——2D 框和 3D 位置之间隔着一条不可直接观测的视线。</p>
+<p>2021 年之前的主流方案沿两条路线展开，各有致命伤：</p>
+<ul>
+<li><b>路线一 · 直接回归</b>：在 2D 检测器上加 3D 回归头（M3D-RPN、SMOKE 等），让网络从物体外观「脑补」深度。问题是深度的主要线索（物体在画面中的纵向位置、表观尺寸）与图像内容高度纠缠，网络只能记住训练集的统计先验，泛化差、精度低。</li>
+<li><b>路线二 · 伪雷达两段式</b>：先用现成的单目深度估计网络（如 DORN）生成深度图，反投影成「伪点云」，再套 LiDAR 检测器。问题在于<b>信息瓶颈</b>：深度图是逐像素点估计，估计错了整片点云就错位；且两个阶段各自训练、误差无法联合纠正——伪点云里的系统性偏差被下游检测器当成事实。</li>
+</ul>
+<div class="callout"><span class="t">CaDDN 的关键洞察</span>深度估计<b>注定不准</b>，那就别把它当确定值用。给每个像素输出一个<b>深度上的概率分布</b>而非一个数：检测器既能拿到「最可能的深度」，也能拿到「有多确定」。不确定性高的像素把特征摊薄到多个深度，确定性高的像素集中投放——<b>信息按置信度加权流动</b>，而不是被点估计一刀切。</div>
+<p>这一洞察与约半年前发表的 <a href="lss.html">Lift-Splat-Shoot（第 17 篇，ECCV 2020）</a>不谋而合：LSS 在多目 BEV 分割中用同样的「深度分布外积抬升」。CaDDN 独立地在单目检测任务上提出了同构框架，并且多走了关键一步——<b>用投影 LiDAR 点对深度分布做显式监督</b>，这正是后来 BEVDepth（<a href="bevdepth.html">第 24 篇</a>）「显式深度监督」的先声。两篇论文共同奠定了「前向抬升」范式的基石。</p>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">CaDDN：有监督深度分布的单目 3D 检测</text><rect x="20" y="150" width="100" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="182.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">单目图像</text><rect x="150" y="150" width="110" height="56" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="205.0" y="174.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">图像骨干</text><text x="205.0" y="189.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">ResNet+FPN</text><rect x="300" y="150" width="130" height="56" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="365.0" y="174.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">深度分布网络</text><text x="365.0" y="189.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">逐像素分类分布</text><rect x="300" y="290" width="130" height="44" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/><text x="365.0" y="308.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">深度监督</text><text x="365.0" y="323.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">LiDAR 投影</text><rect x="470" y="150" width="105" height="56" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="522.5" y="174.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">视锥特征</text><text x="522.5" y="189.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">分布×特征 外积</text><rect x="610" y="150" width="115" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="667.5" y="174.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">3D 体素网格</text><text x="667.5" y="189.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">按相机参数采样</text><rect x="760" y="150" width="90" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="805.0" y="174.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">高度压缩</text><text x="805.0" y="189.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">→ BEV</text><rect x="866" y="150" width="74" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="903.0" y="182.5" text-anchor="middle" font-size="12" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">BEV 骨干</text><rect x="790" y="270" width="150" height="48" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="865.0" y="290.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">单目 3D 检测头</text><text x="865.0" y="305.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">类别+3D框</text><polyline points="120,178 150,178" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="260,178 300,178" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="430,178 470,178" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="575,178 610,178" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="725,178 760,178" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="850,178 866,178" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="903,206 903,244 865,244 865,270" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="365,206 365,290" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4"/><text x="373" y="252" text-anchor="start" font-size="11" fill="#c96a2b" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">分类深度损失</text><text x="522" y="222" text-anchor="middle" font-size="11" fill="#4a5168" font-family="ui-monospace,monospace">D×C</text></svg>
+<figcaption>图 · CaDDN 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>算法一：分类深度分布与 LID 离散化</h2>
+<h3><span class="no">2.1</span>深度即分类：把回归问题变成分布问题</h3>
+<p>CaDDN 把连续深度轴 \([d_{\min}, d_{\max}]\) 切成 \(D\) 个离散 bin，为每个像素 \(p\) 预测一个分类分布：</p>
+<div class="formula"><div class="cap">逐像素分类深度分布</div>
+$$ \alpha_p = \mathrm{softmax}\big(D_{\theta}(f_p)\big) \in \Delta^{D-1} $$
+<div class="formula-note"><p>\(f_p\) 是图像骨干在像素 \(p\) 处的特征；分布 \(\alpha_p\) 编码「该像素的光线在多远处打到物体」的全部不确定性。这与 LSS 的深度分布完全同构。</p></div></div>
+<p>监督信号来自<b>投影 LiDAR 点</b>：把训练集中的激光点投影到图像平面，命中像素处取深度真值转 one-hot，用交叉熵监督 \(\alpha_p\)。由于 LiDAR 投影是稀疏的，未命中像素不产生深度损失。论文还发现一个细节：背景像素（天空、远路）的深度天然不准且不重要，于是给<b>前景物体像素单独的损失权重</b> \(\alpha_{fg}=3.25\)（背景 \(\alpha_{bg}=0.25\)），让网络把「深度容量」花在物体上——仅此一项消融即带来约 +1.1 AP（Mod）。</p>
+<h3><span class="no">2.2</span>LID：线性递增离散化</h3>
+<p>bin 怎么切，直接决定远近物体的深度分辨率。直觉：近处物体（10m 差 1m 就是车头车尾）需要细 bin，远处物体（45m 差 1m 无所谓）可以用粗 bin。三种切法：</p>
+<div class="formula"><div class="cap">三种深度离散化（第 \(d_i\) 个 bin 的中心深度）</div>
+$$ \text{UD}:\; d_c = d_{\min} + \tfrac{d_{\max}-d_{\min}}{D}\, d_i \qquad \text{SID}:\; d_c = \exp\!\big(\log d_{\min} + \tfrac{\log d_{\max}-\log d_{\min}}{D} d_i\big) $$
+$$ \text{LID}:\; d_c = d_{\min} + \frac{d_{\max}-d_{\min}}{D(D+1)}\cdot d_i\,(d_i+1) $$
+<div class="formula-note"><p>UD 均匀切（近处嫌粗）；SID 对数切（近处极细、远处过粗）；LID 让 bin 宽随深度<b>线性</b>增长——恰好匹配「深度误差随距离线性放大」的物理规律，相对量化误差在全深度范围均衡。消融证实 LID 最优（Easy +3.17 AP vs UD）。</p></div></div>
+<div class="demo"><div class="demo-t">演示 1 · UD / SID / LID 三种离散化对比</div><div class="demo-s">左：深度轴 [2, 52]m 上三种方法的 bin 边界刻度（D=12）。右：各方法的<b>相对量化误差</b>随深度的变化曲线。拖动滑杆改变目标深度，观察三种方法把该深度量化为多大的误差——注意 UD 在近处、SID 在远处的恶化，以及 LID 的全程均衡。</div>
+<canvas id="cv-lid" width="960" height="400"></canvas>
+<div class="demo-btns">
+<label class="dslider">目标深度 d<input type="range" id="lid-d" min="2" max="52" value="12" step="0.5"><span class="dv" id="lid-dv">12.0 m</span></label>
+</div>
+<div class="demo-read" id="lid-read"></div>
+<div class="demo-note">LID 由论文参考文献 [57] 提出，CaDDN 首次将其用于 3D 检测的深度分布：bin 宽线性增长 ⇔ 相对误差恒定，这正是「深度估计难度随距离线性增长」的对偶设计。</div></div>
+</section>
+
+<section id="s3"><h2><span>03</span>算法二：视锥抬升 → 体素 → BEV 坍缩</h2>
+<h3><span class="no">3.1</span>外积抬升：特征 × 分布</h3>
+<div class="formula"><div class="cap">视锥特征网格（Frustum Grid）</div>
+$$ G(p, d_i) = \alpha_p(d_i)\cdot f_p, \qquad G \in \mathbb{R}^{W_F \times H_F \times D \times C} $$
+<div class="formula-note"><p>每个像素的特征 \(f_p\) 被复制到其视锥射线的 \(D\) 个深度 bin 上，复制权重就是深度分布 \(\alpha_p\)——特征按「该深度的可能性」分配。</p></div></div>
+<h3><span class="no">3.2</span>体素化：三线性采样</h3>
+<p>视锥网格以「像素坐标 × bin 索引」为轴，不是规则的 3D 网格。CaDDN 借助相机标定把它重采样到规则体素：对每个体素 \(\mathbf{v}\)，取其中心点的 3D 坐标，反投影回图像平面得到亚像素坐标 \((u, v)\) 与连续深度 \(d_c\)，在视锥网格上做<b>三线性插值</b>（图像平面双线性 × 深度维线性）：</p>
+<div class="formula"><div class="cap">视锥 → 体素（可微重采样）</div>
+$$ V(\mathbf{v}) = \mathrm{Trilerp}\Big(G,\; \big(u(\mathbf{v}),\, v(\mathbf{v}),\, d_c(\mathbf{v})\big)\Big) $$
+<div class="formula-note"><p>整个过程只是查表插值，完全可微——检测损失的梯度可以一路传回深度分布与图像骨干。采样在固定几何下进行，无需学习参数。</p></div></div>
+<h3><span class="no">3.3</span>高度坍缩：为什么 BEV 既对又快</h3>
+<p>自动驾驶的物体都立在地面同一平面上，高度维信息冗余。CaDDN 把体素沿高度维<b>求和坍缩</b>成 BEV 特征图：</p>
+<div class="formula"><div class="cap">体素 → BEV（高度坍缩）</div>
+$$ B(x, z) = \sum_{h} V(x, h, z) $$
+<div class="formula-note"><p>坍缩把 3D 卷积的计算量降一个数量级，让后续 BEV 骨干可用便宜的标准 2D 卷积。求和（而非取最大）保留了「沿高度分布的证据强度」。</p></div></div>
+<div class="callout purple"><span class="t">Too Big / Too Small / Just Right</span>论文用一组精彩的对照解释为什么必须用<b>分布</b>：<b>Too Small</b>（只用深度点估计）——估计一错，特征就被整块放错位置；<b>Too Big</b>（特征沿整条射线无差别复制）——产生拖影涂抹，物体无法定位；<b>Just Right</b>（完整分布）——特征按概率落在正确的深度区间，同时把不确定性编码进 BEV 特征。下面的演示复现这组对照：</div>
+<div class="demo"><div class="demo-t">演示 2 · 点估计 / 分布 / 全复制：三种抬升的 BEV 结局</div><div class="demo-s">场景：两辆车分别在 15m 与 40m；深度估计有误差（15m 车被估为 18m，40m 车被估为 34m）。切换三种抬升策略，观察 BEV 俯视图中特征（蓝）与真值车位（红框）的关系。左图同时显示 40m 车像素处的深度分布形态。</div>
+<canvas id="cv-modes" width="960" height="420"></canvas>
+<div class="demo-btns">
+<button class="btn ghost mode-btn" data-m="0">Too Small · 点估计</button>
+<button class="btn ghost mode-btn" data-m="1">Just Right · 分布</button>
+<button class="btn ghost mode-btn" data-m="2">Too Big · 全复制</button>
+</div>
+<div class="demo-read" id="modes-read"></div>
+<div class="demo-note">分布模式下的「软」投放正是 CaDDN 端到端训练的前提：梯度可以沿分布回流，逐步把分布削尖、把估计校准——点估计模式下这种梯度无处可传。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>检测头与端到端联合训练</h2>
+<p>BEV 特征图之后接标准的 LiDAR 系检测件：一个 2D 卷积 BEV 骨干（压缩通道、提取多尺度上下文）+ 单阶段 anchor 检测头（分类 + 3D 框回归 + 方向分类）。整条链路：</p>
+<p style="text-align:center;font-family:var(--mono);font-size:14px;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0">图像 → 骨干 → 深度分布 + 图像特征 → 外积视锥 → 三线性采样体素 → 高度坍缩 BEV → BEV 骨干 → 检测头 → 3D 框</p>
+<p>训练损失三路并联：</p>
+<div class="formula"><div class="cap">联合损失</div>
+$$ \mathcal{L} = \mathcal{L}_{\mathrm{depth}}\ \big(\mathrm{CE},\ \text{加权 } \alpha_{fg}/\alpha_{bg}\big) + \mathcal{L}_{\mathrm{cls}}\ \big(\mathrm{Focal}\big) + \mathcal{L}_{\mathrm{box}}\ \big(\mathrm{Smooth\text{-}L1}\big) $$
+<div class="formula-note"><p>关键在「联合」：消融显示，同一个深度模块，<b>单独预训练</b>再检测（Sep.）只有 12.26 Mod AP，<b>联合端到端</b>（Joint）即达 13.71，再加上完整分布抬升与 LID 后到 16.31——检测梯度本身在反过来教深度分布「该往哪儿尖」。</p></div></div>
+<p>另一个被论文验证的工程要点：图像特征取自骨干的 <b>Block1（高分辨率层）</b>。消融显示从 Block1 取特征（Easy 23.57）显著优于更深的 Block4（20.71）——视锥到体素是固定几何重采样，特征分辨率越低，体素化时的过采样与混叠越严重。这为抬升付出代价：高分辨率特征 × \(D\) 个 bin 的视锥网格非常耗显存，是 CaDDN 推理慢（约 630ms/帧）的主因。</p>
+</section>
+
+<section id="s5"><h2><span>05</span>代码走读：caddn.py 核心骨架</h2>
+<p>按论文结构把 CaDDN 压缩成一段可读的 PyTorch 骨架，四个核心步骤一一对应：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">caddn.py</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class CaDDN(nn.Module):
+    """CaDDN 核心四步：分类深度 → 外积视锥 → 三线性采样体素 → 坍缩 BEV"""
+
+    def __init__(self, ch=64, n_bin=80, d_min=2.0, d_max=52.0):
+        super().__init__()
+        self.n_bin, self.d_min, self.d_max = n_bin, d_min, d_max
+        self.depth_head = nn.Conv2d(ch, n_bin, 1)   # 逐像素 D 类深度分布头
+        self.bev_backbone = ...                     # 2D CNN（PointPillars 式）
+        self.head = ...                             # anchor 检测头
+
+    # ---------- 步骤 0：LID 离散化 ----------
+    def lid_bins(self):
+        """bin 中心深度：d_i 线性递增（bin 宽随深度线性变大）。"""
+        i = torch.arange(self.n_bin, dtype=torch.float32)
+        return self.d_min + (self.d_max - self.d_min) / (self.n_bin * (self.n_bin + 1)) * i * (i + 1)
+
+    # ---------- 步骤 1：外积抬升 ----------
+    def lift(self, feat):
+        """feat: (B, C, H, W) → 视锥网格 G: (B, D, C, H, W)。"""
+        alpha = self.depth_head(feat).softmax(1)        # (B, D, H, W) 分类深度分布
+        G = feat.unsqueeze(2) * alpha.unsqueeze(1)      # 外积：特征 × 分布
+        return G, alpha
+
+    # ---------- 步骤 2：三线性采样入体素 ----------
+    def voxelize(self, G, grid_pts):
+        """grid_pts: 每个体素中心反投影到图像平面的 (u, v, d_c)。
+        在视锥网格上三线性插值（grid_sample 即双线性 + 深度维线性）。"""
+        return F.grid_sample(G.flatten(1, 2), grid_pts, align_corners=True)
+
+    # ---------- 步骤 3：高度坍缩成 BEV ----------
+    def collapse(self, V):
+        """V: (B, C, Z, Y, X) → B: (B, C·Y, Z, X)，沿高度 Y 求和坍缩。"""
+        B, C, Z, Y, X = V.shape
+        return V.sum(dim=3).reshape(B, C, Z, X)          # 高度维求和
+
+    # ---------- 联合损失 ----------
+    def losses(self, alpha, lidar_bins, pred, target, fg_mask):
+        w = torch.where(fg_mask, 3.25, 0.25)            # 前景像素加权 αfg/αbg
+        l_depth = (F.cross_entropy(alpha, lidar_bins, reduction='none') * w).mean()
+        return l_depth + focal(pred['cls'], target['cls']) + smooth_l1(pred['box'], target['box'])
+
+    def forward(self, img, grid_pts):
+        feat = self.backbone(img)          # Block1 高分辨率特征（消融最优）
+        G, alpha = self.lift(feat)         # 外积抬升
+        V = self.voxelize(G, grid_pts)     # 三线性采样 → 规则体素
+        B = self.collapse(V)               # 高度坍缩 → BEV
+        return self.head(self.bev_backbone(B)), alpha
+</code></pre></div>
+<div class="callout"><span class="t">与 LSS 的对照</span>把这份骨架与 <a href="lss.html">第 17 篇</a>对照可见：两篇的「外积抬升」完全一致；差别在<b>体素化方式</b>（CaDDN 用标定几何三线性采样到规则体素，LSS 直接按点落入 BEV 格做池化）与<b>监督</b>（CaDDN 有显式深度损失，LSS 无）。后来的 BEVDet/BEVDepth 取了两家之长。</div>
+</section>
+
+<section id="s6"><h2><span>06</span>实验：KITTI 主表与五步消融链</h2>
+<h3><span class="no">6.1</span>主结果：发布时单目第一</h3>
+<div class="tblwrap"><table>
+<caption>表 1 · KITTI test 集 3D 检测（Car，AP|R40，IOU=0.7；同时代方法对比）</caption>
+<thead><tr><th>方法</th><th>类型</th><th class="num">Easy</th><th class="num">Mod</th><th class="num">Hard</th><th class="num">推理</th></tr></thead>
+<tbody>
+<tr><td>SMOKE</td><td>直接回归</td><td class="num">14.03</td><td class="num">9.76</td><td class="num">7.84</td><td class="num">30ms</td></tr>
+<tr><td>MonoPair</td><td>直接回归+配对约束</td><td class="num">13.04</td><td class="num">9.99</td><td class="num">8.65</td><td class="num">60ms</td></tr>
+<tr><td>D4LCN</td><td>深度引导卷积</td><td class="num">16.65</td><td class="num">11.72</td><td class="num">9.51</td><td class="num">200ms</td></tr>
+<tr class="hl"><td><b>CaDDN</b></td><td><b>深度分布抬升（本篇）</b></td><td class="num"><b>19.17</b></td><td class="num"><b>13.41</b></td><td class="num"><b>11.46</b></td><td class="num">630ms</td></tr>
+</tbody></table></div>
+<p>BEV 检测（AP|R40）上 CaDDN 相对此前最佳单帧方法提升 +2.91 / +1.59 / +2.22（Easy/Mod/Hard），行人类超 MonoPair +3.73 / +2.37 / +1.88。同时论文给出了 <b>Waymo Open Dataset 上首个单目 3D 检测结果</b>（Vehicle 类，对照 M3D-RPN 基线）。</p>
+<h3><span class="no">6.2</span>五步消融链：每个组件值多少</h3>
+<p>论文消融构成一条干净的递进链（KITTI val，Car 3D AP）：从「无深度分布、特征沿射线复制」的基线出发，依次加上分布预测、显式监督、前景加权、LID 离散化。其中<b>显式深度监督是最大单跳</b>（Mod +7.60），验证了论文标题级的主张。</p>
+<div class="demo"><div class="demo-t">演示 3 · CaDDN 五步消融链（val，Car 3D AP|R40）</div><div class="demo-s">切换难度查看 Easy / Moderate / Hard 三档。悬停查看每步增量。注意第三根柱子——深度监督一项贡献了全部提升的约 2/3。</div>
+<canvas id="cv-abla" width="960" height="380"></canvas>
+<div class="demo-btns">
+<button class="btn ghost diff-btn" data-d="1">Easy</button>
+<button class="btn ghost diff-btn" data-d="2">Moderate</button>
+<button class="btn ghost diff-btn" data-d="3">Hard</button>
+</div>
+<div class="demo-read" id="abla-read"></div>
+<div class="demo-note">链条锚定论文印刷值：第 4 步 = UD 离散化消融行（20.40 / 15.10 / 12.75），第 5 步 = LID 行（23.57 / 16.31 / 13.84）；前三个值由论文给出的逐级增量（+1.50/+0.77/+0.46、+10.40/+7.60/+6.54、+0.67/+1.07/+0.91、+3.17/+1.21/+1.09）回推。</div></div>
+<h3><span class="no">6.3</span>离散化与特征分辨率消融</h3>
+<div class="tblwrap"><table>
+<caption>表 2 · 深度离散化对比（KITTI val，Car 3D AP|R40）与特征层选择</caption>
+<thead><tr><th>配置</th><th class="num">Easy</th><th class="num">Mod</th><th class="num">Hard</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>UD（均匀）</td><td class="num">20.40</td><td class="num">15.10</td><td class="num">12.75</td><td>近处量化太粗</td></tr>
+<tr><td>SID（对数递增）</td><td class="num">22.00</td><td class="num">15.65</td><td class="num">13.26</td><td>远处分辨率浪费</td></tr>
+<tr class="hl"><td><b>LID（线性递增）</b></td><td class="num"><b>23.57</b></td><td class="num"><b>16.31</b></td><td class="num"><b>13.84</b></td><td><b>全程均衡，最优</b></td></tr>
+<tr><td>特征取 Block4（低分辨率）</td><td class="num">20.71</td><td class="num">14.94</td><td class="num">12.91</td><td>体素化过采样</td></tr>
+<tr><td>特征取 Block1（高分辨率）</td><td class="num">23.57</td><td class="num">16.31</td><td class="num">13.84</td><td>最优但显存贵</td></tr>
+</tbody></table></div>
+<p>此外论文还系统回答了「深度估计该单独训还是联合训」：用现成深度网络（BTS / DORN）的深度图构造分布再检测（Sep.）仅 10.18 / 11.04 Mod AP，CaDDN 自己联合训练（Joint + 完整分布）达 16.31——<b>端到端联合优化大幅优于两阶段拼装</b>，这正是对伪雷达路线的直接回击。</p>
+</section>
+
+<section id="s7"><h2><span>07</span>局限：速度、远距与监督依赖</h2>
+<ul>
+<li><b>推理慢</b>：约 630ms/帧（同时代 SMOKE 30ms）。高分辨率特征 × 深度 bin 的视锥网格既耗显存又耗算力，三线性采样体素化也未做工程优化——这一「池化/体素化开销」问题直到 BEVPoolv2 / MatrixVT（见<a href="lssfam.html">第 26 篇</a>）才算被系统性解决。</li>
+<li><b>依赖 LiDAR 监督</b>：训练端需要激光点投影提供深度真值，跨数据集（无 LiDAR 平台）泛化受限；后来 BEVStereo / SOLOFusion 用时序双目几何摆脱了这种依赖。</li>
+<li><b>远距依然弱</b>：Hard 档（远距、遮挡、截断）只有 11.46 AP；单目深度的物理上限在那里，分布再合理也无法凭空创造远距证据。</li>
+<li><b>单帧单目</b>：无时序、无多目；KITTI 体量小，结论向 nuScenes 规模迁移需要 BEVDet 一代完成。</li>
+</ul>
+</section>
+
+<section id="s8"><h2><span>08</span>后续进展与总结</h2>
+<h3><span class="no">8.1</span>两条后续主线</h3>
+<p><b>单目 3D 检测线</b>：DD3D（ICCV 2021）回答「还需要伪雷达吗」——用大规模深度预训练（DDAD15M）+ 端到端微调，KITTI Mod AP 16.34%，证明深度表示的质量可以靠<b>数据规模</b>继续堆高；MonoFlex、GUPNet 改进不确定性建模与几何约束；MonoDistill（ICLR 2022）用 LiDAR 检测器蒸馏单目网络（Mod 16.03）。CaDDN 的「分布抬升」则成为这一路线的标准件。</p>
+<p><b>多目 BEV 线</b>：CaDDN 与 LSS 共同开启的前向抬升范式被 <a href="bevdet.html">BEVDet</a>（检测化，第 23 篇）→ BEVDepth（显式深度监督 +4.0 NDS，<a href="bevdepth.html">第 24 篇</a>）→ BEVStereo / SOLOFusion（时序双目）→ BEVPoolv2 / MatrixVT（部署化）一路推高到 nuScenes test 61.0 NDS（<a href="lssfam.html">第 26 篇</a>谱系合读），再向 TPVFormer 占据表示（<a href="tpvformer.html">第 25 篇</a>）泛化。可以说：<b>今天所有相机 BEV 感知里的「深度分布监督」，都能追溯到 CaDDN 这一课</b>。</p>
+<h3><span class="no">8.2</span>发展时间线</h3>
+<div class="timeline">
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2019 · OFT（BMVC 2019）</div>
+      <div class="tl-title">前奏：无深度的正交特征变换</div></div>
+      <div class="tl-body"><p>Roddick et al. 把图像特征沿射线均匀涂抹到 3D 再坍缩成 BEV——没有深度分布，正是 CaDDN 对照实验里的「Too Big」形态。</p>
+      <div class="kv"><span>BMVC 2019</span><span>无深度抬升</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2020.08 · LSS（ECCV 2020）</div>
+      <div class="tl-title">多目分割侧的同一思想</div></div>
+      <div class="tl-body"><p>Lift-Splat-Shoot 在多目 BEV 分割/规划上独立提出深度分布外积抬升（<a href="lss.html">第 17 篇</a>），但无显式深度监督。</p>
+      <div class="kv"><span>ECCV 2020</span><span>多目 BEV</span></div></div>
+    </div>
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.03 · CaDDN（CVPR 2021）· 本篇</div>
+      <div class="tl-title">分类深度分布 + 显式监督 + 端到端</div></div>
+      <div class="tl-body"><p>三件套成形：分类深度分布（LID）、LiDAR 投影监督、联合端到端训练。KITTI 单目第一，首个 Waymo 单目结果。</p>
+      <div class="kv"><span>CVPR 2021</span><span>arXiv 2103.01100</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.08 · DD3D（ICCV 2021）</div>
+      <div class="tl-title">深度预训练的数据规模路线</div></div>
+      <div class="tl-body"><p>大规模深度预训练（DDAD15M）+ 端到端检测微调：KITTI Mod AP 16.34%、nuScenes 41.5% mAP，回答「Is Pseudo-Lidar Needed?」——不需要，但深度表示可以靠预训练规模化。</p>
+      <div class="kv"><span>ICCV 2021</span><span>TRI</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2021.12 → 2022 · <a href="bevdet.html" style="color:inherit">BEVDet</a> → BEVDepth</div>
+      <div class="tl-title">三件套迁移到多目 BEV 主战场</div></div>
+      <div class="tl-body"><p><a href="bevdet.html">BEVDet</a> 完成检测化（第 23 篇），BEVDepth 把 CaDDN 式显式深度监督做到 +4.0 NDS（<a href="bevdepth.html">第 24 篇</a>），谱系细节见<a href="lssfam.html">第 26 篇</a>。</p>
+      <div class="kv"><span>nuScenes</span><span>AAAI 2023</span></div></div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023+ · 占据、4D 与端到端</div>
+      <div class="tl-title">深度分布的下一站</div></div>
+      <div class="tl-body"><p>分类深度分布向三维占据泛化（TPVFormer，<a href="tpvformer.html">第 25 篇</a>；FB-OCC，<a href="fbocc.html">第 42 篇</a>），并作为感知前端进入端到端驾驶框架（UniAD <a href="uniad.html">第 39 篇</a>）。</p>
+      <div class="kv"><span>Occupancy</span><span>End-to-End</span></div></div>
+    </div>
+</div>
+<h3><span class="no">8.3</span>总结</h3>
+<p>CaDDN 的历史地位在于把单目 3D 检测从「赌深度点估计」改写为「经营深度分布」：<b>分类离散化（LID）让深度可学，显式监督让分布可信，外积抬升让不确定性可用，端到端联合让两个任务互相成就</b>。它在 KITTI 上登顶单目榜只是序章——真正的遗产是那套三件套成为此后五年相机 BEV 感知（LSS 谱系、占据网络、端到端驾驶）的标准组件。</p>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Reading, C., Harakeh, A., Chae, J., &amp; Waslander, S. L. <i>Categorical Depth Distribution Network for Monocular 3D Object Detection</i>. CVPR 2021. <a href="https://arxiv.org/abs/2103.01100" target="_blank">arXiv:2103.01100</a> · <a href="https://trailab.github.io/CaDDN/" target="_blank">项目主页</a></li>
+      <li>Roddick, T., Kendall, A., &amp; Cipolla, R. <i>Orthographic Feature Transform for Monocular 3D Object Detection</i>. BMVC 2019. <a href="https://arxiv.org/abs/1811.08188" target="_blank">arXiv:1811.08188</a></li>
+      <li>Philion, J., &amp; Fidler, S. <i>Lift, Splat, Shoot</i>. ECCV 2020. <a href="https://arxiv.org/abs/2008.05711" target="_blank">arXiv:2008.05711</a>（<a href="lss.html">本系列第 17 篇</a>）</li>
+      <li>Fu, H., Gong, M., Wang, C., Batmanghelich, K., &amp; Tao, D. <i>Deep Ordinal Regression Network for Monocular Depth Estimation</i>. CVPR 2018. <a href="https://arxiv.org/abs/1806.02446" target="_blank">arXiv:1806.02446</a>（SID 离散化来源）</li>
+      <li>Park, D., Ambrus, R., Guizilini, V., Li, J., &amp; Gaidon, A. <i>Is Pseudo-Lidar needed for Monocular 3D Object detection? (DD3D)</i>. ICCV 2021. <a href="https://arxiv.org/abs/2108.06417" target="_blank">arXiv:2108.06417</a></li>
+      <li>Zhang, Y., Lu, J., &amp; Zhou, J. <i>Objects are Different: Flexible Monocular 3D Object Detection (MonoFlex)</i>. CVPR 2021. <a href="https://arxiv.org/abs/2104.02323" target="_blank">arXiv:2104.02323</a></li>
+      <li>Chong, Z., Zhu, X., Zhang, W., et al. <i>MonoDistill: Learning Spatial Features for Monocular 3D Object Detection</i>. ICLR 2022. <a href="https://arxiv.org/abs/2201.10830" target="_blank">arXiv:2201.10830</a></li>
+      <li>Li, Y., Ge, Z., Yu, G., et al. <i>BEVDepth: Acquisition of Reliable Depth for Multi-View 3D Object Detection</i>. AAAI 2023. <a href="https://arxiv.org/abs/2206.10092" target="_blank">arXiv:2206.10092</a>（<a href="bevdepth.html">本系列第 24 篇</a>）</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---- 演示 1：LID 离散化对比 ---- */
+(() => {
+  const cv = document.getElementById('cv-lid'); if (!cv) return;
+  const slider = document.getElementById('lid-d'), dv = document.getElementById('lid-dv'), read = document.getElementById('lid-read');
+  const DMIN = 2, DMAX = 52, D = 12;
+  const cLID = (DMAX - DMIN) / (D * (D + 1));
+  const edges = {
+    UD:  k => DMIN + (DMAX - DMIN) * k / D,
+    SID: k => DMIN + (DMAX - DMIN) * (k / D) * (k / D),
+    LID: k => DMIN + cLID * k * (k + 1)
+  };
+  function binAt(d, e) { for (let k = 0; k < D; k++) if (d < e(k + 1) || k === D - 1) return k; return D - 1; }
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const d = parseFloat(slider.value);
+    const split = W * 0.47;
+    /* 左：三行 bin 刻度 */
+    const rows = [['UD', FAINT], ['SID', PUR], ['LID', ACC]];
+    const x0 = 64, x1 = split - 16;
+    const X = v => x0 + (v - DMIN) / (DMAX - DMIN) * (x1 - x0);
+    ctx.font = '12px var(--mono)'; ctx.textAlign = 'left';
+    ctx.fillStyle = INK; ctx.fillText('2 m', x0 - 6, 34); ctx.fillText('52 m', x1 - 20, 34);
+    rows.forEach(([nm, col], r) => {
+      const y = 66 + r * 56;
+      ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.fillStyle = INKSOFT; ctx.fillText(nm, 10, y + 4);
+      for (let k = 0; k <= D; k++) {
+        const e = edges[nm](k);
+        ctx.strokeStyle = col; ctx.globalAlpha = .8;
+        ctx.beginPath(); ctx.moveTo(X(e), y - 7); ctx.lineTo(X(e), y + 7); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      const k = binAt(d, edges[nm]);
+      const a = edges[nm](k), b = edges[nm](k + 1);
+      ctx.fillStyle = col; ctx.globalAlpha = .22;
+      ctx.fillRect(X(a), y - 9, Math.max(2, X(b) - X(a)), 18);
+      ctx.globalAlpha = 1;
+    });
+    /* 当前深度竖线 */
+    ctx.strokeStyle = WARM; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(X(d), 48); ctx.lineTo(X(d), 188); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = WARM; ctx.fillText('d=' + d.toFixed(1), X(d) + 4, 48);
+    /* 右：相对量化误差曲线 */
+    const px0 = split + 46, px1 = W - 14, py0 = 20, py1 = H - 34;
+    ctx.strokeStyle = LINE;
+    ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px0, py1); ctx.lineTo(px1, py1); ctx.stroke();
+    const YMAX = 50;
+    const PY = e => py1 - Math.min(e, YMAX) / YMAX * (py1 - py0);
+    const PX = v => px0 + (v - DMIN) / (DMAX - DMIN) * (px1 - px0);
+    ctx.fillStyle = INKSOFT; ctx.font = '11px var(--mono)';
+    [0, 25, 50].forEach(g => { ctx.fillText(g + '%', px0 - 34, PY(g) + 4); ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(px0, PY(g)); ctx.lineTo(px1, PY(g)); ctx.stroke(); });
+    ctx.fillText('2m', px0 - 4, py1 + 16); ctx.fillText('52m', px1 - 18, py1 + 16);
+    rows.forEach(([nm, col]) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+      let started = false;
+      for (let v = DMIN + .05; v <= DMAX; v += .15) {
+        const k = binAt(v, edges[nm]);
+        const w = edges[nm](k + 1) - edges[nm](k);
+        const e = w / 2 / v * 100;
+        const yy = PY(e);
+        if (!started) { ctx.moveTo(PX(v), yy); started = true; } else ctx.lineTo(PX(v), yy);
+      }
+      ctx.stroke();
+      const k = binAt(d, edges[nm]);
+      const w = edges[nm](k + 1) - edges[nm](k);
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(PX(d), PY(w / 2 / d * 100), 4, 0, 7); ctx.fill();
+    });
+    /* 读数 */
+    const parts = rows.map(([nm, col]) => {
+      const k = binAt(d, edges[nm]);
+      const w = edges[nm](k + 1) - edges[nm](k);
+      return '<b style="color:' + col + '">' + nm + '</b> bin宽 ' + w.toFixed(2) + ' m（±' + (w / 2 / d * 100).toFixed(1) + '%）';
+    });
+    read.innerHTML = '目标深度 <b class="mono">' + d.toFixed(1) + ' m</b>：' + parts.join('　·　') +
+      '。近处 SID 最细、远处 LID 最细，UD 全程最粗——LID 是两者的平衡。';
+  }
+  slider.addEventListener('input', () => { dv.textContent = parseFloat(slider.value).toFixed(1) + ' m'; draw(); });
+  draw();
+})();
+
+/* ---- 演示 2：一个像素，三种命运 ---- */
+(() => {
+  const cv = document.getElementById('cv-modes'); if (!cv) return;
+  const btns = Array.from(document.querySelectorAll('.mode-btn'));
+  const read = document.getElementById('modes-read');
+  const TRU = 40, EST = 34, LAT = 3;   /* 真值深度 / 错误点估计 / 车辆横向位置 */
+  let mode = 1;
+  const rnd = mulberry32(77);
+  /* 三种分布的采样网格 */
+  const gpdf = (x, mu, sig) => Math.exp(-0.5 * ((x - mu) / sig) * ((x - mu) / sig));
+  function weight(m, z) {
+    if (m === 0) return gpdf(z, EST, 0.9);
+    if (m === 1) return gpdf(z, TRU, 2.6) + 0.06 * gpdf(z, 22, 4);
+    return 0.35 + 0.30 * gpdf(z, 10, 6) + 0.18 * gpdf(z, 30, 8);
+  }
+  const grid = []; for (let z = 2; z <= 52; z += 0.25) grid.push(z);
+  const clouds = [0, 1, 2].map(m => {
+    const ws = grid.map(z => weight(m, z));
+    const sum = ws.reduce((a, b) => a + b, 0);
+    const cdf = []; let acc = 0;
+    ws.forEach(w => { acc += w / sum; cdf.push(acc); });
+    const pts = [];
+    for (let i = 0; i < 170; i++) {
+      const u = rnd();
+      let k = 0; while (cdf[k] < u) k++;
+      const z = grid[Math.min(k, grid.length - 1)] + (rnd() - .5) * .25;
+      const x = LAT * z / TRU + (rnd() - .5) * 0.9;
+      pts.push([x, z]);
+    }
+    return pts;
+  });
+  const notes = [
+    '<b>Too Small（点估计）</b>：网络只输出一个深度值（34 m，偏了 6 m），全部特征质量被砸在错误平面上——BEV 里车「漂移」，与真值框完全错位。',
+    '<b>Just Right（概率分布，CaDDN）</b>：概率质量铺在正确深度附近——BEV 点云恰好覆盖真值框；剩余不确定质量拖出一小截「尾巴」，可被后续聚合容忍。',
+    '<b>Too Big（全深度复制，LSS 式无校准）</b>：特征沿整条射线均匀摊开，每个体素只分到一点质量——远处信号被稀释，车变成一条淡淡的「拖影」。'
+  ];
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const split = W * 0.44;
+    /* 左：深度分布 */
+    const lx0 = 46, lx1 = split - 12, ly0 = 24, ly1 = H - 58;
+    ctx.strokeStyle = LINE;
+    ctx.beginPath(); ctx.moveTo(lx0, ly0); ctx.lineTo(lx0, ly1); ctx.lineTo(lx1, ly1); ctx.stroke();
+    const LX = z => lx0 + (z - 2) / 50 * (lx1 - lx0);
+    let wmax = 0; grid.forEach(z => wmax = Math.max(wmax, weight(mode, z)));
+    ctx.fillStyle = INKSOFT; ctx.font = '11px var(--mono)'; ctx.textAlign = 'left';
+    [10, 20, 30, 40, 50].forEach(g => { ctx.fillText(g + 'm', LX(g) - 8, ly1 + 15); ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(LX(g), ly0); ctx.lineTo(LX(g), ly1); ctx.stroke(); });
+    /* 真值 & 点估计参考线 */
+    ctx.strokeStyle = RED; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(LX(TRU), ly0 - 4); ctx.lineTo(LX(TRU), ly1); ctx.stroke();
+    ctx.fillStyle = RED; ctx.fillText('真值 40m', LX(TRU) + 4, ly0 + 4);
+    if (mode === 0) {
+      ctx.strokeStyle = FAINT;
+      ctx.beginPath(); ctx.moveTo(LX(EST), ly0 - 4); ctx.lineTo(LX(EST), ly1); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.fillText('估计 34m', LX(EST) - 58, ly0 + 4);
+    }
+    ctx.setLineDash([]);
+    /* 分布曲线 */
+    ctx.strokeStyle = ACC; ctx.lineWidth = 2.2; ctx.fillStyle = 'rgba(43,74,203,.12)';
+    ctx.beginPath(); ctx.moveTo(LX(2), ly1);
+    grid.forEach(z => ctx.lineTo(LX(z), ly1 - weight(mode, z) / wmax * (ly1 - ly0 - 14)));
+    ctx.lineTo(LX(52), ly1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INKSOFT; ctx.fillText('像素的深度分布 α(d)', lx0, ly0 - 8);
+    /* 右：BEV 俯视 */
+    const bx0 = split + 30, bx1 = W - 24, by0 = 24, by1 = H - 58;
+    const BZ = z => by1 - z / 55 * (by1 - by0);
+    const BX = x => (bx0 + bx1) / 2 + x / 12 * (bx1 - bx0);
+    ctx.strokeStyle = LINE;
+    ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(bx1, by0); ctx.lineTo(bx1, by1); ctx.lineTo(bx0, by1); ctx.closePath(); ctx.stroke();
+    ctx.font = '10px var(--mono)';
+    [10, 20, 30, 40, 50].forEach(g => { ctx.fillStyle = INKSOFT; ctx.fillText(g + '', bx0 + 3, BZ(g) - 2); ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(bx0, BZ(g)); ctx.lineTo(bx1, BZ(g)); ctx.stroke(); });
+    /* 自车 */
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.moveTo(BX(0), by1 - 4); ctx.lineTo(BX(-1.2), by1 + 12); ctx.lineTo(BX(1.2), by1 + 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = INKSOFT; ctx.fillText('ego', BX(0) + 8, by1 + 8);
+    /* splat 点云 */
+    clouds[mode].forEach(([x, z]) => {
+      ctx.fillStyle = 'rgba(43,74,203,' + (mode === 2 ? .25 : .4) + ')';
+      ctx.fillRect(BX(x) - 1.4, BZ(z) - 1.4, 2.8, 2.8);
+    });
+    /* 真值车框 */
+    [[-2.5, 15], [LAT, TRU]].forEach(([x, z]) => {
+      ctx.strokeStyle = RED; ctx.lineWidth = 1.6;
+      ctx.strokeRect(BX(x - 0.9), BZ(z + 1.8), 1.8 / 12 * (bx1 - bx0), BZ(z - 1.8) - BZ(z + 1.8));
+    });
+    ctx.fillStyle = RED; ctx.font = '11px var(--mono)';
+    ctx.fillText('真值车框', bx1 - 58, by0 + 12);
+    read.innerHTML = notes[mode];
+  }
+  btns.forEach(b => b.addEventListener('click', () => {
+    mode = +b.dataset.m;
+    btns.forEach(x => { const on = x === b; x.style.background = on ? 'var(--ink)' : ''; x.style.color = on ? 'var(--paper)' : ''; x.style.borderColor = on ? 'var(--ink)' : ''; });
+    draw();
+  }));
+  btns[1].style.background = 'var(--ink)'; btns[1].style.color = 'var(--paper)'; btns[1].style.borderColor = 'var(--ink)';
+  draw();
+})();
+
+/* ---- 演示 3：五步消融链 ---- */
+(() => {
+  const cv = document.getElementById('cv-abla'); if (!cv) return;
+  const btns = Array.from(document.querySelectorAll('.diff-btn'));
+  const read = document.getElementById('abla-read');
+  const LABELS = ['D2.5D 基线', '+ Frustum D', '+ 深度监督', '+ α_fg 加权', '+ LID'];
+  const DATA = {
+    1: [7.83, 9.33, 19.73, 20.40, 23.57],
+    2: [5.66, 6.43, 14.03, 15.10, 16.31],
+    3: [4.84, 5.30, 11.84, 12.75, 13.84]
+  };
+  const NAMES = { 1: 'Easy', 2: 'Moderate', 3: 'Hard' };
+  let diff = 2;
+  function draw() {
+    const [ctx, W, H] = fitCanvas(cv);
+    const vals = DATA[diff];
+    const x0 = 56, x1 = W - 20, y0 = 26, y1 = H - 52;
+    const YMAX = 26;
+    const Y = v => y1 - v / YMAX * (y1 - y0);
+    ctx.font = '11px var(--mono)'; ctx.textAlign = 'left';
+    [0, 5, 10, 15, 20, 25].forEach(g => {
+      ctx.strokeStyle = g ? '#f0ece1' : LINE;
+      ctx.beginPath(); ctx.moveTo(x0, Y(g)); ctx.lineTo(x1, Y(g)); ctx.stroke();
+      ctx.fillStyle = INKSOFT; ctx.fillText(g + '', x0 - 24, Y(g) + 4);
+    });
+    const bw = (x1 - x0) / 5;
+    vals.forEach((v, i) => {
+      const bx = x0 + i * bw + bw * 0.18, bwd = bw * 0.64;
+      ctx.fillStyle = i === 2 ? WARM : ACC;
+      ctx.fillRect(bx, Y(v), bwd, y1 - Y(v));
+      ctx.fillStyle = INK; ctx.font = 'bold 13px var(--mono)'; ctx.textAlign = 'center';
+      ctx.fillText(v.toFixed(2), bx + bwd / 2, Y(v) - 8);
+      ctx.font = '11px var(--sans)'; ctx.fillStyle = INKSOFT;
+      const words = LABELS[i].split(' ');
+      words.forEach((w, wi) => ctx.fillText(w, bx + bwd / 2, y1 + 16 + wi * 13));
+      ctx.textAlign = 'left';
+      if (i > 0) {
+        const delta = v - vals[i - 1];
+        const px = x0 + i * bw - bw * 0.09;
+        const py = (Y(v) + Y(vals[i - 1])) / 2;
+        ctx.fillStyle = GRN; ctx.font = 'bold 11px var(--mono)'; ctx.textAlign = 'center';
+        ctx.fillText('+' + delta.toFixed(2), px, py);
+        ctx.textAlign = 'left';
+      }
+    });
+    const deltas = vals.map((v, i) => i ? (v - vals[i - 1]) : 0).slice(1);
+    read.innerHTML = '<b>' + NAMES[diff] + '</b> 档四步增量：' +
+      deltas.map(d => '+' + d.toFixed(2)).join(' → ') +
+      '。<b style="color:' + WARM + '">深度监督是分水岭</b>（+' + deltas[1].toFixed(2) +
+      '），此后 α_fg 与 LID 各再贡献一份——从 ' + vals[0].toFixed(2) + ' 到 ' + vals[4].toFixed(2) + '，五步全是「让深度信号更准、更细」。';
+  }
+  btns.forEach(b => b.addEventListener('click', () => {
+    diff = +b.dataset.d;
+    btns.forEach(x => { const on = x === b; x.style.background = on ? 'var(--ink)' : ''; x.style.color = on ? 'var(--paper)' : ''; x.style.borderColor = on ? 'var(--ink)' : ''; });
+    draw();
+  }));
+  btns[1].style.background = 'var(--ink)'; btns[1].style.color = 'var(--paper)'; btns[1].style.borderColor = 'var(--ink)';
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

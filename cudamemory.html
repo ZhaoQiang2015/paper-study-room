@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · 内存体系与访存</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudamemory">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 3 篇 · 基础篇</div>
+<h1>内存体系——在 GPU 的世界里，算力过剩，带宽为王</h1>
+<div class="en">register → shared/L1 → L2 → HBM 的存储地图 · 合并访存 · 有效带宽：kernel 优化八成是访存优化</div>
+<div class="meta"><span class="chip">CUDA C++ · 内存层级与访存</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#device-memory-accesses" target="_blank">官方文档</a></span><span class="chip">难度 ★★☆☆☆</span><span class="chip">CUDA 3 / 13 篇</span></div>
+<p class="abstract">写过几个能跑的 kernel 之后，真正的分水岭来了：<b>同一个算法，访存模式不同，性能可以差出一个数量级</b>。GPU 的算力早已过剩，稀缺的是把数据喂到 SM 嘴边的带宽。本篇画出 register → shared/L1 → L2 → HBM 的存储金字塔，讲透延迟与容量的数量级、合并访存（coalescing）为什么是「第一优化」，以及有效带宽怎么估算。它上承 L2 的线程组织（访存模式由谁决定），下启 L4 的 shared 分块复用（tile 为什么有效），是从「能写 CUDA」走向「写好 CUDA」的关键一篇。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">32 B</div><div class="k">对齐时连续读取 32 个 float32 覆盖 4 个 sector</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">5 种</div><div class="k">常用存储：register / local / shared / global / constant，各有作用域与寿命</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">~10×</div><div class="k">合并与非合并访存的有效带宽量级差（示意，随架构与模式变化）</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">KB 级</div><div class="k">每个 block 的 shared memory 容量档：常见上限几十 KB，取决于架构</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">为什么访存才是主战场</a></li>
+<li><a href="#s2">核心概念：存储金字塔与合并访存</a></li>
+<li><a href="#s3">五种存储全景对比</a></li>
+<li><a href="#s4">代码实战：strided 扫频与 shared 模板</a></li>
+<li><a href="#s5">交互演示：一个 warp 去取数</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与 L2、L4、PyTorch 的协作</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>为什么访存才是主战场</h2>
+<p>先建立一个反直觉的事实：<b>现代 GPU 的瓶颈几乎从来不是计算</b>。以一张主流数据中心卡为例（典型量级，随架构变化）：FP32 峰值算力以 <b>数十 TFLOPS</b> 计，而 HBM 显存带宽以 <b>1~2 TB/s</b> 计。粗算一笔账——每从显存读一个 4 字节的 float，芯片可以做完上万次乘加。换句话说，<b>算力是过剩的，喂数据的能力是稀缺的</b>，这就是业界常说的「内存墙（memory wall）」。</p>
+<div class="callout"><div class="t">心智模型：千人后厨与几条传菜通道</div>
+把 GPU 想成一家有上千名厨师（CUDA core）的餐厅，却只有几条狭窄的传菜通道（内存总线）。菜单（算法）再简单，只要传菜跟不上，厨师只能干等。<b>kernel 优化的本质，就是让每一条传菜通道每次都满载</b>——这就是「合并访存」与「数据复用」要做的事。衡量「一道菜值不值得做」的指标叫算术强度（每字节搬运换来多少次浮点运算），它是 L7 Roofline 模型的主角，本篇先用直觉建立它。</div>
+<p>三个推论，贯穿整个 CUDA 子系列：</p>
+<ul>
+<li><b>性能差一个数量级，先怀疑访存</b>：同样的向量加法，连续访问与随机访问的有效带宽可以相差约 10 倍甚至更多（第 5 节演示眼见为实）；</li>
+<li><b>「离 SM 越近的存储越快但越小」</b>：register 按个数算、shared 按 KB 算、HBM 按 GB 算——优化的核心动作就是<b>把要反复用的数据搬近一点</b>（L4 的 tile 正是这一思想的教科书案例）；</li>
+<li><b>访存模式由线程组织决定</b>：L2 讲的 threadIdx → 数据下标的映射，直接决定一个 warp 的 32 次访问覆盖几个 32 B sector——L2 与本篇是一体两面。</li>
+</ul>
+<p>所以本篇的学习目标不是背 API，而是建立一套「带宽账本」：看到一个 kernel，能立刻估算它搬了多少字节、最少需要多少时间、有没有浪费。账本只有两个变量——字节数与事务数，下面逐个展开。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：存储金字塔与合并访存</h2>
+<h3><span class="no">2.1</span>存储层级金字塔：越快越小，越慢越大</h3>
+<p>GPU 的存储不是一块平地，而是一座金字塔：<b>塔尖快而贵，塔底慢而大</b>。数据从塔底爬到塔尖，延迟可以差两个数量级；优化就是在正确的时机把正确的数据放到正确的层级上。</p>
+<div class="arch-fig"><div class="af-t">GPU 存储层级金字塔（单 SM 视角 · 数值为典型量级，随架构变化）</div>
+<svg viewBox="0 0 960 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="pyr" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#166534"/><stop offset="1" stop-color="#5b8a67"/>
+    </linearGradient>
+  </defs>
+  <polygon points="480,18 380,86 580,86" fill="#166534" opacity="0.95"/>
+  <polygon points="372,94 588,94 668,158 292,158" fill="#2f7a4b" opacity="0.9"/>
+  <polygon points="284,166 676,166 756,230 204,230" fill="#4d8a63" opacity="0.85"/>
+  <polygon points="196,238 764,238 836,288 124,288" fill="#6b9a7d" opacity="0.8"/>
+  <text x="480" y="66" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700">Register · 每线程私有 · 约 1 个时钟周期</text>
+  <text x="480" y="132" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700">Shared / L1 · 每 SM 数十~上百 KB · 约 20~30 周期</text>
+  <text x="480" y="204" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700">L2 Cache · 全卡共享数 MB~数十 MB · 约 200 周期</text>
+  <text x="480" y="270" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700">Global Memory (HBM) · 数十 GB · 约 400~800 周期</text>
+  <text x="30" y="60" fill="#166534" font-size="12.5" font-weight="700">快 · 小 · 贵</text>
+  <text x="30" y="284" fill="#4a5168" font-size="12.5" font-weight="700">慢 · 大 · 便宜</text>
+</svg>
+<figcaption>register 没有「地址」，编译器把局部变量直接分配进去；shared 与 L1 在现代架构上共享同一块片上 SRAM（可配比）；L2 是全卡统一的缓存；HBM 在显存颗粒上，离 SM 最远。容量与延迟均为<b>典型量级，随架构变化</b>——写论文或报告时请查对应架构的白皮书。</figcaption>
+</div>
+<p>用一句话记住每一层的「人设」：</p>
+<ul>
+<li><b>register</b>：线程的「手」——直接拿，零等待；但每个线程只有几十个到 255 个，放不下就溢出到 local memory（见 s6 坑 2）；</li>
+<li><b>shared memory</b>：一个 block 内所有线程的「公共白板」——程序员显式管理的片上缓存，是 L4 tile 复用与 L5 归约的舞台；</li>
+<li><b>L2</b>：全卡的「中转仓库」——所有 SM 的 global 访问都经过它，跨 block 的数据交换靠它提速；</li>
+<li><b>global (HBM)</b>：真正的「大货仓」——容量管够，但每次往返要几百个周期，必须「整车整车」地搬。</li>
+</ul>
+<h3><span class="no">2.2</span>合并访存：一个 warp 的一次访问 = 尽量少的几笔事务</h3>
+<p>在计算能力 6.0 及以上的 GPU 上，可以用 32 B sector 计算一个 warp 的合并访存请求。假设 32 个 lane 各读一个 float32，首地址对齐。连续读取占 128 B，覆盖 4 个 sector。步长为 2 时覆盖 8 个 sector。高度分散的访问最多覆盖 32 个 sector。覆盖越大，相同有效载荷占请求字节的比例越低。<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#coalesced-access-to-global-memory" target="_blank" rel="noopener noreferrer">NVIDIA CUDA Best Practices Guide</a></p>
+<h3><span class="no">2.3</span>有效带宽：优化有没有用，用账本说话</h3>
+<div class="formula"><div class="cap">有效带宽（effective bandwidth）</div>
+$$\text{BW}_{\text{eff}}=\frac{\text{kernel 实际需要读写的字节数}}{\text{kernel 实际耗时}}$$
+<div class="formula-note"><p>分子取算法所需的读写字节数。合并访存程度影响请求的 sector 数，缓存命中与并发还会影响实际耗时。固定有效读写量时，两种方案的有效带宽之比等于执行时间的反比。可用 CUDA event 计时，另用性能分析器观察真实流量。\(\text{BW}_{\text{eff}}\) 的单位通常写作 GB/s。</p></div></div>
+<h3><span class="no">2.4</span>AoS vs SoA：数据布局决定事务数</h3>
+<p>同样的粒子数据，两种摆法命运迥异。<b>AoS（结构体数组）</b>把 x、y、z 交错存放，warp 只想读 x 时，每个线程都要连带着把 y、z 所在的段拉进来；<b>SoA（数组结构体）</b>把 x、y、z 分三个数组连续存放，读 x 就是教科书式的合并访存：</p>
+<div class="tblwrap"><table>
+<caption>AoS 与 SoA 的内存布局对比（以 32 个粒子的 x/y/z 坐标为例，每格 4B）</caption>
+<thead><tr><th>布局</th><th>内存排布（前几个元素）</th><th>warp 读 x 的 sector 数</th><th>请求内有效字节占比</th></tr></thead>
+<tbody>
+<tr><td>AoS：<code>struct{x,y,z} p[N]</code></td><td><code>x0 y0 z0 x1 y1 z1 x2 …</code></td><td class="num">12（相邻 lane 间隔 12 B）</td><td class="num">≈ 1/3</td></tr>
+<tr class="hl"><td>SoA：<code>float x[N], y[N], z[N]</code></td><td><code>x0 x1 x2 … x31</code>（x 数组连续 128 B）</td><td class="num">4</td><td class="num">≈ 100%</td></tr>
+</tbody>
+</table></div>
+<p>这条原则在 PyTorch 世界的回声，就是 <code>contiguous()</code> 与 <code>channels_last</code> 布局之争——数据怎么摆，决定 kernel 怎么跑（s7 展开）。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>五种存储全景对比</h2>
+<p>把本篇要用的五种存储一次性摆到一张表上。重点看三列：<b>谁看得见</b>（作用域）、<b>活多久</b>（生命周期）、<b>有多快</b>（延迟量级，均为典型值、随架构变化）：</p>
+<div class="tblwrap"><table>
+<caption>CUDA 常用存储对比（延迟与容量为典型量级，随架构变化）</caption>
+<thead><tr><th>存储</th><th>声明方式</th><th>作用域</th><th>生命周期</th><th>典型延迟</th><th>容量量级</th><th>一句话人设</th></tr></thead>
+<tbody>
+<tr><td><b>Register</b></td><td>局部变量（编译器分配）</td><td>单线程</td><td>线程存活期</td><td class="num">~1 周期</td><td class="num">每线程最多 255 个</td><td>最快的「手」，放不下就溢出</td></tr>
+<tr><td><b>Local</b></td><td>溢出的局部变量 / 大局部数组</td><td>单线程</td><td>线程存活期</td><td class="num">同 global（数百周期）</td><td class="num">借用显存</td><td>名字叫 local，物理在 HBM，能不用就不用</td></tr>
+<tr class="hl"><td><b>Shared</b></td><td><code>__shared__</code></td><td>单 block 内所有线程</td><td>block 存活期</td><td class="num">~20–30 周期</td><td class="num">每 SM 数十~上百 KB（按 block 配额）</td><td>程序员管的片上缓存，L4 的主角</td></tr>
+<tr><td><b>Global</b></td><td><code>cudaMalloc</code> / <code>__device__</code></td><td>全 grid + host</td><td>直到 <code>cudaFree</code></td><td class="num">~400–800 周期</td><td class="num">数十 GB</td><td>大货仓，必须合并访问</td></tr>
+<tr><td><b>Constant</b></td><td><code>__constant__</code></td><td>全 grid + host</td><td>程序期</td><td class="num">命中缓存 ~几周期</td><td class="num">64 KB</td><td>全 warp 读同一地址时广播，只读</td></tr>
+</tbody>
+</table></div>
+<p>三条补充：其一，<b>local memory 是个陷阱名词</b>——它是「线程私有」的意思，物理上却放在 global 显存里，register 装不下的变量被编译器悄悄放到这里，性能无声下滑（s6 坑 2）。其二，<b>constant 的超能力是广播</b>：整个 warp 读同一地址时一次广播服务全部线程，适合存放所有线程共享的常量参数；但各线程读不同地址时反而串行化（s6 坑 3）。其三，<b>shared 是「按 block 申请、按 SM 着陆」</b>的——每个 block 声明多少 shared，直接影响一个 SM 能同时驻留几个 block（occupancy，L5/L7 还会回来算这笔账）。</p>
+<div class="callout green"><div class="t">统一内存（Unified Memory）一句话</div>
+<code>cudaMallocManaged</code> 分配的指针 host 与 device 都能直接解引用，数据按页在 CPU/GPU 之间按需迁移——写法上「没有搬运」，物理上搬运仍在发生。它适合原型开发与稀疏、不规则的访问；追求极限带宽时仍应显式 <code>cudaMemcpy</code>（或使用 prefetch 提示）。细节在 L6 流与拷贝优化中展开。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：strided 扫频与 shared 模板</h2>
+<p>两个实验，把本篇的账本落到实处。<b>实验一</b>：同一段数据，用不同步长去读，看事务数如何把有效带宽打骨折。两个 kernel 逻辑几乎一样，唯一区别是下标映射 <code>tid*1</code> 还是 <code>tid*stride</code>：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">coalesce_bench.cu</span><button class="copybtn">复制</button></div><pre><code class="language-cuda">#include &lt;cstdio&gt;
+#define N (1 &lt;&lt; 26)   // 64M 个 float，256MB
+
+// 合并访问：对齐的 32 个连续 float 覆盖 4 个 32 B sector
+__global__ void read_coalesced(const float* __restrict__ in,
+                               float* __restrict__ out, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;   // 相邻线程 → 相邻地址
+    if (i &lt; n) out[i] = in[i] * 2.0f;
+}
+
+// 步长访问：相邻线程的地址间隔 stride 个 float
+// stride=2 时对齐的首个 warp 覆盖 8 个 32 B sector
+__global__ void read_strided(const float* __restrict__ in,
+                             float* __restrict__ out, int n, int stride) {
+    int t = blockIdx.x * blockDim.x + threadIdx.x;
+    int i = t * stride;                              // 相邻线程 → 间隔 stride
+    if (i &lt; n) out[t] = in[i] * 2.0f;                // 写侧只写 1/stride，聚焦读侧
+}
+
+int main() {
+    float *in, *out;
+    cudaMalloc(&amp;in,  (size_t)N * sizeof(float));
+    cudaMalloc(&amp;out, (size_t)N * sizeof(float));
+
+    int threads = 256;
+    for (int stride = 1; stride &lt;= 16; stride &lt;= 2) {
+        int blocks = (N / stride + threads - 1) / threads;
+        if (stride == 1) read_coalesced&lt;&lt;&lt;N / threads, threads&gt;&gt;&gt;(in, out, N);
+        else             read_strided&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(in, out, N, stride);
+        // 正式计时请用 cudaEvent 或 nsys（L7），此处聚焦访存模式本身
+    }
+    cudaDeviceSynchronize();
+    cudaFree(in); cudaFree(out);
+    return 0;
+}</code></pre></div>
+<p>以首个完整 warp 为例，假设首地址按 32 B 对齐。步长从 1 增到 8 时，覆盖的 sector 数增加。步长达到 8 后，各 lane 已落在不同 sector，每个请求最多覆盖 32 个。</p>
+<div class="tblwrap"><table>
+<caption>32 个 lane 各读取一个 float32 时的 sector 覆盖</caption>
+<thead><tr><th>stride</th><th>覆盖的 sector 字节数</th><th>sector 数</th><th>有效字节占比</th></tr></thead>
+<tbody>
+<tr class="hl"><td class="num">1</td><td>128 B</td><td class="num">4</td><td class="num">100%</td></tr>
+<tr><td class="num">2</td><td>256 B</td><td class="num">8</td><td class="num">50%</td></tr>
+<tr><td class="num">4</td><td>512 B</td><td class="num">16</td><td class="num">25%</td></tr>
+<tr><td class="num">8</td><td>1024 B</td><td class="num">32</td><td class="num">12.5%</td></tr>
+<tr><td class="num">16</td><td>1024 B</td><td class="num">32</td><td class="num">12.5%</td></tr>
+</tbody>
+</table></div>
+<p><b>实验二</b>：shared memory 的第一次登场——1D 五点模糊（stencil）。每个输出需要左右各 2 个邻居，naive 写法每个元素从 global 读 5 次；改成先把一整块（含两侧 halo）搬进 shared，每个元素只从 global 读 1 次，邻居从片上读：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">stencil_shared.cu</span><button class="copybtn">复制</button></div><pre><code class="language-cuda">#define RADIUS 2
+#define TILE 256
+
+// out[i] = (in[i-2] + in[i-1] + in[i] + in[i+1] + in[i+2]) / 5
+__global__ void blur_shared(const float* __restrict__ in,
+                            float* __restrict__ out, int n) {
+    __shared__ float s[TILE + 2 * RADIUS];   // 块内数据 + 左右 halo
+    int g = blockIdx.x * TILE + threadIdx.x; // 本线程负责的输出下标
+    int l = threadIdx.x + RADIUS;            // 对应 shared 中的位置
+
+    s[l] = (g &lt; n) ? in[g] : 0.0f;           // 主数据：每元素恰好读 1 次
+    if (threadIdx.x &lt; RADIUS) {              // 边界线程顺手搬 halo
+        int gl = g - RADIUS, gr = g + TILE;
+        s[l - RADIUS]      = (gl &gt;= 0) ? in[gl] : 0.0f;
+        s[l + TILE]        = (gr &lt; n)  ? in[gr] : 0.0f;
+    }
+    __syncthreads();                         // 等全 block 搬完再用！
+
+    if (g &lt; n) {
+        float acc = 0.0f;
+        #pragma unroll
+        for (int d = -RADIUS; d &lt;= RADIUS; ++d) acc += s[l + d];
+        out[g] = acc / (2 * RADIUS + 1);     // 5 次读全部命中片上
+    }
+}</code></pre></div>
+<p>三个细节值得品味：其一，<b>halo（光晕区）</b>是 stencil 类 kernel 的通用结构——块边界的数据隔壁 block 也要用，多读 RADIUS 个换来块内全部片上命中；其二，<b><code>__syncthreads()</code> 是 shared 编程的生死线</b>，没有它你可能读到邻居还没来得及写入的旧值（L4/L5 会反复与它打交道）；其三，这个 kernel 的读侧天然合并（<code>s[l] = in[g]</code> 相邻线程读相邻地址）——<b>好的 shared 用法总是从好的合并访存开始</b>。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：一个 warp 去取数</h2>
+<p>点击「连续」「步长访问」或「随机访问」，观察相同的 32 个 lane 怎样覆盖不同数量的 sector。图中只列出当前模式可能命中的 sector，真实地址由下方的编号标出。</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">Warp 读取与 32 B sector</div><div class="ds">每个 lane 读取 1 个 float32。连线指向其命中的 sector。</div></div></div>
+<div class="demo-body">
+<div class="study-figure-scroll" role="region" aria-label="可横向滚动的 warp 访存示意图" tabindex="0" style="overflow-x:auto"><canvas id="cv-warp" width="1040" height="360" role="img" aria-label="32 个线程和各自所属的访存 sector" style="display:block;width:100%;min-width:680px;height:360px;border-radius:10px;background:#fff"></canvas></div>
+<div class="btn-row">
+<button id="wm-play" class="on">⏸ 暂停</button><button id="wm-replay">↺ 重播</button><button id="wm-seq" class="on">连续 (stride 1)</button><button id="wm-str">步长访问</button><button id="wm-rnd">随机访问</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">步长 stride</span><input type="range" id="wm-stride" min="1" max="16" value="2" step="1"><span class="sl-val" id="wm-stridev">2</span></div>
+<div class="legend"><span><i style="background:#166534"></i>当前请求命中的 sector</span><span><i style="background:#e3ddcd"></i>尚未命中</span></div>
+<div class="demo-read msg" id="wm-msg"></div>
+<div class="demo-note">占比按不同 float32 地址的字节数除以覆盖的 sector 字节数计算。实际 DRAM 流量和耗时需结合缓存与性能计数器验证。</div>
+</div>
+</div>
+<div class="callout warm"><div class="t">用四种步长核对覆盖数</div>
+首地址对齐时，stride 1、2、4、8 对应 <b>4、8、16、32</b> 个 sector。继续把 stride 增至 16 仍是 32 个 sector，地址跨度会继续增大。</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · 按列读 / 大步长读，亲手打碎合并</div>
+最典型的场景：行主序存储的矩阵，kernel 却让相邻线程沿<b>列</b>方向取数——线程 0 读 <code>a[0]</code>、线程 1 读 <code>a[N]</code>，列间隔足够大时，一个 warp 会访问 32 个不同的 sector。<b>根因</b>是 threadIdx → 下标的映射与物理布局不匹配。<b>最佳实践</b>：让 <code>threadIdx.x</code> 永远对应内存中最内层（连续）维度；绕不开时（如矩阵转置）用 shared memory 做中转——这正是 L4 tile 的动机之一。</div>
+<div class="callout red"><div class="t">坑 2 · register 溢出到 local memory，性能无声下滑</div>
+局部数组开太大、循环变量太多，编译器会把放不下的变量「溢出」到 local memory——名字里有 local，物理上却在显存，延迟数百周期。更糟的是<b>不报错、不警告</b>，只是变慢。<b>根因</b>：每线程 register 有硬上限（最多 255 个）。<b>最佳实践</b>：编译加 <code>-Xptxas -v</code> 查看每个 kernel 的 register 用量与 <code>spill</code> 字节数；出现 spill 就拆 kernel、缩小局部数组或改用 shared。</div>
+<div class="callout warm"><div class="t">坑 3 · 把 constant 当 global 用</div>
+<code>__constant__</code> 的超能力是<b>广播</b>：全 warp 读<b>同一地址</b>时一次广播服务 32 个线程，极快。但如果各线程读<b>不同地址</b>（比如按 threadIdx 索引常量数组），访问被串行化，比 global 还慢。<b>根因</b>：constant 缓存为「统一地址广播」设计，不是通用只读缓存。<b>最佳实践</b>：只把「所有线程共享的少量常量参数」（卷积小核、物理常数）放 constant，且容量只有 64 KB。</div>
+<div class="callout warm"><div class="t">坑 4 · 以为 shared memory 无限大</div>
+每个 block 可用的 shared 默认有上限，<b>超过 48KB 需要 <code>cudaFuncSetAttribute</code> 显式申请动态 shared 上限</b>，且总配额取决于架构（常见每 SM 数十到一百多 KB）。超配轻则 kernel 启动失败，重则一个 SM 只能驻留一个 block、occupancy 崩掉。<b>最佳实践</b>：shared 按需申请、宁小勿大；<code>static</code> 声明装不下时改动态 shared（<code>extern __shared__</code> + 启动参数第三项）。</div>
+<div class="callout warm"><div class="t">坑 5 · H2D 拷贝用 pageable 内存，带宽悄悄打折</div>
+<code>cudaMemcpy</code> 从普通 <code>malloc</code> 的可分页内存拷贝时，驱动要先经一块内部临时缓冲倒一手，带宽明显低于理论值；改用 <code>cudaHostAlloc</code> 的<b>锁页（pinned）内存</b>才能跑满 PCIe/NVLink，而且是异步拷贝的前提。<b>根因</b>：可分页内存在拷贝期间可能被操作系统换出，DMA 引擎无法直接寻址。<b>最佳实践</b>：大数据量、反复搬运的 host 缓冲一律 pinned——这是 L6 流与重叠的伏笔。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 写 kernel 前先画 threadIdx → 地址的映射草图，确认 warp 访问连续；② 性能异常先算有效带宽，别先怀疑算法；③ 发布前跑一次 <code>-Xptxas -v</code> 与 <code>ncu</code>（L7）看 spill 与事务统计；④ 读多写少、全 warp 同地址的数据考虑 constant/只读缓存（<code>__restrict__</code>）；⑤ 能用 SoA 就不用 AoS。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 L2、L4、PyTorch 的协作</h2>
+<p>内存体系不是孤立的一课，它是 CUDA 子系列的「承重墙」——前后每一篇都在借用本篇的概念：</p>
+<ul>
+<li><b>回看 L2（线程层次）</b>：block 怎么划分、<code>threadIdx</code> 怎么映射到数据，直接决定一个 warp 的访问是否合并。<b>线程组织是因，访存模式是果</b>——两篇合在一起才构成完整的 kernel 设计方法论（<a href="cudathreads.html">L2 · 线程层次与硬件</a>）；</li>
+<li><b>前看 L4（Shared 与 GEMM）</b>：为什么 tile 能把 GEMM 从带宽瓶颈里救出来？因为把 A、B 子块搬进 shared 后，每个数据被复用 T 次——<b>tile 就是本篇「搬近一点、反复使用」思想的工程化</b>（<a href="cudagemm.html">L4 · Shared 内存与 tiled GEMM</a>）；</li>
+<li><b>横看 PyTorch（数据布局）</b>：<code>tensor.contiguous()</code>、<code>channels_last</code> 这些布局 API 的存在理由，归根到底是<b>让相邻线程访问相邻地址</b>。看完本篇再读 PyTorch 子系列的存储与 stride 章节，会有一种「底层逻辑对上了」的通透感（<a href="tensor.html">PyTorch L1 · Tensor 张量</a>）；</li>
+<li><b>远望 L6/L7</b>：pinned 内存与流重叠（L6）解决「怎么搬得快」，Roofline 与 ncu（L7）解决「怎么量化还差多少」——两者的语言都是本篇建立的「字节数 / 事务数 / 有效带宽」。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+L2 回答「谁来算」，本篇回答「数据怎么喂」，L4 回答「怎么喂得聪明」。三者合一，就是 CUDA 性能优化的全部基本功。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>本篇要点回顾：GPU 算力过剩、带宽稀缺，<b>kernel 优化八成是访存优化</b>；存储是金字塔——register / shared·L1 / L2 / HBM 越快越小；合并访存让一个 warp 覆盖尽量少的 32 B sector；有效带宽 = 有用字节 ÷ 实际耗时，是检验优化的账本；AoS 改 SoA、消除 register 溢出、constant 只用于广播、shared 按需申请、H2D 用 pinned——五个坑对应五条肌肉记忆。下面用一条时间线回顾 GPU 内存子系统的演进，并给出下一步路径：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2010</div><div class="tl-title">Fermi：引入真正的 L1/L2 缓存体系</div></div><div class="tl-body"><p>此前 GPU 只有 shared 与纹理缓存；Fermi 首次加入全卡统一 L2 与可配比的 L1/shared（16/48KB），「金字塔」形态从此确立。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">Pascal P100：HBM2 登场，带宽进入 TB/s 时代</div></div><div class="tl-body"><p>堆叠式 HBM2 取代 GDDR5X，显存带宽跃升至数百 GB/s 量级——「带宽稀缺」的内涵从此由「缺频率」变为「缺利用效率」，合并访存的价值反而更高。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017</div><div class="tl-title">Volta：L1 与 shared 合并为统一片上 SRAM</div></div><div class="tl-body"><p>每 SM 128KB 统一存储可在 L1 与 shared 间灵活配比，shared 上限大幅提高——为更大的 tile 与更激进的复用策略打开空间。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2022</div><div class="tl-title">Ampere → Hopper：A100/H100 的 HBM2e/HBM3 与异步拷贝</div></div><div class="tl-body"><p>带宽冲向 2–3 TB/s 量级，并引入 <code>cp.async</code>（Ampere）与 TMA（Hopper）等「绕过 register 直接填 shared」的硬件搬运机制——软件 tile 思想逐步硬件化。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → L4 · Shared 内存与 tiled GEMM</div></div><div class="tl-body"><p>动手清单：① 把 s4 的 stride 实验跑出自己卡上的真实曲线；② 给 stencil kernel 故意去掉 <code>__syncthreads()</code> 观察错误；③ 用 <code>-Xptxas -v</code> 查看 register 用量；④ 进入 <a href="cudagemm.html">第 4 篇 · Shared 内存与 tiled GEMM</a>，看「搬近一点」如何在深度学习最重要的 kernel 上兑现一个数量级的加速。</p><div class="kv"><span>L1 编程模型</span><span>L2 线程层次</span><span>L3 内存体系（本篇）</span><span>→ L4 Shared 与 GEMM</span><span>→ L5 同步与归约</span></div></div></div>
+</div>
+<p>动手建议：学完本篇后，回过头重写你最早的向量加法 kernel——把步长改成 2 再改成 8，亲手把带宽打骨折，再改回来。「先弄坏、再修好」是建立访存直觉最快的路径。下一篇我们把这套直觉用到极致：<b>用 shared memory 把矩阵乘的每个字节复用 16 次</b>。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html" target="_blank">CUDA C++ Programming Guide</a>——内存层级、合并访存与 <code>__shared__</code>/<code>__constant__</code> 语义的权威定义（本文主要出处）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank">CUDA C++ Best Practices Guide</a>——Memory Optimizations 章节：coalescing、shared 配额与传输优化的官方清单。</li>
+<li>Mark Harris（Parallel Forall）：<a href="https://developer.nvidia.com/blog/using-shared-memory-cuda-cc/" target="_blank">Using Shared Memory in CUDA C/C++</a>——shared memory 静态/动态声明与 stencil 案例的经典博文。</li>
+<li>Mark Harris（Parallel Forall）：<a href="https://developer.nvidia.com/blog/how-access-global-memory-efficiently-cuda-c-kernels/" target="_blank">How to Access Global Memory Efficiently in CUDA C/C++ Kernels</a>——合并访存与 strided 访问实测的经典之作（本文 s4 实验原型）。</li>
+<li>Mark Harris（Parallel Forall）：<a href="https://developer.nvidia.com/blog/unified-memory-cuda-beginners/" target="_blank">Unified Memory for CUDA Beginners</a>——cudaMallocManaged 与按需分页迁移的入门讲解。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__MEMORY.html" target="_blank">CUDA Runtime API · Memory Management</a>——cudaMalloc / cudaMemcpy / cudaHostAlloc / cudaMallocManaged 的接口细节。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+
+<script>
+/* Warp load illustration with 32-byte sectors. */
+(function () {
+  const canvas = document.getElementById('cv-warp');
+  const message = document.getElementById('wm-msg');
+  const lanes = 32, elementsPerSector = 8, poolElements = 512;
+  const random = mulberry32(20240307);
+  const randomAddresses = Array.from({ length: lanes }, () => Math.floor(random() * poolElements));
+  let mode = 'seq', stride = 2, playing = true, t = 0, lastTs = null, lastKey = '';
+  const laneAddress = lane => mode === 'seq' ? lane : mode === 'str' ? lane * stride : randomAddresses[lane];
+  const sectorOf = address => Math.floor(address / elementsPerSector);
+
+  function draw() {
+    const [ctx, width, height] = fitCanvas(canvas);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, width, height);
+
+    const margin = 32;
+    const span = width - margin * 2;
+    const laneStep = span / lanes;
+    const laneWidth = Math.min(20, laneStep - 3);
+    const addresses = Array.from({ length: lanes }, (_, lane) => laneAddress(lane));
+    const sectorIds = [...new Set(addresses.map(sectorOf))].sort((a, b) => a - b);
+    const columns = 8;
+    const sectorWidth = span / columns;
+    const boxes = new Map(sectorIds.map((id, index) => [id, {
+      x: margin + (index % columns) * sectorWidth + sectorWidth / 2,
+      y: 133 + Math.floor(index / columns) * 50
+    }]));
+    const active = Math.min(lanes, Math.floor(Math.min(t / 1.6, 1) * lanes + 1e-6));
+    const visited = addresses.slice(0, active);
+    const hits = new Map();
+    for (const address of visited) {
+      const sector = sectorOf(address);
+      hits.set(sector, (hits.get(sector) || 0) + 1);
+    }
+
+    ctx.textAlign = 'left';
+    ctx.font = '600 14px sans-serif';
+    ctx.fillStyle = '#4a5168';
+    ctx.fillText('32 个 lane · 每 lane 读取一个 float32', margin, 29);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#166534';
+    ctx.fillText('已覆盖 ' + hits.size + ' 个 sector', width - margin, 29);
+
+    for (let lane = 0; lane < lanes; lane += 1) {
+      const x = margin + (lane + 0.5) * laneStep;
+      const marked = lane < active;
+      if (marked) {
+        const target = boxes.get(sectorOf(addresses[lane]));
+        ctx.strokeStyle = 'rgba(22,101,52,.30)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, 68);
+        ctx.lineTo(target.x, target.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = marked ? '#166534' : '#ece7d8';
+      ctx.beginPath();
+      ctx.roundRect(x - laneWidth / 2, 48, laneWidth, 19, 4);
+      ctx.fill();
+      ctx.fillStyle = marked ? '#fff' : '#4a5168';
+      ctx.font = '600 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(lane), x, 61);
+    }
+
+    for (const [id, box] of boxes) {
+      const count = hits.get(id) || 0;
+      ctx.fillStyle = count ? '#166534' : '#ece7d8';
+      ctx.beginPath();
+      ctx.roundRect(box.x - sectorWidth / 2 + 3, box.y, sectorWidth - 6, 40, 6);
+      ctx.fill();
+      ctx.fillStyle = count ? '#fff' : '#4a5168';
+      ctx.font = '650 11px sans-serif';
+      ctx.fillText('sector ' + id, box.x, box.y + 15);
+      ctx.font = '400 10px sans-serif';
+      ctx.fillText(count ? count + ' 次读' : '32 B', box.x, box.y + 30);
+    }
+
+    const key = mode + '|' + stride + '|' + active;
+    if (key !== lastKey) {
+      lastKey = key;
+      const coveredBytes = hits.size * 32;
+      const usefulBytes = new Set(visited).size * 4;
+      const utilization = coveredBytes ? (usefulBytes / coveredBytes * 100).toFixed(1) + '%' : '—';
+      message.textContent = '已发起 ' + active + ' / ' + lanes + ' 次读，命中 ' + hits.size +
+        ' 个 sector。不同地址有效字节 ' + usefulBytes + ' B，覆盖 ' + coveredBytes +
+        ' B，占比 ' + utilization + '。';
+    }
+  }
+
+  function tick(timestamp) {
+    const previous = lastTs ?? timestamp;
+    lastTs = timestamp;
+    if (playing) {
+      t = (t + (timestamp - previous) / 1000) % 3.4;
+      draw();
+    }
+    requestAnimationFrame(tick);
+  }
+  const bPlay=document.getElementById('wm-play');
+  bPlay.addEventListener('click',function(){ playing=!playing;
+    this.textContent=playing?'⏸ 暂停':'▶ 播放'; this.classList.toggle('on',playing); });
+  document.getElementById('wm-replay').addEventListener('click',function(){ t=0; playing=true;
+    bPlay.textContent='⏸ 暂停'; bPlay.classList.add('on'); });
+  const bSeq=document.getElementById('wm-seq'), bStr=document.getElementById('wm-str'), bRnd=document.getElementById('wm-rnd');
+  function setMode(m){ mode=m; t=0;
+    bSeq.classList.toggle('on',m==='seq'); bStr.classList.toggle('on',m==='str'); bRnd.classList.toggle('on',m==='rnd'); draw(); }
+  bSeq.addEventListener('click',function(){ setMode('seq'); });
+  bStr.addEventListener('click',function(){ setMode('str'); });
+  bRnd.addEventListener('click',function(){ setMode('rnd'); });
+  const sl=document.getElementById('wm-stride');
+  sl.addEventListener('input',function(){ stride=+sl.value;
+    document.getElementById('wm-stridev').textContent=stride; if(mode==='str'){ t=0; draw(); } });
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3DGS 训练 · 可微渲染、增密与 gsplat · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="gstrain">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>3DGS 训练 · 可微渲染、增密与 gsplat</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="gradient">
+  <h2>照片差值给每个高斯传回怎样的信号</h2>
+  <p>训练每步用一个观察视角渲染，与对应真实图像比较。固定投影顺序等离散结果时，RGB 差异可以经过合成、像素高斯响应和投影中心回传到颜色、opacity、尺度、姿态与中心。在遮挡边界和 tile 变化处，分析时应理解离散选择带来的局部性。</p>
+  <div class="slam-math">\[\mathcal L_{\rm image}=(1-\lambda)\|I_{\rm render}-I_{\rm ref}\|_1+
+    \lambda(1-\mathrm{SSIM}(I_{\rm render},I_{\rm ref})).\]</div>
+  <p>只看 A、B 两层且黑色背景时，\(I=\alpha_Ac_A+(1-\alpha_A)\alpha_Bc_B\)。求 A 的 α 导数得到 \(c_A-\alpha_Bc_B\)。因此前景改变既会增强自己的颜色贡献，也会降弱后层。原版训练器还有可选深度等配置，这里首先跟图像损失。</p>
+</section>
+<section id="growth">
+  <h2>源码 · 从屏幕梯度走到增密、删除和优化器</h2>
+  <ol class="gs-steps">
+    <li><code>gaussian_renderer.render()</code> 把可回传的屏幕位置接口带到 rasterizer，并返回 <code>viewspace_points</code>、可见性及半径。<code>train.py</code> 求 L1 与 DSSIM 组合损失，再做反传。</li>
+    <li><code>add_densification_stats()</code> 用可见元素的屏幕位置梯度累计统计。在指定区间与频率，<code>densify_and_prune()</code> 对大梯度且较小的高斯复制，对大梯度且有较大尺度的高斯分裂，并按 opacity 或尺寸删除。</li>
+    <li><code>cat_tensors_to_optimizer()</code> 随参数行拼接扩展优化器状态。删点时也须用同一个索引同步参数与 Adam 状态。单独拼接中心却没处理颜色或动量，会破坏同一高斯跨多个张量的对应。</li>
+  </ol>
+  <div class="table-scroll"><table><caption>调增密时优先看的诊断量</caption>
+    <thead><tr><th scope="col">动作</th><th scope="col">依据</th><th scope="col">跟随记录</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Clone</th><td>局部表示不足且高斯较小</td><td>增长点数、可见性与优化器用量</td></tr>
+      <tr><th scope="row">Split</th><td>屏幕梯度大且高斯较大</td><td>主轴、采样扰动、尺度统计</td></tr>
+      <tr><th scope="row">Prune</th><td>opacity 小或超出大小条件</td><td>排除的点是否还在独立视角有贡献</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="gsplat">
+  <h2>代码 · 用 gsplat 跑完一轮渲染和反传</h2>
+  <pre data-filename="gsplat_step.py"><code class="language-python">def render(params, viewmats, intrinsics, means=None):
+    return rasterization(
+        means=params["means"] if means is None else means,
+        quats=params["quats"],                 # wxyz
+        scales=params["scales"].exp(),         # Optimization stores log scale.
+        opacities=params["opacities"].sigmoid(),
+        colors=params["colors"],               # Direct RGB when sh_degree=None.
+        viewmats=viewmats, Ks=intrinsics, width=64, height=36,
+        sh_degree=None, render_mode="RGB", packed=False,
+    )</code></pre>
+  <p><code>DefaultStrategy</code> 约定 <code>means</code>、<code>quats</code>、<code>scales</code> 和 <code>opacities</code> 的参数名，其中后两个保存未激活的 log-scale、logit。各参数对应独立 optimizer，新增和删除点时可以同步维护这份状态。</p>
+  <pre data-filename="gsplat_step.py"><code class="language-python"># params、optimizers、strategy、state 由完整脚本初始化。
+image, alpha, info = render(params, viewmats, intrinsics)
+strategy.step_pre_backward(params, optimizers, state, step, info)
+loss = (image - target).square().mean()
+loss.backward()
+strategy.step_post_backward(params, optimizers, state, step, info, packed=False)
+for optimizer in optimizers.values():
+    optimizer.step()
+    optimizer.zero_grad(set_to_none=True)</code></pre>
+  <p>前回调准备保留二维位置的梯度，后回调用渲染辅助信息累积统计，再按条件调整地图。完整例子一台相机、两枚高斯、30 步，只给中心优化器非零学习率，采用 MSE 检查从像素到参数的通路。增密起点为 500，30 步保持点数不变。</p>
+</section>
+<section id="reproduction">
+  <h2>复现时先固定一张图与两个高斯</h2>
+  <pre data-filename="run_gsplat.sh"><code class="language-bash"># 在已有兼容 Torch、CUDA 和 gsplat 1.5.3 的环境运行
+python experiments/gsplat_step.py</code></pre>
+  <p>脚本会检查输出是 <code>[1,36,64,3]</code> 与 <code>[1,36,64,1]</code>，打印第 0、29 步的 loss 和最终中心。用 RTX 3080 学习时先跑这类小图，再观察 gaussians 数、每步时间和峰值显存如何随分辨率与点数增长。论文训练的 PSNR 与速度另以原文数据和设备为准。</p>
+  <p class="slam-actions"><a href="experiments/gsplat_step.py" download>下载 gsplat 最小训练脚本</a><a href="ptdispatch.html">回看自定义算子链路</a><a href="cudaworkbench.html">回看 GPU 性能诊断</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

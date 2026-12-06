@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL 精读 · PPO 与大规模训练</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#9f1239; --accent-soft:#faf0f2;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="rlppo">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">RL 精读 · 第 5 篇 · 方法篇</div>
+<h1>PPO——一个 min 函数，锁住了整个强化学习时代</h1>
+<div class="en">Proximal Policy Optimization：用「不信任区域」驯服 on-policy 更新，从 Dota2 五杰到 ChatGPT 对齐的事实默认算法</div>
+<div class="meta"><span class="chip">On-policy · Actor-Critic · 大规模并行训练</span><span class="chip"><a href="https://arxiv.org/abs/1707.06347" target="_blank">PPO 论文 arXiv:1707.06347</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">RL 5 / 13 篇</span></div>
+<p class="abstract">2017 年之后，「用哪个 RL 算法」在大多数场景有了标准答案：<b>PPO</b>。OpenAI Five 靠它击败 Dota2 世界冠军 OG，ChatGPT 的 RLHF 对齐靠它微调大模型。它的全部思想只有四个字——<b>不信任区域</b>：新策略与采样旧策略的概率比 \(r_t\) 一旦超出 \(1\pm\epsilon\) 就停止加糖。一个 <code>min</code> 加一个 <code>clip</code>，替换了 TRPO 复杂的二阶约束优化，却保住了「步子不迈太大」的稳定性。本篇讲透 clip 目标的双向钳制直觉、GAE 优势估计的偏置-方差旋钮，以及 IMPALA/OpenAI Five 的并行采样架构。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#9f1239"><div class="v">0.2</div><div class="k">经典 clip 系数 ε：概率比只允许在 [0.8, 1.2] 内「继续涨分」</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">1 个 min</div><div class="k">双向钳制的全部秘密：对悲观一侧取 min，糖与鞭子都不超标</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">~180 年/天</div><div class="k">OpenAI Five 每天自对弈的游戏时长（约数），靠上万个 worker 并行采样</div></div>
+<div class="hs" style="--hc:#9f1239"><div class="v">2017→</div><div class="k">发布至今仍是 on-policy 默认算法：机器人、游戏、RLHF 通用</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">定位：为什么 PPO 成了默认答案</a></li>
+<li><a href="#s2">核心概念：clip 目标、GAE 与大规模采样</a></li>
+<li><a href="#s3">全景：实现细节清单与算法选型</a></li>
+<li><a href="#s4">代码实战：40 行 PPO 核心</a></li>
+<li><a href="#s5">交互演示：clip 如何钳住更新</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与价值方法、RLHF、DDP 的协作</a></li>
+<li><a href="#s8">小结、学习路径与发展脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>定位：为什么 PPO 成了默认答案</h2>
+<p>在<a href="rlpg.html">上一篇</a>我们看到，策略梯度定理给出了正确的方向，却给不了合适的<b>步长</b>：梯度只在一阶近似下成立，一步迈太大，新策略采到的数据分布剧变，优势估计全盘失效，回报曲线断崖式下跌且往往一蹶不振。TRPO（2015）用 KL 散度约束给出了理论严谨的「信任区域」，但共轭梯度 + 线搜索的实现复杂到很少有人愿意手写。</p>
+<p>PPO（Proximal Policy Optimization, Schulman et al., 2017）的出场方式非常「工程师」：<b>不解约束优化问题，直接改目标函数</b>——把概率比 \(r_t(\theta)\) 裁剪在 \(1\pm\epsilon\) 附近，超出部分梯度为零。实现上只是策略梯度代码里多两行 <code>clamp</code> 与 <code>min</code>，效果却逼近 TRPO。从此它成为 RL 的事实标准：</p>
+<ul>
+<li><b>OpenAI Five（2019）</b>：用 PPO + 大规模自对弈训练 Dota2 五智能体，4 月以 2:0 击败 TI8 世界冠军 OG 战队——训练集群每天消化约 180 年（约数）的游戏经验；</li>
+<li><b>ChatGPT / InstructGPT（2022）</b>：RLHF 第三步用 PPO 把语言模型对着奖励模型优化，是「对齐」的算法本体（<a href="rlrlhf.html">第 7 篇</a>展开）；</li>
+<li><b>机器人与游戏工业界</b>：Isaac Gym、Unity ML-Agents 的默认训练算法都是 PPO。</li>
+</ul>
+<div class="callout"><div class="t">心智模型：不信任区域</div>
+把旧策略 \(\pi_{\theta_{old}}\) 看作「出题人」：数据是它采的，优势是它估的。新策略 \(\pi_\theta\) 可以改，但每改一步，「这些数据还适不适用」就要打个折扣。PPO 的态度是——概率比 \(r_t=\pi_\theta/\pi_{\theta_{old}}\) 偏离 1 超过 \(\epsilon\)，我就<b>不再相信这份数据给出的方向</b>：该停糖停糖（A&gt;0 时封顶），该挨罚继续挨罚（A&lt;0 时不兜底）。理解这四个字，PPO 的每个公式都是直觉的翻译。</div>
+<p>本篇结构：先建立「步长困境 → TRPO → PPO-clip → GAE → 并行架构」的概念链，再给出实现细节清单与 40 行可运行核心代码，最后用交互演示把 clip 的钳制机制「看」出来。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：clip 目标、GAE 与大规模采样</h2>
+<h3><span class="no">2.1</span>步长困境与 TRPO 的信任区域</h3>
+<p>on-policy 算法的根本矛盾：<b>数据由旧策略采集，梯度却用来更新新策略</b>。一阶梯度只在 \(\theta\) 附近有效，步长一大，新旧策略差异悬殊，重要性采样的假设崩塌——表现为训练中回报突然「跳楼」且爬不回来。TRPO 的解法是把约束写进优化问题：</p>
+<div class="formula"><div class="cap">TRPO：带 KL 信任区域的约束优化</div>
+$$\max_{\theta}\; \mathbb{E}_t\left[\frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)}\hat{A}_t\right] \qquad \text{s.t.}\;\; \mathbb{E}_t\left[D_{KL}\left(\pi_{\theta_{old}}\,\|\,\pi_\theta\right)\right] \le \delta$$
+<div class="formula-note"><p>思想极好——显式限制新旧策略的平均 KL 距离不超过 \(\delta\)——但求解需要 Fisher 信息矩阵、共轭梯度与线搜索，实现复杂、难以和神经网络 trick（如参数共享）兼容。PPO 问了一个偷懒却关键的问题：<b>能不能不改优化器，只改目标函数就近似这个约束？</b></p></div></div>
+<h3><span class="no">2.2</span>PPO-clip：一个 min 的双向钳制</h3>
+<div class="formula"><div class="cap">PPO-clip 目标函数（逐时间步）</div>
+$$L^{CLIP}(\theta)=\mathbb{E}_t\left[\min\left(r_t(\theta)\hat{A}_t,\;\; \mathrm{clip}\left(r_t(\theta),\,1-\epsilon,\,1+\epsilon\right)\hat{A}_t\right)\right], \qquad r_t(\theta)=\frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)}$$
+<div class="formula-note"><p>\(r_t=1\) 表示新策略与旧策略在该动作上概率相同；\(\epsilon\) 经典取 0.2。<b>min 取的是「悲观」的一侧</b>，分两种情形看：</p>
+<p>· <b>\(\hat A_t&gt;0\)</b>（这步动作比平均好）：无剪枝项 \(r_t\hat A_t\) 随 \(r_t\) 线性上涨，是「糖」；clip 项在 \(r_t&gt;1+\epsilon\) 后封死在 \((1+\epsilon)\hat A_t\)。min 取小者 ⇒ 涨幅被封顶——<b>好动作也不许多夸</b>，防止一步把概率推上天。</p>
+<p>· <b>\(\hat A_t&lt;0\)</b>（这步动作比平均差）：无剪枝项随 \(r_t\) 下降无底线，是「鞭子」；clip 项在 \(r_t&lt;1-\epsilon\) 后平在 \((1-\epsilon)\hat A_t\)。min 取小者 ⇒ 惩罚不被兜底——<b>坏动作照样挨罚</b>；而 \(r_t&gt;1+\epsilon\) 时惩罚封在 \((1+\epsilon)\hat A_t\)，不再加罚。</p>
+<p>合起来：奖励有上限，惩罚保留下行——目标函数形成一条「一侧平台、一侧斜坡」的包络线（第 5 节演示会画出这条包络）。</p></div></div>
+<h3><span class="no">2.3</span>GAE：偏置-方差的旋钮</h3>
+<p>clip 只管「往哪走、走多远」，走的方向本身由优势 \(\hat A_t\) 决定。直接用完整回报减基线方差大，用一步 TD 残差偏置大。GAE（Generalized Advantage Estimation, 2015）把多步 TD 残差按指数加权平均：</p>
+<div class="formula"><div class="cap">GAE 优势估计（TD 残差的指数加权）</div>
+$$\hat{A}_t^{GAE(\gamma,\lambda)}=\sum_{l=0}^{\infty}(\gamma\lambda)^{l}\,\delta_{t+l}, \qquad \delta_t = r_t+\gamma V(s_{t+1})-V(s_t)$$
+<div class="formula-note"><p>\(\delta_t\) 是一步 TD 残差（来自<a href="rlvalue.html">第 2 篇</a>的 TD 思想）。\(\lambda=0\) 时退化为一步残差（偏置大、方差小）；\(\lambda=1\) 时退化为完整回报减基线（无偏、方差大）。经典配置 \(\gamma=0.99,\lambda=0.95\)：\((\gamma\lambda)^l\) 让远期残差按约 \(0.94^l\) 衰减，20 步后的权重只剩约 30%——用一点偏置换来大幅方差缩减。工程上从轨迹末端反向递推，一行累加即可算完整个 rollout。</p></div></div>
+<h3><span class="no">2.4</span>大规模训练：把「慢采样」拆给一万个 worker</h3>
+<p>on-policy 的代价是<b>数据用过即弃</b>（见第 6 节坑 4），想喂饱深度网络只能堆并行。两条标志性路径：</p>
+<ul>
+<li><b>IMPALA（2018）</b>：actor-learner 解耦架构——成百上千个 actor 各自用稍旧的策略采数据，learner 集中消费；用 V-trace 校正 actor 与 learner 之间的策略滞后（一种截断重要性采样），单机吞吐上到约 25 万帧/秒（论文数据）；</li>
+<li><b>OpenAI Five（2019）</b>：PPO + 约 12.8 万个 CPU 核做自对弈 rollout、256 块 GPU 做训练，每天收集相当于约 180 年（约数）的 Dota2 对局；策略用 LSTM 建模部分可观测，五英雄共享一份参数。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话串起本节</div>
+GAE 回答「方向怎么估」（偏置-方差旋钮 λ），clip 回答「步子迈多大」（不信任区域 ε），并行架构回答「数据从哪来」（actor-learner）。三者拼起来，就是 2017 年后几乎所有大规模 on-policy 系统的标准配方。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>全景：实现细节清单与算法选型</h2>
+<p>PPO 论文只有几页，但「能复现的 PPO」是一整套工程细节。Engstrom 等人的研究（<i>Implementation Matters in Deep RL</i>, 2020）系统消融后指出：<b>PPO 论文之外的一堆代码级 trick 对最终性能的贡献不亚于 clip 本身</b>——这也是「PPO 的稳定很大程度来自实现而非算法」这一说法的出处（见第 6 节坑 5）。核心清单：</p>
+<div class="tblwrap"><table>
+<caption>PPO 实现细节清单（Implementation Matters 等研究的消融结论）</caption>
+<thead><tr><th>细节</th><th>典型配置</th><th>作用与坑位</th></tr></thead>
+<tbody>
+<tr class="hl"><td>优势归一化</td><td>每个 minibatch 内减均值除标准差</td><td>稳住有效步长；不归一化时 loss 尺度随 reward 漂移，ε 形同虚设</td></tr>
+<tr><td>价值函数 clip</td><td>与策略同款：新 V 不得偏离旧 V 超过 ε</td><td>防止价值估计一步跳变；部分实现（如 RLHF 场景）反而关掉</td></tr>
+<tr><td>奖励 / 观测归一化</td><td>running mean/std 在线维护</td><td>不同量纲环境间迁移超参的前提；评估时必须冻结统计量</td></tr>
+<tr><td>正交初始化</td><td>隐藏层 gain=√2，策略输出层 gain=0.01</td><td>让初始策略接近均匀分布，熵高、探索足</td></tr>
+<tr><td>学习率退火</td><td>线性衰减至 0</td><td>后期防振荡；与 Adam 的 epsilon=1e-5 搭配是常见默认</td></tr>
+<tr><td>熵奖励与价值损失系数</td><td>熵 0.01，价值 0.5</td><td>熵鼓励探索、防过早确定化；价值系数平衡两个 loss 的量级</td></tr>
+<tr><td>多 epoch 小批更新</td><td>K=3~10 epoch，minibatch 数百到数千</td><td>摊薄采样成本；K 越大越 off-policy，clip 的兜底越重要</td></tr>
+</tbody>
+</table></div>
+<p>跳出 PPO 看全局：选算法本质是选「样本效率、稳定性、工程复杂度」的权衡点。on-policy 与 off-policy 两大阵营的代表作对照：</p>
+<div class="tblwrap"><table>
+<caption>主流深度 RL 算法选型（连续控制与常见场景）</caption>
+<thead><tr><th>算法</th><th>阵营</th><th>样本效率</th><th>稳定性 / 调参负担</th><th>适用场景</th></tr></thead>
+<tbody>
+<tr class="hl"><td><b>PPO</b></td><td>on-policy</td><td>低（数据用过即弃）</td><td>高 / 中（trick 多但默认值成熟）</td><td>通用默认；可并行采样充足的仿真、游戏、RLHF</td></tr>
+<tr><td>SAC</td><td>off-policy</td><td>高（回放池反复利用）</td><td>高 / 低（熵正则自动调探索）</td><td>连续控制、真实机器人（采样贵）</td></tr>
+<tr><td>TD3</td><td>off-policy</td><td>高</td><td>中 / 中（双 Q 抑过估计）</td><td>连续控制，不需要随机策略的场合</td></tr>
+<tr><td>DQN 家族</td><td>off-policy</td><td>高</td><td>中 / 中</td><td>离散动作：Atari、游戏 AI（<a href="rldqn.html">第 3 篇</a>）</td></tr>
+<tr><td>A2C/A3C</td><td>on-policy</td><td>低</td><td>中 / 低（实现最简）</td><td>教学与基线；PPO 出现前的并行主力</td></tr>
+</tbody>
+</table></div>
+<div class="callout green"><div class="t">选型口诀</div>
+<b>采样便宜选 PPO，采样昂贵选 SAC，离散动作选 DQN 系。</b>仿真器一秒能出十万帧（Isaac Gym、游戏引擎）→ PPO 的并行吞吐优势碾压一切；真实机器人一次 rollout 要人工复位 → off-policy 的回放池不可替代。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：40 行 PPO 核心</h2>
+<p>下面是 PPO 的完整骨架（基于 PyTorch，可对接任意 Gym 环境）。四个阶段——<b>rollout 收集 → GAE 计算 → clip 损失 → K epoch 小批更新</b>——各对应一个代码块，注释标出与第 2 节公式的逐行对应关系：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">ppo_core.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch, torch.nn as nn
+from torch.distributions import Categorical
+
+GAMMA, LAM, EPS, EPOCHS, LR = 0.99, 0.95, 0.2, 4, 3e-4   # 经典配置（见 2.3 节）
+policy = nn.Sequential(nn.Linear(obs_dim, 64), nn.Tanh(),
+                       nn.Linear(64, n_act))              # 策略头：logits
+value  = nn.Sequential(nn.Linear(obs_dim, 64), nn.Tanh(),
+                       nn.Linear(64, 1))                  # 价值头：V(s)
+opt = torch.optim.Adam(list(policy.parameters()) + list(value.parameters()), lr=LR)
+
+# ---------- 1. rollout：用「旧策略」采 T 步，全程 no_grad ----------
+obs, act, rew, val, logp_old, done = rollout(policy, value, env, T=2048)
+# obs/act/rew: [T, ...]，logp_old: 采样当时的 log π_old(a|s)，收完就冻结！
+
+# ---------- 2. GAE：从轨迹末端反向递推（对应 2.3 节公式） ----------
+adv = torch.zeros(T); gae = 0.0
+for t in reversed(range(T)):
+    nxt = value(obs[t+1]) * (1 - done[t])                # 终止态 V=0
+    delta = rew[t] + GAMMA * nxt - val[t]                # δ_t = r + γV' - V
+    gae = delta + GAMMA * LAM * gae                      # A_t = δ_t + γλ·A_{t+1}
+    adv[t] = gae
+ret = adv + val                                          # 价值目标：A + V
+adv = (adv - adv.mean()) / (adv.std() + 1e-8)            # 优势归一化（坑 2！）
+
+# ---------- 3+4. K epoch 小批更新：clip 损失 ----------
+for _ in range(EPOCHS):
+    for idx in minibatch_indices(T, bs=256):             # 随机打乱切小批
+        logits = policy(obs[idx])
+        logp = Categorical(logits=logits).log_prob(act[idx])
+        ratio = (logp - logp_old[idx]).exp()             # r_t = π_θ / π_old
+        s1 = ratio * adv[idx]                            # 未剪枝项 r·A
+        s2 = torch.clamp(ratio, 1 - EPS, 1 + EPS) * adv[idx]  # 剪枝项 clip(r)·A
+        loss_pi = -torch.min(s1, s2).mean()              # 悲观取 min，取负变损失
+        v_pred = value(obs[idx]).squeeze(-1)
+        loss_v = ((v_pred - ret[idx]) ** 2).mean()       # 价值回归 A+V
+        loss = loss_pi + 0.5 * loss_v                    # 价值系数 0.5
+        opt.zero_grad(); loss.backward()
+        nn.utils.clip_grad_norm_(list(policy.parameters())
+                                 + list(value.parameters()), 0.5)
+        opt.step()</code></pre></div>
+<p>逐段对照公式看三处关键实现。<b>其一，<code>logp_old</code> 必须冻结</b>：它在 rollout 阶段由旧策略算出并存进 buffer，K 个 epoch 的更新中反复使用、绝不重算——重算就等于让分母跟着分子动，重要性比恒为 1，clip 形同虚设（第 6 节坑 1）。<b>其二，<code>min</code> 与 <code>clamp</code> 的悲观语义</b>：<code>s1</code> 是「无约束目标」，<code>s2</code> 是「剪枝目标」，<code>torch.min(s1, s2)</code> 逐元素取小——A&gt;0 时封顶涨幅，A&lt;0 时保留下行惩罚，正是 2.2 节的双向钳制。注意 PPO 取负后<b>最大化变最小化</b>：<code>-min(s1,s2)</code> 是损失，不是 <code>max</code>。<b>其三，GAE 反向递推</b>：<code>gae = delta + GAMMA*LAM*gae</code> 一行就是 \(\hat A_t=\delta_t+\gamma\lambda\hat A_{t+1}\)，展开即为公式中的 \(\sum_l(\gamma\lambda)^l\delta_{t+l}\)——递推与求和严格等价（边界处靠 <code>(1-done)</code> 把终止态价值清零）。</p>
+<div class="callout warm"><div class="t">从骨架到生产还差什么</div>
+这段代码是「正确的 PPO」，不是「最强的 PPO」：生产实现还要加观测/奖励归一化、多环境向量化采样、学习率退火、熵奖励（通常系数 0.01 加进 loss）、KL 早停（approx KL 超阈值就 break epoch）——对照第 3 节清单逐项打勾即可。想读工业级实现，推荐 OpenAI Spinning Up 与 Stable-Baselines3 的 PPO 源码，二者都是这份骨架的直接扩写。</div>
+<p>把这段更新接到真实采样器前，先用 <a href="rl-lab.html">GAE 双掩码实验</a> 对照超时与真正终止。<a href="rlrollout.html#compute">Rollout 篇</a>还给出了倒序递推、价值目标及 <code>[T,N]</code> 的张量约定。</p>
+<p>沿 <a href="rltools.html#source">源码地图</a>读 CleanRL 的 <code>ppo.py</code> 时，先找到旧 log-prob 的存储位置，再跟一遍 GAE 倒序递推和 minibatch 的概率比率计算。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：clip 目标如何钳住更新</h2>
+<p>左图画出 PPO-clip 目标的横切面：横轴是概率比 \(r\)，纵轴是目标值。灰色虚线是「无糖衣」的 \(r\hat A\)，浅色细线是剪枝项，<b>玫瑰红粗线是 min 取悲观后的包络</b>——它就是真正被优化的目标。右侧小动画模拟两条训练曲线：不加 clip 的策略一步飞出信任区域、回报崩盘；加 clip 的稳步爬升。拖动 r 的标记（或滑杆）观察包络形状，切换 A 的正负看「封顶」与「保罚」如何互换位置：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · PPO-clip 目标函数横切面 + 有无 clip 的训练曲线对比</div><div class="ds">A&gt;0 时包络在 r=1+ε 处封顶（好动作不许多夸）；A&lt;0 时包络在 r=1-ε 左侧走平、右侧保留斜坡（坏动作照样挨罚）——min 永远选悲观的一侧</div></div></div>
+<div class="demo-body">
+<canvas id="cv-clip" width="1040" height="440" style="width:100%;border-radius:10px;background:#fff;cursor:crosshair"></canvas>
+<div class="btn-row">
+<button id="cp-play" class="on">⏸ 暂停</button><button id="cp-replay">↺ 重播</button><button id="cp-apos" class="on">A &gt; 0（好动作）</button><button id="cp-aneg">A &lt; 0（坏动作）</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">clip 系数 ε</span><input type="range" id="cp-eps" min="0.05" max="0.4" value="0.2" step="0.01"><span class="sl-val" id="cp-epsv">0.20</span></div>
+<div class="slide-wrap"><span class="sl-lab">概率比 r（画布上可拖拽）</span><input type="range" id="cp-r" min="0.05" max="2.5" value="1.0" step="0.01"><span class="sl-val" id="cp-rv">1.00</span></div>
+<div class="legend"><span><i style="background:#9f1239"></i>min 包络（真实优化目标）</span><span><i style="background:#4a5168"></i>r·A（未剪枝，虚线）</span><span><i style="background:#d8a2b2"></i>clip(r,1±ε)·A（剪枝项）</span><span><i style="background:#1e7f4f"></i>有 clip 的训练曲线</span><span><i style="background:#c0392b"></i>无 clip（崩盘）</span></div>
+<div class="demo-read msg" id="cp-msg"></div>
+<div class="demo-note">左图纵轴已按 |A|=1 归一化；右图两条曲线为确定性构造的教学示意（公式写在源码注释里），复现的是无数公开训练日志中的典型形态：无约束更新先在信任区域内正常爬升，一旦步长越界，回报在数个迭代内崩至基线以下。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · K 个 epoch 复用数据，却每轮重算 log π_old</div>
+<b>现象</b>：训练看似在跑，但 clip 从不起作用，效果退化为普通策略梯度，步稍大就崩。<b>根因</b>：<code>logp_old</code> 在更新循环里用当前网络重算，导致 \(r_t=\pi_\theta/\pi_{\theta_{old}}\) 恒等于 1——分子分母是同一个网络。<b>最佳实践</b>：rollout 阶段在 <code>no_grad</code> 下算好 <code>logp_old</code> 存进 buffer 并冻结；整个 K-epoch 更新只重算 <code>logp</code>（新策略）。验证方法：第一个 minibatch 更新后，ratio 的均值应开始偏离 1。</div>
+<div class="callout red"><div class="t">坑 2 · 优势不归一化 + ε 过大，照样崩</div>
+<b>现象</b>：以为 clip 是免死金牌，把 ε 调到 0.5，训练剧烈震荡。<b>根因</b>：clip 限的是<b>概率比</b>不是参数步长——若优势尺度巨大（reward 量级上千），一次梯度更新仍可能让 logits 翻天覆地。<b>最佳实践</b>：每个 minibatch 内做优势归一化（减均值除标准差）；ε 留在 0.1~0.2；配合学习率退火与梯度范数裁剪（0.5）。clip 是安全带，不是防弹衣。</div>
+<div class="callout warm"><div class="t">坑 3 · 策略与价值共享主干，互相拖累</div>
+<b>现象</b>：共享 backbone 的 AC 网络，策略 loss 一大，价值估计跟着跑偏；价值 loss 加权后，策略熵崩掉。<b>根因</b>：两个目标的梯度方向与量级天然冲突，共享参数放大了干扰。<b>最佳实践</b>：默认<b>双塔分离</b>（如第 4 节代码）；必须共享时把价值 loss 系数降到 0.5 以下、策略输出层用 gain=0.01 的小初始化，并监控两个 loss 的梯度夹角。RLHF 场景里价值头与策略头分开几乎是不成文规定。</div>
+<div class="callout warm"><div class="t">坑 4 · 以为 PPO 无敌，忽视样本效率</div>
+<b>现象</b>：真实机械臂上用 PPO，采了三天数据回报纹丝不动。<b>根因</b>：on-policy 数据用过即弃，PPO 的样本效率比 SAC/TD3 低一到两个数量级；它的「稳」是用「费」换来的。<b>最佳实践</b>：采样昂贵（真实硬件、人工复位）的场景直接上 off-policy（SAC）；PPO 的舒适区是<b>仿真并行管够</b>的场合——这也是为什么 OpenAI Five 要堆约 12.8 万个 CPU 核。</div>
+<div class="callout"><div class="t">坑 5 · 超参敏感：「稳定」来自实现而非算法本身</div>
+<b>现象</b>：论文里的 PPO 曲线复现不出来，换个 seed 天差地别。<b>根因</b>：<i>Implementation Matters in Deep RL</i>（2020）的消融表明，优势归一化、价值 clip、正交初始化等代码 trick 的贡献与 clip 机制本身相当；网上不同框架的「PPO」实际上是不同算法。<b>最佳实践</b>：复现结果时连实现细节一起对齐（对照第 3 节清单）；报数时声明框架与 seed 数量；调参先动学习率与 rollout 长度，再动 ε。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 监控 approx-KL 与 clip 比例（clipfrac），KL 超阈值即早停 epoch；② 回报曲线之外盯策略熵——熵崩等于探索死；③ rollout 长度至少是任务时序尺度的数倍，否则 GAE 截断偏差大；④ 评估时冻结归一化统计量并关掉探索噪声；⑤ 永远先跑通 CartPole 再上自己的环境。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与价值方法、RLHF、DDP 的协作</h2>
+<p>PPO 站在前几篇的肩膀上，又托举着后几篇——把这条知识链看清楚，才算真正「毕业」：</p>
+<ul>
+<li><b>GAE 的 δ 来自 TD</b>：\(\delta_t=r_t+\gamma V(s_{t+1})-V(s_t)\) 就是<a href="rlvalue.html">第 2 篇 · 表格法三剑客</a>里 TD(0) 的残差；GAE 只是把多步 TD 残差做指数加权，价值函数 \(V\) 的收敛性质由 Bellman 方程保证；</li>
+<li><b>AC 框架来自策略梯度</b>：PPO 是 <a href="rlpg.html">第 4 篇 · 策略梯度与 AC</a> 的直系后代——REINFORCE 给方向、baseline 降方差、A3C 给并行范式，PPO 在此基础上加了不信任区域；</li>
+<li><b>RLHF 的算法本体</b>：<a href="rlrlhf.html">第 7 篇 · RLHF</a> 里「奖励模型 + PPO」三步走的第三步，跑的就是本篇的公式——只不过状态是 token 前缀、动作是下一个 token、奖励来自人类偏好的打分模型。ChatGPT 的对齐 = 本篇 × 语言模型；</li>
+<li><b>大规模并行与 DDP 工程同源</b>：IMPALA 的 actor-learner 与 <a href="ddp.html">PyTorch DDP</a> 解决的是同一个问题的两面——前者并行<b>采数据</b>，后者并行<b>算梯度</b>；超大规模 RL 系统（如 OpenAI Five）是两者叠加：万核采样 + 多卡同步训练。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+DQN 系回答「价值怎么估」，策略梯度回答「方向怎么求」，PPO 回答「步子迈多大」，RLHF 回答「奖励从哪来」。四篇拼起来，就是从 Bellman 方程到 ChatGPT 的完整链路。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结、学习路径与发展脉络</h2>
+<p>本篇要点回顾：on-policy 的死穴是步长——数据随策略过期，一阶近似只在邻域有效；TRPO 用 KL 约束给出理论答案，PPO 用一个 <code>min</code> 加 <code>clip</code> 给出工程答案——<b>不信任区域内正常给糖，区域外停糖留罚</b>；GAE 的 λ 是偏置-方差旋钮；大规模 on-policy 的本质是用并行吞吐换样本效率。下面用时间线收束这条 2015→2022 的主线：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015</div><div class="tl-title">TRPO：信任区域的理论奠基</div></div><div class="tl-body"><p>Schulman 等人用 KL 散度约束给出单调改进保证，但共轭梯度 + 线搜索实现复杂。它提出了正确的问题，PPO 给出了可用的答案。</p><div class="kv"><span>KL 约束</span><span>单调改进</span><span>二阶方法</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016</div><div class="tl-title">A3C：异步并行的 Actor-Critic</div></div><div class="tl-body"><p>DeepMind 用多线程异步采样证明「并行 actor」足以替代经验回放稳定 on-policy 训练——PPO 的并行采样范式由此而来。</p><div class="kv"><span>异步并行</span><span>Actor-Critic</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017</div><div class="tl-title">PPO 发布：一阶方法逼近 TRPO</div></div><div class="tl-body"><p>clip 目标 + 多 epoch 小批更新，几行改动达到 TRPO 级稳定性。此后成为 OpenAI 与工业界的默认 RL 算法。</p><div class="kv"><span>clip ε=0.2</span><span>GAE</span><span>默认算法</span></div><a href="https://arxiv.org/abs/1707.06347" target="_blank">arXiv:1707.06347</a></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018</div><div class="tl-title">IMPALA：actor-learner 解耦</div></div><div class="tl-body"><p>DeepMind 把采样与训练彻底解耦，V-trace 校正策略滞后，单机吞吐约 25 万帧/秒——大规模 on-policy 的架构模板。</p><div class="kv"><span>V-trace</span><span>~25 万帧/秒</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2019</div><div class="tl-title">OpenAI Five 2:0 胜 TI 冠军 OG</div></div><div class="tl-body"><p>PPO + 约 12.8 万 CPU 核自对弈（每天约 180 年游戏量，约数）+ 256 GPU 训练，击败 Dota2 世界冠军——on-policy 堆算力的巅峰之作。</p><div class="kv"><span>自对弈</span><span>2:0 OG</span><span>LSTM 策略</span></div></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">ChatGPT：PPO 成为对齐的工艺核心</div></div><div class="tl-body"><p>InstructGPT/ChatGPT 的 RLHF 第三步用 PPO 把语言模型对着人类偏好奖励模型优化——本篇公式直接走进亿级用户产品。</p><div class="kv"><span>RLHF</span><span>奖励模型</span><span>KL 惩罚</span></div><a href="https://arxiv.org/abs/2203.02155" target="_blank">arXiv:2203.02155</a></div></div>
+</div>
+<p>动手建议：先把第 4 节的 40 行骨架在 CartPole 上跑通并画出 approx-KL 曲线；再故意制造坑 1（更新循环内重算 logp_old）观察 clip 失效；最后读 Stable-Baselines3 的 PPO 源码对照第 3 节清单。之后沿 <a href="rlexplore.html">第 6 篇 · 探索与 Model-based</a> 看 PPO 解决不了的稀疏奖励问题，再进 <a href="rlrlhf.html">第 7 篇 · RLHF</a> 看它的封神之战。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Schulman et al., 2017：<a href="https://arxiv.org/abs/1707.06347" target="_blank">Proximal Policy Optimization Algorithms</a>——clip 目标与 PPO 原始论文（本页主角）。</li>
+<li>Schulman et al., 2015：<a href="https://arxiv.org/abs/1502.05477" target="_blank">Trust Region Policy Optimization</a>——KL 信任区域的理论前身。</li>
+<li>Schulman et al., 2015：<a href="https://arxiv.org/abs/1506.02438" target="_blank">High-Dimensional Continuous Control Using GAE</a>——GAE 优势估计出处。</li>
+<li>Espeholt et al., 2018：<a href="https://arxiv.org/abs/1802.01561" target="_blank">IMPALA: Scalable Distributed Deep-RL</a>——actor-learner 架构与 V-trace 校正。</li>
+<li>OpenAI et al., 2019：<a href="https://arxiv.org/abs/1912.06680" target="_blank">Dota 2 with Large Scale Deep Reinforcement Learning</a>——OpenAI Five 的技术报告。</li>
+<li>Engstrom et al., 2020：<a href="https://arxiv.org/abs/2005.12729" target="_blank">Implementation Matters in Deep RL: A Case Study on PPO and TRPO</a>——代码 trick 的系统性消融。</li>
+<li>Ouyang et al., 2022：<a href="https://arxiv.org/abs/2203.02155" target="_blank">Training language models to follow instructions with human feedback</a>——InstructGPT，RLHF × PPO 的里程碑。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#9f1239', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：PPO-clip 目标横切面 + 有无 clip 训练曲线 ================= */
+(function(){
+  const cv=document.getElementById('cv-clip'); if(!cv) return;
+  const msg=document.getElementById('cp-msg');
+  let eps=0.2, rCur=1.0, Apos=true, playing=true, t=0, lastTs=null, dragging=false;
+
+  /* ---- 数值自洽（手算验证）----
+     左图：A=+1, eps=0.2 时，包络 env(r)=min(r, clip(r,0.8,1.2))
+       r=0.5 → min(0.5,0.8)=0.5（惩罚侧保留）
+       r=1.0 → min(1.0,1.0)=1.0（信任区边界点）
+       r=1.2 → min(1.2,1.2)=1.2（封顶起点）
+       r=2.0 → min(2.0,1.2)=1.2（封顶：糖不再涨）
+     A=-1 时，env(r)=min(-r, -clip(r,0.8,1.2))
+       r=0.5 → min(-0.5,-0.8)=-0.8（多压坏动作不给额外奖励，走平）
+       r=1.5 → min(-1.5,-1.2)=-1.5（惩罚不兜底，斜坡保留）
+     右图（确定性构造）：clip 曲线 f(k)=8*(1-exp(-k/8))，f(40)=8*(1-e^-5)=7.95；
+       noclip 曲线 g(k)=9*(1-exp(-k/6))（k<=14，g(14)=9*(1-e^-2.333)=8.13），
+       14<k<=24 线性跌到 -2（g(24)=-2），k>24 在 -2 附近 ±0.35 确定性抖动。 */
+  const KC=41, fC=new Array(KC), gC=new Array(KC);
+  (function(){
+    const rng=mulberry32(7), g14=9*(1-Math.exp(-14/6));
+    for(let k=0;k<KC;k++){
+      fC[k]=8*(1-Math.exp(-k/8));
+      if(k<=14) gC[k]=9*(1-Math.exp(-k/6));
+      else if(k<=24) gC[k]=g14+( -2-g14)*(k-14)/10;
+      else gC[k]=-2+(rng()-0.5)*0.7;
+    }
+  })();
+
+  function envY(r){ const A=Apos?1:-1, c=Math.min(Math.max(r,1-eps),1+eps); return Math.min(r*A,c*A); }
+
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    /* ===== 左图：目标函数横切面 ===== */
+    const L={x0:W*0.055,x1:W*0.56,y0:H*0.12,y1:H*0.74};
+    const A=Apos?1:-1, vmin=Apos?0:-2.75, vmax=Apos?2.75:0;
+    const X=r=>L.x0+(r/2.5)*(L.x1-L.x0);
+    const Y=v=>L.y1-((v-vmin)/(vmax-vmin))*(L.y1-L.y0);
+    /* 信任区底色 */
+    ctx.fillStyle='rgba(159,18,57,.05)';
+    ctx.fillRect(X(1-eps),L.y0,X(1+eps)-X(1-eps),L.y1-L.y0);
+    /* 轴 */
+    ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(L.x0,L.y0); ctx.lineTo(L.x0,L.y1); ctx.lineTo(L.x1,L.y1); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
+    [0,0.5,1,1.5,2,2.5].forEach(rv=>{ ctx.fillText(rv.toFixed(1),X(rv),L.y1+6); });
+    ctx.fillText('概率比 r = π_new / π_old',(L.x0+L.x1)/2,L.y1+24);
+    ctx.save(); ctx.translate(L.x0-30,(L.y0+L.y1)/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('目标值（|A|=1）',0,0); ctx.restore();
+    /* 0 轴参考线 */
+    ctx.strokeStyle='#e3ddcc'; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(L.x0,Y(0)); ctx.lineTo(L.x1,Y(0)); ctx.stroke(); ctx.setLineDash([]);
+    /* 1±ε 参考线 */
+    ctx.strokeStyle='rgba(159,18,57,.4)'; ctx.setLineDash([5,4]);
+    [1-eps,1+eps].forEach(rv=>{ ctx.beginPath(); ctx.moveTo(X(rv),L.y0); ctx.lineTo(X(rv),L.y1); ctx.stroke(); });
+    ctx.setLineDash([]);
+    ctx.fillStyle=ACC; ctx.font='600 11px sans-serif';
+    ctx.fillText('1-ε',X(1-eps),L.y0-14); ctx.fillText('1+ε',X(1+eps),L.y0-14);
+    /* 曲线：未剪枝 r·A（灰虚线） */
+    ctx.lineWidth=1.6; ctx.strokeStyle=LINE; ctx.setLineDash([6,4]); ctx.beginPath();
+    for(let r=0;r<=2.5;r+=0.02){ const x=X(r),y=Y(r*A); r===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    /* 剪枝项 clip·A（浅红细线） */
+    ctx.lineWidth=1.4; ctx.strokeStyle='#d8a2b2'; ctx.beginPath();
+    for(let r=0;r<=2.5;r+=0.02){ const c=Math.min(Math.max(r,1-eps),1+eps); const x=X(r),y=Y(c*A); r===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+    ctx.stroke();
+    /* min 包络（粗红线） */
+    ctx.lineWidth=3.2; ctx.strokeStyle=ACC; ctx.beginPath();
+    for(let r=0;r<=2.5;r+=0.01){ const x=X(r),y=Y(envY(r)); r===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+    ctx.stroke();
+    /* 当前 r 标记 */
+    const mx=X(rCur), my=Y(envY(rCur));
+    ctx.strokeStyle=INK; ctx.setLineDash([3,3]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(mx,L.y1); ctx.lineTo(mx,my); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(mx,my,7,0,2*Math.PI); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(mx,my,7,0,2*Math.PI); ctx.stroke();
+    /* ===== 右图：训练曲线对比动画 ===== */
+    const R={x0:W*0.65,x1:W*0.97,y0:H*0.12,y1:H*0.74};
+    const XK=k=>R.x0+(k/40)*(R.x1-R.x0);
+    const YR=v=>R.y1-((v-(-3))/12)*(R.y1-R.y0);
+    ctx.strokeStyle='#c9c2ae'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(R.x0,R.y0); ctx.lineTo(R.x0,R.y1); ctx.lineTo(R.x1,R.y1); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
+    [0,10,20,30,40].forEach(k=>{ ctx.fillText(String(k),XK(k),R.y1+6); });
+    ctx.fillText('更新步数 k',(R.x0+R.x1)/2,R.y1+24);
+    ctx.textAlign='right'; ctx.textBaseline='middle';
+    [-2,0,2,4,6,8].forEach(v=>{ ctx.fillText(String(v),R.x0-6,YR(v)); });
+    ctx.save(); ctx.translate(R.x0-34,(R.y0+R.y1)/2); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('回合回报',0,0); ctx.restore();
+    ctx.strokeStyle='#e3ddcc'; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(R.x0,YR(0)); ctx.lineTo(R.x1,YR(0)); ctx.stroke(); ctx.setLineDash([]);
+    /* 动画进度：5 秒画完，1.2 秒停留后循环 */
+    const prog=Math.min(((t%6.2)/5),1), kk=prog*40;
+    function strokeArr(arr,col,w){
+      ctx.strokeStyle=col; ctx.lineWidth=w; ctx.beginPath();
+      const n=Math.max(Math.floor(kk),1);
+      for(let k=0;k<=n;k++){ const x=XK(k),y=YR(arr[k]); k===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+      ctx.stroke();
+      return n;
+    }
+    const n1=strokeArr(fC,GRN,2.6), n2=strokeArr(gC,RED,2.6);
+    /* 崩盘点标注 */
+    if(kk>=14){ ctx.fillStyle=RED; ctx.font='600 11.5px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='bottom';
+      ctx.fillText('步长越界 → 崩盘',XK(14)+6,YR(gC[14])+2); }
+    if(kk>=40){ ctx.fillStyle=GRN;
+      ctx.fillText('clip：稳步爬升',XK(24),YR(fC[28])-8); }
+    /* 曲线头部动点 */
+    [[fC,GRN,n1],[gC,RED,n2]].forEach(function(p){
+      ctx.fillStyle=p[1]; ctx.beginPath(); ctx.arc(XK(p[2]),YR(p[0][p[2]]),5,0,2*Math.PI); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.arc(XK(p[2]),YR(p[0][p[2]]),5,0,2*Math.PI); ctx.stroke();
+    });
+    /* 面板标题 */
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.fillText('目标函数横切面（A '+(Apos?'>':'<')+' 0）',L.x0,L.y0-28);
+    ctx.fillText('训练曲线：有 clip vs 无 clip',R.x0,R.y0-28);
+    /* 状态读数 */
+    let zone;
+    if(Apos){
+      if(rCur>1+eps) zone='已越过 1+ε：包络封顶在 (1+ε)·A，<b>好动作不再加糖</b>——这就是「停糖」';
+      else if(rCur<1-eps) zone='低于 1-ε：包络 = r·A，少做好动作的惩罚完整保留';
+      else zone='信任区内：包络 = r·A，正常梯度，正常给糖';
+    }else{
+      if(rCur<1-eps) zone='低于 1-ε：包络走平在 (1-ε)·A，<b>多压坏动作不给额外奖励</b>——防过冲';
+      else if(rCur>1+eps) zone='越过 1+ε：包络 = r·A 继续下坠，<b>惩罚不兜底</b>——这就是「留罚」';
+      else zone='信任区内：包络 = r·A，正常梯度，正常挨罚';
+    }
+    msg.innerHTML='当前 r = <b>'+rCur.toFixed(2)+'</b>，ε = <b>'+eps.toFixed(2)+'</b>，包络值 = <b>'+envY(rCur).toFixed(3)+'</b>（'+(Apos?'A=+1':'A=-1')+'）。'+zone+'。';
+  }
+
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing) t+=dt;
+    draw();
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('cp-play').addEventListener('click',function(){
+    playing=!playing;
+    this.textContent= playing?'⏸ 暂停':'▶ 播放';
+    this.classList.toggle('on', playing);
+  });
+  document.getElementById('cp-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('cp-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  const bAp=document.getElementById('cp-apos'), bAn=document.getElementById('cp-aneg');
+  function setA(p){ Apos=p; bAp.classList.toggle('on',p); bAn.classList.toggle('on',!p); }
+  bAp.addEventListener('click',function(){ setA(true); });
+  bAn.addEventListener('click',function(){ setA(false); });
+  const slE=document.getElementById('cp-eps'), slR=document.getElementById('cp-r');
+  slE.addEventListener('input',function(){ eps=+slE.value; document.getElementById('cp-epsv').textContent=eps.toFixed(2); });
+  slR.addEventListener('input',function(){ rCur=+slR.value; document.getElementById('cp-rv').textContent=rCur.toFixed(2); });
+  function setR(r){ rCur=Math.min(Math.max(r,0.05),2.5); slR.value=rCur; document.getElementById('cp-rv').textContent=rCur.toFixed(2); }
+  function evtToR(e){
+    const rect=cv.getBoundingClientRect();
+    const W=rect.width, x=e.clientX-rect.left;
+    const x0=W*0.055, x1=W*0.56;
+    if(x<x0-14||x>x1+14) return null;
+    return Math.min(Math.max((x-x0)/(x1-x0)*2.5,0.05),2.5);
+  }
+  cv.addEventListener('pointerdown',function(e){ const r=evtToR(e); if(r!==null){ dragging=true; setR(r); } });
+  cv.addEventListener('pointermove',function(e){ if(!dragging) return; const r=evtToR(e); if(r!==null) setR(r); });
+  window.addEventListener('pointerup',function(){ dragging=false; });
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

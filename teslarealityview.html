@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从特斯拉公开资料解读 FSD v15 Reality View 的 UVE、条件 MeanFlow 与显示时序，并用开源 3DGS 路线作技术对照。">
+  <title>Tesla FSD v15 Reality View · 实时生成与 3D/4DGS 对照 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/reality-view.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+  <script defer src="assets/reality-view.js"></script>
+</head>
+<body data-page="article" class="reality-view" data-entry="teslarealityview">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>Tesla FSD v15 Reality View · 实时生成与 3D/4DGS 对照</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="demo">
+  <h2>展出的是车顶虚拟视角与驾驶意图</h2>
+  <div class="rv-lead">
+    <p>2026 年 11 月的 FSD（Supervised）v15 首发引入 <strong>Tesla Reality View</strong>。官方展示把车周场景从车上方的虚拟相机呈现在中控屏，保留了比旧版道路标记和抽象车辆更丰富的外观。Ashok Elluswamy 介绍，箭头可表达转向意图，图钉可表达泊车意图。首发版本说明列为 v15.0.1，软件号为 2026.38.6.11。Reality View 条目的硬件标签为 HW4。</p>
+    <p>公开技术说明将这路画面描述为<strong>以共享视觉特征为条件的 MeanFlow 视频生成</strong>。Tesla 的生成式高斯泼溅（GGS）也有公开演讲，可用来对照显式三维几何怎样支撑新视角。下文以首发资料为范围。</p>
+  </div>
+  <p class="rv-links"><a href="https://www.youtube.com/watch?v=eNBqkc7V1nU" target="_blank" rel="noopener noreferrer">看 Tesla 官方 v15 演示</a><a href="https://www.notateslaapp.com/software-updates/version/2026.38.6.11/release-notes/" target="_blank" rel="noopener noreferrer">看首发更新说明转录</a><a href="https://www.notateslaapp.com/news/5073/most-impressive-fsd-v15-visualizations-garage-parking-lot" target="_blank" rel="noopener noreferrer">看车主公开视频合集</a> <a href="#dynamic-4d">实时 3D/4DGS 的实现</a><a href="#frameworks">论文与开源代码入口</a></p>
+  <div class="table-scroll"><table><caption>看公开展示时值得停下来的三个地方</caption>
+    <thead><tr><th scope="col">画面或场景</th><th scope="col">可以观察</th><th scope="col">深入核对</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">道路上的虚拟俯视</th><td>路口、建筑、车道线和车辆随视角出现</td><td>跨帧盯同一条路缘，检查位置是否滑动。需要测量级几何时，再用标定和独立观测校验。</td></tr>
+      <tr><th scope="row">车库、泊车和近距遮挡</th><td>车主视频包含由行驶视角过渡到泊车视角的样例</td><td>盯柱子边缘、车尾附近和刚露出的区域。视角过渡的连贯性与新露出内容的真实性是两个指标。</td></tr>
+      <tr><th scope="row">箭头与泊车图钉</th><td>画面表达车辆的规划意图</td><td>检查意图更新和背景画面的时钟是否一致。如何在模型输出和 UI 之间分工，公开说明未给出细节。</td></tr>
+    </tbody>
+  </table></div>
+  <p>几段公开视频能帮助判断外观、连续性和交互设计。遮挡率、几何误差和从相机到屏幕的延迟，需要同步数据才能测出来。生成画面里的阴影、反光和遮挡细节也可来自训练形成的外观先验。</p>
+</section>
+<section id="pipeline">
+  <h2>共享 UVE 特征，分支生成短视频</h2>
+  <p>马斯克在 11 月 22 日的公开说明里描述了条件 MeanFlow。近期的 Tesla Universal Vision Encoder（UVE）特征供驾驶分支使用，也被送到约 10 亿参数的可视化生成分支。该分支将上一段 Reality View 生成结果加噪并作条件去噪，产出当前短视频。Ashok 从系统层面说同一套端到端驾驶模型也生成实景视图，详细说明进一步给出了共享特征后的分支。</p>
+  <div class="rv-lead">
+    <p><strong>驾驶侧</strong>　相机观测 → UVE 近期特征 → 驾驶网络 → 动作。</p>
+    <p><strong>画面侧</strong>　UVE 近期特征 + 加噪的上一段生成结果 → 条件 MeanFlow → 本次视图的视频块。</p>
+  </div>
+  <p>用研究论文的符号理解 MeanFlow。一般流匹配沿路径学瞬时速度，MeanFlow 直接学习两次生成时间之间的平均速度 \(\bar v\)。对带条件 \(c\) 的视频表征，从较噪的 \(t\) 回到较干净的 \(r\)，可用区间长度乘平均速度给出位移。</p>
+  <div class="rv-math">\[z_r = z_t-(t-r)\,\bar v_\theta(z_t,r,t\mid c),\qquad r&lt;t.\]</div>
+  <p>这里的 \(r,t\) 是去噪过程的内部时间，车外真实时间另由观测时间戳定义。这一公式解释为何平均速度可用于少步生成。Tesla 公开表述没有给出量产模型的去噪次数、所用视频表征、噪声强度、虚拟相机条件的编码形式或训练损失。</p>
+  <p>利用上一段结果能够延续纹理和视角，也会形成跨块依赖。若遮挡突然解除、车辆快速转向或刚换视角，新观测和旧画面给出的信息可能不同。适合用连续录制检查纹理是否残留、物体边缘何时更新、视角能否平滑切换。</p>
+  <p class="rv-links"><a href="https://x.com/elonmusk/status/2124458557525397780" target="_blank" rel="noopener noreferrer">马斯克公开说明原帖</a><a href="https://twiscan.com/en/x/elonmusk/2124458557525397780" target="_blank" rel="noopener noreferrer">原帖可读转录</a><a href="https://www.teapawt.org/aelluswamy/status/2124229978560835880" target="_blank" rel="noopener noreferrer">Ashok 的发布说明</a><a href="meanflow.html">MeanFlow 推导与代码</a></p>
+</section>
+<section id="timing">
+  <h2>用三条时间刻度读懂 18 Hz 与 36 fps</h2>
+  <p>按公开说明，UVE 为 18 Hz，画面以 36 fps 播放，每个生成块按界面分辨率输出 8 帧。马斯克描述生成任务以半个 TRIP 引擎为预算，工作分散在 4 个周期。图中的调度窗按 18 Hz 的特征节拍换算。把速率换成各自的时长，可以核对数字之间的关系。</p>
+  <figure class="rv-timeline" aria-label="18 赫兹特征周期、生成调度窗口和 36 帧视频块的时长对照">
+    <div class="rv-clock">
+      <strong>UVE 输入节拍</strong>
+      <div class="rv-track rv-four"><span>UVE 1</span><span>UVE 2</span><span>UVE 3</span><span>UVE 4</span></div>
+      <strong>生成调度描述</strong>
+      <div class="rv-track rv-four rv-execution"><span>周期 1</span><span>周期 2</span><span>周期 3</span><span>周期 4</span></div>
+      <strong>UI 视频块播放</strong>
+      <div class="rv-track rv-eight"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+      <span class="rv-length">0 → 222.2 ms</span>
+    </div>
+    <figcaption>每行以自身零点计算时长。绘图采用相同时间尺度，实际观测采集、网络执行与屏幕呈现的起点由实现与队列状况决定。</figcaption>
+  </figure>
+  <dl class="rv-timing">
+    <div><dt>相邻 UVE 节拍</dt><dd id="rv-timing-uve">55.6 ms</dd></div>
+    <div><dt>相邻显示帧</dt><dd id="rv-timing-video">27.8 ms</dd></div>
+    <div><dt>8 帧播放占用</dt><dd id="rv-timing-clip">222.2 ms</dd></div>
+    <div><dt>4 个 UVE 周期</dt><dd id="rv-timing-window">222.2 ms</dd></div>
+  </dl>
+  <p>播放 8 帧占用 8 个帧间隔，首帧到末帧的时间差是 7 个间隔，约 194.4 ms。36 fps 描述画面输出节奏，特征更新、块排队和实际屏幕显示有各自的时间。产品的端到端延迟要从相机曝光时刻量到对应内容出现在屏幕上的时刻。更新说明称整套可视化的总算力消耗降低，马斯克的公开说明也提到显示延迟仍有优化空间。两者分别描述资源和时效。</p>
+</section>
+<section id="geometry">
+  <h2>用 3DGS 对照显式几何的实现路线</h2>
+  <p>Ashok 在 ICCV 2025 演讲与 Scaled ML 2026 的几何推理章节介绍了生成式高斯泼溅（GGS）。这种研究输出可渲染的场景表示。以常规 3DGS 为例，先求各高斯的三维中心、尺度、朝向、opacity 和颜色，再用目标虚拟相机把协方差投到屏幕，分块排序并按深度合成。道路和物体移动时，几何生成可以同时依赖时间条件。</p>
+  <div class="table-scroll"><table><caption>并排看三种视觉系统的中间状态</caption>
+    <thead><tr><th scope="col">路线</th><th scope="col">可读中间状态</th><th scope="col">适合核对</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">原版 3DGS</th><td>针对一个场景迭代优化的高斯集合</td><td>跨虚拟视角重投影、遮挡次序、场景和相机标定。</td></tr>
+      <tr><th scope="row">前馈高斯路线</th><td>输入视图直接预测中心和属性，输出显式高斯</td><td>相机不重叠处的尺度一致性、动态对象位置、每帧更新预算。</td></tr>
+      <tr><th scope="row">v15 Reality View 公开路线</th><td>近期 UVE 特征、历史生成结果和视频生成分支</td><td>视频块之间的连续性、几何一致性与画面时效。</td></tr>
+    </tbody>
+  </table></div>
+  <h3>翻开 DrivingForward 的三处代码</h3>
+  <ol class="rv-steps">
+    <li><code>DrivingForwardModel.estimate()</code> 串起位姿、深度特征和深度图。<code>get_gaussian_data()</code> 将深度通过 <code>depth2pc()</code> 反投影为三维中心，并保留有效位置掩码。检查每个深度的尺度和坐标系。</li>
+    <li><code>GaussianNetwork.forward()</code> 从图像、深度及图像特征得到旋转、尺度、opacity 和球谐参数。可以顺着输出形状追踪每像素参数怎样对应到一枚高斯。</li>
+    <li><code>pts2render()</code> 汇集各相机有效高斯、整理颜色并交给 renderer。固定提交的 MF 评估用相邻帧 <code>[-1, 1]</code> 渲染目标帧 0，SF 用当前帧的环视输入。若目标是实时因果显示，帧 0 之后的输入会改变时延和可用性条件。</li>
+  </ol>
+  <pre data-filename="drive_splat_flow.py"><code class="language-python"># 学习用伪代码，概括 DrivingForward 的显式高斯路线。
+# 采集时刻的 K 和 T_ego_cam 需要与图像帧配对。
+depth, features = depth_backbone(images)
+centers = backproject_to_ego(depth, K, T_ego_cam)
+rot, scale, opacity, sh = gaussian_head(images, depth, features)
+visible = depth &gt; 0
+image = tile_rasterize(centers[visible], rot[visible], scale[visible],
+                       opacity[visible], sh[visible], virtual_view)</code></pre>
+  <p>DrivingForward 是用来复核多相机前馈高斯的开源实现。它提供可跟踪的深度、位姿、属性与渲染接口。对图像背景和跨帧动态分开查，还可对照 DrivingGaussian 的静态背景和动态对象图。两篇论文的训练数据、算力预算及可用输入应与车机任务单独核对。</p>
+  <p class="rv-links"><a href="https://www.youtube.com/watch?v=LFh9GAzHg1c&amp;t=866s" target="_blank" rel="noopener noreferrer">Ashok 的 GGS 几何推理章节 · 14:26</a><a href="gsraster.html">3DGS 投影与 CUDA 合成</a><a href="slam-gs-lab.html">试算位姿与高斯合成</a></p>
+</section>
+<section id="dynamic-4d">
+  <h2>实时 3D 与 4DGS 各自解决什么问题</h2>
+  <div class="rv-lead">
+    <p><strong>可以用实时动态高斯重建实现类似的自由视角。</strong>需要拿到场景的三维高斯表示、物体的时间状态，再用虚拟相机重画。公开资料能确认的 v15.0.1 路径是 UVE 特征接条件 MeanFlow 视频分支。Tesla 的 GGS 公开演讲提供了三维几何研究的入口，量产显示分支是否包含显式高斯表示、光栅化或高斯辅助监督，公开说明尚未披露。</p>
+  </div>
+  <p>工程上，几何可以在训练时约束视觉特征，也可以在推理时作为独立场景状态。如果先将高斯光栅化，再把 RGB、深度或可见性送进视频生成器，就构成显式几何与图像生成混合的路线。T4GS 提供了这种接法的研究样例。确认 Tesla 具体采用哪个接法，需要知道量产视频分支接收的条件张量及其来源。</p>
+  <p>把时间 \(t\) 和虚拟相机 \(V\) 当成两个独立输入。固定 \(t\) 扫相机，在检验空间一致性。固定 \(V\) 向前推进 \(t\)，在检验物体运动和遮挡恢复。虚拟相机围着一份静态高斯场转，同样可以生成连贯的视频。</p>
+  <div class="table-scroll"><table><caption>从算法接口区分几种「动态」</caption>
+    <thead><tr><th scope="col">表示</th><th scope="col">渲染时给什么</th><th scope="col">运动从哪里来</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">静态 3DGS</th><td>固定高斯集合 \(\mathcal G\) 和相机 \(V\)</td><td>虚拟相机移动，物体几何固定。适合预建静态路段。</td></tr>
+      <tr><th scope="row">逐帧前馈 3DGS</th><td>从当前观测生成 \(\mathcal G_t\)，再输入 \(V\)</td><td>下一帧产出新集合。跨帧身份与位置是否稳定取决于关联、记忆或训练约束。</td></tr>
+      <tr><th scope="row">随时间可查询的高斯</th><td>相机 \(V\) 与 \(t\)，求出或切片得到 \(\mathcal G(t)\)</td><td>物体轨迹、形变场，或者联合时空协方差。相同 \(t\) 可以从不同相机重画。</td></tr>
+      <tr><th scope="row">条件视频生成</th><td>观测特征、历史视频及视角控制等条件</td><td>输出某一视角的图像序列。空间一致性取决于条件、模型和训练目标。</td></tr>
+    </tbody>
+  </table></div>
+  <h3>读 4DGS 论文时先看它怎样表示时间</h3>
+  <p><strong>物体坐标系加轨迹。</strong>对每辆车，保存局部高斯的中心和协方差。用时间 \(t\) 查询物体的 \(R_o(t),p_o(t)\)。中心随物体旋转和平移，协方差随姿态旋转。背景高斯固定在世界系。Street Gaussians 适合读这种分层做法。</p>
+  <div class="rv-math">\[\mu_i(t)=R_o(t)\mu_i^{obj}+p_o(t),\qquad
+    \Sigma_i(t)=R_o(t)\Sigma_i^{obj}R_o(t)^\mathsf{T}.\]</div>
+  <p><strong>模板加形变场。</strong>Wu 等的 4DGaussians 由 HexPlane 风格的时空特征和形变头预测高斯在给定时刻的位置、尺度及旋转等属性。读取同一个模型时，传入不同 \(t\) 就能变形后渲染。学习这条路线要区分场景拟合和查询已训练场景的算时。</p>
+  <p><strong>在四维联合高斯上取时间切片。</strong>Yang 等用 \((x,y,z,t)\) 的联合高斯表达运动。把协方差分成空间块 \(\Sigma_{xx}\)、时空协方差向量 \(\Sigma_{xt}\) 与时间方差 \(\sigma_t^2\)。如果令 \(\boldsymbol{x}=(x,y,z)\)，给定时间后可以算出新的三维高斯。</p>
+  <div class="rv-math">\[\begin{aligned}
+    \mu_{x\mid t} &= \mu_x + \Sigma_{xt}\sigma_t^{-2}(t-\mu_t),\\
+    \Sigma_{x\mid t} &= \Sigma_{xx}-\Sigma_{xt}\sigma_t^{-2}\Sigma_{tx}.
+  \end{aligned}\]</div>
+  <p>\(\Sigma_{xt}/\sigma_t^2\) 的单位是 m/s，给出这一高斯条件中心的速度。时间边缘响应还会调节 opacity。单个联合高斯的条件中心是时间的线性函数，复杂运动可用多个不同时间范围的高斯组合表达。</p>
+</section>
+<section id="frameworks">
+  <h2>开源架构怎样选，从哪些函数读起</h2>
+  <div class="table-scroll"><table><caption>按想复现的模块选择论文和源码</caption>
+    <thead><tr><th scope="col">学习问题</th><th scope="col">论文与源码入口</th><th scope="col">运行前核对</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">道路与运动汽车</th><td><a href="https://arxiv.org/abs/2401.01339" target="_blank" rel="noopener noreferrer">Street Gaussians 论文</a> · <a href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_model.py#L219" target="_blank" rel="noopener noreferrer">Street Gaussians · parse_camera() 与 get_xyz</a>。从 <code>parse_camera()</code> 跟到 <code>get_xyz</code>，读相机时间戳、车辆四元数和平移怎样组装。</td><td>从序列、标定与物体 tracklet 优化场景。<code>ActorPose</code> 也能利用相邻时刻的轨迹插值。</td></tr>
+      <tr><th scope="row">时空形变</th><td><a href="https://arxiv.org/abs/2310.08528" target="_blank" rel="noopener noreferrer">Wu 等的 4DGaussians</a> · <a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/deformation.py#L97" target="_blank" rel="noopener noreferrer">4DGaussians · forward_dynamic()</a>。看时间如何经过网格与形变头。</td><td>以场景训练为前提。有了模型后可以随时间和视角渲染。</td></tr>
+      <tr><th scope="row">联合时空协方差</th><td><a href="https://arxiv.org/abs/2310.10642" target="_blank" rel="noopener noreferrer">Yang 等的 4D Gaussian Splatting</a> · <a href="https://github.com/LogosIntelligenceLab/4d-gaussian-splatting/blob/121e360ce23d6e9ca7734072393414c844dfaea2/scene/gaussian_model.py#L238" target="_blank" rel="noopener noreferrer">时空高斯 · get_current_covariance_and_mean_offset()</a>。看空间 Schur 补、中心偏移与时间 opacity。</td><td>把它当作原生时空高斯的实现。拟合方式和标定条件按其数据集复现。</td></tr>
+      <tr><th scope="row">流式动态重建</th><td><a href="https://arxiv.org/abs/2506.08862" target="_blank" rel="noopener noreferrer">StreamSplat · ICLR 2026</a> · <a href="https://github.com/DSL-Lab/StreamSplat/blob/5d686e9f5869207055802721eb736f977d1539ef/model/splat_model_inference.py#L31" target="_blank" rel="noopener noreferrer">StreamSplat · forward_gaussians()</a>。先读 <code>forward_gaussians()</code>，再看动态解码后的高斯如何按时间渲染。</td><td>用局部相邻观测建模。示例预读 RGB 和深度缓存，插值查询需等到区间右端的帧。</td></tr>
+      <tr><th scope="row">4D 几何约束视频</th><td><a href="https://arxiv.org/abs/2605.31595" target="_blank" rel="noopener noreferrer">T4GS 论文</a> · <a href="https://github.com/cvlab-kaist/T4GS/blob/521d5703dd1c0cecdd7686b2fb5fb7cd346675e5/README.md#L126" target="_blank" rel="noopener noreferrer">T4GS · 摄像机可控视频生成</a>。前馈重建以紧凑的时序查询产生高斯，再用其渲染约束 Wan2.1-VACE 视频生成。</td><td>先读高斯重建与纯光栅化，再打开视频模块。仓库提供代码和权重链接，演示配置按录像和目标视角工作。</td></tr>
+      <tr><th scope="row">道路 LiDAR 条件</th><td><a href="https://zju3dv.github.io/street_crafter/" target="_blank" rel="noopener noreferrer">StreetCrafter 论文与演示</a> · <a href="https://github.com/zju3dv/street_crafter/blob/9937775ba12f069d363c61ad00ff977900660f9c/render.py#L78" target="_blank" rel="noopener noreferrer">StreetCrafter · run_diffusion()</a>。<code>run_diffusion()</code> 组织目标相机，LiDAR 点云投影作为视频条件。</td><td>适合学习点云到视频的条件构造与向动态高斯蒸馏。复现要准备对应路段和 LiDAR。</td></tr>
+    </tbody>
+  </table></div>
+  <p>如果现有输入是已标定的多相机，先看前一节 <a href="#geometry">DrivingForward</a> 的 SF 路径，核对深度反投影与重叠相机的尺度。要研究 2D 生成本身，可看 <a href="https://github.com/Gsunshine/py-meanflow" target="_blank" rel="noopener noreferrer">MeanFlow 官方 PyTorch 教学实现</a> 的训练与采样。该实现面向 CIFAR-10 图像，视频历史、相机条件和车机调度需要另行设计。</p>
+  <p>StreamSplat 论文在默认评估配置的单张 A100 上报告约 <strong>49 ms/帧</strong> 的端到端运行时间。拿仓库做车载流式对照时，记录收到最新输入至高斯更新的时间，再单独记录任意视角绘制耗时和曝光到显示的帧龄。离线回放、插帧和实时显示使用的时钟应明确写出。</p>
+  <details class="rv-reproduce">
+    <summary>查看带预训练权重的推理入口</summary>
+    <p>StreamSplat 可按作者的推理示例准备权重、按时间排序的 RGB 帧和对应深度图。若由 Depth Anything 预先生成深度图，在做在线时延对照时要把深度估计也计入。</p>
+    <pre data-filename="streamsplat_inference.sh"><code class="language-bash"># 在 StreamSplat 仓库根目录运行
+python splat_inference.py \
+  --resume checkpoints/streamsplat.safetensors \
+  --input_frames_path /path/to/rgb_frames \
+  --input_depths_path /path/to/depth_maps</code></pre>
+    <p class="rv-links"><a href="https://github.com/DSL-Lab/StreamSplat/blob/5d686e9f5869207055802721eb736f977d1539ef/README.md#L130" target="_blank" rel="noopener noreferrer">StreamSplat 权重与推理说明</a></p>
+    <p>T4GS 可先运行高斯重建的 DAVIS 演示。脚本中用 Depth Anything 3 估计伪相机位姿。之后按仓库的 DiffSynth-Studio 子模块说明接入视频生成。</p>
+    <pre data-filename="t4gs_inference.sh"><code class="language-bash"># 在 T4GS 仓库根目录运行
+python scripts/render_qualitative_davis.py \
+  --checkpoint /path/to/t4gs.ckpt \
+  --davis_root /path/to/DAVIS \
+  --scenes blackswan \
+  --output_dir ./outputs/qualitative_davis</code></pre>
+    <p class="rv-links"><a href="https://github.com/cvlab-kaist/T4GS/blob/521d5703dd1c0cecdd7686b2fb5fb7cd346675e5/scripts/render_qualitative_davis.py#L593" target="_blank" rel="noopener noreferrer">T4GS 的参数与入口函数</a></p>
+  </details>
+  <p>近期论文还可读 <a href="https://arxiv.org/abs/2611.21126" target="_blank" rel="noopener noreferrer">IGRecon4D</a>。它把动态交通参与者的区域学习与前馈高斯重建放在一起。这里把它作为论文阅读项，复现入口以上表已核对的代码为主。</p>
+</section>
+<section id="online-design">
+  <h2>接到多相机定位链路，先搭一条可验证的动态高斯基线</h2>
+  <p>要复现类似的车外视角，可将已经求出的车体位姿与相机外参作为公共输入。每个相机的世界位姿为 \(T_{wc_i}(t)=T_{we}(t)T_{ec_i}\)，其中 \(e\) 是车体。先在同一地图坐标系组织背景与运动物体，再用虚拟相机的世界到相机矩阵投影。</p>
+  <figure class="rv-timeline">
+    <div class="rv-architecture">
+      <div><strong>记录同步输入</strong><p>图像、曝光时间、内外参、车体位姿、目标轨迹</p></div>
+      <div><strong>更新场景状态</strong><p>世界系背景常驻，按请求时间更新物体高斯，可见处再融合新观测</p></div>
+      <div><strong>查询视角并保留几何</strong><p>对同一状态输出 RGB、深度、可见性。需要外观补全时，再用这些量约束视频生成</p></div>
+    </div>
+    <figcaption>开源组件可实现的参考架构。先对比同一时刻的不同视角，再检查连续时间里的物体漂移。记录每次更新使用的最近源帧时间。</figcaption>
+  </figure>
+  <p>先用现有双相机标定做一个数值核对。设动态高斯中心初始在车体系 \((5,1,1.5)\) m，沿车体右向以 2 m/s 运动。用 −100 和 0 ms 两条位置预测 100 ms，得到 \((5,0.8,1.5)\) m。冻结旧地图时，前相机和左前相机都还用 0 ms 的点。用新位置重新投影后，两视图相对旧像素的水平差分别为 <strong>16.00 px</strong> 和 <strong>27.05 px</strong>。同一运动产生的像素差由视角和深度决定。</p>
+  <pre data-filename="dynamic_gaussians_demo.py"><code class="language-python">def causal_center(ordered_samples, target_s):
+    """Use only positions at or before target_s, ordered by increasing time."""
+    history = [(time, point) for time, point in ordered_samples if time &lt;= target_s]
+    if not history:
+        raise ValueError("A past position is required")
+    last_time, last = history[-1]
+    if len(history) == 1:
+        return last
+    prev_time, prev = history[-2]
+    age_ratio = (target_s - last_time) / (last_time - prev_time)
+    return tuple(b + age_ratio * (b - a) for a, b in zip(prev, last))</code></pre>
+  <p>脚本同时用一个含时空协方差的高斯重算同一时刻，核对条件中心、空间方差和时间权重。加一条 200 ms 的观测后，100 ms 的因果预测应保持相同。这个检查把「只使用目标时刻及以前的帧」落实到了代码。若用目标之后的帧做平滑，画面可以按旧时间戳显示，增加的等待应计入帧龄。</p>
+  <pre data-filename="run_dynamic_demo.sh"><code class="language-bash">python3 experiments/dynamic_gaussians_demo.py --time-ms 100
+python3 experiments/dynamic_gaussians_demo.py --time-ms 400 --json</code></pre>
+  <p class="rv-links"><a href="experiments/dynamic_gaussians_demo.py" download>下载双视角动态高斯算例</a><a href="README.md">脚本与共用标定说明</a><a href="slam-gs-lab.html">查看双相机投影与合成</a></p>
+</section>
+<section id="lab">
+  <h2>实验 · 画面很平滑时，物体可能偏多少像素</h2>
+  <p>取同一个虚拟针孔视角，横向焦距 \(f_x=400\) px。假设相机旋转和物体深度 Z 固定，物体相对相机横向匀速 \(v_\perp\)，显示使用 \(\Delta t\) 前的位置。比较当下位置与旧画面位置，水平像素差为</p>
+  <div class="rv-math">\[\Delta u = u_{\rm now}-u_{\rm old} =
+    \frac{f_x}{Z}\,v_\perp\Delta t.\]</div>
+  <div class="rv-workbench">
+    <h3>拖动三个量，查看旧位置到当前位置的偏移</h3>
+    <div class="rv-controls">
+      <label for="rv-age"><span>观测年龄</span><output id="rv-age-value" for="rv-age">100 ms</output><input id="rv-age" type="range" min="0" max="250" step="5" value="100"></label>
+      <label for="rv-speed"><span>横向速度</span><output id="rv-speed-value" for="rv-speed">2.0 m/s</output><input id="rv-speed" type="range" min="-6" max="6" step="0.5" value="2"></label>
+      <label for="rv-depth"><span>物体深度</span><output id="rv-depth-value" for="rv-depth">8 m</output><input id="rv-depth" type="range" min="5" max="20" step="1" value="8"></label>
+    </div>
+    <dl class="rv-output" aria-live="polite">
+      <div><dt>相对位移</dt><dd id="rv-distance">0.200 m</dd></div>
+      <div><dt>新旧像素差</dt><dd id="rv-drift">10.0 px</dd></div>
+    </dl>
+    <figure>
+      <div id="rv-plot" class="rv-plot" aria-hidden="true"></div>
+      <div class="rv-axis" aria-hidden="true"><span>−120 px</span><span>0</span><span>+120 px</span></div>
+      <figcaption><span>空心圆表示旧画面的物体位置</span>，<span>实心方块表示当前位置</span>。正方向向右。图中的量是教学设定，可将假定年龄替换成自己的同步记录。</figcaption>
+    </figure>
+  </div>
+  <p>默认设置下，2 m/s × 100 ms 产生 0.2 m 横移。深度 8 m 时是 10 px，深度换成 5 m 则变成 16 px。若把两条流水线都设置成 36 fps，画面更新频率相同，观测年龄不同仍会产生不同偏移。实际摄像机和物体有转动、径向运动及深度变化时，需要用带时间戳的位姿重新投影。</p>
+  <pre data-filename="reality_view_checks.py"><code class="language-python">def lateral_shift(age_ms, velocity_mps, depth_m, fx=400.0):
+    # 假定深度固定，相机与目标的横向距离按速度变化。
+    displacement_m = velocity_mps * age_ms / 1000
+    return fx * displacement_m / depth_m
+
+assert lateral_shift(100, 2, 8) == 10
+assert lateral_shift(100, 2, 5) == 16</code></pre>
+  <p class="rv-links"><a href="experiments/reality_view_checks.py" download>下载时序与像素偏移复算脚本</a><a href="multiview.html">对照双相机标定</a></p>
+</section>
+<section id="evaluate">
+  <h2>如何做一组能区分外观、几何与时效的离线评测</h2>
+  <p>把同一批带标定和时间戳的环视录像送给两条可控路线，例如显式高斯渲染和可生成虚拟视角的视频模型。固定目标视角和时间窗。需要真值时，使用与目标视角对应的留出相机、深度或可追踪地图点。图像损失、定位指标、实际帧龄分别量测。</p>
+  <div class="table-scroll"><table><caption>离线回放的最小对照清单</caption>
+    <thead><tr><th scope="col">要核对的量</th><th scope="col">构造片段</th><th scope="col">记录</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">新视角几何</th><td>静态路缘、车道线和多相机接缝，留出目标相机</td><td>同一物理点的重投影误差或匹配一致性，另记录外观分数。</td></tr>
+      <tr><th scope="row">动态与遮挡</th><td>有横穿物体、近车遮挡后再出现的录制片段</td><td>位置误差、首次可见时间、拖影留存时间和可用帧比例。</td></tr>
+      <tr><th scope="row">显示时延</th><td>有明显时间锚点的同步输入与屏幕回放</td><td>曝光、特征就绪、块就绪、呈现时刻，并报 P50/P95 帧龄。</td></tr>
+      <tr><th scope="row">意图对齐</th><td>固定背景和规划事件的回放，单独改变规划时间戳</td><td>箭头或图钉的更新时间及其所依附路段。配准位姿和规划版本都写入日志。</td></tr>
+    </tbody>
+  </table></div>
+  <p>在自己的地图定位链路里，先用已知静态点标定图像到位姿的时间偏移，再对动态物体比较延迟、丢失和遮挡恢复。这样能确定是几何与同步有偏差，还是显示生成跨块更新慢。把同一比较的输入固定下来后，再选择 3DGS 表达或视频生成的优化指标。</p>
+  <p class="rv-links"><a href="slameval.html">轨迹与渲染指标</a><a href="gsmodel.html">3DGS 参数与相机关系</a><a href="simvta.html">渲染用于驾驶模型研究</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

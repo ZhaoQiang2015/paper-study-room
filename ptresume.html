@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>梯度累积、AMP 与训练断点 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="ptresume">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>梯度累积、AMP 与训练断点</h1><p><a href="topic.html?track=pt">PyTorch 专题</a></p></noscript>
+<section id="denominator">
+  <h2>微批分开反传，分母仍由整批决定</h2>
+  <p>梯度累积把一个优化步切成多个前向和反向。设整批有 \(N\) 个要等权的单位。每个微批的损失先求和，再除以整个优化步的 \(N\)。单位可按有效 token、匹配目标或样本定义，且与逐项 loss 的归约保持一致。</p>
+  <div class="compute-math">\[\nabla_\theta L=\frac{1}{N}\sum_k\nabla_\theta\Big(\sum_{i\in\mathcal B_k}\ell_i(\theta)\Big),\qquad N=\sum_k|\mathcal B_k|.\]</div>
+  <p>用 \(w=2\)，输入 [1,2,3,4,5]，目标全为 0，损失定义为 \((wx)^2\)。五条的梯度为 [4,16,36,64,100]，整批均值为 44。两条和三条的微批各自求均值，梯度分别是 10 和 \(200/3\)。把两个均值等权再平均会得到 38.33333。</p>
+  <pre data-filename="pytorch_checks.py"><code class="language-python">def weighted_accumulation():
+    x = torch.arange(1., 6.)
+    weight = torch.tensor(2., requires_grad=True)
+    (weight * x).square().mean().backward()
+    full = weight.grad.detach().clone()
+    weight.grad = None
+    for microbatch in x.split([2, 3]):
+        loss = (weight * microbatch).square().sum() / x.numel()
+        loss.backward()
+    torch.testing.assert_close(weight.grad, full)
+    torch.testing.assert_close(full, torch.tensor(44.))
+    print("整批 / 累积", full.item(), weight.grad.item())</code></pre>
+  <p>整批和微批的数值比较还需要前向语义一致。BatchNorm 依赖当前批的统计量，启用 dropout 的结果也与随机数分配相关。上面的标量模型没有这些依赖，适合先核对分母。</p>
+</section>
+<section id="amp">
+  <h2>混合精度的优化步边界</h2>
+  <ol class="compute-steps">
+    <li>窗口开始时 <code>optimizer.zero_grad(set_to_none=True)</code>。每个微批在 autocast 中前向，保持一个 GradScaler 比例累积反传。</li>
+    <li>最后一个微批结束，<code>scaler.unscale_(optimizer)</code> 一次，然后在还原的梯度上做梯度范数裁剪。</li>
+    <li><code>scaler.step(optimizer)</code> 可能跳过含 Inf/NaN 的参数更新，再 <code>scaler.update()</code>。在成功更新的步数上驱动按优化步定义的 scheduler，日志另外保存尝试次数。</li>
+  </ol>
+  <p>只跑一个变量时，先输出反传后的原始 grad 和每步参数值，然后再打开自动混合精度。在保留一个有效样本的尾批上复测，可以尽早发现固定累积次数当分母的缺陷。</p>
+</section>
+<section id="ranks">
+  <h2>DDP 中样本数不均衡时的系数</h2>
+  <p>使用默认 DDP 梯度平均且 R 个 rank 都参与优化步时，先汇总全局有效单位数 \(N_{\mathrm{global}}\)。每个 rank 的每个局部损失和乘 \(R/N_{\mathrm{global}}\)，最终 DDP 再除以 R，得到全局样本均值。举例让两个 rank 分别持有手算例的前 2 项和后 3 项，局部累计 grad 为 8 和 80，归约平均为 44。</p>
+  <p><code>model.no_sync()</code> 包住窗口前几个微批的<strong>前向与反向</strong>。最后一个微批在普通上下文中反传触发同步。下面是初始化 DDP 之后的核心顺序，<code>microbatches</code> 为各 rank 的非空列表，<code>loss_sum</code> 与 <code>count_units</code> 采用同一归约单位。最后一批均参与归约，且全局单位数大于 0。每个 rank 的累积轮数一致，微批大小可以不同。</p>
+  <pre data-filename="ddp_update.py"><code class="language-python">from contextlib import nullcontext
+import torch
+import torch.distributed as dist
+
+local_count = sum(count_units(batch) for batch in microbatches)
+global_count = torch.tensor(local_count, device=device, dtype=torch.int64)
+dist.all_reduce(global_count, op=dist.ReduceOp.SUM)
+factor = dist.get_world_size() / global_count.item()
+optimizer.zero_grad(set_to_none=True)
+
+for i, batch in enumerate(microbatches):
+    sync = (i == len(microbatches) - 1)
+    with (nullcontext() if sync else model.no_sync()):
+        with torch.autocast("cuda", dtype=torch.float16):
+            loss = loss_sum(model, batch) * factor
+        scaler.scale(loss).backward()
+
+scaler.unscale_(optimizer)
+torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+scaler.step(optimizer)
+scaler.update()</code></pre>
+  <p>这段骨架假定各 rank 的 collective 调用顺序一致，训练图中的额外同步也必须遵循同一顺序。自定义通信 hook、DDP join 和逐 token 加权会改变前提，适合用小规模对照先确定标度。</p>
+</section>
+<section id="checkpoint">
+  <h2>断点要保留哪几条时间线</h2>
+  <div class="layout-table table-scroll">
+    <table><caption>训练 checkpoint 状态</caption><thead><tr><th scope="col">保存</th><th scope="col">下次前向或更新中用到</th></tr></thead><tbody>
+      <tr><th scope="row">model、optimizer、scheduler</th><td>参数、动量和下一优化步的学习率</td></tr>
+      <tr><th scope="row">GradScaler、global_step</th><td>缩放与溢出历史、调度和日志位置</td></tr>
+      <tr><th scope="row">Python、PyTorch CPU/CUDA、其他库的 RNG</th><td>恢复与各 rank 对应的随机序列</td></tr>
+      <tr><th scope="row">sampler epoch、样本位置与数据随机状态</th><td>恢复数据顺序与增广，包含 loader generator 或 worker 状态</td></tr>
+    </tbody></table>
+  </div>
+  <p>最容易复核的是保存于完整优化步后，用同一组固定数据连续更新两步，对比第一步保存、重新加载再做第二步的 loss 和参数。生产任务的 DataLoader 预取和多个 worker 可能提前消费随机序列，需要能恢复数据管道的状态，或者在 epoch 边界对照。</p>
+  <details><summary>查看可运行的 CPU 断点恢复算例</summary>
+<pre data-filename="pytorch_checks.py"><code class="language-python">def checkpoint_roundtrip():
+    def new_run():
+        model = torch.nn.Linear(1, 1)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=0.01)
+        scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=1, gamma=0.9)
+        return model, optimizer, scheduler
+
+    def update(model, optimizer, scheduler):
+        x = torch.rand(5, 1)
+        optimizer.zero_grad(set_to_none=True)
+        loss = model(x).square().mean()
+        loss.backward()
+        optimizer.step()
+        scheduler.step()
+        return loss.detach()
+
+    torch.manual_seed(42)
+    model, optimizer, scheduler = new_run()
+    update(model, optimizer, scheduler)
+    checkpoint = io.BytesIO()
+    torch.save({
+        "model": model.state_dict(), "optimizer": optimizer.state_dict(),
+        "scheduler": scheduler.state_dict(), "rng": torch.random.get_rng_state(), "step": 1,
+    }, checkpoint)
+    reference_loss = update(model, optimizer, scheduler)
+
+    checkpoint.seek(0)
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    resumed, new_optimizer, new_scheduler = new_run()
+    resumed.load_state_dict(saved["model"])
+    new_scheduler.load_state_dict(saved["scheduler"])
+    new_optimizer.load_state_dict(saved["optimizer"])
+    torch.random.set_rng_state(saved["rng"])
+    restored_loss = update(resumed, new_optimizer, new_scheduler)
+
+    torch.testing.assert_close(restored_loss, reference_loss, rtol=0, atol=0)
+    for actual, expected in zip(resumed.parameters(), model.parameters()):
+        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    assert saved["step"] == 1 and new_scheduler.get_last_lr() == scheduler.get_last_lr()
+    print("断点恢复与连续训练的第二步 loss、参数和学习率一致")</code></pre>
+  <p><code>new_run()</code> 会初始化参数并推进 CPU RNG。先创建对象、加载状态，最后恢复 RNG，第二步才会取到同一批随机输入。这里用内存缓冲立即序列化，避免保存的 state_dict 持有后来被更新的张量引用。</p>
+  </details>
+  <p class="compute-actions"><a href="experiments/compute/pytorch_checks.py" download>下载梯度累积与断点恢复算例</a><a href="ddp.html">查看 DDP 基础</a><a href="ptfsdp2.html">查看分片训练</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

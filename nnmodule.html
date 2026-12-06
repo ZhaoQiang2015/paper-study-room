@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyTorch 精读 · nn.Module 容器</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#a16207; --accent-soft:#f7efdd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="nnmodule">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">PyTorch 精读 · 第 3 篇 · 基础篇</div>
+<h1>nn.Module——所有 PyTorch 模型的「容器基类」</h1>
+<div class="en">torch.nn.Module: Base Class for All Neural Network Modules（PyTorch 2.x 官方语义）</div>
+<div class="meta"><span class="chip">PyTorch 2.x · torch.nn</span><span class="chip">官方文档 <a href="https://pytorch.org/docs/stable/generated/torch.nn.Module.html" target="_blank">torch.nn.Module</a></span><span class="chip">上承 Autograd · 下启 nn 层与损失</span><span class="chip">PyTorch 3 / 13 篇</span></div>
+<p class="abstract">nn.Module 是 torch.nn 的根基：<b>Linear、Conv2d、Transformer，乃至整个 ResNet 都是它的子类</b>。它的魔法是「赋值即注册」——写下 <code>self.fc = nn.Linear(...)</code> 的瞬间，<code>__setattr__</code> 就把参数、子模块与缓冲分别登记进 <code>_parameters / _modules / _buffers</code> 三张子表，于是 <code>parameters()</code> 递归遍历、<code>to()</code> 设备与精度迁移、<code>state_dict</code> 序列化、<code>train()/eval()</code> 模式沿树传播，全部免费获得。作为基础篇的收官篇，本文讲透注册机制、<code>forward</code> 与 <code>__call__</code> 的钩子协议、四种遍历视图、<code>apply()</code> 递归初始化与 <code>register_buffer</code> 的非参数状态管理，并复盘新人必踩的注册失败与模式切换陷阱，为训练篇搭好最硬的一块地基。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#a16207"><div class="v">1 个基类</div><div class="k">torch.nn 中一切层、容器、损失与完整模型的共同祖先</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">3 张注册表</div><div class="k">_parameters / _buffers / _modules：__setattr__ 拦截赋值自动登记</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">200+ 个</div><div class="k">torch.nn 内置模块与层（Linear / Conv / Norm / Dropout…）全部继承它</div></div>
+<div class="hs" style="--hc:#a16207"><div class="v">0 行</div><div class="k">需要手写的参数收集代码——parameters() 递归收编全部子模块参数</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">模块定位：为什么一切皆 nn.Module</a></li>
+<li><a href="#s2">核心概念：三张子表与「赋值即注册」</a></li>
+<li><a href="#s3">API 全景：遍历、模式、迁移、序列化、钩子</a></li>
+<li><a href="#s4">代码实战：一个 MLP 的完整生命周期</a></li>
+<li><a href="#s5">可交互演示：模块树展开与参数量统计</a></li>
+<li><a href="#s6">常见坑：注册失败、钩子绕行与模式陷阱</a></li>
+<li><a href="#s7">与其它模块协作</a></li>
+<li><a href="#s8">小结与演进时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>模块定位：为什么一切皆 nn.Module</h2>
+<p>基础篇的三张地基牌至此集齐：<a href="tensor.html">第 1 篇</a>的 <b>Tensor</b> 是数据的载体，<a href="autograd.html">第 2 篇</a>的 <b>Autograd</b> 负责让梯度沿计算图回流，而本篇的 <b>nn.Module</b> 解决第三件事——<b>把可学习的参数组织成「模型」</b>。一个现代网络动辄上百层、上千万参数，如果没有一个统一容器回答「我有哪些参数、它们在哪台设备上、现在是训练还是推理、如何存盘」，任何训练循环都写不下去。</p>
+<p>nn.Module 在 PyTorch 里的地位是<b>绝对的</b>：torch.nn 下 200 多个内置类——全连接层 <code>nn.Linear</code>、卷积 <code>nn.Conv2d</code>、归一化 <code>nn.BatchNorm2d</code>、容器 <code>nn.Sequential / nn.ModuleList</code>、甚至损失函数 <code>nn.CrossEntropyLoss</code>——无一例外继承自它；torchvision 的 ResNet、HuggingFace 的 BERT，也同样以它为根。官方文档的原话是 "Base class for all neural network modules"，并且强调：<b>你自己写的模型也应该继承它</b>。</p>
+<p>继承 nn.Module 之后，一个类立刻获得四组能力：</p>
+<ul>
+<li><b>参数管理</b>：赋值即注册——子模块、参数、缓冲自动登记，<code>parameters()</code> / <code>named_parameters()</code> 递归遍历整棵树；</li>
+<li><b>计算组织</b>：只需实现 <code>forward()</code> 前向逻辑，反向传播由 Autograd 自动生成；</li>
+<li><b>状态序列化</b>：<code>state_dict()</code> / <code>load_state_dict()</code> 以「模块路径 → 张量」的有序字典形式保存与恢复全部状态；</li>
+<li><b>运行时控制</b>：<code>train() / eval()</code> 模式沿模块树传播，<code>to() / cuda() / half()</code> 一键迁移设备与精度，<code>register_forward_hook</code> 等钩子可在不改源码的情况下观测中间行为。</li>
+</ul>
+<div class="callout"><div class="t">一句话定位</div>
+Tensor 回答「数据长什么样」，Autograd 回答「梯度怎么算」，nn.Module 回答「参数归谁管、模型怎么搭、状态怎么存」。它是 PyTorch 里唯一一个「你绕不开」的类——哪怕只用一层 Linear，你也在和 nn.Module 打交道。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：三张子表与「赋值即注册」</h2>
+<p>nn.Module 的全部自动化来自一个 Python 技巧：<b>重写 <code>__setattr__</code></b>。当你执行 <code>self.fc = nn.Linear(784, 256)</code> 时，赋值被拦截，Module 按值的类型决定把它登记到哪张表：</p>
+<div class="tblwrap"><table>
+<caption>赋值即注册：__setattr__ 的分流规则</caption>
+<thead><tr><th>赋值的值</th><th>登记位置</th><th>后果</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>nn.Parameter</code></td><td><code>self._parameters</code>（OrderedDict）</td><td>进入 parameters() 遍历，交给优化器更新，随 to() 迁移</td></tr>
+<tr><td><code>nn.Module</code> 子类实例</td><td><code>self._modules</code>（OrderedDict）</td><td>成为子模块，其参数被递归收编，模式切换向下传播</td></tr>
+<tr><td><code>register_buffer(name, t)</code> 注册</td><td><code>self._buffers</code>（OrderedDict）</td><td>非参数状态：不算梯度、不进优化器，但随 state_dict 保存、随 to() 迁移</td></tr>
+<tr><td>普通 Tensor / int / str 等</td><td><code>self.__dict__</code>（普通属性）</td><td>不参与注册：不遍历、不保存、不迁移——这是最常见的坑源</td></tr>
+</tbody>
+</table></div>
+<p>三张子表都是 <code>OrderedDict</code>，因此<b>参数的遍历顺序就是属性的赋值顺序</b>——这也是 state_dict 键顺序稳定的根本原因。模型总参数量就是对参数树上每个张量求元素数之和：</p>
+<div class="formula"><div class="cap">参数总量：对参数树的递归求和</div>
+$$N_{\mathrm{total}}(m)=\sum_{p\,\in\,\mathrm{parameters}(m)}\;\prod_{d\,\in\,p.\mathrm{shape}} d$$
+<div class="formula-note"><p>以一个 784 → H → H → 10 的三层 MLP 为例（每层 Linear 含权重 \(WH\times\) 输入维 与偏置）：</p>
+<p>\(N = (784H+H) + (H^{2}+H) + (10H+10) = H^{2} + 795H + 10\)——H=64 时为 55,242 个参数，H=256 时为 269,066 个。本文 s5 的演示会实时验证这个二次曲线。</p></div>
+</div>
+<p>第二个核心概念是 <b><code>forward</code> 与 <code>__call__</code> 的分工</b>。你只实现 <code>forward(self, x)</code>，但调用时必须写 <code>model(x)</code> 而非 <code>model.forward(x)</code>——因为 <code>__call__</code>（实际是 <code>_wrapped_call_impl</code>）在 forward 前后安插了一整套协议：</p>
+<ul>
+<li>按注册顺序执行全部 <b>forward pre-hook</b>（可修改/替换输入）；</li>
+<li>调用 <code>forward()</code> 本体；</li>
+<li>执行全部 <b>forward hook</b>（拿到 (module, input, output)，可观测或改写输出，常用于中间特征提取）；</li>
+<li>若存在 <b>backward hook</b>，则在输出的 autograd 图上挂接梯度探针。</li>
+</ul>
+<p>第三个概念是 <b>state_dict 的键命名</b>：每张子表登记时的属性名按模块树路径用 <code>.</code> 连接，形成如 <code>net.0.weight</code>、<code>net.2.bias</code> 的键。<code>load_state_dict(strict=True)</code>（默认）要求键<b>完全匹配</b>——缺一个、多一个都直接报错，这是防止「静默加载半个模型」的安全阀。</p>
+<div class="callout warm"><div class="t">register_buffer 的经典用例：BatchNorm 的 running_mean</div>
+<code>nn.BatchNorm2d</code> 内部的 <code>running_mean / running_var</code> 就是 buffer：它们随训练滑动更新、推理时参与计算，但<b>不需要梯度、不该交给优化器</b>。用 buffer 注册后，它们自动随 <code>state_dict</code> 存盘、随 <code>model.cuda()</code> 上卡；若传 <code>persistent=False</code>，则连 state_dict 都不进（适合可从输入重算的缓存）。判断一个张量该放哪张表，只需问一句：<b>它需要梯度吗？需要存盘吗？</b></div>
+</section>
+<section id="s3">
+<h2><span>03</span>API 全景：遍历、模式、迁移、序列化、钩子</h2>
+<p>nn.Module 的公开 API 可以按「遍历 / 模式与梯度 / 设备与精度 / 序列化 / 定制与钩子」五组记忆。下表按 PyTorch 2.x 官方文档整理（标注 <b>常用</b> 的几乎每段训练代码都会出现）：</p>
+<div class="tblwrap"><table>
+<caption>nn.Module 核心 API 一览（PyTorch 2.x）</caption>
+<thead><tr><th>分组</th><th>API</th><th>作用与要点</th></tr></thead>
+<tbody>
+<tr><td rowspan="5">遍历</td><td><code>parameters(recurse=True)</code> <b>常用</b></td><td>生成全部参数（递归子模块）；<code>optim.SGD(model.parameters(), lr=...)</code> 的标准输入</td></tr>
+<tr><td><code>named_parameters()</code> <b>常用</b></td><td>连名字一起迭代，如 <code>net.0.weight</code>；分组设学习率、冻结层必用</td></tr>
+<tr><td><code>buffers() / named_buffers()</code></td><td>迭代缓冲（如 BN 的 running_mean）</td></tr>
+<tr><td><code>children() / named_children()</code></td><td>只迭代<b>直接</b>子模块（一层）</td></tr>
+<tr><td><code>modules() / named_modules()</code></td><td>先序遍历整棵模块树（含自身）；配合 <code>get_submodule("net.0")</code> 定点取件</td></tr>
+<tr><td rowspan="4">模式与梯度</td><td><code>train(mode=True)</code> <b>常用</b></td><td>置训练模式并<b>递归传播</b>到所有子模块；影响 Dropout / BatchNorm 行为</td></tr>
+<tr><td><code>eval()</code> <b>常用</b></td><td>等价 train(False)；<b>不关闭梯度</b>——推理省显存还需 torch.no_grad() / inference_mode()</td></tr>
+<tr><td><code>requires_grad_(requires_grad=True)</code></td><td>就地改全部参数的 requires_grad（迁移学习冻结/解冻）</td></tr>
+<tr><td><code>zero_grad(set_to_none=True)</code></td><td>清空参数梯度；2.x 默认 set_to_none，比清零更省内存碎片</td></tr>
+<tr><td rowspan="3">设备与精度</td><td><code>to(device=None, dtype=None)</code> <b>常用</b></td><td>参数与缓冲<b>一起</b>迁移/转型，原地生效并返回 self；<code>to("cuda", torch.float16)</code></td></tr>
+<tr><td><code>cuda() / cpu()</code></td><td>to() 的便捷封装</td></tr>
+<tr><td><code>float() / half() / bfloat16()</code></td><td>仅转浮点参数的 dtype（int 型 buffer 不动）</td></tr>
+<tr><td rowspan="2">序列化</td><td><code>state_dict()</code> <b>常用</b></td><td>返回 路径 → Tensor 的 OrderedDict（含 persistent buffer），torch.save 的标准对象</td></tr>
+<tr><td><code>load_state_dict(sd, strict=True)</code> <b>常用</b></td><td>按键复制加载；strict=True 时缺/多键即报错，返回 _IncompatibleKeys 供检查</td></tr>
+<tr><td rowspan="4">定制与钩子</td><td><code>apply(fn)</code> <b>常用</b></td><td>把 fn 递归作用于每个子模块——权重初始化的标准入口</td></tr>
+<tr><td><code>register_buffer(name, tensor, persistent=True)</code></td><td>注册非参数状态；persistent=False 则不进 state_dict</td></tr>
+<tr><td><code>register_forward_pre_hook / register_forward_hook</code></td><td>前向前后插入探针：特征可视化、激活统计、不改源码改行为</td></tr>
+<tr><td><code>register_full_backward_hook</code></td><td>反向时拿到输入/输出梯度，用于梯度诊断与可解释性</td></tr>
+</tbody>
+</table></div>
+<p>三组容易混淆的关系值得单独强调：<b>children 是一层、modules 是整树</b>；<b>eval 管模式、no_grad 管梯度</b>（两件事，验证集循环两个都要）；<b>to() 迁移 buffer、但 optimizer 只收 parameters</b>——buffer 的更新逻辑由层自己实现（如 BN 的动量滑动平均），与优化器无关。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：一个 MLP 的完整生命周期</h2>
+<p>下面这段代码是真实可跑的 PyTorch 2.x：从定义、注册验证、钩子观测、apply 初始化，到模式切换、设备迁移与存盘加载，覆盖本篇 90% 的日常用法：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">mlp_lifecycle.py</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class MLP(nn.Module):
+    def __init__(self, in_dim=784, hidden=256, num_classes=10, p=0.1):
+        super().__init__()        # 必须最先调用：创建 _parameters/_buffers/_modules 三张子表
+        self.net = nn.Sequential( # 赋值 nn.Module 属性 → 自动注册为子模块
+            nn.Linear(in_dim, hidden),
+            nn.ReLU(),
+            nn.Dropout(p),
+            nn.Linear(hidden, num_classes),
+        )
+        self.register_buffer("steps", torch.zeros((), dtype=torch.long))  # 非参数状态，随模型存盘
+
+    def forward(self, x):         # 只写前向；反向由 autograd 自动生成
+        self.steps += 1           # buffer 是正经 Tensor，可参与计算
+        return self.net(x)
+
+model = MLP()
+logits = model(torch.randn(64, 784))   # 走 __call__：pre-hook → forward → hook，不是 model.forward(x)
+
+# ---- 1) 遍历：参数量 = 784*256+256 + 256*10+10 = 203,530 ----
+total = sum(p.numel() for p in model.parameters())
+for name, mod in model.named_modules():     # 先序遍历整棵树（含 MLP 自身）
+    print(name or "MLP", "->", type(mod).__name__)
+
+# ---- 2) 钩子：不改源码，观测任意中间层输出 ----
+handle = model.net[0].register_forward_hook(
+    lambda m, inputs, output: print("fc1 输出形状:", tuple(output.shape)))
+_ = model(torch.randn(4, 784))              # 触发钩子，打印 (4, 256)
+handle.remove()                             # 钩子用完记得移除，避免泄漏
+
+# ---- 3) apply：递归权重初始化（fn 会作用于每个子模块） ----
+def init_weights(m):
+    if isinstance(m, nn.Linear):
+        nn.init.kaiming_uniform_(m.weight, nonlinearity="relu")  # 适配 ReLU 的 He 初始化
+        nn.init.zeros_(m.bias)
+model.apply(init_weights)
+
+# ---- 4) 模式与迁移 ----
+model.train()                     # Dropout 生效、BN 用 batch 统计（递归传播到子模块）
+model.eval()                      # 推理模式；注意：仍需配合 torch.no_grad() 才省显存
+model.to("cuda", dtype=torch.float16)  # 参数 + buffer 一起上卡并转半精度
+
+# ---- 5) 序列化：官方推荐只存 state_dict，不 pickle 整个模型 ----
+torch.save(model.state_dict(), "mlp.pt")
+model2 = MLP()                            # 先搭好同构骨架
+model2.load_state_dict(torch.load("mlp.pt"), strict=True)  # 键不完全匹配会立刻报错</code></pre></div>
+<p>几个只有跑过才会记住的细节：<b>super().__init__() 必须是 __init__ 的第一行</b>——三张子表不存在时，任何子模块赋值会直接抛 AttributeError；<b>named_modules() 包含模块自身</b>（名字为空串），遍历时若要做初始化应先 <code>isinstance</code> 过滤；<b>load_state_dict 是「按键复制」</b>——它要求你已经搭好同构的骨架，这也是官方推荐「存 state_dict 而非整个模型」的原因：代码重构后旧权重仍可按键加载，而不是被 pickle 绑死在旧类定义上。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>可交互演示：模块树展开与参数量统计</h2>
+<p>把 s2 的三层 MLP 画成模块树：<code>named_modules()</code> 的遍历顺序恰好是树的先序展开。点击「下一层」或播放，观察节点逐一点亮、右侧累计参数量随之增长；拖动滑杆改变隐藏层宽度 H，验证 s2 的公式 \(N = H^{2} + 795H + 10\)：</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 模块树展开动画：named_modules() 先序遍历 + 参数量实时累计</div><div class="ds">播放/点击画布逐层点亮；每个节点标注张量形状与自身参数数；滑杆切换隐藏层宽度 H，总参数量按 H²+795H+10 即时重算</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="mt-play">▶ 播放</button><button id="mt-step">下一层 →</button><button id="mt-reset">↺ 重置</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">隐藏层宽度 H</span><input type="range" id="mt-h" min="16" max="256" step="16" value="64"><span class="sl-val" id="mt-hv">64</span></div>
+<canvas id="cv-mt" width="1040" height="480" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#a16207"></i>已遍历点亮的模块</span><span><i style="background:#d8d2c2"></i>尚未遍历</span><span><i style="background:#1e7f4f"></i>带参数的叶子（Linear）</span></div>
+<div class="demo-read" id="mt-msg"></div>
+<div class="demo-note">参数计数规则与 PyTorch 完全一致：Linear(in, out) = in×out（权重）+ out（偏置）；ReLU / Dropout / 容器自身参数为 0，但容器会把子模块参数递归收编进 parameters()。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑：注册失败、钩子绕行与模式陷阱</h2>
+<p>nn.Module 的坑几乎全部指向同一件事——<b>你以为注册上了，其实没有</b>（或者反过来）：</p>
+<div class="callout red"><div class="t">坑 1 · 忘记 super().__init__()：赋值即报错</div>
+<code>__init__</code> 里不写 <code>super().__init__()</code>，第一行 <code>self.fc = nn.Linear(...)</code> 就会抛 <code>AttributeError: cannot assign module before Module.__init__() call</code>——因为三张子表还不存在。把它放在构造函数<b>第一行</b>，比任何注释都重要。</div>
+<div class="callout red"><div class="t">坑 2 · 用 Python list / dict 装子模块：静默丢参数</div>
+<code>self.layers = [nn.Linear(8, 8), nn.Linear(8, 8)]</code> 能跑通 forward（如果你手动循环调用），但 <code>parameters()</code> <b>一个参数都收不到</b>——list 是普通属性，__setattr__ 不会进去翻。后果极其隐蔽：模型能前向、loss 能下降一点点（只有注册了的部分在更新），但大部分层永远停在初始化。正确写法：<code>nn.ModuleList([...])</code> / <code>nn.ModuleDict({...})</code>，它们是「会注册」的容器。</div>
+<div class="callout warm"><div class="t">坑 3 · model.forward(x) 直接调用：绕过整套钩子协议</div>
+<code>forward</code> 只是给 <code>__call__</code> 调用的「本体」。直接 <code>model.forward(x)</code> 会跳过全部 forward pre/post hook、backward hook 挂接——你（或第三方库，如特征提取、量化工具）注册的探针全部失灵。永远写 <code>model(x)</code>。</div>
+<div class="callout warm"><div class="t">坑 4 · eval() 不等于 no_grad()：模式与梯度是两件事</div>
+<code>model.eval()</code> 只改变 Dropout / BatchNorm 的<b>行为</b>，计算图照建、显存照涨；验证/推理循环的标准写法是 <code>model.eval()</code> 加 <code>with torch.no_grad():</code>（或更强的 <code>torch.inference_mode()</code>）双保险。反过来，训练时忘记从 eval 切回 train()，BN 会用旧 running 统计、Dropout 静默失效——loss 看着也降，但泛化一塌糊涂。</div>
+<div class="callout purple"><div class="t">坑 5 · load_state_dict 的 strict 与键名漂移</div>
+默认 <code>strict=True</code> 要求键<b>完全一致</b>：用 <code>nn.DataParallel</code> 存下的权重键全部带 <code>module.</code> 前缀，直接加载到裸模型会报 missing keys；改过结构后加载旧权重则 unexpected keys。调试顺序：先看报错里的 missing / unexpected 清单，确认是「前缀问题」（strip 或加上 <code>module.</code>）还是「结构真变了」（该 strict=False 选择性加载时也要逐项核对，避免静默跳过一半层）。</div>
+<div class="callout green"><div class="t">坑 6 · 把该注册的状态藏进普通属性</div>
+普通 Tensor 属性（<code>self.mean = torch.zeros(3)</code>）不进 state_dict、不随 <code>to("cuda")</code> 迁移——存盘再加载后它回到初始值，搬到 GPU 后它还在 CPU 上报设备不匹配。经验法则：<b>要梯度 → nn.Parameter；要存盘/迁移但不要梯度 → register_buffer；都不需要 → 普通属性</b>。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与其它模块协作</h2>
+<ul>
+<li><b>上承 Autograd（<a href="autograd.html">第 2 篇</a>）</b>：nn.Parameter 就是 <code>requires_grad=True</code> 的 Tensor 特化；forward 里每步运算都在建图，<code>loss.backward()</code> 沿图把梯度写回每个 Parameter 的 <code>.grad</code>。nn.Module 本身不算梯度，它只是图的「组织者」。</li>
+<li><b>下启 nn 层与损失（<a href="nnlayers.html">第 4 篇</a>）</b>：Linear / Conv2d / BatchNorm 都是 nn.Module 的预实现子类——读懂本篇的注册机制，读任何一层的源码都只是「它注册了哪些 Parameter 和 buffer」的问题。</li>
+<li><b>交给优化器（第 6 篇预告）</b>：<code>optim.AdamW(model.parameters(), lr=3e-4)</code> 的输入正是本篇的遍历产物；用 <code>named_parameters()</code> 还能做参数组——骨干低学习率、新加头部高学习率，一行 if 分流即可。</li>
+<li><b>嵌入训练循环（第 7 篇预告）</b>：循环骨架 <code>train() → forward → backward → step → zero_grad</code> 与 <code>eval() + no_grad</code> 的切换，全部是本篇模式 API 的组合拳。</li>
+<li><b>钩子生态</b>：forward hook 是「不改源码的万能探针」——torchvision 的特征金字塔抽取、Captum 的可解释性、activation maximization、甚至量化工具的 observer，底层都是 <code>register_forward_hook</code>；<code>torch.fx</code> 与 <code>torch.compile</code> 对模块树的图捕获，也依赖 modules() 的先序结构。</li>
+</ul>
+<div class="callout"><div class="t">容器三兄弟速记</div>
+<code>nn.Sequential</code>：顺序执行，索引访问（net[0]），适合直线型小网络；<code>nn.ModuleList</code>：会注册的 list，自己控制 forward 里的调用顺序与次数；<code>nn.ModuleDict</code>：会注册的 dict，按键挑层（如多任务头）。三者都是 nn.Module，可任意嵌套——本篇演示的模块树就是这么长出来的。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与演进时间线</h2>
+<p>本篇要点回顾：nn.Module 用 <code>__setattr__</code> 拦截实现「赋值即注册」，三张子表分管参数、缓冲与子模块；<code>__call__</code> 在 forward 外围安插钩子协议，所以永远用 <code>model(x)</code>；<code>state_dict</code> 以模块路径为键，strict 加载是安全阀；<code>apply()</code> 递归初始化、<code>to()</code> 迁移参数与 buffer、<code>train()/eval()</code> 沿树传播模式。记住这三板斧，PyTorch 模型代码再无秘密。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2011</div><div class="tl-title">Torch7（Lua）：Module 容器思想的原型</div></div><div class="tl-body"><p>Lua 版 Torch 的 nn 包已确立「Module 树 + parameters() 扁平化 + 容器嵌套」三件套——PyTorch 的 nn.Module 几乎是它的 Python 转世，连 API 名字都一脉相承。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017.01</div><div class="tl-title">PyTorch 0.1 开源：nn 建立在 autograd 之上</div></div><div class="tl-body"><p>与 Chainer 一脉的 define-by-run：forward 用普通 Python 书写，反向自动微分；nn.Module 负责参数注册与组织，与 Theano/TF1 的「先建图后执行」划清界限——动态图易调试的口碑由此而来。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018.12</div><div class="tl-title">PyTorch 1.0：eager 与 TorchScript 双模式</div></div><div class="tl-body"><p>torch.jit.trace / script 可以把 nn.Module 编译成静态图部署到 C++ 推理；同一套「写 forward」的心智模型覆盖研究与生产，state_dict 成为跨语言加载的标准格式。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.03</div><div class="tl-title">PyTorch 2.0：torch.compile 图捕获 nn.Module</div></div><div class="tl-body"><p>TorchDynamo 在 Python 层捕获 <code>__call__</code> 的字节码、AOTAutograd 生成前反向图、Inductor 生成融合内核——nn.Module 的用户态 API 一字未改，性能却进入编译时代；钩子与 buffer 语义保持兼容。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">本篇</div><div class="tl-title">nn.Module 精读：注册、钩子、序列化三板斧</div></div><div class="tl-body"><p>三张子表（_parameters/_buffers/_modules）+ __call__ 钩子协议 + state_dict 键路径——掌握它们，读任何开源模型源码都只是「看图识字」。</p><div class="kv"><span>赋值即注册</span><span>model(x) ≠ model.forward(x)</span><span>apply 递归初始化</span><span>strict 安全阀</span></div></div></div>
+</div>
+<p>下一站 <a href="nnlayers.html">第 4 篇 · nn 层与损失函数</a>：把本篇的容器填满——Linear / Conv2d / 归一化三兄弟 / Dropout / 激活族 / Embedding，以及 CrossEntropyLoss 为什么是「LogSoftmax + NLL」的数值稳定融合。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.Module.html" target="_blank"><i>torch.nn.Module</i></a>——本篇全部 API 语义（注册、遍历、钩子、state_dict）的第一出处。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/nn.html" target="_blank"><i>torch.nn 总览</i></a>——200+ 内置模块（容器 / 层 / 损失 / 归一化）完整目录。</li>
+<li>PyTorch 官方教程. <a href="https://pytorch.org/tutorials/beginner/saving_loading_models.html" target="_blank"><i>Saving and Loading Models</i></a>——state_dict 推荐用法、strict、跨设备加载的 official recipe。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_forward_hook" target="_blank"><i>register_forward_hook</i></a>——钩子签名、(module, input, output) 语义与返回值改写规则。</li>
+<li>PyTorch 官方文档. <a href="https://pytorch.org/docs/stable/generated/torch.nn.utils.html" target="_blank"><i>torch.nn.utils</i></a>——parameters_to_vector、clip_grad_norm_ 等建立在 parameters() 之上的工具族。</li>
+<li>本系列前作：<a href="tensor.html">第 1 篇 · Tensor 张量</a>、<a href="autograd.html">第 2 篇 · Autograd 自动微分</a>；续作：<a href="nnlayers.html">第 4 篇 · nn 层与损失函数</a>。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#a16207', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示：模块树展开动画 + 参数量实时累计 ---------- */
+(function(){
+  const cv=document.getElementById('cv-mt'); if(!cv) return;
+  const msg=document.getElementById('mt-msg');
+  const sl=document.getElementById('mt-h'), sv=document.getElementById('mt-hv');
+  const btnPlay=document.getElementById('mt-play'),
+        btnStep=document.getElementById('mt-step'),
+        btnReset=document.getElementById('mt-reset');
+  let step=0, timer=null;
+  function fmt(n){ return n.toLocaleString('en-US'); }
+  function buildNodes(){
+    const H=+sl.value;
+    return [
+      {name:'MLP（self）', depth:0, type:'nn.Module 根模块', shape:'[B,784] → [B,10]', own:0},
+      {name:'net', depth:1, type:'nn.Sequential 容器', shape:'顺序执行 5 个子模块', own:0},
+      {name:'net.0 · Linear', depth:2, type:'nn.Linear(784, '+H+')', shape:'weight['+H+',784]+bias['+H+']', own:784*H+H},
+      {name:'net.1 · ReLU', depth:2, type:'nn.ReLU()', shape:'['+H+'] → ['+H+']', own:0},
+      {name:'net.2 · Linear', depth:2, type:'nn.Linear('+H+', '+H+')', shape:'weight['+H+','+H+']+bias['+H+']', own:H*H+H},
+      {name:'net.3 · ReLU', depth:2, type:'nn.ReLU()', shape:'['+H+'] → ['+H+']', own:0},
+      {name:'net.4 · Linear', depth:2, type:'nn.Linear('+H+', 10)', shape:'weight[10,'+H+']+bias[10]', own:10*H+10}
+    ];
+  }
+  function totalParams(){ const H=+sl.value; return H*H+795*H+10; }
+  function stopTimer(){ if(timer){ clearInterval(timer); timer=null; } btnPlay.textContent='▶ 播放'; }
+  function draw(){
+    const [ctx,W,Hc]=fitCanvas(cv);
+    const nd=buildNodes();
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,Hc);
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('named_modules() 先序遍历（缩进 = 模块树深度，连线 = 父子关系）', W*0.04, 26);
+    const top=46, rowH=(Hc-top-14)/nd.length;
+    /* 父子连线（先画线，节点盖在上面） */
+    for(let i=1;i<nd.length;i++){
+      let p=-1;
+      for(let j=i-1;j>=0;j--){ if(nd[j].depth===nd[i].depth-1){ p=j; break; } }
+      if(p<0) continue;
+      const x1=W*0.04+nd[p].depth*W*0.045+14, y1=top+p*rowH+rowH*0.88;
+      const x2=W*0.04+nd[i].depth*W*0.045,      y2=top+i*rowH+rowH*0.50;
+      ctx.strokeStyle=(i<step&&p<step)?ACC:'#d5cfbe'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x1,y2); ctx.lineTo(x2,y2); ctx.stroke();
+    }
+    /* 节点 */
+    nd.forEach(function(n,i){
+      const x=W*0.04+n.depth*W*0.045, y=top+i*rowH+rowH*0.12, w=W*0.325, h=rowH*0.76;
+      const lit=i<step;
+      ctx.fillStyle=lit?ACC:'#efeadf';
+      ctx.strokeStyle=lit?'#7a4d05':'#d5cfbe'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,8); ctx.fill(); ctx.stroke();
+      ctx.textAlign='left';
+      ctx.fillStyle=lit?'#fff':'#6a7086'; ctx.font='700 12.5px sans-serif';
+      ctx.fillText(n.name, x+12, y+h*0.40);
+      ctx.font='10.5px sans-serif';
+      ctx.fillStyle=lit?'rgba(255,255,255,.85)':'#9aa0b0';
+      ctx.fillText(n.type, x+12, y+h*0.74);
+      ctx.textAlign='right';
+      ctx.font='700 11.5px monospace';
+      ctx.fillStyle=lit?(n.own>0?'#ffe9c4':'rgba(255,255,255,.8)'):'#9aa0b0';
+      ctx.fillText(n.own>0?fmt(n.own)+' 参数':'0 参数', x+w-12, y+h*0.40);
+      ctx.font='10px monospace';
+      ctx.fillText(n.shape, x+w-12, y+h*0.74);
+      if(n.own>0){ ctx.fillStyle=lit?'#bfe3cf':GRN; ctx.beginPath(); ctx.arc(x+w-8, y+8, 3.5, 0, 7); ctx.fill(); }
+    });
+    /* 右侧统计面板 */
+    const px=W*0.475, pw=W*0.485, py=46, ph=Hc-62;
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#e6e1d4'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(px,py,pw,ph,12); ctx.fill(); ctx.stroke();
+    ctx.textAlign='left'; ctx.fillStyle=INK; ctx.font='700 13px sans-serif';
+    ctx.fillText('参数量实时统计（累计已点亮叶子）', px+18, py+28);
+    const cum=nd.reduce(function(s,n,i){ return s+(i<step?n.own:0); },0);
+    const tot=totalParams();
+    ctx.fillStyle=ACC; ctx.font='800 34px serif';
+    ctx.fillText(fmt(cum), px+18, py+74);
+    ctx.fillStyle=FAINT; ctx.font='12px sans-serif';
+    ctx.fillText('已点亮 '+Math.min(step,nd.length)+' / '+nd.length+' 节点 · 模型总参数 '+fmt(tot), px+18, py+96);
+    const bx=px+18, bw=pw-36, by=py+112;
+    ctx.fillStyle='#efeadf'; ctx.beginPath(); ctx.roundRect(bx,by,bw,12,6); ctx.fill();
+    if(tot>0){ ctx.fillStyle=GRN; ctx.beginPath(); ctx.roundRect(bx,by,Math.max(bw*cum/tot,cum>0?6:0),12,6); ctx.fill(); }
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='right';
+    ctx.fillText((tot>0?(cum/tot*100).toFixed(1):'0')+'%', bx+bw, by+26); ctx.textAlign='left';
+    const H=+sl.value;
+    const rows=[
+      ['Linear(784,'+H+') = 784×'+H+'+'+H, fmt(784*H+H)],
+      ['Linear('+H+','+H+') = '+H+'×'+H+'+'+H, fmt(H*H+H)],
+      ['Linear('+H+',10) = 10×'+H+'+10', fmt(10*H+H*0+10)],
+      ['N = H² + 795H + 10（H='+H+'）', fmt(tot)]
+    ];
+    ctx.font='11.5px monospace';
+    rows.forEach(function(r,i){
+      const yy=by+52+i*22;
+      ctx.fillStyle=i===3?ACC:INKSOFT;
+      ctx.fillText(r[0], bx, yy);
+      ctx.textAlign='right'; ctx.fillText(r[1], bx+bw, yy); ctx.textAlign='left';
+      if(i===2){ ctx.strokeStyle='#e6e1d4'; ctx.beginPath(); ctx.moveTo(bx,yy+8); ctx.lineTo(bx+bw,yy+8); ctx.stroke(); }
+    });
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('ReLU/Dropout/容器自身参数为 0，但容器递归收编子模块参数。', bx, by+52+4*22+10);
+    /* 底部消息 */
+    if(step===0){
+      msg.innerHTML='点击 <b>▶ 播放</b>、<b>下一层</b> 或直接<b>点击画布</b>：按 named_modules() 的先序顺序点亮模块树——根与容器先亮，Linear 叶子贡献参数。';
+    }else{
+      const n=nd[Math.min(step,nd.length)-1];
+      msg.innerHTML='当前节点 <b>'+n.name+'</b>（'+n.type+'）：自身参数 <b>'+fmt(n.own)+'</b>；累计 <b>'+fmt(cum)+'</b> / '+fmt(tot)+'。'+(n.own>0?'Linear 参数 = in×out（权重）+ out（偏置），已自动注册进 parameters()。':'无参数模块：不进 parameters()，但在模块树占位、参与 forward 编排。');
+    }
+  }
+  function setStep(s){ step=Math.max(0,Math.min(7,s)); if(step>=7) stopTimer(); draw(); }
+  btnPlay.addEventListener('click',function(){
+    if(timer){ stopTimer(); return; }
+    if(step>=7) step=0;
+    btnPlay.textContent='⏸ 暂停';
+    timer=setInterval(function(){ if(step>=7){ stopTimer(); return; } setStep(step+1); },900);
+    draw();
+  });
+  btnStep.addEventListener('click',function(){ stopTimer(); setStep(step+1); });
+  btnReset.addEventListener('click',function(){ stopTimer(); setStep(0); });
+  cv.addEventListener('click',function(){ stopTimer(); setStep(step+1); });
+  sl.addEventListener('input',function(){ sv.textContent=sl.value; draw(); });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

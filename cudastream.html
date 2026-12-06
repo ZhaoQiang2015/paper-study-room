@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · Stream 与并发</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudastream">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 6 篇 · 实战篇</div>
+<h1>Stream 与并发——单 kernel 再快，也填不满传输与计算之间的缝隙</h1>
+<div class="en">多流 overlap · pinned 内存与 async 拷贝 · event 计时与跨流依赖 · CUDA Graph：吞吐的最后一块拼图</div>
+<div class="meta"><span class="chip">CUDA C++ · 流 / 事件 / 图</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#streams" target="_blank">官方文档</a></span><span class="chip">难度 ★★★☆☆</span><span class="chip">CUDA 6 / 13 篇</span></div>
+<p class="abstract">前五篇把「一个 kernel 怎么跑快」讲透了，但真实系统的瓶颈常常不在 kernel 内部：<b>数据在主机与设备之间搬运的时间，可能和计算一样长</b>。串行执行时，拷贝引擎算 kernel 闲着、kernel 跑时拷贝引擎闲着——设备一半时间在空转。本篇的主角 <b>CUDA Stream</b> 就是消灭空转的工具：把数据分块、让 H2D 拷贝、kernel 计算、D2H 回传三段在不同流上<b>流水重叠</b>，再用 event 精确计时与编排依赖，最后用 CUDA Graph 把 μs 级启动开销也榨干。这是推理服务、数据加载管道的共同基石，也为下一篇 Roofline 剖析提供「看懂时间线」的能力。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">3 段</div><div class="k">H2D / kernel / D2H 分属不同硬件引擎，可真正并行重叠</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">三件套</div><div class="k">overlap 的前提：pinned 内存 + async 拷贝 + 多流，缺一不可</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">μs 级</div><div class="k">单 kernel 启动开销：CUDA Graph 固化的主要消灭对象</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">C× → max</div><div class="k">流水直觉：总时从「C 倍三段和」降为「填满 + C-1 倍最慢段」</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">为什么单个 kernel 填不满设备</a></li>
+<li><a href="#s2">核心概念：流、异步拷贝、事件与图</a></li>
+<li><a href="#s3">流与事件 API 全景表</a></li>
+<li><a href="#s4">代码实战：分块流水 saxpy</a></li>
+<li><a href="#s5">交互演示：流水线 overlap 时间线</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与 PyTorch、NCCL、性能剖析的协作</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>为什么单个 kernel 填不满设备</h2>
+<p>一个典型的 GPU 任务有三段：<b>把数据从主机内存拷进显存（H2D）</b>、<b>跑 kernel</b>、<b>把结果拷回主机（D2H）</b>。关键事实是：这三段由<b>不同的硬件引擎</b>执行——拷贝走专用的 copy engine（DMA），计算走 SM。串行写法 <code>memcpy → kernel → memcpy</code> 等价于让两个引擎轮流放假：拷贝时 SM 全闲，计算时 copy engine 全闲。如果一次任务拷贝 6ms、计算 6ms，串行总时长 12ms 里设备利用率只有 50%。</p>
+<div class="callout"><div class="t">类比：洗衣房流水线</div>
+洗 4 筐衣服，洗衣机（H2D）、烘干机（kernel）、折叠台（D2H）各一台。串行做法是「洗完一筐 → 烘 → 叠，再处理下一筐」，三台机器三分之二时间在闲置；流水做法是洗衣机一腾空就塞进第二筐——稳定状态下吞吐由<b>最慢的那台机器</b>决定，而不是三台之和。CUDA stream 干的就是这件事：把数据切成 C 筐，让三台机器永远同时转。</div>
+<p>这不是理论洁癖，而是生产系统的生死线：<b>推理服务</b>里每个请求都要 H2D 输入、D2H 输出，overlap 直接决定 QPS 上限；<b>数据加载</b>里（回想 PyTorch 的 <code>DataLoader</code> 与 <code>pin_memory=True</code>）下一个 batch 的 H2D 必须与当前 batch 的前向反向重叠，否则 GPU 一半时间在等数据；<b>多卡训练</b>里 NCCL 通信被刻意放进独立流，与计算流重叠——同一个思想，三种化身。</p>
+<p>本篇回答三个问题：<b>怎么重叠</b>（stream + pinned + async 三件套）、<b>怎么编排骨架</b>（event 表达跨流依赖，而非粗暴的 device 级同步）、<b>怎么消灭最后的开销</b>（CUDA Graph 把一串启动调用固化成一次提交）。读完你会理解：为什么「kernel 很快」和「系统很快」之间还差一整个 stream 的距离。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：流、异步拷贝、事件与图</h2>
+<h3><span class="no">2.1</span>stream：一条有序的命令队列</h3>
+<p>一个 CUDA stream 就是一条<b>进入 GPU 的命令队列</b>：同一流内的命令严格按入队顺序执行，前一个没完成后一个不开始；<b>不同流之间没有任何顺序保证</b>——它们可以并发执行（资源允许时），也可以任意交错。默认情况下你的代码跑在「legacy 默认流」上，它有一个隐形特权：与所有阻塞流互相隐式同步（坑 2 展开）。想拿到真并发，必须显式创建流，而且通常是 <code>cudaStreamNonBlocking</code> 标志的非阻塞流。</p>
+<h3><span class="no">2.2</span>async 拷贝与 pinned 内存：三件套缺一不可</h3>
+<p><code>cudaMemcpyAsync</code> 把拷贝命令「丢进队列就返回」，host 线程可以继续干别的——但<b>只有当源/目的内存是 pinned（页锁定）内存时，它才是真异步</b>。普通 pageable 内存上的 async 拷贝会退化成同步：驱动必须先把它分段搬进内部 pinned 缓冲，host 线程被迫等待。所以 overlap 三件套是：<b>pinned 内存（<code>cudaHostAlloc</code>）+ async 拷贝 + 非阻塞多流</b>，少任何一件，流水线都会在某个环节悄悄串行化。</p>
+<div class="formula"><div class="cap">分 C 块的流水总时 vs 串行总时</div>
+$$T_{\text{serial}} = C\times\big(T_{H2D}+T_{K}+T_{D2H}\big), \qquad T_{\text{pipe}} \approx T_{\text{fill}}+\max\big(T_{H2D},\,T_{K},\,T_{D2H}\big)\times(C-1)$$
+<div class="formula-note"><p>\(T_{\text{fill}} = T_{H2D}+T_{K}+T_{D2H}\) 是第一块走完全程的「填满流水线」时间。直觉：稳定状态下三块引擎同时转，每 \(\max(\cdot)\) 时间吐出一块结果。例：三段各 1.0 / 1.5 / 0.8、\(C=4\) 时，串行 13.2，流水 \(3.3+1.5\times3=7.8\)，加速 1.69×；kernel 段越长、块数越多，加速比越趋近 \((T_{H2D}+T_K+T_{D2H})/\max(\cdot)\)（本例 2.2×）。第 5 节演示可以亲手验证这组数字。</p></div></div>
+<h3><span class="no">2.3</span>event：时间轴上的「书签」，计时与依赖两用</h3>
+<p><code>cudaEventRecord(ev, stream)</code> 在指定流的当前位置插一枚书签；它有两种用法：<b>计时</b>——两枚 event 之间 <code>cudaEventElapsedTime</code> 给出毫秒级 GPU 时间（这是测 kernel 耗时的标准方法，host 计时器测不到异步执行）；<b>跨流依赖</b>——<code>cudaStreamWaitEvent(streamB, ev)</code> 让流 B 的后续命令等「流 A 执行到书签处」再开工。注意它<b>只阻塞 GPU 侧的流，不阻塞 host</b>，这正是它优于 <code>cudaDeviceSynchronize</code>（全设备停等、粒度最粗）的地方：依赖精确到「哪条流的哪一步」。<code>cudaEventSynchronize</code> 则是让 host 等某枚书签，计时收尾时才用。</p>
+<h3><span class="no">2.4</span>CUDA Graph：把启动序列本身变成常量</h3>
+<p>每个 kernel 启动都有 μs 级的 host 侧开销（参数校验、命令提交）。kernel 足够多、每个足够短时，host 提交速度追不上 GPU 执行速度——设备又开始空转。<b>CUDA Graph 把「一串 kernel/拷贝及其依赖关系」录制为有向图，实例化一次，之后用 <code>cudaGraphLaunch</code> 一次提交整张图</b>：启动开销从「N 次 × μs」压到接近「1 次」。它不改变任何 kernel 内部逻辑，纯粹消灭调度缝隙——推理服务（固定图形的反复前向）和 PyTorch 的 <code>torch.cuda.CUDAGraph</code> 都是它的用户。</p>
+<div class="callout green"><div class="t">一张心智地图</div>
+stream 回答「哪些命令可以并发」，pinned+async 回答「拷贝怎样才能不占 host」，event 回答「并发的命令之间谁等谁、各花多久」，Graph 回答「这套编排本身如何零开销地重放」。四者是同一根轴上的四个刻度：<b>把设备时间轴的每一段缝隙都填上工作</b>。</div>
+</section>
+<section id="s3">
+<h2><span>03</span>流与事件 API 全景表</h2>
+<div class="tblwrap"><table>
+<caption>Stream / Event / Graph 高频 API 速查</caption>
+<thead><tr><th>API</th><th>功能</th><th>要点 / 备注</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>cudaStreamCreateWithFlags(&amp;s, cudaStreamNonBlocking)</code></td><td>创建非阻塞流</td><td>不与 legacy 默认流隐式同步，真并发的入场券</td></tr>
+<tr><td><code>cudaStreamCreate(&amp;s)</code></td><td>创建普通（阻塞）流</td><td>仍会被 legacy 默认流的操作「传染」同步，见坑 2</td></tr>
+<tr class="hl"><td><code>cudaMemcpyAsync(dst, src, n, dir, stream)</code></td><td>异步内存拷贝</td><td>仅 pinned 内存上真异步；pageable 退化为同步</td></tr>
+<tr><td><code>cudaHostAlloc(&amp;p, n, cudaHostAllocDefault)</code></td><td>分配 pinned 主机内存</td><td>搭配 <code>cudaFreeHost</code> 释放；分配本身较贵，应复用</td></tr>
+<tr><td><code>kernel&lt;&lt;&lt;grid, block, smem, stream&gt;&gt;&gt;</code></td><td>向指定流提交 kernel</td><td>第 4 个启动参数就是流；省略即默认流</td></tr>
+<tr class="hl"><td><code>cudaEventRecord(ev, stream)</code></td><td>在流中插书签</td><td>event 在「流到此处」时完成，而非调用瞬间</td></tr>
+<tr><td><code>cudaStreamWaitEvent(stream, ev)</code></td><td>流的后续命令等 event</td><td>只阻塞 GPU 侧该流，不阻塞 host；跨流依赖的正解</td></tr>
+<tr><td><code>cudaEventSynchronize(ev)</code> / <code>cudaEventQuery</code></td><td>host 等待 / 查询 event</td><td>计时收尾用；Query 非阻塞，可轮询</td></tr>
+<tr><td><code>cudaEventElapsedTime(&amp;ms, evA, evB)</code></td><td>两书签间 GPU 毫秒数</td><td>测 kernel / 传输耗时的标准方法（需先 Synchronize B）</td></tr>
+<tr><td><code>cudaStreamSynchronize(s)</code> / <code>cudaDeviceSynchronize()</code></td><td>host 等单流 / 全设备</td><td>前者粒度合适，后者是「核弹级」同步，热路径慎用</td></tr>
+<tr><td>legacy 默认流（stream 0）</td><td>不写流参数时的归宿</td><td>与所有<b>阻塞</b>流双向隐式同步——并发的隐形杀手</td></tr>
+<tr class="hl"><td><code>cudaGraphInstantiate(&amp;ge, g)</code> / <code>cudaGraphLaunch(ge, stream)</code></td><td>实例化并发射计算图</td><td>图可由 stream capture（<code>cudaStreamBeginCapture</code>）录制，一次提交整张依赖图</td></tr>
+</tbody>
+</table></div>
+<p>记忆线索三条：<b>其一</b>，凡带 <code>Async</code> 的 API 都必须回答「在哪个流上、内存 pin 了吗」两个问题，答不上来就别指望异步；<b>其二</b>，同步粒度从细到粗是 event &lt; stream &lt; device——能用 event 表达的就别 synchronize stream，能 sync stream 的就别 sync device；<b>其三</b>，event 同时是<b>测量工具</b>与<b>编排工具</b>，同一个对象两种身份，第 4 节代码里两种身份都会出现。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：分块流水 saxpy</h2>
+<p>任务：超长向量 <code>y = a*x + y</code>（N = 4M 个 float）。对比两种写法——<b>串行版</b>：整段 H2D → 一个 kernel → 整段 D2H；<b>流水版</b>：数据切 4 块 × 4 条非阻塞流，pinned 内存 + async 拷贝，每块独立走完三段。event 计时对比两者。编译：<code>nvcc -O2 pipe_saxpy.cu -o pipe_saxpy</code>。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">pipe_saxpy.cu</span><button class="copybtn">复制</button></div><pre><code class="language-cuda"><span class="pp">#include</span> &lt;cstdio&gt;
+<span class="pp">#include</span> &lt;cstdlib&gt;
+<span class="pp">#include</span> &lt;cmath&gt;
+<span class="pp">#include</span> &lt;cuda_runtime.h&gt;
+
+<span class="pp">#define</span> CHECK(x) do { cudaError_t e = (x); <span class="kw">if</span> (e != cudaSuccess) \
+    { printf(<span class="str">"CUDA error %s at line %d\n"</span>, cudaGetErrorString(e), __LINE__); exit(<span class="num">1</span>); } } <span class="kw">while</span> (<span class="num">0</span>)
+
+<span class="kw">__global__</span> <span class="kw">void</span> saxpy(<span class="kw">int</span> n, <span class="kw">float</span> a, <span class="kw">const</span> <span class="kw">float</span>* x, <span class="kw">float</span>* y) {
+    <span class="kw">int</span> i = blockIdx.x * blockDim.x + threadIdx.x;
+    <span class="kw">if</span> (i &lt; n) y[i] = a * x[i] + y[i];
+}
+
+<span class="kw">int</span> main() {
+    <span class="kw">const</span> <span class="kw">int</span> N = <span class="num">1</span> &lt;&lt; <span class="num">22</span>;                    <span class="cm">// 4,194,304 个 float ≈ 16 MB × 2</span>
+    <span class="kw">const</span> <span class="kw">int</span> CHUNKS = <span class="num">4</span>;                    <span class="cm">// 切 4 块 × 4 条流</span>
+    <span class="kw">const</span> <span class="kw">int</span> nChunk = N / CHUNKS;
+    <span class="kw">size_t</span> bytes = N * <span class="kw">sizeof</span>(<span class="kw">float</span>), bc = nChunk * <span class="kw">sizeof</span>(<span class="kw">float</span>);
+
+    <span class="cm">// ---- pinned 主机内存：async 拷贝真异步的前提 ----</span>
+    <span class="kw">float</span> *hx, *hy;
+    CHECK(cudaHostAlloc(&amp;hx, bytes, cudaHostAllocDefault));
+    CHECK(cudaHostAlloc(&amp;hy, bytes, cudaHostAllocDefault));
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i &lt; N; i++) { hx[i] = <span class="num">1.0f</span>; hy[i] = <span class="num">2.0f</span>; }  <span class="cm">// a=2 → 期望 4.0</span>
+    <span class="kw">float</span> *dx, *dy;
+    CHECK(cudaMalloc(&amp;dx, bytes)); CHECK(cudaMalloc(&amp;dy, bytes));
+
+    <span class="kw">cudaEvent_t</span> t0, t1;
+    CHECK(cudaEventCreate(&amp;t0)); CHECK(cudaEventCreate(&amp;t1));
+    <span class="kw">dim3</span> block(<span class="num">256</span>);
+
+    <span class="cm">// ========== A. 串行版：整段三段首尾相接 ==========</span>
+    CHECK(cudaEventRecord(t0));
+    CHECK(cudaMemcpy(dx, hx, bytes, cudaMemcpyHostToDevice));       <span class="cm">// 同步拷贝</span>
+    CHECK(cudaMemcpy(dy, hy, bytes, cudaMemcpyHostToDevice));
+    saxpy&lt;&lt;&lt;(N + <span class="num">255</span>) / <span class="num">256</span>, <span class="num">256</span>&gt;&gt;&gt;(N, <span class="num">2.0f</span>, dx, dy);
+    CHECK(cudaMemcpy(hy, dy, bytes, cudaMemcpyDeviceToHost));       <span class="cm">// 同步拷贝</span>
+    CHECK(cudaEventRecord(t1));
+    CHECK(cudaEventSynchronize(t1));                 <span class="cm">// host 等 t1，计时才有效！</span>
+    <span class="kw">float</span> msSerial; CHECK(cudaEventElapsedTime(&amp;msSerial, t0, t1));
+
+    <span class="cm">/* ========== B. 流水版：4 块 × 4 流，三段交错重叠 ==========
+    //   时间线示意（→ 为时间）：</span>
+    <span class="cm">//   H2D引擎: [块0][块1][块2][块3]</span>
+    <span class="cm">//   kernel :       [块0][块1][块2][块3]      ← 块间重叠</span>
+    <span class="cm">//   D2H引擎:             [块0][块1][块2][块3]</span>
+    <span class="cm">// ================================================== */</span>
+    <span class="kw">cudaStream_t</span> st[CHUNKS];
+    <span class="kw">for</span> (<span class="kw">int</span> c = <span class="num">0</span>; c &lt; CHUNKS; c++)
+        CHECK(cudaStreamCreateWithFlags(&amp;st[c], cudaStreamNonBlocking));  <span class="cm">// 坑 2 的疫苗</span>
+
+    CHECK(cudaEventRecord(t0));
+    <span class="kw">for</span> (<span class="kw">int</span> c = <span class="num">0</span>; c &lt; CHUNKS; c++) {
+        <span class="kw">size_t</span> off = (<span class="kw">size_t</span>)c * nChunk;
+        CHECK(cudaMemcpyAsync(dx + off, hx + off, bc, cudaMemcpyHostToDevice, st[c]));
+        saxpy&lt;&lt;&lt;(nChunk + <span class="num">255</span>) / <span class="num">256</span>, <span class="num">256</span>, <span class="num">0</span>, st[c]&gt;&gt;&gt;(nChunk, <span class="num">2.0f</span>, dx + off, dy + off);
+        CHECK(cudaMemcpyAsync(hy + off, dy + off, bc, cudaMemcpyDeviceToHost, st[c]));
+        <span class="cm">// 同一 st[c] 内三段严格有序；不同流之间互不等待 → 天然流水</span>
+    }
+    <span class="kw">for</span> (<span class="kw">int</span> c = <span class="num">0</span>; c &lt; CHUNKS; c++) CHECK(cudaStreamSynchronize(st[c]));
+    CHECK(cudaEventRecord(t1));
+    CHECK(cudaEventSynchronize(t1));
+    <span class="kw">float</span> msPipe; CHECK(cudaEventElapsedTime(&amp;msPipe, t0, t1));
+
+    <span class="cm">// ---- 验证与输出 ----</span>
+    <span class="kw">bool</span> ok = <span class="kw">true</span>;
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i &lt; N; i += <span class="num">9973</span>) <span class="kw">if</span> (fabsf(hy[i] - <span class="num">4.0f</span>) &gt; <span class="num">1e-5f</span>) ok = <span class="kw">false</span>;
+    printf(<span class="str">"serial %.3f ms | pipeline %.3f ms | speedup %.2fx | %s\n"</span>,
+           msSerial, msPipe, msSerial / msPipe, ok ? <span class="str">"PASS"</span> : <span class="str">"FAIL"</span>);
+
+    <span class="kw">for</span> (<span class="kw">int</span> c = <span class="num">0</span>; c &lt; CHUNKS; c++) cudaStreamDestroy(st[c]);
+    cudaEventDestroy(t0); cudaEventDestroy(t1);
+    cudaFree(dx); cudaFree(dy); cudaFreeHost(hx); cudaFreeHost(hy);
+    <span class="kw">return</span> <span class="num">0</span>;
+}</code></pre></div>
+<p>四个细节决定这段代码是真流水还是假流水：<b>①</b> 主机内存必须是 <code>cudaHostAlloc</code> 分配的 pinned 内存——换成 <code>malloc</code>，所有 async 拷贝立刻退化为同步（坑 1），流水图塌回一条直线；<b>②</b> 流必须是 <code>cudaStreamNonBlocking</code>——否则任何一次「忘写流参数」的默认流操作（包括某些库的隐式调用）都会和这四条流互相堵死（坑 2）；<b>③</b> 每块的三段命令进同一条流，靠「流内有序」天然满足数据依赖，<b>不需要任何 event</b>——event 只在「块与块有交叉依赖」或「计时」时才登场；<b>④</b> 计时用 event 而非 host 时钟，且 <code>cudaEventElapsedTime</code> 之前必须 <code>cudaEventSynchronize(t1)</code>，否则 t1 可能还没「发生」，读到的是垃圾（坑 5）。</p>
+<div class="callout"><div class="t">真实加速比为什么到不了公式值</div>
+公式假设三段引擎独占且互不影响；实测会打折扣：拷贝引擎数量取决于硬件（多数消费卡 1 个 copy engine，数据中心卡常见 2 个，H2D 与 D2H 能否真并行由此决定）；多块 kernel 并发时互相瓜分 SM；块太小则每段启动开销占比上升。CHUNKS 取 2–8 之间扫一遍，把最快值留给生产——第 5 节演示可以先把「块数 / 流数」的手感建立起来。</div>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：流水线 overlap 时间线</h2>
+<p>把第 2 节的公式画成会动的时间线：横向是时间轴，三条泳道分别是 H2D 拷贝引擎、kernel（SM）、D2H 拷贝引擎。<b>串行模式</b>下 C 个数据块的三段首尾相接，大片空白就是设备空转；切到<b>流水模式</b>，块与块交错重叠，气泡肉眼可见地缩小。滑杆调块数（2/4/8）与流数（1/2/4）——流数为 1 时即便 async 也叠不起来，正好验证「流内有序」的铁律。右侧面板实时给出两种模式的总耗时与加速比：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 三段流水：H2D / kernel / D2H 如何在时间轴上重叠</div><div class="ds">每块三段时长 H2D=1.0、kernel=1.5、D2H=0.8（抽象单位）；每个引擎同一时刻只处理一段。竖直游标为播放进度，灰色为尚未到达的「未来」</div></div></div>
+<div class="demo-body">
+<canvas id="cv-pipe" width="1040" height="430" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="pp-play" class="on">⏸ 暂停</button><button id="pp-replay">↺ 重播</button><button id="pp-serial">串行模式</button><button id="pp-pipe" class="on">流水模式</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">数据块数 C</span><input type="range" id="pp-c" min="0" max="2" value="1" step="1"><span class="sl-val" id="pp-cv">4</span></div>
+<div class="slide-wrap"><span class="sl-lab">流数 S</span><input type="range" id="pp-s" min="0" max="2" value="2" step="1"><span class="sl-val" id="pp-sv">4</span></div>
+<div class="legend"><span><i style="background:#166534"></i>H2D 拷贝引擎</span><span><i style="background:#c96a2b"></i>kernel（SM）</span><span><i style="background:#7b3fb8"></i>D2H 拷贝引擎</span><span><i style="background:#e6e1d4"></i>引擎空转（气泡）</span></div>
+<div class="demo-read msg" id="pp-msg"></div>
+<div class="demo-note">教学演示：调度结果由确定性模拟器算出（流内有序 + 引擎互斥 + 块按序轮流分配到流），与 s2 公式逐项吻合；真实拷贝引擎数量取决于硬件（本演示按 H2D / kernel / D2H 各一台绘制），块与块的 kernel 在真实 GPU 上还会进一步互相重叠。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · pageable 内存做 async 拷贝：异步悄悄退化成同步</div>
+<code>malloc</code> 出来的普通内存配 <code>cudaMemcpyAsync</code>，函数名里写着 Async，行为却是同步——驱动必须把 pageable 数据先搬进内部 pinned 暂存区，host 线程被迫等。nsys 时间线上表现为「流之间毫无重叠」。<b>最佳实践</b>：异步管道的 host 缓冲一律 <code>cudaHostAlloc</code>（或 PyTorch 侧 <code>pin_memory=True</code>）；pinned 分配本身贵，一次性分配、长期复用，别放进热循环。</div>
+<div class="callout red"><div class="t">坑 2 · legacy 默认流：一行忘写流参数，全部并发报废</div>
+默认流（stream 0）与所有<b>阻塞</b>流之间存在双向隐式同步：任何进默认流的操作都要等所有阻塞流排空，所有阻塞流也要等默认流排空。精心设计的八条流，只要中间夹一次「忘传流」的 kernel 或同步 memcpy，立刻退化成串行。<b>最佳实践</b>：全部显式建流并加 <code>cudaStreamNonBlocking</code>（它与默认流互不阻塞）；或用编译选项 <code>--default-stream per-thread</code>；调用第三方库时确认它把 kernel 发到了哪条流。</div>
+<div class="callout warm"><div class="t">坑 3 · 跨流读写同一块内存却不建 event 依赖</div>
+流 A 在写、流 B 在读，两条流没有任何顺序保证——这就是设备时间轴上的竞态，与 L5 的线程级竞态同构但更隐蔽：它可能连续正确一百次后在压力下出错。<b>最佳实践</b>：生产者流 <code>cudaEventRecord</code>，消费者流 <code>cudaStreamWaitEvent</code>，依赖精确到「哪一步」；别用 <code>cudaDeviceSynchronize</code> 图省事——它把无关的流也一起冻结，overlap 收益清零。</div>
+<div class="callout warm"><div class="t">坑 4 · 流开太多，调度开销反噬</div>
+流不是越多越好：每条流的命令提交、引擎仲裁都有开销，超过引擎与 SM 能消化的并发度之后，新增流只增加抖动不增加吞吐；几十上百条流还会显著拖慢 host 侧提交。<b>最佳实践</b>：流水线场景流数 ≈ 块数且取 2–8，用第 4 节的 event 计时实测扫描；并发度终究受「引擎数 × SM 余量」封顶——这部分用 L7 的 ncu 指标定量。</div>
+<div class="callout warm"><div class="t">坑 5 · event 计时的两个经典翻车</div>
+① <code>cudaEventElapsedTime(&amp;ms, t0, t1)</code> 之前忘了 <code>cudaEventSynchronize(t1)</code>——t1 还没在 GPU 上「发生」，读到的毫秒数是未定义垃圾，有时还是负数；② 把 t0 录在 H2D 之前、t1 录在 D2H 之后，然后拿这个「端到端」时间当「kernel 时间」汇报——传输时间被悄悄算进计算。<b>最佳实践</b>：测 kernel 就把两枚 event 紧贴 kernel 前后录在同一条流里；测管道就明确声明是端到端；两者都要先同步再取数。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 异步三件套默念：pinned、async、non-blocking 流；② 依赖用 event 精确表达，粒度能小不大；③ 计时用 event 不用 host 时钟，先 Synchronize 再 ElapsedTime；④ 分块大小扫参决定，写死在 4 或 8 都是碰运气；⑤ 短 kernel 密集启动的场景，评估 CUDA Graph；⑥ 上线前用 nsys 看一眼时间线——「以为重叠了」和「真的重叠了」之间只差一次 profile（L7 的主角）。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 PyTorch、NCCL、性能剖析的协作</h2>
+<ul>
+<li><b>向 PyTorch 映射</b>：<code>torch.cuda.Stream</code> 是本篇 cudaStream 的 Python 分身——<code>with torch.cuda.stream(s):</code> 内的算子进流 s，<code>s.wait_event / record_event</code> 一一对应本篇 API；<code>DataLoader(pin_memory=True)</code> + <code>.to('cuda', non_blocking=True)</code> 就是 pinned+async 三件套的训练版用法；</li>
+<li><b>向多卡扩展</b>：<a href="ddp.html">DDP 篇</a> 的梯度通信之所以能与反向计算重叠，正因为 NCCL 把 AllReduce 放进独立流，并用 event 与计算流编排依赖——本篇坑 3 的正面范例；</li>
+<li><b>向 L3 收伏笔</b>：<a href="cudamemory.html">内存篇</a> 提到 pinned 内存「为异步拷贝铺路」，本篇就是那个伏笔的兑现；同时也解释了 pinned 不能滥用——它不可换页，占多了会拖垮 host 内存子系统；</li>
+<li><b>向 L7 递进</b>：<a href="cudaperf.html">性能剖析篇</a> 用 Nsight Systems 看到的那张「多泳道时间线」，正是本篇第 5 节演示的真实版——学会手动画出预期时间线，才能在 nsys 里一眼认出「哪里没叠上」。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+L5 的同步原语消灭<b>线程</b>的空转，本篇的 stream 消灭<b>引擎</b>的空转，L7 的 Roofline 则回答「填满之后，极限在哪里」。三篇合起来就是 CUDA 性能工作的完整闭环：对齐节奏 → 填满缝隙 → 度量天花板。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>本篇要点回顾：stream 是有序命令队列，流间无序即并发；overlap 三件套 = pinned + async + non-blocking 流，缺一退化为串行；流水总时 ≈ 填满时间 + (C-1) 倍最慢段；event 身兼计时与跨流依赖两职，同步粒度 event &lt; stream &lt; device；CUDA Graph 把启动序列固化为一次提交，消灭 μs 级缝隙。演进时间线与下一步路径如下：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2007–2010</div><div class="tl-title">流与异步拷贝：overlap 三件套成型</div></div><div class="tl-body"><p>从初代 CUDA 起，pinned 内存 + cudaMemcpyAsync + 多流就是 HPC 应用喂饱 GPU 的标准姿势，「分块流水」成为教材级范式。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2012</div><div class="tl-title">Kepler：Hyper-Q 与 32 条硬件工作队列</div></div><div class="tl-body"><p>此前所有流在硬件层汇入单一队列，流间存在假依赖；Hyper-Q 让多流真正硬件级并发，「流数开够才有效」从玄学变成机制。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2015</div><div class="tl-title">per-thread 默认流编译选项</div></div><div class="tl-body"><p><code>--default-stream per-thread</code> 缓解 legacy 默认流的隐式同步（坑 2），多线程 host 程序各占一条默认流，不再互相传染。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2018</div><div class="tl-title">CUDA 10：CUDA Graphs</div></div><div class="tl-body"><p>把启动序列录制成图、一次提交，μs 级启动开销被系统性消灭；此后成为 TensorRT 与 PyTorch <code>torch.cuda.CUDAGraph</code> 推理加速的标配。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → 性能剖析与 Roofline</div></div><div class="tl-body"><p>建议动手清单：① 编译运行第 4 节代码，把 CHUNKS 从 1 扫到 8，记录加速比曲线；② 把 cudaHostAlloc 换成 malloc，亲眼看 overlap 消失；③ 去掉 NonBlocking 标志并在中间插一次同步 memcpy，复现坑 2；④ 进入 <a href="cudaperf.html">第 7 篇 · 性能剖析与 Roofline</a>，用 nsys 验证本篇时间线，并学习「填满之后极限在哪」。</p><div class="kv"><span>同步与 warp 原语（L5）</span><span>Stream 与并发（本篇）</span><span>→ 性能剖析与 Roofline（L7）</span><span>→ CUDA 生态与融合（L8）</span></div></div></div>
+</div>
+<p>动手建议：把第 4 节流水版改成「D2H 后才需要 event」的变体——让 host 在块 0 结果一回传就开始消费，体会 event 如何把 host 也纳入流水线。<b>当你能徒手画出任意 (C, S) 组合的预期时间线，并预测加速比时，本篇就毕业了。</b></p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#streams" target="_blank">CUDA C++ Programming Guide — Streams</a>——流、默认流语义与同步粒度的权威定义（本篇概念出处）。</li>
+<li>Mark Harris（NVIDIA Parallel Forall）：<a href="https://developer.nvidia.com/blog/cuda-pro-tip-optimize-data-transfers-cuda-c/" target="_blank">CUDA Pro Tip: Optimize Data Transfers in CUDA C/C++</a>——pinned 内存与传输带宽优化。</li>
+<li>NVIDIA Parallel Forall：<a href="https://developer.nvidia.com/blog/how-overlap-data-transfers-cuda-cc/" target="_blank">How to Overlap Data Transfers in CUDA C/C++</a>——分块流水的官方教程（本篇 s4 的蓝本）。</li>
+<li>NVIDIA Parallel Forall：<a href="https://developer.nvidia.com/blog/how-optimize-data-transfers-cuda-cc/" target="_blank">How to Optimize Data Transfers in CUDA C/C++</a>——pageable vs pinned 的实测对比（坑 1 出处）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#cuda-graphs" target="_blank">CUDA C++ Programming Guide — CUDA Graphs</a>——图的创建、实例化与发射。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/cuda-graphs/" target="_blank">Getting Started with CUDA Graphs</a>——Graph 消灭启动开销的入门实战。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#asynchronous-transfers-and-overlapping-transfers-with-computation" target="_blank">CUDA C++ Best Practices Guide — Overlapping Transfers with Computation</a>——overlap 的工程清单。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：流水线 overlap 时间线 ================= */
+(function(){
+  const cv=document.getElementById('cv-pipe'); if(!cv) return;
+  const msg=document.getElementById('pp-msg');
+  const INK='#1c2033', SOFT='#4a5168', FAINT='#8a90a3', WARM2='#c96a2b', PUR2='#7b3fb8';
+  const CLIST=[2,4,8], SLIST=[1,2,4];
+  const STAGE=[{n:'H2D',d:1.0,c:ACC},{n:'kernel',d:1.5,c:WARM2},{n:'D2H',d:0.8,c:PUR2}];
+  let mode='pipe', C=4, S=4, playing=true, t=0, lastTs=null, segs=[], makespan=0;
+
+  /* 确定性调度模拟：流内严格有序（同一流所有命令串行），块 c 分配到流 c%S；
+     每个引擎（H2D/K/D2H 各一台）同一时刻只处理一段。
+     段起点 = max(本流上一段终点, 本阶段引擎空闲时刻)。
+     手算验证（H2D=1.0, K=1.5, D2H=0.8，串行总时恒为 C×3.3）：
+       C=2,S=2 → 流水  4.8 = 3.3+1.5×1（vs 串行  6.6，1.38×）
+       C=4,S=4 → 流水  7.8 = 3.3+1.5×3（vs 串行 13.2，1.69×）
+       C=8,S=4 → 流水 13.8 = 3.3+1.5×7（vs 串行 26.4，1.91×；S=4 仍够用，因 K 段最长成瓶颈）
+       C=8,S=1 → 退化回 26.4：流内有序铁律，单流 async 也叠不起来。 */
+  function simulate(c, s){
+    const streamFree=[], engFree=[0,0,0], out=[];
+    for(let i=0;i<s;i++) streamFree.push(0);
+    for(let chunk=0; chunk<c; chunk++){
+      const st=chunk%s;
+      let t0=streamFree[st];
+      for(let g=0; g<3; g++){
+        const start=Math.max(t0, engFree[g]), end=start+STAGE[g].d;
+        out.push({chunk:chunk, stage:g, start:start, end:end});
+        engFree[g]=end; t0=end;
+      }
+      streamFree[st]=t0;
+    }
+    let mk=0; for(const g of out) mk=Math.max(mk,g.end);
+    return [out, mk];
+  }
+  function rebuild(){
+    const eff=(mode==='serial')?1:S;
+    const r=simulate(C,eff); segs=r[0]; makespan=r[1];
+  }
+  rebuild();
+
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    const serialTotal=C*(STAGE[0].d+STAGE[1].d+STAGE[2].d);
+    const lp=W*0.16, rp=W*0.05;
+    const scale=(W-lp-rp)/serialTotal;          /* 串行恒满幅，流水 visibly 更短 */
+    const laneY=[H*0.22,H*0.44,H*0.66], barH=Math.min(44,H*0.15);
+    const tpu=Math.min(0.6, Math.max(0.15, 7/serialTotal)); /* 全程扫过 ≈7s */
+    const hold=2.0, period=makespan*tpu+hold;
+    const tt=t%period, cur=Math.min(tt/tpu, makespan), cursorX=lp+cur*scale;
+    /* 泳道标签与底色 */
+    ctx.textAlign='right'; ctx.textBaseline='middle';
+    for(let g=0;g<3;g++){
+      ctx.fillStyle=SOFT; ctx.font='600 13px sans-serif';
+      ctx.fillText(STAGE[g].n==='kernel'?'kernel (SM)':STAGE[g].n+' 拷贝引擎', lp-12, laneY[g]+barH/2);
+      ctx.fillStyle='rgba(28,32,51,.03)';
+      ctx.fillRect(lp, laneY[g], serialTotal*scale, barH);
+    }
+    /* 段绘制函数（pass: 0=未来淡色, 1=已过实色） */
+    function drawSegs(pass){
+      for(const sg of segs){
+        const x0=lp+sg.start*scale, x1=lp+sg.end*scale, y=laneY[sg.stage];
+        const done=sg.end<=cur+1e-9;
+        if(pass===1 && !done) continue;
+        if(pass===0 && done) continue;
+        ctx.globalAlpha = pass===1? 0.95 : 0.14;
+        ctx.fillStyle=STAGE[sg.stage].c;
+        ctx.beginPath(); ctx.roundRect(x0+1.5, y+3, Math.max(2,x1-x0-3), barH-6, 6); ctx.fill();
+        ctx.globalAlpha=1;
+        if(pass===1 && x1-x0>30){
+          ctx.fillStyle='#fff'; ctx.font='600 11.5px sans-serif'; ctx.textAlign='center';
+          ctx.fillText('块'+sg.chunk, (x0+x1)/2, y+barH/2);
+        }
+      }
+    }
+    drawSegs(0);                                  /* 未来（灰） */
+    ctx.save(); ctx.beginPath(); ctx.rect(0,0,cursorX,H); ctx.clip();
+    drawSegs(1);                                  /* 已过（实色，含被裁半的段） */
+    /* 正在进行的段：游标处半段 */
+    ctx.restore();
+    for(const sg of segs){
+      if(sg.start<cur && sg.end>cur){
+        const x0=lp+sg.start*scale, y=laneY[sg.stage];
+        ctx.globalAlpha=0.95; ctx.fillStyle=STAGE[sg.stage].c;
+        ctx.beginPath(); ctx.roundRect(x0+1.5, y+3, Math.max(2,cursorX-x0-3), barH-6, 6); ctx.fill();
+        ctx.globalAlpha=1;
+      }
+    }
+    /* 游标 */
+    ctx.strokeStyle=INK; ctx.lineWidth=1.6; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(cursorX, H*0.12); ctx.lineTo(cursorX, H*0.80); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('t='+cur.toFixed(1), cursorX, H*0.10);
+    /* 终点旗标 */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(lp+makespan*scale, H*0.14); ctx.lineTo(lp+makespan*scale, H*0.80); ctx.stroke();
+    ctx.fillStyle=ACC; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('完成 '+makespan.toFixed(1), lp+makespan*scale+6, H*0.14);
+    /* 底部对比条 */
+    const by=H*0.86;
+    ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.font='600 12px sans-serif'; ctx.fillStyle=INK;
+    ctx.fillText('串行 '+serialTotal.toFixed(1), lp, by+10);
+    ctx.fillStyle='rgba(74,81,104,.35)'; ctx.fillRect(lp+240, by+2, serialTotal*scale*0.55, 13);
+    ctx.fillText('流水 '+makespan.toFixed(1)+'（加速 '+(serialTotal/makespan).toFixed(2)+'×）', lp, by+34);
+    ctx.fillStyle=ACC; ctx.fillRect(lp+240, by+26, makespan*scale*0.55, 13);
+    const work=C*3.3, util=work/(3*makespan);
+    msg.innerHTML='当前：<b>'+(mode==='serial'?'串行模式（S=1）':'流水模式，C='+C+' 块 × S='+S+' 流')+'</b>。'+
+      '总耗时：串行 <b>'+serialTotal.toFixed(1)+'</b> vs 流水 <b>'+makespan.toFixed(1)+'</b>，加速 <b>'+(serialTotal/makespan).toFixed(2)+'×</b>；'+
+      '三引擎合计利用率 <b>'+(util*100).toFixed(0)+'%</b>（其余为气泡空转）。'+
+      (mode==='pipe'&&S===1?' <span style="color:#c0392b">S=1 时 async 也叠不起来：流内命令严格有序。</span>':'')+
+      (mode==='pipe'&&S>1?' 公式预期 T≈3.3+1.5×(C-1)='+ (3.3+1.5*(C-1)).toFixed(1) + (Math.abs(3.3+1.5*(C-1)-makespan)<0.01?'，与模拟一致 ✓':'（受流数 '+S+' 限制略高）')+'。':'');
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){ t+=dt; }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('pp-play').addEventListener('click',function(){
+    playing=!playing;
+    this.textContent= playing?'⏸ 暂停':'▶ 播放';
+    this.classList.toggle('on', playing);
+  });
+  document.getElementById('pp-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('pp-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  const bS=document.getElementById('pp-serial'), bP=document.getElementById('pp-pipe');
+  function setMode(m){ mode=m; bS.classList.toggle('on',m==='serial'); bP.classList.toggle('on',m==='pipe'); rebuild(); t=0; }
+  bS.addEventListener('click',function(){ setMode('serial'); });
+  bP.addEventListener('click',function(){ setMode('pipe'); });
+  const slC=document.getElementById('pp-c'), slS=document.getElementById('pp-s');
+  slC.addEventListener('input',function(){ C=CLIST[+slC.value];
+    document.getElementById('pp-cv').textContent=C; rebuild(); t=0; });
+  slS.addEventListener('input',function(){ S=SLIST[+slS.value];
+    document.getElementById('pp-sv').textContent=S; if(mode==='serial'){ setMode('pipe'); } rebuild(); t=0; });
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

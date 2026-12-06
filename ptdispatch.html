@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自定义算子、Fake 与梯度校验 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="ptdispatch">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>自定义算子、Fake 与梯度校验</h1><p><a href="topic.html?track=pt">PyTorch 专题</a></p></noscript>
+<section id="contract">
+  <h2>给自定义算子写清四个契约</h2>
+  <p>训练中的算子会遇到 eager 前向、自动微分和编译器的抽象执行。以 <code>affine_relu(x,scale,bias)</code> 为例，逐元素 \(y=\max(0,sx+b)\)，支持浮点张量，标量为 Python float，输出形状与 x 相同并按默认行优先布局。调用方既关心数值，也关心输出是否别名到输入。</p>
+  <div class="layout-table table-scroll">
+    <table><caption>自定义算子的四个契约</caption><thead><tr><th scope="col">契约</th><th scope="col">本篇承诺</th><th scope="col">怎样检查</th></tr></thead><tbody>
+      <tr><th scope="row">Schema</th><td>一个 Tensor、两个标量，输入无修改，输出新建</td><td>用转置视图和常规张量调用</td></tr>
+      <tr><th scope="row">设备实现</th><td>对该设备计算给定前向</td><td>和原生 PyTorch 表达式对比</td></tr>
+      <tr><th scope="row">Fake</th><td>报告输出 shape、dtype、device 和默认连续 stride</td><td>用 <code>opcheck</code> 检查元信息与真实输出</td></tr>
+      <tr><th scope="row">Autograd</th><td>为 x 回传上游梯度乘 \(s\,\mathbf 1_{sx+b&gt;0}\)</td><td>用 double 和 <code>gradcheck</code> 核对数值</td></tr>
+    </tbody></table>
+  </div>
+</section>
+<section id="registration">
+  <h2>读代码 · 注册前向、Fake 与反向</h2>
+  <pre data-filename="pytorch_checks.py"><code class="language-python">@torch.library.custom_op("paper_study::affine_relu", mutates_args=())
+def affine_relu(x: torch.Tensor, scale: float, bias: float) -&gt; torch.Tensor:
+    return (x * scale + bias).relu().contiguous()
+
+
+@affine_relu.register_fake
+def affine_relu_fake(x, scale, bias):
+    return torch.empty_like(x, memory_format=torch.contiguous_format)
+
+
+def save_affine_inputs(ctx, inputs, output):
+    x, ctx.scale, ctx.bias = inputs
+    ctx.save_for_backward(x)
+
+
+def affine_relu_backward(ctx, grad_out):
+    x, = ctx.saved_tensors
+    keep = x * ctx.scale + ctx.bias &gt; 0
+    return grad_out * keep * ctx.scale, None, None
+
+
+affine_relu.register_autograd(affine_relu_backward, setup_context=save_affine_inputs)</code></pre>
+  <ol class="compute-steps">
+    <li><code>mutates_args=()</code> 让系统知道输入不被修改。前向结果最后调用 <code>contiguous()</code>。Fake 端用同一内存布局，编译器可以推断 stride。</li>
+    <li><code>setup_context</code> 将以后需要的 x 和标量留给反向。反向按 schema 顺序返还梯度。两个标量无需返回梯度，所以对应 <code>None</code>。</li>
+    <li>测试输入是 double 转置视图，前向 <code>[[-2,2],[1,-1]]</code> 变成 <code>[[0,3.25],[1.75,0]]</code>。输入远离 ReLU 折点，有限差分适合核对梯度。</li>
+  </ol>
+</section>
+<section id="test">
+  <h2>先查接口，再查导数与集成</h2>
+  <pre data-filename="pytorch_checks.py"><code class="language-python">def custom_operator():
+    x = torch.tensor([[-2., 1.], [2., -1.]], dtype=torch.double).t().requires_grad_()
+    scale, bias = 1.5, 0.25
+    result = affine_relu(x, scale, bias)
+    torch.testing.assert_close(result, (x * scale + bias).relu())
+    assert result.is_contiguous()
+    torch.library.opcheck(affine_relu, (x, scale, bias))
+    assert torch.autograd.gradcheck(lambda t: affine_relu(t, scale, bias), (x,))
+    print("自定义算子输出", result.tolist())</code></pre>
+  <p><code>opcheck</code> 核对 schema、Fake、autograd 的注册方式和编译兼容性。梯度公式的数值验证由 <code>gradcheck</code> 补上。需要支持新设备、空张量或新布局时，追加针对这些使用条件的测试。</p>
+  <p>上面 Python 前向由已有 PyTorch 算子组成，自定义注册提供明确算子边界。只需要组合已有算子时，普通 Python 函数也可交给编译器优化。想调用外部 C++ 或 CUDA 实现时，可沿官方教程查看 <code>TORCH_LIBRARY</code> 声明与 <code>TORCH_LIBRARY_IMPL</code> 后端注册。</p>
+</section>
+<section id="cuda">
+  <h2>同一表达式如何变成一个 CUDA Kernel</h2>
+  <p>CUDA 练习里每个线程直接把 affine 和 ReLU 接在一起，然后写一次输出。在连续 FP32 输入的简化模型下，两段 kernel 要显式写中间张量再读回，合并后每元素逻辑读取、写入各 4 B。在框架内把该内核注册为 CUDA 实现时，还要遵循调用者的当前流和布局约定。</p>
+  <p class="compute-actions"><a href="experiments/compute/pytorch_checks.py" download>下载 PyTorch 算例</a><a href="cudaworkbench.html">读 CUDA 融合和性能工作台</a><a href="ptcompile.html">回看 torch.compile</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

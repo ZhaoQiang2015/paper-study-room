@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wan2.2 深度解读：MoE 视频扩散与高压缩 VAE 的开源旗舰 · 论文精读 58</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+
+.arch-fig img{width:100%;height:auto;display:block;border-radius:10px}
+.arch-fig .ac{font:400 12px/1.7 var(--sans,'Inter','PingFang SC',sans-serif);color:#8a90a3;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,32,51,.12)}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="wan22">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 67 篇 · 生成模型与扩散</div>
+<h1>Wan2.2：高/低噪声双专家 MoE 去噪——把 720P 视频生成带进消费级显卡</h1>
+<div class="en">Wan2.2: Open and Advanced Large-Scale Video Generative Models（阿里巴巴通义万相 · 2025-07-28 开源；技术报告与 Wan2.1 共享 arXiv:2503.20314）</div>
+<div class="meta"><span class="chip">通义万相团队（Alibaba Wan）</span><span class="chip">2025-07-28 开源权重与推理代码</span><span class="chip">GitHub <a href="https://github.com/Wan-Video/Wan2.2" target="_blank">Wan-Video/Wan2.2</a> ★17,976 / Fork 2,331</span><span class="chip">Apache-2.0</span><span class="chip">系列 67 / 111 篇</span></div>
+<p class="hero-meta"><span>方向：<b>生成模型与扩散</b>（视频扩散 × MoE × 高压缩 VAE）· 2025</span><span>约 50 分钟阅读</span><span>上承 <a href="meanflow.html">《MeanFlow》</a>（第 66 篇），下启 <a href="qwenimage.html">《Qwen-Image》</a>（第 68 篇）</span></p>
+<p class="abstract">视频扩散模型的 2025 年困局很直白：画质上去了，门槛也上去了——动辄数十 B 的稠密 DiT 在整条去噪时间轴上「一视同仁」地烧算力，720P 生成被锁死在数据中心级显卡上。Wan2.2（通义万相，2025-07-28 开源）给出两个互相咬合的答案：其一，把 <b>MoE 引入去噪过程本身</b>——高噪声专家管构图与运动布局、低噪声专家管纹理与细节修复，两个 14B 专家按信噪比边界硬切换，总参 <b>27B</b> 而每步只激活 <b>14B</b>；其二，为 5B 稠密小模型配一只 <b>4×16×16</b> 时空高压缩 VAE（信息压缩率 64，重建 PSNR <b>33.223</b>），让 TI2V-5B 在<b>单张 RTX 4090</b> 上以 <b>&lt;9 分钟</b>生成 5 秒 720P@24fps 视频。训练数据较 Wan2.1 扩增 <b>+65.6% 图像 / +83.2% 视频</b>，并配电影级美学细粒度标注。本篇精读以 GitHub README 为一手来源（Wan2.2 与 Wan2.1 共享技术报告），拆解「按 SNR 分段专家化」如何重写 <a href="ddpm.html">DDPM（第 55 篇）</a>以来一刀切的去噪时间表。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">27B→14B</div><div class="k">A14B 系列总参 27B、每步仅激活 14B：高/低噪声双专家 MoE，无路由网络、按 t_moe 硬切换</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">4×16×16</div><div class="k">Wan2.2-VAE 时空压缩比（信息压缩率 64）；加 patchify 总压缩 4×32×32，重建 PSNR 33.223 / SSIM 0.922</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">&lt;9 min</div><div class="k">TI2V-5B 单张 RTX 4090 生成 5 秒 720P 视频（实测 534.7s / 峰值 22.9GB），720P@24fps 最快梯队</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">+83.2%</div><div class="k">训练视频数据较 Wan2.1 扩增幅度（图像 +65.6%），配套灯光/构图/色调电影级美学标签</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：视频扩散的算力墙与「一刀切去噪」</a></li>
+<li><a href="#s2">核心思想：按 SNR 分段的双专家 MoE 去噪</a></li>
+<li><a href="#s3">架构：MoE DiT × Wan2.2-VAE × 推理工程栈</a></li>
+<li><a href="#s4">代码走读：双专家调度与 TI2V 推理</a></li>
+<li><a href="#s5">主结果：VAE 重建、效率表与五模型矩阵</a></li>
+<li><a href="#s6">消融与有效性：MoE 验证 loss 与数据扩增</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与脉络时间线</a></li>
+</ol>
+</div>
+</header>
+<main>
+
+<section id="s1">
+<h2><span>01</span>背景：视频扩散的算力墙与「一刀切去噪」</h2>
+<p>把 <a href="ldm.html">LDM（第 59 篇）</a> 的潜空间思想搬进视频域，技术上只差一个时间维，工程上却差着一个数量级：视频 latent 是 \(T\times H\times W\) 的三维张量，token 数随时长线性膨胀，注意力开销近平方增长。2024 年底 HunyuanVideo 开源、2025 年 5 月 Veo3 闭源登顶，中间夹着一整代「画质惊艳但跑不动」的视频 DiT——720P 生成动辄需要多卡 A100 小时级排队。开源社区真正缺的不是更大的模型，而是<b>把每一分算力花在对的噪声水平上</b>的模型。</p>
+<p>问题的根源藏在去噪时间表里。自 <a href="ddpm.html">DDPM（第 55 篇）</a> 起，扩散模型用<b>同一个网络</b>覆盖从纯噪声到成品的全部时间步——这在图像时代就被证明是一种妥协（<a href="edm.html">EDM 第 60 篇</a> 的设计空间分析、<a href="iddpm.html">iDDPM 第 58 篇</a> 的方差学习都在修补不同噪声段的不同病态），到了视频域，妥协被放大成瓶颈：</p>
+<ul>
+<li><b>高噪声段（SNR 极低）</b>：模型决定全局构图、主体位置、镜头运动——语义层面的「导演」工作，依赖大规模数据与容量，但单步容错高；</li>
+<li><b>低噪声段（SNR 高）</b>：模型修复纹理、边缘、文字与运动细节——「匠人」工作，容错极低，直接关系到肉眼可感的画质；</li>
+<li><b>一刀切</b>：同一份权重同时背两种截然相反的归纳偏置，容量被两头摊薄；想让两段都学好，只能把模型做得更大、数据喂得更多——算力墙由此而来。</li>
+</ul>
+<div class="callout warm"><div class="t">换一个问法</div>
+LLM 领域早已用 MoE 回答过类似问题：不同 token 交给不同专家，总参翻几倍而激活量不变。视频扩散里，「token」换成了「时间步」——<b>不同噪声水平本来就是不同的任务</b>，为什么不让不同的网络去管？Wan2.2 的 A14B 就是把这条思路落到去噪时间轴上：这也可以看作把 <a href="pi0.html">π0（第 77 篇）</a> 式机器人策略里验证过的「动作专家」思想，逆向带回生成模型——只不过 π0 按模态分专家，Wan2.2 按 SNR 分专家。</div>
+<p>与此并行的是第二条战线：压缩。潜空间视频模型的显存与耗时几乎被 VAE 的压缩比一票否决——Wan2.1-VAE 的 \(4\times8\times8\)（信息压缩率 48）意味着 5 秒 720P 视频仍产生庞大的 latent 序列。要把 720P 塞进单张消费卡，必须有人在压缩比上再咬一口：Wan2.2 的答案是 TI2V-5B 配套的 <b>4×16×16 高压缩 VAE</b>。MoE 管「算力分配」，高压缩 VAE 管「表示效率」，两手合成 Wan2.2 的完整主张。</p>
+</section>
+
+<section id="s2">
+<h2><span>02</span>核心思想：按 SNR 分段的双专家 MoE 去噪</h2>
+<p>Wan2.2 沿用 <a href="sd3.html">SD3（第 63 篇）</a> 确立的 rectified flow / 流匹配范式：前向过程是在数据 \(x_0\) 与噪声 \(\epsilon\) 之间插值，训练目标是回归速度场 \(v^\star=\epsilon-x_0\)：</p>
+<div class="formula"><div class="cap">视频扩散的流匹配训练目标（Wan 系列沿用）</div>
+$$x_t = (1-t)\,x_0 + t\,\epsilon,\qquad \mathcal{L}(\theta)=\mathbb{E}_{\,t,\,x_0,\,\epsilon}\Big[\,\big\|\,v_\theta\big(x_t,\,t,\,c\big)-(\epsilon-x_0)\,\big\|^2\,\Big]$$
+<div class="formula-note"><p>\(x_t\) 是带时空维的视频 latent（经 VAE 压缩与 patchify），\(c\) 为 T5 文本条件。Wan2.1 用单个 14B 稠密 DiT 拟合全部 \(t\in[0,1]\) 上的 \(v_\theta\)；Wan2.2 的观察是：这个函数在不同 \(t\) 区间的「形状」差异极大，一个网络拟合它是浪费。</p></div></div>
+<p>用什么变量来刻画「不同区间」？Wan2.2 选择信噪比 SNR——等价的扩散记号下，\(\mathrm{SNR}(t)\) 随 \(t\) 单调下降（噪声越大 SNR 越低）。MoE 的分界点 \(t_{moe}\) 不拍脑袋，而是锚定在最嘈杂训练样本的 SNR 上：</p>
+<div class="formula"><div class="cap">双专家硬切换规则（无路由网络）</div>
+$$v_\theta(x_t,t,c)=\begin{cases}v_{\theta_{\mathrm{hn}}}(x_t,t,c), & \mathrm{SNR}(t)\;\le\;\mathrm{SNR}_{\min}/2\quad(\text{高噪声专家：布局与运动})\\[4pt] v_{\theta_{\mathrm{ln}}}(x_t,t,c), & \mathrm{SNR}(t)\;&gt;\;\mathrm{SNR}_{\min}/2\quad(\text{低噪声专家：细节与纹理})\end{cases}$$
+<div class="formula-note"><p>\(\mathrm{SNR}_{\min}\) 是训练噪声调度中最小（最噪）的信噪比，切换点取其一半。注意这是一个<b>确定性的分段函数</b>：没有门控网络、没有负载均衡损失、没有 top-k 路由——每个时间步完全由一个专家负责，两个专家可以独立训练、独立调试，推理时也可分别 offload。</p></div></div>
+<p>这套设计的收益与代价都写在数字里：</p>
+<ul>
+<li><b>容量翻倍、激活不变</b>：A14B 总参 27B（两个 14B 专家），每一步去噪只激活 14B——训练成本与单模型持平，验证 loss 却更低（README 曲线：Wan2.2(MoE) 0.1203，低于 Wan2.1 及两种单专家混配变体的 ≈0.1205–0.1207，见第 06 节）；</li>
+<li><b>各管一段，各自专精</b>：高噪声专家在早期大步长阶段定构图、镜头与大幅度运动；低噪声专家在后半程接管，专攻纹理、边缘与文字细节——分工与人类的「先起稿后刻画」直觉同构；</li>
+<li><b>代价是显存</b>：两份 14B 权重都要驻留（或做 offload 换入换出），A14B 单卡推理需 ≥80GB 显存（offload 模式）——MoE 省的是计算，不是存储，这一点在第 07 节局限中还会回来。</li>
+</ul>
+<p>值得强调的是它与 <a href="cmfmdit.html">CM/FM/DiT（第 61 篇）</a>、<a href="meanflow.html">MeanFlow（第 66 篇）</a> 这条「步数压缩」战线的互补关系：后者减少的是<b>去噪步数</b>，Wan2.2 优化的是<b>每一步内部的算力构成</b>——两者正交，可叠加。</p>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构：MoE DiT × Wan2.2-VAE × 推理工程栈</h2>
+<p>Wan2.2 的系统图分两条产品线：<b>A14B 系列</b>（T2V-A14B / I2V-A14B，480P 与 720P）走 MoE 旗舰路线；<b>TI2V-5B</b> 走「高压缩 VAE + 5B 稠密」的消费级路线，一只模型同时支持文生视频与图生视频。两条线共享同一套数据管线与 T5 文本编码器。</p>
+<div class="arch-fig"><img src="arch/wan22.svg" alt="Wan2.2 架构图：T5 文本条件、双专家 MoE DiT 与 4×16×16 高压缩 VAE" style="width:100%"><div class="ac">图 1 · Wan2.2 总览：上支为 A14B 双专家 MoE 路线——去噪时间轴按 SNR_min/2 切成两段，高噪声专家（构图/运动）与低噪声专家（细节/纹理）各 14B 硬切换；下支为 TI2V-5B 消费级路线——Wan2.2-VAE 以 4×16×16 压缩视频（信息压缩率 64），配 patchify 总压缩 4×32×32，5B 稠密 DiT 统一 T2V/I2V，单卡 4090 可跑 720P</div></div>
+<p>逐模块拆解：</p>
+<ul>
+<li><b>文本条件</b>：沿用 <b>T5</b> 编码器（中英双语）；官方推荐用 Qwen 系列模型本地或云端做提示扩写（prompt extend），把短提示补成带镜头语言的长描述——这套「LLM 扩写 + T5 编码」的组合与 <a href="sd3.html">SD3（第 63 篇）</a> 的多编码器思路一脉相承；</li>
+<li><b>去噪骨干（A14B）</b>：两个 14B 专家 DiT，按 \(t_{moe}\)（SNR\(_{\min}\)/2 处）硬切换，<b>无路由网络</b>；训练时可为每个专家定制其分管 SNR 区间的数据与步数配比；</li>
+<li><b>高压缩 VAE（TI2V-5B）</b>：Wan2.2-VAE 压缩比 \(T\times H\times W=4\times16\times16\)，信息压缩率 64（Wan2.1-VAE 为 4×8×8 / 48）；DiT 侧再叠加 patchify，总压缩达 4×32×32——同样 5 秒 720P，latent token 数大幅缩水，这是 4090 可跑的直接原因；</li>
+<li><b>数据管线</b>：较 Wan2.1 扩增 +65.6% 图像、+83.2% 视频；电影级美学数据带<b>灯光、构图、对比度、色调</b>细粒度标签，使「电影感」可控可提示；</li>
+<li><b>推理工程</b>：FSDP + DeepSpeed Ulysses 序列并行、FlashAttention3、模型 offload 与 dtype 转换——8×H100 上 A14B 720P T2V 降到 155.1s / 37.1GB（单卡 H20 为 4048.7s / 59.8GB）；</li>
+<li><b>生态</b>：ComfyUI、Diffusers、LightX2V、DiffSynth-Studio 全线接入，Animate-14B 于 2025-11-13 并入 Diffusers 主线。</li>
+</ul>
+<p>把这张图放回站点脉络：<a href="ldm.html">LDM（第 59 篇）</a> 的潜空间压缩从图像的 8×8 推到时空的 4×16×16；<a href="sd3.html">SD3（第 63 篇）</a> 的 MM-DiT + rectified flow 范式延续为视频 DiT 的工业底座；而 MoE 从 LLM 出发、经 <a href="pi0.html">π0（第 77 篇）</a> 的动作专家绕行一圈后，以「时间轴专家」的形态回到生成模型主场。</p>
+</section>
+
+<section id="s4">
+<h2><span>04</span>代码走读：双专家调度与 TI2V 推理</h2>
+<p>以下代码按官方仓库 <a href="https://github.com/Wan-Video/Wan2.2" target="_blank">Wan-Video/Wan2.2</a> 的 generate.py / model 组织方式改写成教学版，突出两个关键机制：<b>按边界时间步选择专家</b>与<b>4×16×16 VAE 的 latent 形状约定</b>（简化伪码，非逐行直译）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">wan22_moe.py —— MoE 双专家调度与 TI2V-5B 推理</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="cm"># ===== Wan2.2 A14B：高/低噪声双专家 MoE 采样循环 =====</span>
+<span class="kw">class</span> <span class="fn">WanMoE</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, cfg):
+        self.expert_hi = WanDiT(dim=cfg.dim)  <span class="cm"># 高噪声专家 14B：构图/运动布局</span>
+        self.expert_lo = WanDiT(dim=cfg.dim)  <span class="cm"># 低噪声专家 14B：细节/纹理</span>
+        <span class="cm"># 边界时间步：官方按 SNR_min/2 折算成 boundary_t（无路由器！）</span>
+        self.boundary = cfg.boundary_t        <span class="cm"># e.g. 0.875（720P）量级</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, x_t, t, context):
+        <span class="cm"># t 为归一化流时间：1=纯噪声 → 0=成品</span>
+        model = self.expert_hi <span class="kw">if</span> t &gt;= self.boundary <span class="kw">else</span> self.expert_lo
+        <span class="kw">return</span> model(x_t, t, context)           <span class="cm"># 每步仅激活 14B</span>
+
+<span class="kw">def</span> <span class="fn">sample_a14b</span>(prompt, steps=<span class="num">40</span>, cfg=<span class="num">5.0</span>):
+    c   = t5_encode(qwen_expand(prompt))      <span class="cm"># Qwen 扩写 → T5 双语编码</span>
+    lat = torch.randn(<span class="num">1</span>, <span class="num">16</span>, <span class="num">21</span>, <span class="num">60</span>, <span class="num">90</span>)     <span class="cm"># Wan2.1-VAE: 4×8×8</span>
+    ts  = torch.linspace(<span class="num">1</span>, <span class="num">0</span>, steps + <span class="num">1</span>)   <span class="cm"># 均匀流时间网格</span>
+    <span class="kw">for</span> i <span class="kw">in</span> range(steps):
+        v_c = moe(lat, ts[i], c)              <span class="cm"># 条件速度</span>
+        v_u = moe(lat, ts[i], neg_c)          <span class="cm"># 负提示分支</span>
+        v   = v_u + cfg * (v_c - v_u)         <span class="cm"># CFG</span>
+        lat = lat - (ts[i] - ts[i+<span class="num">1</span>]) * v     <span class="cm"># Euler 步进 rectified flow</span>
+    <span class="kw">return</span> vae21.decode(lat)                  <span class="cm"># → 720P@24fps</span>
+
+<span class="cm"># ===== TI2V-5B：高压缩 VAE 统一文生/图生视频 =====</span>
+<span class="kw">def</span> <span class="fn">encode_ti2v</span>(video_or_img):
+    <span class="cm"># Wan2.2-VAE：T×H×W = 4×16×16，信息压缩率 64（2.1-VAE 为 48）</span>
+    z = vae22.encode(video_or_img)            <span class="cm"># 5s 720P → [16, 21, 45, 60]</span>
+    <span class="kw">return</span> patchify(z)                        <span class="cm"># 再 ×2 → 总压缩 4×32×32</span>
+
+<span class="kw">def</span> <span class="fn">sample_ti2v</span>(prompt, img=<span class="kw">None</span>, steps=<span class="num">50</span>):
+    c   = t5_encode(prompt)
+    lat = torch.randn(<span class="num">1</span>, <span class="num">48</span>, <span class="num">21</span>, <span class="num">23</span>, <span class="num">30</span>)     <span class="cm"># 高压缩 latent（token 数锐减）</span>
+    <span class="kw">if</span> img <span class="kw">is not None</span>:                        <span class="cm"># I2V：首帧条件注入</span>
+        lat = torch.cat([vae22.encode(img), lat], dim=<span class="num">1</span>)
+    <span class="kw">for</span> t <span class="kw">in</span> flow_grid(steps):
+        lat = euler_step(dit5b, lat, t, c)    <span class="cm"># 5B 稠密 DiT，单卡 4090 可跑</span>
+    <span class="kw">return</span> vae22.decode(unpatchify(lat))      <span class="cm"># 实测 534.7s / 峰值 22.9GB</span></code></pre></div>
+<p>三个值得停留的细节：① <code>forward</code> 里的专家选择是<b>纯 if-else</b>——没有 softmax 门控，这意味着两个专家可以分别编译、分别量化、分别 offload 到 CPU/NVMe 按需换入，工程自由度远大于带路由的 MoE；② <code>boundary</code> 与分辨率/帧数强相关，官方为 480P 与 720P 给出不同边界值，本质都是把 SNR\(_{\min}\)/2 换算到流时间刻度；③ TI2V 的 latent 通道数（48）与空间尺寸（45×60 起）都因 4×16×16 压缩而改写——<b>VAE 升级是 breaking change</b>，Wan2.2-VAE 与 2.1-VAE 的 latent 不可混用，这也是 TI2V-5B 必须独立发布权重的原因。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>主结果：VAE 重建、效率表与五模型矩阵</h2>
+<p>Wan2.2 的一手数字集中在 GitHub README 的三张表：VAE 重建对比、推理效率、模型矩阵。先看高压缩 VAE 的重建质量——压缩率从 48 提到 64 之后，画质不降反升：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 视频 VAE 重建质量对比（GitHub README「VAE 对比表」）</caption>
+<tr><th>VAE</th><th class="num">压缩比 T×H×W</th><th class="num">信息压缩率</th><th class="num">PSNR ↑</th><th class="num">SSIM ↑</th><th class="num">LPIPS ↓</th></tr>
+<tr><td>Wan2.1-VAE</td><td class="num">4×8×8</td><td class="num">48</td><td class="num">32.222</td><td class="num">0.911</td><td class="num">0.026</td></tr>
+<tr><td>HunyuanVideo-VAE</td><td class="num">4×8×8 级</td><td class="num">48 级</td><td class="num">33.298</td><td class="num">0.922</td><td class="num">0.023</td></tr>
+<tr class="hl"><td>Wan2.2-VAE（本文）</td><td class="num">4×16×16</td><td class="num">64</td><td class="num">33.223</td><td class="num">0.922</td><td class="num">0.022</td></tr>
+</table></div>
+<p>Wan2.2-VAE 在<b>更高压缩</b>下 PSNR 反超 Wan2.1-VAE 约 1.0 dB，并与低压缩档的 HunyuanVideo-VAE 打平（33.223 vs 33.298，LPIPS 还略优）——压缩与画质这对老冤家被同时推进。配合 patchify，TI2V-5B 的总压缩达 4×32×32，这是消费级 720P 的表示层地基。</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 推理效率（GitHub README「效率表」，720P T2V）</caption>
+<tr><th>配置</th><th>硬件</th><th class="num">耗时</th><th class="num">峰值显存</th><th>备注</th></tr>
+<tr class="hl"><td>TI2V-5B</td><td>1× RTX 4090</td><td class="num">534.7 s（&lt;9 min / 5s 视频）</td><td class="num">22.9 GB</td><td>720P@24fps 最快梯队，需 ≥24GB 显存</td></tr>
+<tr><td>A14B（T2V）</td><td>1× H20</td><td class="num">4048.7 s</td><td class="num">59.8 GB</td><td>单卡需 ≥80GB（offload 模式）</td></tr>
+<tr><td>A14B（T2V）</td><td>8× H100</td><td class="num">155.1 s</td><td class="num">37.1 GB</td><td>FSDP + Ulysses 序列并行</td></tr>
+</table></div>
+<p>模型矩阵共 5 个权重，覆盖文生、图生、语音驱动与角色动画四条产品线：</p>
+<div class="tblwrap"><table>
+<caption>表 3 · Wan2.2 开源权重矩阵（GitHub README「模型矩阵」）</caption>
+<tr><th>权重</th><th>结构</th><th>分辨率</th><th>任务</th></tr>
+<tr><td>T2V-A14B</td><td>MoE 双 14B 专家</td><td>480P / 720P</td><td>文生视频</td></tr>
+<tr><td>I2V-A14B</td><td>MoE 双 14B 专家</td><td>480P / 720P</td><td>图生视频</td></tr>
+<tr class="hl"><td>TI2V-5B</td><td>5B 稠密 + Wan2.2-VAE（4×16×16）</td><td>720P</td><td>文生 / 图生统一</td></tr>
+<tr><td>S2V-14B</td><td>14B</td><td>—</td><td>语音驱动（2025-08-26 发布）</td></tr>
+<tr><td>Animate-14B</td><td>14B</td><td>—</td><td>角色动画 / 替换（2025-09-19 发布）</td></tr>
+</table></div>
+<p>需要诚实标注的一点：官方 Wan-Bench 2.0 等对比榜单的定量数字<b>未在 README 全文中给出</b>，README 仅称 Wan2.2 在主流基准上「TOP among open/closed-sourced models」——本页不把未公开数字写入结论（详见第 07 节）。下面这个演示把 MoE 的双专家分工画在整条去噪时间轴上：</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 高/低噪声双专家 MoE：去噪时间轴上的分工</div><div class="ds">拖动「去噪进度」，观察 SNR 曲线、专家切换点 t_moe 与各阶段专家承担的任务；紫色=高噪声专家，橙色=低噪声专家</div></div>
+<div class="demo-body">
+<div class="dslider"><span>去噪进度</span><input type="range" id="moe-t" min="0" max="100" value="20"><span class="dv" id="moe-tv">20%</span></div>
+<canvas id="cv-moe" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#7b5cd6"></i>高噪声专家（构图/运动，14B）</span><span><i style="background:#c96a2b"></i>低噪声专家（细节/纹理，14B）</span><span><i style="background:#c0392b"></i>切换点 SNR_min/2</span><span><i style="background:#1e7f4f"></i>当前时刻</span></div>
+<div class="demo-read" id="moe-read"></div>
+<div class="demo-note">示意：横轴为流时间 t（1→0 去噪方向），纵轴为 log-SNR；切换点锚定 SNR_min/2。每步仅激活单侧专家（14B），两份权重合计 27B——容量翻倍而每步算力不变。</div>
+</div>
+</div>
+</section>
+
+<section id="s6">
+<h2><span>06</span>消融与有效性：MoE 验证 loss 与数据扩增</h2>
+<p>「MoE 有没有用」不能只看 demo 视频。README 给出的关键证据是<b>验证 loss 曲线</b>：同数据、同步数下，Wan2.2(MoE) 的验证 loss 收敛到 <b>0.1203</b>，稳定低于 Wan2.1 稠密基线以及两种「单专家混配」变体（把双专家数据喂给一个专家等对照，约 0.1205–0.1207）。绝对差值不大，但在视频扩散的后期训练阶段，千分位级的验证 loss 差已对应肉眼可感的稳定性差异——且 MoE 是在<b>每步激活量相同</b>的前提下拿到的。</p>
+<p>第二条证据线是数据：较 Wan2.1 扩增 <b>+65.6% 图像、+83.2% 视频</b>，并新增灯光/构图/对比度/色调的电影级美学标签。README 的 Complex Motion 节把大幅运动稳定性的改善同时归因于数据扩增与 MoE 分工——高噪声专家得以在更丰富的运动数据上专训布局阶段。这也解释了为什么 Wan2.2 的「电影感」可用提示词调度：美学维度在数据标注层就是显式的。</p>
+<p>第三条线是压缩-画质折中，由下面的演示给出直觉：</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 4×16×16 高压缩 VAE：压缩率-画质曲线</div><div class="ds">切换横轴视图 / 拖动压缩率，观察三支 VAE 的实测点与「压缩越狠、重建越差」的经典折中如何被 Wan2.2-VAE 外推</div></div>
+<div class="demo-body">
+<div class="btn-row" id="vae-btns">
+<button data-vm="psnr" class="on">PSNR 视图</button><button data-vm="lpips">LPIPS 视图</button>
+<div class="dslider" style="margin-left:auto"><span>目标压缩率</span><input type="range" id="vae-r" min="32" max="128" value="64"><span class="dv" id="vae-rv">64×</span></div>
+</div>
+<canvas id="cv-vae" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>Wan2.1-VAE（48×，实测）</span><span><i style="background:#2b4acb"></i>HunyuanVideo-VAE（实测）</span><span><i style="background:#7b5cd6"></i>Wan2.2-VAE（64×，实测）</span><span><i style="background:#c9c3b4"></i>折中趋势带（示意）</span></div>
+<div class="demo-read" id="vae-read"></div>
+<div class="demo-note">实测点取自 GitHub README VAE 对比表：Wan2.1 32.222/0.911/0.026（48×）、Wan2.2 33.223/0.922/0.022（64×）、Hunyuan 33.298/0.922/0.023（低压缩档）；趋势带为示意，不在 README 内。</div>
+</div>
+</div>
+<p>把三条线合起来看，Wan2.2 的消融叙事相当克制：没有炫技式的单点暴涨，而是「MoE 让同样算力学得更好（0.1203）+ 数据扩增把运动与美学短板补齐 + VAE 把表示成本砍掉 25%」三块拼图各证其位。对开源社区而言，这比单一榜单数字更有复利——每一块都可以被后续工作（S2V、Animate 乃至外部的 LightX2V 加速）单独继承。</p>
+</section>
+
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>A14B 的推理门槛仍然很高</b>。720P 单卡峰值显存约 60GB，H20 上一条 5 秒视频要约 67 分钟（4048.7s）；「消费级」的承诺只兑现于 TI2V-5B（≥24GB），旗舰画质与旗舰成本依旧绑定。</li>
+<li><b>MoE 省计算不省存储</b>。两份 14B 专家合计 27B 权重都要驻留或换入换出，训练存储成本近乎翻倍；offload 方案用时间换空间，进一步拉长单卡耗时。</li>
+<li><b>时长天花板未动</b>。主线模型仍限约 5 秒短片；分钟级长视频的时序一致性未在本代解决，社区方案（如 Helios 等）属于外接补丁而非架构答案。</li>
+<li><b>一手定量披露有限</b>。Wan2.2 无独立 arXiv 技术报告（与 Wan2.1 共享 2503.20314），Wan-Bench 2.0 等官方对比仅有「TOP among open/closed-sourced models」的定性表述，本页无法引用其逐项数字——第三方基准复测仍在进行中。</li>
+<li><b>硬切换的边界效应</b>。双专家在 \(t_{moe}\) 处拼接两个独立训练的速度场，交界处轨迹连续性依赖调度与边界值选择（不同分辨率官方给不同 boundary）；这一段「接缝」在极端提示下是否产生可感瑕疵，缺少系统公开评测。</li>
+<li><b>VAE 升级是 breaking change</b>。Wan2.2-VAE 的 latent 与 2.1 不兼容，生态中基于旧 latent 的 LoRA / ControlNet 类插件需要重训迁移。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 GitHub Wan-Video/Wan2.2 README（2025-07 后版本）的 MoE 节、VAE 对比表、效率表、模型矩阵与 News 节为准；Wan-Bench 类榜单因一手定量未公开而明确标注。Wan2.1 共享技术报告见 arXiv:2503.20314。仓库 Apache-2.0 开源，结果可复现。</div>
+</section>
+
+<section id="s8">
+<h2><span>08</span>后续进展与脉络时间线</h2>
+<p>Wan2.2 发布后的半年里，它的两块基石各自长出了衍生线：MoE 骨干之上长出了 S2V（语音驱动）与 Animate（角色动画/替换），高压缩 VAE 则成为后续 Wan 系消费级模型的默认表示。站内脉络上，它把 <a href="sd3.html">SD3（第 63 篇）</a> 的「MM-DiT + rectified flow」推进到时空域，又与 <a href="meanflow.html">MeanFlow（第 66 篇）</a> 的步数压缩构成正交加速轴。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.04</div><div class="tl-title">LDM：潜空间扩散奠基</div></div><div class="tl-body"><p>「先压缩、再扩散」的范式确立（<a href="ldm.html">第 59 篇</a>）——Wan2.2-VAE 把同一思想从图像 8×8 推到时空 4×16×16。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.03</div><div class="tl-title">SD3：MM-DiT + rectified flow</div></div><div class="tl-body"><p>流匹配目标 + Transformer 骨干成为文生视觉的工业范式（<a href="sd3.html">第 63 篇</a>）——Wan 系列视频 DiT 的直接技术底座。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12</div><div class="tl-title">HunyuanVideo 开源</div></div><div class="tl-body"><p>开源视频生成进入 720P 时代，但稠密大模型的算力门槛暴露无遗——Wan2.2 的 MoE 与高压缩 VAE 正是对这道门槛的两种回答。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.03–05</div><div class="tl-title">Wan2.1 技术报告 · Veo3 闭源登顶</div></div><div class="tl-body"><p>Wan2.1（arXiv 2503.20314）确立管线与评测框架；Veo3（2025-05，闭源）拉高画质标杆，开源阵营急需旗舰回应。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.07.28</div><div class="tl-title">Wan2.2 开源（本篇）</div></div><div class="tl-body"><p>MoE 双专家（27B 总参 / 14B 激活）+ 4×16×16 高压缩 VAE；TI2V-5B 把 5 秒 720P 压进单张 4090（&lt;9 分钟）；数据 +65.6% 图像 / +83.2% 视频。</p><div class="kv"><span>按 SNR 分段专家</span><span>信息压缩率 64</span><span>五权重矩阵</span><span>Apache-2.0 开源</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08–11</div><div class="tl-title">S2V · Animate · Diffusers 主线</div></div><div class="tl-body"><p>08-26 S2V-14B（语音驱动）发布；09-19 Animate-14B（角色动画/替换）发布；11-13 Animate 并入 Diffusers——MoE 底座开始承接垂直产品线。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">Wan2.7 Pro 与长视频攻坚战</div></div><div class="tl-body"><p>后续 Wan2.7 Pro 等仍建于 2.2 的 MoE+VAE 底座之上；长视频一致性、MoE 接缝与端侧部署是留给下一代的三道题——与图像侧 <a href="qwenimage.html">Qwen-Image（第 68 篇）</a> 的渲染攻坚形成 2025 下半年开源生成的双旗舰格局。</p></div></div>
+</div>
+<p>回看整条生成脉络：<a href="ddpm.html">DDPM（第 55 篇）</a> 定义了「一张时间表走到底」的去噪，<a href="edm.html">EDM（第 60 篇）</a> 把时间表变成设计空间，Wan2.2 则把时间表<b>切成段、每段配专人</b>——去噪过程本身成了可以分工的系统工程。这或许是它留给后来者最重要的视角。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Wan Team (Alibaba Tongyi Wanxiang). <i>Wan2.2: Open and Advanced Large-Scale Video Generative Models</i>. 2025-07-28 开源. <a href="https://github.com/Wan-Video/Wan2.2" target="_blank">GitHub Wan-Video/Wan2.2</a>（本页主角；MoE/VAE/效率/矩阵数字的一手来源）</li>
+<li>Wan Team. <i>Wan: Open and Advanced Large-Scale Video Generative Models</i>（Wan2.1 技术报告，Wan2.2 共享）. <a href="https://arxiv.org/abs/2503.20314" target="_blank">arXiv:2503.20314</a></li>
+<li>Ho, J., Jain, A., Abbeel, P. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.（去噪时间表的起点，<a href="ddpm.html">第 55 篇</a>）· Song, Y. et al. <i>Score-Based SDE</i>（<a href="scoresde.html">第 57 篇</a>）</li>
+<li>Karras, T. et al. <i>Elucidating the Design Space of Diffusion-Based Generative Models (EDM)</i>. NeurIPS 2022.（噪声调度设计空间，<a href="edm.html">第 60 篇</a>）</li>
+<li>Rombach, R. et al. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022.（潜空间压缩思想源头，<a href="ldm.html">第 59 篇</a>）</li>
+<li>Esser, P. et al. <i>Scaling Rectified Flow Transformers (Stable Diffusion 3)</i>. ICML 2024.（MM-DiT + 流匹配范式，<a href="sd3.html">第 63 篇</a>；另见 <a href="cmfmdit.html">CM/FM/DiT 第 61 篇</a>）</li>
+<li>Kong, W. et al. <i>HunyuanVideo: A Systematic Framework for Large Video Generative Models</i>. 2024-12.（开源 720P 先行者，VAE 对比组）</li>
+<li>Black, K. et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. 2024.（MoE 动作专家的机器人侧参照，<a href="pi0.html">第 77 篇</a>）</li>
+<li>Jacobs, S.A. et al. <i>DeepSpeed Ulysses: System Optimizations for Enabling Training of Extreme Long Sequence Transformer Models</i>.（A14B 多卡推理的序列并行底座）· Dao, T. <i>FlashAttention-3</i>. 2024.</li>
+<li>LightX2V / DiffSynth-Studio / ComfyUI 社区集成文档；Helios 等长视频外接方案（社区复现与加速生态）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+/* ---------- 演示 1：高/低噪声双专家 MoE 去噪分工时间轴 ---------- */
+(function(){
+  const cv=document.getElementById('cv-moe'); if(!cv) return;
+  const tS=document.getElementById('moe-t'), tV=document.getElementById('moe-tv'), read=document.getElementById('moe-read');
+  const rng=mulberry32(20250728);
+  /* 示意场景：几个「主体」块，清晰度随去噪进度提升 */
+  const BLOBS=[];
+  for(let i=0;i<7;i++){ BLOBS.push([0.15+rng()*0.7, 0.2+rng()*0.55, 0.05+rng()*0.10, i%3]); }
+  function snr(q){ const e=0.03; const r=(q+e)/(1.02-q); return r*r; }   /* 示意 SNR(q) */
+  const SNR_MIN=snr(0), SNR_MAX=snr(1);
+  const QB=(function(){ /* 边界：log-SNR 中点（对应 SNR_min/2 量级的示意） */
+    const mid=(Math.log10(SNR_MIN)+Math.log10(SNR_MAX))/2;
+    let q=0.5; for(let i=0;i<60;i++){ const f=Math.log10(snr(q))-mid; q-=f*0.05; q=Math.min(0.99,Math.max(0.01,q)); }
+    return q; })();
+  function draw(){
+    const q=+tS.value/100; tV.textContent=tS.value+'%';
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.05, gy=H*0.10, gw=W*0.56, gh=H*0.66;
+    /* 两个专家负责区 */
+    ctx.fillStyle='rgba(123,92,214,.10)'; ctx.fillRect(gx,gy,gw*QB,gh);
+    ctx.fillStyle='rgba(201,106,43,.10)'; ctx.fillRect(gx+gw*QB,gy,gw*(1-QB),gh);
+    /* log-SNR 曲线 */
+    ctx.beginPath();
+    for(let i=0;i<=200;i++){ const qq=i/200;
+      const y=(Math.log10(snr(qq))-Math.log10(SNR_MIN))/(Math.log10(SNR_MAX)-Math.log10(SNR_MIN));
+      const px=gx+gw*qq, py=gy+gh*(1-y);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.strokeStyle=INK; ctx.lineWidth=2.2; ctx.stroke();
+    /* 边界线 */
+    ctx.strokeStyle=RED; ctx.lineWidth=1.6; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(gx+gw*QB,gy-6); ctx.lineTo(gx+gw*QB,gy+gh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=RED; ctx.font='700 11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('t_moe（SNR_min/2）', gx+gw*QB, gy-12);
+    /* 当前位置 */
+    const yq=(Math.log10(snr(q))-Math.log10(SNR_MIN))/(Math.log10(SNR_MAX)-Math.log10(SNR_MIN));
+    const px=gx+gw*q, py=gy+gh*(1-yq);
+    ctx.strokeStyle=GRN; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(px,gy); ctx.lineTo(px,gy+gh); ctx.stroke();
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(px,py,5.5,0,7); ctx.fill();
+    /* 轴标签 */
+    ctx.strokeStyle='#c9c3b4'; ctx.strokeRect(gx,gy,gw,gh);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('纯噪声 t=1', gx+4, gy+gh+18); ctx.textAlign='right';
+    ctx.fillText('成品 t=0', gx+gw-4, gy+gh+18); ctx.textAlign='center';
+    ctx.save(); ctx.translate(gx-24,gy+gh/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('log SNR →', 0,0); ctx.restore();
+    ctx.fillStyle='#7b5cd6'; ctx.font='700 11.5px sans-serif';
+    ctx.fillText('高噪声专家 14B', gx+gw*QB/2, gy+16);
+    ctx.fillStyle=WARM; ctx.fillText('低噪声专家 14B', gx+gw*(QB+(1-QB)/2), gy+16);
+    /* 右侧：画面清晰度示意 */
+    const rx=W*0.68, ry=H*0.14, rw=W*0.27, rh=H*0.42;
+    ctx.strokeStyle=LINE; ctx.strokeRect(rx,ry,rw,rh);
+    ctx.fillStyle='#f7f5ef'; ctx.fillRect(rx,ry,rw,rh);
+    const sharp=q*q, ncol=Math.round(4+q*10);
+    for(let i=0;i<ncol;i++){ const b=BLOBS[i%BLOBS.length];
+      const jitter=(1-sharp)*0.12;
+      const bx=(b[0]+gauss(rng)*jitter*0)*rw, by=(b[1])*rh;   /* 布局由种子固定：构图先定 */
+      const r2=b[2]*rw*(0.6+0.4*sharp);
+      const cols=['#7b5cd6','#c96a2b','#1e7f4f'];
+      const grd=ctx.createRadialGradient(rx+bx,ry+by,r2*0.1,rx+bx,ry+by,r2);
+      const al=0.25+0.55*sharp;
+      grd.addColorStop(0,cols[b[3]]+''); grd.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.globalAlpha=al*(0.4+0.6*sharp);
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(rx+bx,ry+by,r2,0,7); ctx.fill(); ctx.globalAlpha=1; }
+    /* 噪声颗粒 */
+    const nrng=mulberry32(777), nN=Math.round(400*(1-sharp));
+    ctx.fillStyle='rgba(28,32,51,.5)';
+    for(let i=0;i<nN;i++){ ctx.fillRect(rx+nrng()*rw, ry+nrng()*rh, 1.6, 1.6); }
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('生成画面（清晰度示意）', rx+rw/2, ry+rh+16);
+    /* 读出 */
+    const hi=q<QB;
+    const snrDb=(10*Math.log10(snr(q))).toFixed(1);
+    read.innerHTML='进度 <b>'+tS.value+'%</b> · SNR ≈ <b>'+snrDb+' dB</b> · 当前激活：<b style="color:'+(hi?'#7b5cd6':'#c96a2b')+'">'+(hi?'高噪声专家':'低噪声专家')+'</b>（14B）。'
+      +(q<0.15?' 主体位置与镜头运动在此阶段定型——错一步全盘皆输，由专训大噪声的专家负责。'
+        :q<QB?' 布局微调：运动轨迹与遮挡关系收敛，仍属高噪声专家辖区。'
+        :q<0.85?' 已越过 t_moe：纹理、边缘与文字细节由低噪声专家逐层刻画。'
+        :' 收尾阶段：高频细节与光影精修，低噪声专家的「匠人时间」。');
+  }
+  tS.addEventListener('input',draw); draw();
+})();
+/* ---------- 演示 2：高压缩 VAE 压缩率-画质曲线 ---------- */
+(function(){
+  const cv=document.getElementById('cv-vae'); if(!cv) return;
+  const rS=document.getElementById('vae-r'), rV=document.getElementById('vae-rv'), read=document.getElementById('vae-read');
+  let mode='psnr';
+  /* 实测点（GitHub README VAE 对比表） */
+  const PTS=[{n:'Wan2.1-VAE', c:48,  psnr:32.222, lpips:0.026, col:'#8a90a3'},
+             {n:'Hunyuan-VAE', c:48, psnr:33.298, lpips:0.023, col:'#2b4acb'},
+             {n:'Wan2.2-VAE', c:64,  psnr:33.223, lpips:0.022, col:'#7b5cd6'}];
+  function bandP(c){ return 33.30-1.15*(Math.log(c/48)/Math.log(2)); }   /* 旧族折中带（示意） */
+  function bandL(c){ return 0.023+0.0045*(Math.log(c/48)/Math.log(2)); }
+  function draw(){
+    const R=+rS.value; rV.textContent=R+'×';
+    const [ctx,W,H]=fitCanvas(cv);
+    const gx=W*0.09, gy=H*0.12, gw=W*0.60, gh=H*0.66;
+    const x2c=function(v){ return 32*Math.pow(4, v); };           /* log2 轴 32→128 */
+    const c2x=function(c){ return Math.log(c/32)/Math.log(4); };
+    let ymin,ymax,val,band,unit,better;
+    if(mode==='psnr'){ ymin=31.4; ymax=33.8; val=function(p){return p.psnr;}; band=bandP; unit=' dB'; better='越高越好'; }
+    else { ymin=0.018; ymax=0.031; val=function(p){return p.lpips;}; band=bandL; unit=''; better='越低越好'; }
+    /* 网格 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let i=0;i<=4;i++){ const v=ymin+(ymax-ymin)*i/4, y=gy+gh*(1-i/4);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillText(mode==='psnr'?v.toFixed(1):v.toFixed(3), gx-8, y+4); }
+    ctx.textAlign='center';
+    [32,48,64,96,128].forEach(function(c){ const x=gx+gw*c2x(c);
+      ctx.fillText(c+'×', x, gy+gh+18); });
+    ctx.fillText('时空信息压缩率（log2 轴）', gx+gw/2, gy+gh+38);
+    /* 折中趋势带 */
+    ctx.beginPath();
+    for(let i=0;i<=100;i++){ const c=x2c(i/100), v=band(c);
+      const px=gx+gw*i/100, py=gy+gh*(1-(v-ymin)/(ymax-ymin));
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.strokeStyle='#c9c3b4'; ctx.lineWidth=8; ctx.globalAlpha=.5; ctx.stroke(); ctx.globalAlpha=1;
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('同族架构「压缩↑画质↓」折中带（示意）', gx+gw*0.30, gy+gh*0.62);
+    /* 实测点 */
+    PTS.forEach(function(p){
+      const x=gx+gw*c2x(p.c), y=gy+gh*(1-(val(p)-ymin)/(ymax-ymin));
+      ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+      ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(p.n+'  '+val(p).toFixed(mode==='psnr'?3:3)+unit, x+12, y+4);
+      ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+      ctx.fillText('('+p.c+'×)', x+12, y+18); });
+    /* 滑杆十字线 */
+    const rx=gx+gw*c2x(R), bv=band(R);
+    const ry=gy+gh*(1-(bv-ymin)/(ymax-ymin));
+    ctx.strokeStyle=GRN; ctx.setLineDash([5,4]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(rx,gy); ctx.lineTo(rx,gy+gh); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(rx,ry,5,0,7); ctx.fill();
+    /* 右侧读出面板 */
+    const px2=W*0.73;
+    ctx.fillStyle=INK; ctx.font='700 14px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('目标压缩率 '+R+'×', px2, H*0.18);
+    ctx.fillStyle=ACC; ctx.font='700 12.5px ui-monospace,monospace';
+    ctx.fillText((mode==='psnr'?'PSNR ':'LPIPS ')+bv.toFixed(3)+unit+'（旧族折中估计）', px2, H*0.24);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    const lines=(mode==='psnr'
+      ?['Wan2.2-VAE 在 64× 实测 33.223 dB，','坐在旧族折中带之外——','压缩率 +33% 的同时 PSNR 反超','低压缩的 Wan2.1（32.222@48×）。']
+      :['LPIPS 视角同结论：Wan2.2-VAE 0.022','优于 Wan2.1 的 0.026 与 Hunyuan 的','0.023——感知质量与压缩率同时推进。']);
+    lines.forEach(function(s,i){ ctx.fillText(s, px2, H*0.34+i*20); });
+    read.innerHTML='压缩率 <b>'+R+'×</b>：'
+      +(R<=48?' Wan2.1/Hunyuan 的工作点区间；再往上每加一档压缩，旧族 PSNR 按折中带滑落。'
+        :R<=64?' Wan2.2-VAE 的实际工作点（64×）：实测点明显高于同族折中带——高压缩与好重建首次兼得。'
+        :' 更高压缩尚无公开实测点；加 patchify 后 TI2V-5B 总压缩达 4×32×32（等效像素级 128× 量级 token 缩减）。');
+  }
+  rS.addEventListener('input',draw);
+  document.querySelectorAll('[data-vm]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-vm]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      mode=b.dataset.vm; draw(); });
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

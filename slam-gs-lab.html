@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="复用站内双相机标定，查看位姿扰动造成的重投影残差、高斯椭圆和逐像素合成变化。">
+  <title>位姿、重投影与高斯渲染 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/lab.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="experiments/multiview-fixture.js"></script>
+  <script defer src="assets/multiview-geometry.js"></script>
+  <script defer src="experiments/slam-gs-fixture.js"></script>
+  <script defer src="assets/slam-gs-math.js"></script>
+  <script defer src="assets/slam-gs-lab.js"></script>
+</head>
+<body data-page="lab">
+  <a class="study-skip" href="#content">跳到正文</a>
+  <header id="site-header"></header>
+  <main class="study-wrap inner-page gs-lab-page" id="content">
+    <div class="study-crumb"><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a><span aria-hidden="true">/</span><span>位姿实验</span></div>
+    <div class="inner-heading">
+      <h1>位姿、重投影与高斯渲染</h1>
+      <p>移动相机，观察同一个地图点怎样产生像素残差，再看两个三维高斯怎样覆盖与合成一个像素。</p>
+    </div>
+    <section class="lab-panel gs-workbench" aria-labelledby="gs-workbench-title">
+      <div class="lab-heading">
+        <h2 id="gs-workbench-title">在同一套标定下移动相机</h2>
+        <p>相机图像为 640 × 360，焦距 400 px，主点 (320,180)。横移沿当前相机的向右轴，旋转与内参固定。</p>
+      </div>
+      <div class="gs-bench-grid">
+        <div class="gs-controls">
+          <label for="gs-camera">相机</label>
+          <select id="gs-camera"><option value="front">前相机</option><option value="left">左前相机</option></select>
+          <label for="gs-shift">横移 δ <output id="gs-shift-value" for="gs-shift">0.00 m</output></label>
+          <input id="gs-shift" type="range" min="-1.5" max="1.5" step="0.05" value="0" aria-describedby="gs-shift-hint">
+          <p id="gs-shift-hint" class="lab-note">试试 +0.60 m，再用 A 的水平残差更新一维位姿。</p>
+          <button type="button" class="study-button primary" id="gs-update">执行一次位姿更新</button>
+          <label for="gs-order">像素合成顺序</label>
+          <select id="gs-order"><option value="near">近到远</option><option value="reverse">远到近 · 对照</option></select>
+        </div>
+        <figure class="gs-viewport">
+          <canvas id="gs-image" width="640" height="360" role="img" aria-label="两枚高斯的渲染结果、协方差椭圆、像素观测与预测"></canvas>
+          <figcaption>
+            <span><i class="gs-marker gs-observation" aria-hidden="true"></i>十字为 A 的固定观测</span>
+            <span><i class="gs-marker gs-prediction" aria-hidden="true"></i>圆点为 A 的预测</span>
+            <span><i class="gs-marker gs-ellipse" aria-hidden="true"></i>虚线为 2σ 椭圆</span>
+          </figcaption>
+        </figure>
+      </div>
+      <dl class="gs-facts" aria-live="polite">
+        <div><dt>观测像素</dt><dd id="gs-observed">(240.00, 180.00)</dd></div>
+        <div><dt>预测减观测</dt><dd id="gs-residual">(0.00, 0.00) px</dd></div>
+        <div><dt>水平位姿导数</dt><dd id="gs-jac">−80.00 px/m</dd></div>
+        <div><dt>观测处 RGB</dt><dd><span id="gs-rgb-swatch" aria-hidden="true"></span><span id="gs-rgb">(0.630, 0.280, 0.260)</span></dd></div>
+      </dl>
+      <div class="gs-readouts"><span>合成顺序 <strong id="gs-layers">A → B</strong></span><span>背景透射率 <strong id="gs-t">0.200</strong></span></div>
+      <div class="gs-table" role="region" tabindex="0" aria-label="逐高斯投影结果">
+        <table>
+          <thead><tr><th scope="col">高斯</th><th scope="col">深度 Z (m)</th><th scope="col">中心 (u,v) px</th><th scope="col">σ 长轴 / 短轴 px</th><th scope="col">入画状态</th><th scope="col">样本 α / 权重</th></tr></thead>
+          <tbody id="gs-layer-rows"></tbody>
+        </table>
+      </div>
+      <p class="lab-note">实验对每个高斯检查 Z &gt; 0.1 m 与 3σ 外接框，逐像素合成 3σ 椭圆内的贡献。画面用较低分辨率采样放大，下方数值对应固定观测坐标的精确采样。RGB 使用归一化数值。</p>
+      <noscript><p>启用 JavaScript 可调整位姿。前相机零横移时，A、B 投到 (240,180)，近到远合成的 RGB 为 (0.630,0.280,0.260)。</p></noscript>
+    </section>
+    <section class="lab-panel" aria-labelledby="gs-check-heading">
+      <div class="lab-heading"><h2 id="gs-check-heading">用两次操作核对几何与渲染</h2></div>
+      <ol class="gs-steps">
+        <li>选前相机并设横移为 +0.60 m。A 的深度为 5 m，水平导数是 −400/5 = −80 px/m，预期残差为 (−48,0) px。点一次位姿更新应回到零残差。</li>
+        <li>保持零横移，切换合成顺序。A、B 都投到 (240,180)。近到远的权重为 0.6 和 0.2。反序时 B、A 的权重为 0.5 和 0.3，颜色从 (0.630,0.280,0.260) 变为 (0.375,0.400,0.530)。两次的背景透射率都是 0.2。</li>
+      </ol>
+      <p class="lab-note">一维无噪声模型的投影残差恰好是横移的线性函数。完整 SE(3) 定位还需多个地图点、旋转参数和迭代求解。实验里的前后顺序是相机中心深度的教学排序。</p>
+      <p class="lab-related"><a href="slamgeometry.html">坐标与残差推导</a><a href="gsraster.html">光栅化源码</a><a href="multiview.html">双相机标定来源</a><a href="README.md">Python 复算命令</a></p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

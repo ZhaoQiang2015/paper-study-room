@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>π0.5 深度解读 · 开放世界泛化的 VLA 共训练配方</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="pi05">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+  <div class="kicker">论文精读 · 机器人基础模型系列</div>
+  <h1>π0.5：让机器人走进从未见过的家</h1>
+  <div class="en">π0.5: a Vision-Language-Action Model with Open-World Generalization</div>
+  <div class="meta">
+    <span class="chip">2025.04 · Physical Intelligence（CoRL 2025）</span>
+    <a class="chip" href="https://arxiv.org/abs/2504.16054" target="_blank">arXiv:2504.16054 ↗</a>
+    <a class="chip" href="https://www.pi.website/blog/pi05" target="_blank">官方博客 ↗</a>
+    <a class="chip" href="https://github.com/Physical-Intelligence/openpi" target="_blank">openpi 代码（2025.09 开源 π0.5）↗</a>
+  </div>
+  <p class="abstract">π0（<a href="pi0.html">本系列第 77 篇</a>）证明了 VLA 可以在实验室里叠衣服、擦桌子，但所有评估都在与训练环境高度相似的场景中进行。π0.5（2025 年 4 月，Physical Intelligence）把问题推向终局形态：<b>把机器人放进一套完全陌生的房子，让它连续工作 10–15 分钟，收拾厨房、铺床、洗衣</b>。它的答案不是更大的模型，而是更宽的"食谱"——<b>异构数据共训练</b>：移动机器人数据、多环境静态臂数据、实验室跨本体数据、高层语义子任务、Web 多模态数据与人类口头指令，六种知识源喂给同一个模型；再用"先想后动"的统一两级推理，把长程任务拆成一串串语义子任务逐步执行。</p>
+  <div class="hero-stats">
+    <div class="hs"><div class="v">≈400 h</div><div class="k">移动操作数据（MM 切片）</div></div>
+    <div class="hs"><div class="v">≈100 个</div><div class="k">训练家庭环境（泛化追平拐点）</div></div>
+    <div class="hs"><div class="v">280k+80k</div><div class="k">离散预训练 + 双通道后训练步数</div></div>
+    <div class="hs"><div class="v">94%</div><div class="k">OOD 物品指令跟随率（完整配方）</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">从实验室到开放世界</a></li>
+      <li><a href="#sec-arch">统一的两级推理架构：一个模型，先想后动</a></li>
+      <li><a href="#sec-dual">双通道动作表示：FAST 负责"训得快"，flow matching 负责"跑得快"</a></li>
+      <li><a href="#sec-data">共训练配方：六大数据源与两阶段训练</a></li>
+      <li><a href="#sec-exp">实验：新家庭、环境 scaling 与共训练消融</a></li>
+      <li><a href="#sec-hl">高层推理有多重要（Fig. 13）</a></li>
+      <li><a href="#sec-limit">局限与讨论</a></li>
+      <li><a href="#sec-follow">后续进展：π0.5 打开的口子</a></li>
+      <li><a href="#sec-sum">总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+<section id="sec-bg">
+  <div class="sec-no">01</div>
+  <h2>从实验室到开放世界</h2>
+  <p>此前所有 VLA 评估都有一个心照不宣的前提：<b>测试环境与训练环境基本一致</b>。RT-2 在 Google 的厨房里评估，OpenVLA 在 BridgeData 的同款桌面上评估，π0 的叠衣服演示就在采数据的那张桌子上。这不是作弊——模仿学习的分布外（OOD）衰减极其严重，换一个房间、换一批物体，成功率往往断崖式下跌。但要让机器人真正有用，它必须走出采集车间的那个房间。</p>
+  <p>π0.5 把泛化拆解成三个层次，并指出它们需要<b>不同来源的知识</b>：</p>
+  <ul>
+    <li><b>物理层泛化</b>：没见过的勺子、没见过的盘子，抓取位姿要适应——需要<b>多样的机器人动作数据</b>（不同本体、不同家庭）；</li>
+    <li><b>视觉层泛化</b>：新的光照、背景、布局下仍能定位物体——需要<b>多环境数据与视觉共训练</b>；</li>
+    <li><b>语义层泛化</b>：理解"厨房里的沥水架该放哪"、"收拾卧室时鞋子不该放床上"这类常识，并把长任务拆成子步骤——需要 <b>Web 知识与高层子任务数据</b>。</li>
+  </ul>
+  <div class="callout">
+    <b>核心假说：</b>没有任何单一数据源能同时覆盖这三个层次。就像人靠的是"一手经验 + 书本知识 + 别人指点"的混合，可泛化的机器人策略也需要一份精心调配的<b>异构数据食谱</b>。π0.5 的实验设计（逐项移除数据源做消融）本质上是在为这份假说提供定量证据。
+  </div>
+  <p>评估方式也随之升级：所有实验都在<b>训练中从未出现的环境</b>进行——定量对比用可复现的"样板房"（mock homes），最终评估在旧金山三套真实租住公寓（3 个厨房 + 3 个卧室），任务为"把物品放进抽屉""把碗碟放进水槽""把衣服放进洗衣篮"，每项 10 次试验，按任务完成步骤占比计分（task progress）。</p>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs>
+<text x="24" y="30" font-size="14" font-weight="bold" fill="#1c2033">π0.5：异构数据共训练 + 高层语义推理 / 低层动作执行分层</text>
+<rect x="30" y="55" width="300" height="300" rx="12" fill="#f5f2ea" stroke="#e6e1d4" stroke-width="1.5"/>
+<text x="45" y="77" font-size="11" fill="#4a5168">异构数据共训练（开放世界知识来源）</text>
+<rect x="50" y="95" width="260" height="52" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="180" y="117" font-size="12" text-anchor="middle" fill="#1c2033">多本体机器人数据</text>
+<text x="180" y="136" font-size="11" text-anchor="middle" fill="#4a5168">单臂 / 双臂 / 移动操作</text>
+<rect x="50" y="157" width="260" height="52" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="180" y="179" font-size="12" text-anchor="middle" fill="#1c2033">网络视频数据</text>
+<text x="180" y="198" font-size="11" text-anchor="middle" fill="#4a5168">人类操作 · 常识物理</text>
+<rect x="50" y="219" width="260" height="52" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="180" y="241" font-size="12" text-anchor="middle" fill="#1c2033">语言指令</text>
+<text x="180" y="260" font-size="11" text-anchor="middle" fill="#4a5168">任务描述 · 场景问答</text>
+<rect x="50" y="281" width="260" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="180" y="303" font-size="12" text-anchor="middle" fill="#1c2033">高层推理标注</text>
+<text x="180" y="322" font-size="11" text-anchor="middle" fill="#4a5168">子任务分解示例（CoT）</text>
+<line x1="332" y1="205" x2="372" y2="205" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="380" y="55" width="340" height="300" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="395" y="77" font-size="11" fill="#2b4acb">π0.5 模型（π0 骨干：VLM + 动作专家）</text>
+<rect x="410" y="105" width="280" height="80" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="550" y="133" font-size="13" text-anchor="middle" fill="#1c2033">高层语义推理</text>
+<text x="550" y="155" font-size="11" text-anchor="middle" fill="#4a5168">子任务分解：先想清楚再动手</text>
+<text x="550" y="173" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">"把碗放进水槽" → 步骤序列</text>
+<line x1="550" y1="187" x2="550" y2="222" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="575" y="210" font-size="11" fill="#4a5168">子任务指令</text>
+<rect x="410" y="228" width="280" height="80" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="550" y="256" font-size="13" text-anchor="middle" fill="#1c2033">低层动作执行</text>
+<text x="550" y="278" font-size="11" text-anchor="middle" fill="#4a5168">连续动作块（flow matching）</text>
+<text x="550" y="296" font-size="11" text-anchor="middle" fill="#4a5168" font-family="ui-monospace,monospace">50Hz 关节控制</text>
+<text x="410" y="338" font-size="11" fill="#4a5168">分层解耦：语义泛化靠高层，灵巧控制靠低层</text>
+<line x1="722" y1="205" x2="762" y2="205" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="770" y="140" width="160" height="130" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="850" y="170" font-size="13" text-anchor="middle" fill="#1c2033">开放世界泛化</text>
+<text x="850" y="196" font-size="11" text-anchor="middle" fill="#4a5168">未见过的家庭环境</text>
+<text x="850" y="216" font-size="11" text-anchor="middle" fill="#4a5168">新物体 · 新指令</text>
+<text x="850" y="236" font-size="11" text-anchor="middle" fill="#4a5168">长程移动操作任务</text>
+</svg>
+
+<figcaption>图 · π0.5 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-arch">
+  <div class="sec-no">02</div>
+  <h2>统一的两级推理架构：一个模型，先想后动</h2>
+  <p>π0.5 的结构可以写成对联合分布的一次分解。模型同时输出<b>文本</b> \(\hat{\ell}\)（预测的高层子任务，或 Web 数据的问答答案）与<b>动作块</b> \(\mathbf{a}_{t:t+H}\)：</p>
+  <div class="formula">$$
+\pi_\theta(\mathbf{a}_{t:t+H},\hat{\ell}\mid\mathbf{o}_t,\ell)=\pi_\theta(\mathbf{a}_{t:t+H}\mid\mathbf{o}_t,\hat{\ell})\;\pi_\theta(\hat{\ell}\mid\mathbf{o}_t,\ell)
+$$<div class="cap">两级推理分解（论文 IV-A）：动作分布只依赖子任务 \(\hat{\ell}\)，不再直接依赖原始指令 \(\ell\)</div></div>
+  <p>等式右边两项由<b>同一个模型</b>先后承担：高层推理 \(\pi_\theta(\hat{\ell}|\mathbf{o}_t,\ell)\) 看着场景与总指令（如"收拾卧室"）推理出下一步子任务（如"拿起枕头"）；低层推理 \(\pi_\theta(\mathbf{a}_{t:t+H}|\mathbf{o}_t,\hat{\ell})\) 只以子任务为条件生成 50 步连续动作。这相当于把链式思考（chain-of-thought）搬进了机器人控制：<b>模型先"告诉自己"该干什么，再动手</b>。与 Figure Helix、Hi Robot 的双系统设计不同，π0.5 的高低层共享同一套权重——同一模型既当"大脑"又当"小脑"，共训练让它们互相成全。</p>
+  <h3><span class="no">2.1</span>架构细节：PaliGemma + 300M 动作专家</h3>
+  <p>骨干沿用 π0 的配置：<b>2B 参数的 PaliGemma VLM</b>（宽 2048、深 18 层、18 头 GQA）+<b>300M 动作专家</b>（宽 1024）。与 π0 相比有两处关键改动：</p>
+  <ul>
+    <li><b>本体状态文本化</b>：机器人关节状态不再走连续 token，而是离散化后作为<b>文本 token</b> 输入——预训练阶段一切皆是文本，训练如标准 VLM 般简单可扩展；</li>
+    <li><b>时间步注入升级</b>：flow matching 的时间索引 \(\tau\) 不再与带噪动作拼接输入，而是经独立 MLP 后以 <b>AdaRMSNorm</b> 逐层调制动作专家：</li>
+  </ul>
+  <div class="formula">$$
+\mathrm{swish}\!\big(W_2\cdot\mathrm{swish}(W_1\cdot\phi(\tau))\big),\qquad \phi:\mathbb{R}\to\mathbb{R}^{w}
+$$<div class="cap">τ 嵌入 MLP（论文 A-E），\(\phi\) 为正弦位置编码</div></div>
+  <p>动作块视野为 50 步（\(H=49\)，即 1 秒 @50Hz），覆盖最大动作维度（18 或 19 维：双臂 6+6 DoF、双夹爪、底盘 3 维速度、躯干升降 1–2 维），低维本体补零。四路相机（前/后视 + 双腕部）：<b>高层推理用全部四路，低层用腕部与前视三路</b>。输出直接是 50Hz 的目标关节/末端位姿与底盘速度，由朴素 PD 控制器跟踪——<b>没有轨迹规划、没有碰撞检测，操作与导航全端到端</b>。</p>
+</section>
+<section id="sec-dual">
+  <div class="sec-no">03</div>
+  <h2>双通道动作表示：FAST 负责"训得快"，flow matching 负责"跑得快"</h2>
+  <p>上一篇（<a href="fastspatial.html">FAST × SpatialVLA</a>）讲过 FAST 动作分词器：DCT 压缩 + BPE 把 1 秒动作块压到约 30 个离散 token，让自回归训练提速 5 倍。但离散 token 推理时要逐个自回归解码，延迟高；flow matching 则只需约 10 步并行去噪即可输出整个动作块，适合实时控制。π0.5 不做选择——<b>两个都要</b>：训练时让同一批动作同时以 FAST token（喂给 VLM 主干、交叉熵监督）与连续值（喂给动作专家、flow matching 监督）两种身份出现：</p>
+  <div class="formula">$$
+\mathbf{a}_{t:t+H}^{\tau,\omega}=\tau\,\mathbf{a}_{t:t+H}+(1-\tau)\,\omega,\qquad \omega\sim\mathcal{N}(0,\mathbf{I})
+$$<div class="cap">flow matching 插值（论文 IV-B），\(\tau\in[0,1]\) 为时间索引，模型学习预测向量场 \(\omega-\mathbf{a}_{t:t+H}\)</div></div>
+  <div class="formula">$$
+\mathbb{E}_{\mathcal{D},\tau,\omega}\Big[\,H\big(x_{1:M},\,f^{\ell}_{\theta}(\mathbf{o}_t,\ell)\big)\;+\;\alpha\,\big\|\omega-\mathbf{a}_{t:t+H}-f^{a}_{\theta}\big(\mathbf{a}^{\tau,\omega}_{t:t+H},\mathbf{o}_t,\ell\big)\big\|^{2}\,\Big]
+$$<div class="cap">式 (1)：联合训练目标——文本/FAST token 交叉熵 + α 倍的 flow matching 回归；预训练时 \(\alpha=0\)，后训练时 \(\alpha=10\)</div></div>
+  <p>两种动作表示<b>通过注意力掩码互相隔离</b>（FAST token 与动作专家 token 互不可见），避免信息泄漏。推理时则走"文本自回归 + 10 步去噪"的混合管线：先逐 token 生成子任务文本，再据此用动作专家做 10 步 flow matching 积分，输出 50 步动作块。</p>
+  <div class="demo">
+    <div class="demo-t">演示 1 · 两级推理流水线："先想后动"的一次完整循环</div>
+    <p class="demo-s">选择一个任务并播放：模型先逐 token 生成语义子任务（高层推理），然后以此子任务为条件，用 10 步 flow matching 把纯噪声"擦"成一条 50 步的动作轨迹（低层推理，右侧二维平面示意底盘 + 手臂末端合成运动）。子任务文本取自论文中的真实例子。</p>
+    <canvas id="cv-pipeline" width="960" height="430"></canvas>
+      <div class="demo-btns">
+        <span class="dslider" style="pointer-events:none">任务</span>
+        <button class="btn on" data-task="bed">收拾床铺</button>
+        <button class="btn" data-task="kitchen">清理厨房台面</button>
+        <button class="btn" id="btn-play">▶ 播放推理循环</button>
+      </div>
+      <div class="demo-read" id="pipeline-read">点击播放：高层（文本自回归）→ 低层（10 步去噪）→ 执行 50 步动作块（约 1 秒 @50Hz），随后进入下一个子任务。</div>
+    <div class="demo-note">注：去噪动画为二维示意；真实动作为 18/19 维、50 步（H=49）的动作块，由 PD 控制器以 50Hz 跟踪。两级推理的开销：子任务文本仅在子任务边界生成一次，动作块每秒重新预测一次。</div>
+  </div>
+  <h3><span class="no">3.1</span>三区注意力掩码：让两种动作表示互不偷看</h3>
+  <p>同一序列里混着三类 token：<b>prefix</b>（图像 patch、prompt、文本化本体状态）、<b>FAST 动作 token</b>（VLM 侧输出）、<b>动作专家 token</b>（带噪连续动作）。π0.5 用注意力掩码精确规定谁能看谁：prefix 内部全双向；FAST token 看全部 prefix + 因果地看前面的 FAST token；动作专家 token 看全部 prefix + 彼此双向，但<b>看不到 FAST token</b>——信息只从 VLM 单向流向动作专家，两种动作表示互不泄漏。</p>
+  <div class="demo">
+    <div class="demo-t">演示 2 · 混合注意力掩码矩阵（论文 A-E 的可视化）</div>
+    <p class="demo-s">12 个示意 token 的 12×12 注意力矩阵：第 i 行第 j 列着色 = token i 能 attend 到 token j。点击左侧类型按钮高亮该类 token 的"可见域"，观察 prefix 双向块、FAST 的因果三角、以及动作专家对 FAST 列的整片留白。</p>
+    <canvas id="cv-mask" width="960" height="430"></canvas>
+      <div class="demo-btns">
+        <span class="dslider" style="pointer-events:none">选中类型</span>
+        <button class="btn on" data-t="prefix">prefix（图像/提示/状态）</button>
+        <button class="btn" data-t="fast">FAST 动作 token</button>
+        <button class="btn" data-t="expert">动作专家 token</button>
+      </div>
+      <div class="demo-read" id="mask-read">prefix token：彼此全双向可见（图像、prompt、状态构成共同的上下文），但看不到任何动作类 token——观察行在前 6 列整段着色、后 6 列留白。</div>
+    <div class="demo-note">示意规模（4 prefix + 2 状态 + 3 FAST + 3 专家）；真实序列中 prefix 为数百图像 patch 与文本 token，FAST 通道约 30 token，专家通道 50 token（H=49）。</div>
+  </div>
+</section>
+
+<section id="sec-data">
+  <div class="sec-no">04</div>
+  <h2>共训练配方：六大数据源与两阶段训练</h2>
+  <p>π0.5 的全部"魔法"在这份食谱里。预训练混合包含五大类数据，后训练再加第六类：</p>
+  <div class="tblwrap"><table>
+    <thead><tr><th>数据源</th><th>内容</th><th>服务的泛化层次</th></tr></thead>
+    <tbody>
+      <tr><td><b>MM</b> 移动操作</td><td>≈400 小时、≈100 个家庭中采集的移动双臂家务数据</td><td>目标任务本身（直接对口评估）</td></tr>
+      <tr><td><b>ME</b> 多环境静态臂</td><td>单/双臂固定在台面上，在更多家庭采集（更轻便、覆盖更多环境）</td><td>物理 + 视觉层（跨环境）</td></tr>
+      <tr><td><b>CE</b> 实验室跨本体</td><td>π0 数据集的扩展版 + OXE 开源数据：擦桌子、叠 T 恤等多本体任务</td><td>物理层（跨本体、跨任务技能）</td></tr>
+      <tr><td><b>HL</b> 高层子任务</td><td>MM/ME/CE 中多阶段数据人工标注语义子任务（"拿起砧板"），并先预测相关物体 bounding box 再预测子任务</td><td>语义层（任务结构分解）</td></tr>
+      <tr><td><b>WD</b> Web 多模态</td><td>图像描述（CapsFusion、COCO）、视觉问答（Cambrian-7M、PixMo、VQAv2）、物体定位（另扩展室内场景包围盒数据）</td><td>语义 + 视觉层（开放词汇常识）</td></tr>
+      <tr><td><b>VI</b> 口头指令<b>（后训练加入）</b></td><td>专家用户像"指挥学徒"一样用自然语言实时指挥机器人分步完成任务——用语言遥操作得到的数据</td><td>语义层（高层策略的对齐）</td></tr>
+    </tbody>
+  </table></div>
+  <h3><span class="no">4.1</span>两阶段训练：先离散、后双通道</h3>
+  <ul>
+    <li><b>预训练（280k 步，α=0）</b>：一切皆是 token。文本、图像、物体位置、本体状态、FAST 动作 token 全部进入标准自回归下一个 token 预测——简单、稳定、可扩展，训练效率远高于扩散式训练；</li>
+    <li><b>后训练（80k 步，α=10）</b>：新增随机初始化的 300M 动作专家，用式 (1) 联合优化。动作数据只用 MM+ME 中<b>成功且短于长度阈值</b>的片段，CE 被移出以聚焦移动操作；保留 WD 与对应 HL 维持语义能力；新增 VI 数据专门强化高层推理。VI 数据量很小——<b>仅占高层移动操作样本的约 11%</b>——却被实验证明至关重要（§06）。</li>
+  </ul>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">inference.py — π0.5 推理循环（同一模型，先想后动）</span><button class="copybtn">复制</button></div><pre><code class="language-python">while not done:
+    o_t = observe()                # 4 路相机 + 18/19 维本体状态（状态也离散成文本 token）
+
+    # ---- 高层推理：自回归生成语义子任务（文本） ----
+    l_hat = model.generate_text(o_t, task="clean the bedroom")
+    #        → "pick up the pillow"（先预测相关物体 bbox，再预测子任务）
+
+    # ---- 低层推理：以子任务为条件，10 步 flow matching 去噪 ----
+    a_chunk = model.sample_actions(o_t, l_hat, denoise_steps=10)   # [50, 19]
+
+    execute_pd(a_chunk, freq=50)   # PD 跟踪目标位姿/速度，约 1 秒后进入下一子任务</code></pre></div>
+  <p>开源侧，openpi 于 2025 年 9 月发布了 π0.5 的基座 checkpoint（10k+ 小时机器人数据预训练）与 PyTorch 支持，一行 <code>policy.infer(obs)</code> 即可在 DROID、LIBERO 等平台复现——注意开源版仅支持 flow matching 头做训练与推理，且其 π0.5 实现已默认带上后文要讲的 Knowledge Insulation 改进。</p>
+</section>
+<section id="sec-exp">
+  <div class="sec-no">05</div>
+  <h2>实验：新家庭、环境 scaling 与共训练消融</h2>
+  <h3><span class="no">5.1</span>真实家庭泛化（论文 V-A）</h3>
+  <p>三套从未出现在训练数据中的真实公寓（3 厨房 + 3 卧室），两种机器人平台，每任务 10 次试验。π0.5 能在这些全新家庭中完成"物品入抽屉""碗碟入水槽""衣物入篮"等多阶段任务——策略是<b>反应式</b>的，能处理环境变化与人为干扰，并接受从"把碗碟放进水槽"到"拿起红色打火机"等不同粒度的语言指令。作者同时指出：样板房（mock home）中的定量表现对真实家庭表现有代表性，这为后续消融实验提供了可复现的代理评估。</p>
+  <h3><span class="no">5.2</span>共训练消融：每一味料都有用（Fig. 10 / 11）</h3>
+  <p>逐项移除数据源后在样板房做端到端任务与语言跟随评估（后者要求机器人从 5 个物体中按指令选对目标并放到位，目标刻意放得更远，瞎猜只有约 20% 跟随率）：</p>
+  <div class="demo">
+    <div class="demo-t">演示 3 · 训练配方消融：四项指标 × 四种配方（官方博客数值）</div>
+    <p class="demo-s">切换指标查看：完整配方（π0.5）对比移除 Web 数据（no WD）、移除实验室跨本体（no CE）、移除多环境静态臂（no ME）。注意 OOD（未见过类别的物品）两图中 no ME 的崩塌与 no WD 的明显下滑——跨本体数据管"会不会做"，Web 数据管"认不认得"。</p>
+    <canvas id="cv-abl" width="960" height="400"></canvas>
+      <div class="demo-btns">
+        <span class="dslider" style="pointer-events:none">指标</span>
+        <button class="btn on" data-m="0">分布内 · 跟随率</button>
+        <button class="btn" data-m="1">分布内 · 成功率</button>
+        <button class="btn" data-m="2">OOD · 跟随率</button>
+        <button class="btn" data-m="3">OOD · 成功率</button>
+      </div>
+      <div class="demo-read" id="abl-read">分布内跟随率：π0.5 与 no WD 持平（86%），但移除机器人数据源（CE/ME）显著下跌——熟悉物品上，动作多样性比 Web 常识更关键。</div>
+    <div class="demo-note">数据来源：PI 官方博客（对应论文 Fig. 11 语言跟随评估，两场景平均）。端到端任务消融（Fig. 10）结论一致：去掉 ME 或 CE 大幅退化，两者都去更糟；WD 在端到端指标上差异不显著，但在 OOD 物品与高层推理上作用巨大。</div>
+  </div>
+  <h3><span class="no">5.3</span>环境数 scaling：约 100 个家庭后"追平开挂基线"（Fig. 8）</h3>
+  <p>改变 MM 数据覆盖的家庭数量（3 / 12 / 22 / 53 / 82 / 104 个地点），控制每个模型见到相同数量的唯一样本（40k 步），在未见样板房评估四项任务。结论有两点：性能随地点数<b>持续上升</b>；104 地点模型的表现<b>接近"直接在测试家庭训练"的对照模型</b>（绿色基线）——泛化差距在约 100 个环境量级上被基本填平。若预训练不含其他共训练数据源（纯 MM 训练），即使见过测试家庭数据也显著更差：<b>泛化是食谱的功劳，不是单一数据量的功劳</b>。</p>
+  <div class="demo">
+    <div class="demo-t">演示 4 · 训练环境数 vs 泛化性能（示意曲线）</div>
+    <p class="demo-s">拖动滑杆改变训练家庭数量：蓝线为完整食谱（趋势依据论文 Fig. 8 的文字结论绘制），绿虚线为"直接在测试家庭训练"的对照基线，黄线为无共训练的对照（显著更差）。论文信息：3→104 个地点性能持续提升，104 地点时接近绿线。</p>
+    <canvas id="cv-scale" width="960" height="400"></canvas>
+      <div class="demo-btns">
+        <span class="dslider">训练地点数 <input type="range" id="sl-loc" min="0" max="5" step="1" value="5"> <span class="dv" id="sl-loc-v">104</span></span>
+        <button class="btn on" id="btn-baseline">显示对照基线</button>
+      </div>
+      <div class="demo-read" id="scale-read">104 个训练地点：完整食谱的性能已接近"直接在测试家庭训练"的对照——约 100 个环境的多样性，足以把泛化差距基本填平。</div>
+    <div class="demo-note">注意：纵轴为示意刻度，曲线形状复现论文结论的定性趋势（单调提升、104 地点追平 test-home 基线、无共训练对照显著更低），非逐点真实数值。论文精确的逐点数值仅以图表形式给出。</div>
+  </div>
+  <h3><span class="no">5.4</span>与其他 VLA 对比（Fig. 12 / 15）</h3>
+  <p>同批跨本体机器人数据、相近训练步数下三模型对比：<b>π0.5 ≫ π0-FAST+Flow（仅动作数据的混合训练增强版）&gt; π0</b>；即使把 π0 延长训练到 300k 步也追不上，佐证了 FAST 论文"离散 token 训练更省算力"的结论。语言跟随上 π0.5 也明显优于 π0——离散化预训练让模型的指令理解能力显著增强。差距来源正是 HL 与 WD 这两类"非动作"知识。</p>
+</section>
+
+<section id="sec-hl">
+  <div class="sec-no">06</div>
+  <h2>高层推理有多重要（Fig. 13）</h2>
+  <p>把"谁来做高层决策"单独拆开对比，七个变体共用同一低层动作系统：</p>
+  <div class="tblwrap"><table>
+    <thead><tr><th>变体</th><th>高层策略</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td><b>π0.5（完整）</b></td><td>同一模型显式推理子任务</td><td><b>最好</b>——甚至超过人类先知基线</td></tr>
+      <tr><td>human HL</td><td>人类专家实时下子任务指令（oracle 上限）</td><td>第二梯队——不及完整模型（人的指令未必适配低层策略的能力边界）</td></tr>
+      <tr><td>implicit HL</td><td>训练含 HL 数据，推理不显式分层</td><td><b>出人意料的亚军</b>：仅把子任务预测放进训练数据，扁平推理也能获益大半</td></tr>
+      <tr><td>no VI</td><td>移除口头指令数据</td><td>显著退化——VI 仅占高层 MM 样本约 11%，作用却极大</td></tr>
+      <tr><td>no WD</td><td>移除 Web 数据</td><td>显著退化——Web 知识的主要受益方是高层策略</td></tr>
+      <tr><td>no HL</td><td>训练与推理都无高层信号</td><td>更差</td></tr>
+      <tr><td>GPT-4 HL</td><td>GPT-4 零样本当高层（给任务描述+标签表）</td><td><b>最差</b>——高层策略必须用机器人数据适配过</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><b>三个反直觉发现：</b>① 显式分层推理的收益，相当大一部分仅靠"训练时混入子任务预测"即可获得（implicit HL）；② 占比如此之小（约 11%）的口头指令数据竟是关键拼图；③ 通用大模型 GPT-4 直接当"大脑"反而垫底——没摸过机器人的 VLM 不知道低层策略"做得动什么"。</div>
+</section>
+<section id="sec-limit">
+  <div class="sec-no">07</div>
+  <h2>局限与讨论</h2>
+  <ul>
+    <li><b>成功率远未饱和</b>：任务进度打分意味着很多 episode 只完成了部分步骤；高层语义判断与底层电机命令都会出错，论文直言"far from perfect"。</li>
+    <li><b>评估任务面较窄</b>：围绕"收拾/归位"类家务（抽屉、水槽、洗衣篮、铺床），抓取以外的精细技能（工具使用、可变形体之外的灵巧操作）覆盖有限。</li>
+    <li><b>数据门槛依然高昂</b>：≈400 小时移动操作数据 + 约 100 个家庭的采集规模，对大多数实验室仍不"亲民"；VI 数据需要专家实时"语言遥操作"。</li>
+    <li><b>高层推理的频率与纠错</b>：子任务按边界切换，一旦高层判断失误，缺乏显式的重新规划/求助机制（作者在展望中提及"主动请求帮助"为开放方向）。</li>
+    <li><b>记忆缺失</b>：模型基本无跨子任务的长时记忆（仅依赖当前观测与子任务文本），长程任务中的"我已经放过哪些东西"靠场景状态隐式承载——后续 PI 的 MEM 工作正是在补这一块。</li>
+    <li><b>实时性依赖后训练专家</b>：离散 token 训练虽快，部署必须切换到 flow matching 动作专家；两级推理的串行管线（先文本后动作）在子任务边界引入额外延迟， chunk 边界平滑性由后来的 RTC 专门解决。</li>
+  </ul>
+</section>
+
+<section id="sec-follow">
+  <div class="sec-no">08</div>
+  <h2>后续进展：π0.5 打开的口子</h2>
+  <p>π0.5 之后的一年里，它确立的两个范式——<b>异构共训练</b>与<b>统一分层推理</b>——迅速成为 VLA 领域的主线，PI 自家与外部社区沿着多条路线推进：</p>
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2024.10 · π0</div>
+      <div class="tl-title">流匹配 VLA 基座</div>
+      <div class="tl-body">PaliGemma + 300M 动作专家，flow matching 输出 50 步动作块，7 大灵巧任务验证。<a href="pi0.html">本系列第 77 篇</a>。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2025.01 · FAST</div>
+      <div class="tl-title">动作分词：DCT + BPE</div>
+      <div class="tl-body">1 秒动作块压至约 30 token，自回归训练提速 5×——π0.5 的离散预训练通道正来源于此。<a href="fastspatial.html">本系列第 78 篇</a>。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2025.02 · Hi Robot × Helix</div>
+      <div class="tl-title">分层"双系统"思想成形</div>
+      <div class="tl-body">Hi Robot（PI）：高层 VLM 分解指令、低层 VLA 执行，π0.5 官方承认继承其设计；Helix（Figure）：S2 慢思考 + 80M S1 快控，双模型方案。</div>
+    </div>
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-date">2025.04 · π0.5（本篇）</div>
+      <div class="tl-title">异构共训练 + 统一高低层</div>
+      <div class="tl-body">单模型承担两级推理；六数据源共训练；约 100 个家庭后泛化追平"测试环境直训"基线；首次在全新真实家庭完成 10–15 分钟长程任务。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2025.05–06 · Knowledge Insulation × RTC</div>
+      <div class="tl-title">训练与推理的两块补丁</div>
+      <div class="tl-body">KI（arXiv:2505.23705）：VLM 用 FAST token 监督、动作专家梯度不回传骨干，训练步数较 π0 少 7.5×，语言跟随大幅回升——直接修正 π0.5 后训练中"专家梯度污染 VLM"的隐患；RTC（arXiv:2506.07339，NeurIPS 2025）：免训练异步执行，冻结必执行动作、对其余做 inpainting，300ms+ 延迟下仍能点火柴。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2025.06–09 · 生态扩散</div>
+      <div class="tl-title">Gemini Robotics 1.5 · GR00T N1.5 · openpi 开源</div>
+      <div class="tl-body">Gemini Robotics 1.5 把"先想后动"做成 ER 规划 + 执行双体；NVIDIA GR00T N1.5 更新人形双系统；openpi 于 9 月开源 π0.5 基座权重与 PyTorch 栈，LIBERO/DROID 配置开箱即用。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2025.11 · π0.6 × π*0.6（RECAP）</div>
+      <div class="tl-title">更大骨干 + 从经验中学习</div>
+      <div class="tl-body">π0.6：Gemma3 4B 骨干 + 860M 动作专家、448² 图像、KI 训练，H100 上 5 步去噪 63ms；π*0.6（arXiv:2511.14759）：RECAP 优势条件化 RL，离线 RL 预训练 + 机上自主数据迭代，最难任务吞吐量翻倍、失败率减半，连续做咖啡 13 小时。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-date">2026 · 组合泛化与提速</div>
+      <div class="tl-title">π0.7 · GR00T N1.7 · SnapFlow</div>
+      <div class="tl-body">π0.7（arXiv:2604.15483）把数据、记忆（MEM）、RL 与上下文条件化统一，走向可引导的组合泛化；GR00T N1.7 转向 Cosmos-Reason2 推理骨干；SnapFlow（arXiv:2604.05656）把 π0.5 的去噪自蒸馏成 1 步，LIBERO 98.75% 成功率下提速 9.6×。</div>
+    </div>
+  </div>
+</section>
+
+<section id="sec-sum">
+  <div class="sec-no">09</div>
+  <h2>总结</h2>
+  <p>π0.5 的回答可以浓缩成一句话：<b>开放世界泛化不靠更大的模型，靠更宽的食谱与更会"自言自语"的推理</b>。技术上它把四件事缝在一起：FAST 离散 token 的高效预训练、flow matching 动作专家的高效推理、同一模型上的高层语义子任务预测、以及覆盖物理/视觉/语义三个层次的六源共训练。实验上它第一次给出可信证据——端到端学习系统可以在完全陌生的真实家庭中完成 10–15 分钟的多阶段家务，且泛化随环境数平滑增长、在约 100 个家庭后追平"测试环境直训"基线。消融进一步把功劳精确归因：跨本体数据管技能迁移，Web 数据管 OOD 语义，口头指令管高层对齐，缺一味都明显掉分。从 π0 到 π0.5 再到 π*0.6/π0.7，PI 的路线越来越清晰：<b>用预训练获得广度，用分层获得结构，用 RL 获得熟练度</b>。</p>
+  <div class="callout">
+    <b>系列延伸：</b>动作分词细节见 <a href="fastspatial.html">FAST × SpatialVLA</a>；流匹配动作专家见 <a href="pi0.html">π0</a>；开源平替见 <a href="openvla.html">OpenVLA</a> 与 <a href="octo.html">Octo</a>。
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Physical Intelligence et al. <a href="https://arxiv.org/abs/2504.16054" target="_blank">π0.5: a Vision-Language-Action Model with Open-World Generalization</a>. arXiv:2504.16054, 2025.04（CoRL 2025）.</li>
+      <li>Physical Intelligence. <a href="https://www.pi.website/blog/pi05" target="_blank">π0.5 官方博客</a>（消融数值与演示视频）.</li>
+      <li>Black et al. <a href="https://arxiv.org/abs/2410.24164" target="_blank">π0: A Vision-Language-Action Flow Model for General Robot Control</a>. 2024.10.</li>
+      <li>Pertsch et al. <a href="https://arxiv.org/abs/2501.09747" target="_blank">FAST: Efficient Action Tokenization for Vision-Language-Action Models</a>. 2025.01.</li>
+      <li>Shi et al. <a href="https://arxiv.org/abs/2502.19417" target="_blank">Hi Robot: Open-Ended Instruction Following with Hierarchical VLA Models</a>. 2025.02.</li>
+      <li>Physical Intelligence et al. <a href="https://arxiv.org/abs/2505.23705" target="_blank">Knowledge Insulating Vision-Language-Action Models</a>（π0.5-KI）. 2025.05.</li>
+      <li>Black, Galliker, Levine. <a href="https://arxiv.org/abs/2506.07339" target="_blank">Real-Time Execution of Action Chunking Flow Policies</a>（RTC）. NeurIPS 2025.</li>
+      <li>Physical Intelligence. <a href="https://arxiv.org/abs/2511.14759" target="_blank">π*0.6: a VLA That Learns From Experience</a>（RECAP）. 2025.11.</li>
+      <li>Physical Intelligence. <a href="https://www.pi.website/download/pi06.pdf" target="_blank">π0.6 Model Card</a>. 2025.11.</li>
+      <li>Physical Intelligence. <a href="https://github.com/Physical-Intelligence/openpi" target="_blank">openpi</a>（2025.09 开源 π0.5 基座与 PyTorch 支持）.</li>
+      <li>Figure AI. <a href="https://www.figure.ai/news/helix" target="_blank">Helix: A VLA for Generalist Humanoid Control</a>. 2025.02.</li>
+      <li>Google DeepMind. <a href="https://arxiv.org/abs/2503.20020" target="_blank">Gemini Robotics</a> 与 Robotics 1.5（2025）.</li>
+      <li>Bjorck et al. <a href="https://arxiv.org/abs/2503.14734" target="_blank">GR00T N1: An Open Foundation Model for Generalist Humanoid Robots</a>. 2025.03.</li>
+      <li><a href="https://arxiv.org/abs/2604.05656" target="_blank">SnapFlow: One-Step Action Generation for Flow-Matching VLAs via Progressive Self-Distillation</a>. 2026.04.</li>
+    </ol>
+  </div>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ---------- 演示 1：两级推理流水线 ---------- */
+(function(){
+  const cv = document.getElementById('cv-pipeline'); if(!cv) return;
+  const read = document.getElementById('pipeline-read');
+  const playBtn = document.getElementById('btn-play');
+  const TASKS = {
+    bed: { label:'收拾床铺', prompt:'"make the bed"', subs:[
+      { t:'抚平床单 · "adjust the blanket"',        path:[[.14,.72],[.30,.50],[.52,.52],[.72,.40]] },
+      { t:'拿起枕头 · "pick up the pillow"',        path:[[.72,.40],[.74,.62],[.55,.70]] },
+      { t:'把枕头放到床头 · "place the pillow"',    path:[[.55,.70],[.38,.42],[.20,.30]] } ]},
+    kitchen: { label:'清理厨房台面', prompt:'"clear the kitchen counter"', subs:[
+      { t:'拿起砧板 · "pick up the cutting board"', path:[[.16,.68],[.34,.44],[.56,.46]] },
+      { t:'把碗碟放进水槽 · "put dishes in the sink"', path:[[.56,.46],[.72,.58],[.80,.40]] },
+      { t:'用海绵擦掉污渍 · "wipe the spill with the sponge"', path:[[.80,.40],[.62,.62],[.40,.66],[.30,.50]] } ]}
+  };
+  let task='bed', phase='idle', sub=0, t0=0, typed='', tau=0, exec=0, noise=[], raf=null;
+  const rng = mulberry32(7);
+  function curPath(){ return TASKS[task].subs[sub].path; }
+  function reset(newTask){
+    if(newTask){ task=newTask; }
+    phase='idle'; sub=0; typed=''; tau=0; exec=0;
+    noise = curPath().map(()=>[0.12+rng()*0.72, 0.22+rng()*0.5]);
+    playBtn.textContent='▶ 播放推理循环';
+    read.innerHTML='点击播放：<b>高层</b>（文本自回归生成子任务）→ <b>低层</b>（10 步 flow matching 去噪）→ 执行 50 步动作块（约 1 秒 @50Hz），随后进入下一子任务。';
+    draw();
+  }
+  function interp(p, q, s){ return [p[0]+(q[0]-p[0])*s, p[1]+(q[1]-p[1])*s]; }
+  function draw(){
+    const [ctx,W,H] = fitCanvas(cv);
+    ctx.clearRect(0,0,W,H);
+    const LX=W*0.02, LW=W*0.40, RX=W*0.47, RW=W*0.51;
+    /* 左：高层推理面板 */
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    roundRect(ctx,LX,14,LW,H-28,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=WARM; ctx.font='700 12px sans-serif';
+    ctx.fillText('高层推理 π(ℓ̂|o,ℓ) · VLM（4 相机）', LX+16, 38);
+    ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif';
+    ctx.fillText('任务指令 ℓ：'+TASKS[task].prompt, LX+16, 62);
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText('① 预测相关物体 bbox　② 自回归生成子任务文本', LX+16, 82);
+    const subs = TASKS[task].subs;
+    subs.forEach(function(s,i){
+      const y=112+i*58;
+      let bg='#fff', bd=LINE, fg=INKSOFT;
+      if(phase!=='idle' && i<sub){ bg='#eef6f0'; bd='#bfe3cf'; fg=GRN; }
+      if(phase!=='idle' && i===sub && phase!=='done'){ bg='#eef1fd'; bd='#c3cdf5'; fg=ACC; }
+      ctx.fillStyle=bg; ctx.strokeStyle=bd;
+      roundRect(ctx,LX+14,y-18,LW-28,44,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=fg; ctx.font='12px sans-serif';
+      let txt = s.t;
+      if(i===sub && phase==='typing') txt = typed + '▌';
+      if(i>sub && phase!=='done') txt = '（待推理）';
+      ctx.fillText('子任务 '+(i+1)+'：'+txt, LX+24, y+8);
+    });
+    /* 右：低层去噪平面 */
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    roundRect(ctx,RX,14,RW,H-28,12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=ACC; ctx.font='700 12px sans-serif';
+    ctx.fillText('低层推理 π(a|o,ℓ̂) · 动作专家（300M）', RX+16, 38);
+    const px=RX+22, py=52, pw=RW-44, ph=H-120;
+    ctx.strokeStyle=LINE; ctx.lineWidth=.5;
+    for(let g=0; g<=4; g++){ ctx.beginPath(); ctx.moveTo(px,py+ph*g/4); ctx.lineTo(px+pw,py+ph*g/4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(px+pw*g/4,py); ctx.lineTo(px+pw*g/4,py+ph); ctx.stroke(); }
+    ctx.strokeStyle='#d8d3c4'; ctx.strokeRect(px,py,pw,ph);
+    function P(p){ return [px+p[0]*pw, py+p[1]*ph]; }
+    const target = curPath();
+    /* 目标轨迹（虚线） */
+    ctx.setLineDash([4,4]); ctx.strokeStyle='#c2bca8'; ctx.lineWidth=1.5;
+    ctx.beginPath(); target.forEach(function(p,i){ const q=P(p); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); }); ctx.stroke(); ctx.setLineDash([]);
+    /* 当前（去噪中）轨迹：a^τ = τ·a + (1-τ)·ω */
+    const cur = target.map(function(p,i){ return interp(noise[i], p, tau); });
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.4;
+    ctx.beginPath(); cur.forEach(function(p,i){ const q=P(p); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); }); ctx.stroke();
+    cur.forEach(function(p,i){ const q=P(p); ctx.fillStyle = i===cur.length-1 ? WARM : ACC; ctx.beginPath(); ctx.arc(q[0],q[1],3.4,0,7); ctx.fill(); });
+    /* 执行小球 */
+    if(phase==='exec'||phase==='done'){
+      const e = phase==='done'?1:exec;
+      const seg = Math.min(target.length-2, Math.floor(e*(target.length-1)));
+      const q = P(interp(target[seg], target[seg+1], e*(target.length-1)-seg));
+      ctx.fillStyle=WARM; ctx.beginPath(); ctx.arc(q[0],q[1],7,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    }
+    /* 状态行 */
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+    let st = '待机';
+    if(phase==='typing') st='高层：正在生成子任务文本…';
+    if(phase==='denoise') st='低层：flow matching 去噪 τ = '+tau.toFixed(1)+' / 1.0（10 步）';
+    if(phase==='exec') st='执行动作块：'+Math.round(exec*50)+' / 50 步 @50Hz';
+    if(phase==='done') st='全部子任务完成 ✓';
+    ctx.fillText(st, RX+16, H-30);
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif';
+    ctx.fillText('虚线=目标动作块（2D 示意）　蓝=当前去噪轨迹　橙点=执行中', RX+16, H-48>py+ph+18 ? H-48 : py+ph+18);
+  }
+  function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  let last=0;
+  function tick(ts){
+    if(!last) last=ts; const dt=(ts-last)/1000; last=ts;
+    const s = TASKS[task].subs[sub];
+    if(phase==='typing'){
+      const full=s.t, n=Math.min(full.length, Math.floor((ts-t0)/38));
+      typed=full.slice(0,n);
+      if(n>=full.length){ phase='denoise'; t0=ts;
+        read.innerHTML='高层输出子任务：<b>'+full+'</b>　→　低层以之为条件开始 10 步去噪。'; }
+      draw(); raf=requestAnimationFrame(tick); return;
+    }
+    if(phase==='denoise'){
+      tau=Math.min(1,(ts-t0)/1600); 
+      if(tau>=1){ phase='exec'; t0=ts; read.innerHTML='去噪完成 → 下发 <b>50 步动作块</b>，PD 控制器 50Hz 跟踪（约 1 秒）。'; }
+      draw(); raf=requestAnimationFrame(tick); return;
+    }
+    if(phase==='exec'){
+      exec=Math.min(1,(ts-t0)/1400);
+      if(exec>=1){
+        if(sub<TASKS[task].subs.length-1){ sub++; typed=''; tau=0; exec=0;
+          noise=curPath().map(()=>[0.12+rng()*0.72,0.22+rng()*0.5]);
+          phase='typing'; t0=ts;
+          read.innerHTML='子任务 '+(sub)+' 执行完毕，重新观测场景，高层推理下一个子任务…';
+        } else { phase='done'; playBtn.textContent='↻ 重新播放';
+          read.innerHTML='<b>任务完成。</b>整个循环只调用 3 次文本生成（每子任务一次）+ 每步 10 次去噪——高层语义与低层控制各司其职。'; }
+      }
+      draw(); if(phase!=='done'){ raf=requestAnimationFrame(tick); } else { draw(); } return;
+    }
+  }
+  playBtn.addEventListener('click', function(){
+    if(raf) cancelAnimationFrame(raf), raf=null;
+    if(phase==='idle'||phase==='done'){ reset(false); phase='typing'; t0=performance.now(); last=0; playBtn.textContent='■ 重置'; raf=requestAnimationFrame(tick); }
+    else { reset(false); }
+  });
+  document.querySelectorAll('[data-task]').forEach(function(b){
+    b.addEventListener('click', function(){
+      if(raf) cancelAnimationFrame(raf), raf=null;
+      document.querySelectorAll('[data-task]').forEach(x=>x.classList.toggle('act', x===b));
+      reset(b.dataset.task);
+    });
+  });
+  reset(false);
+})();
+</script>
+<script>
+/* ---------- 演示 2：混合注意力掩码矩阵 ---------- */
+(function(){
+  const cv = document.getElementById('cv-mask'); if(!cv) return;
+  const read = document.getElementById('mask-read');
+  const N=12, NP=6, NF=9;               // 0-5 prefix, 6-8 FAST, 9-11 expert
+  const LAB=['I₁','I₂','I₃','I₄','P','S','F₁','F₂','F₃','A₁','A₂','A₃'];
+  let sel='prefix', hov=null;
+  function visible(i,j){
+    if(i<NP) return j<NP;                              // prefix：内部双向
+    if(i<NF) return j<NP || (j>=NP && j<=i);           // FAST：prefix + 因果
+    return j<NP || j>=NF;                              // 专家：prefix + 彼此（不看 FAST）
+  }
+  function typeOf(i){ return i<NP?'prefix':(i<NF?'fast':'expert'); }
+  const TC={prefix:GRN, fast:PUR, expert:WARM};
+  const MSG={
+    prefix:'prefix token（图像 I / 提示 P / 状态 S）：彼此<b>全双向</b>可见，构成共同上下文；但看不到任何动作类 token——行内前 6 列着色、后 6 列留白。',
+    fast:'FAST 动作 token：可见全部 prefix + <b>因果地</b>看前面的 FAST token（下三角），与动作专家互不可见——训练时它承载交叉熵监督。',
+    expert:'动作专家 token：可见全部 prefix + 彼此<b>双向</b>，但对 FAST 列<b>整片留白</b>——信息单向从 VLM 流向专家，两种动作表示零泄漏。'
+  };
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.clearRect(0,0,W,H);
+    const cell=Math.min(30,(W*0.52)/N), ox=54, oy=40;
+    /* 分区底色 */
+    const bands=[[0,NP,'prefix · 双向',[GRN,'rgba(30,127,79,.06)']],[NP,NF,'FAST · 因果',[PUR,'rgba(123,63,184,.05)']],[NF,N,'专家 · 双向/隔离',[WARM,'rgba(201,106,43,.06)']]];
+    bands.forEach(function(b){
+      ctx.fillStyle=b[3][1];
+      ctx.fillRect(ox+b[0]*cell,oy,(b[1]-b[0])*cell,N*cell);
+      ctx.fillRect(ox,oy+b[0]*cell,N*cell,(b[1]-b[0])*cell);
+    });
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+      const v=visible(i,j), t=typeOf(i);
+      const x=ox+j*cell, y=oy+i*cell;
+      const dim = sel && typeOf(i)!==sel;
+      ctx.fillStyle = v ? hexA(TC[t], dim?0.10:0.55) : '#fbfaf6';
+      ctx.fillRect(x+1,y+1,cell-2,cell-2);
+      ctx.strokeStyle='#e9e4d6'; ctx.strokeRect(x+1,y+1,cell-2,cell-2);
+    }
+    /* 选中行外框 */
+    const rng = sel==='prefix'?[0,NP]:sel==='fast'?[NP,NF]:[NF,N];
+    ctx.strokeStyle=TC[sel]; ctx.lineWidth=2;
+    ctx.strokeRect(ox,oy+rng[0]*cell,N*cell,(rng[1]-rng[0])*cell); ctx.lineWidth=1;
+    /* 标签 */
+    ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    for(let k=0;k<N;k++){
+      ctx.fillStyle=TC[typeOf(k)];
+      ctx.fillText(LAB[k], ox+k*cell+cell/2, oy-8);
+      ctx.textAlign='right'; ctx.fillText(LAB[k], ox-8, oy+k*cell+cell/2+3.5); ctx.textAlign='center';
+    }
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('行 i = 观察者 → 列 j = 被看者（着色 = 可见）', ox, oy+N*cell+22);
+    /* 图例 */
+    const lx=ox+N*cell+36;
+    [['prefix（图像/提示/状态）',GRN],['FAST 动作 token',PUR],['动作专家 token',WARM],['不可见（掩码）','#c9c2b0']].forEach(function(g,k){
+      ctx.fillStyle=g[1]; ctx.fillRect(lx, 56+k*30, 14, 14);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.fillText(g[0], lx+22, 68+k*30);
+    });
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    wrapText(ctx,'π0：prefix 双向 / 动作双向；π0.5 在此基础上叠加 FAST 因果通道，并用掩码把两种动作表示彻底隔离。', lx, 196, W-lx-16, 17);
+  }
+  function hexA(h,a){ const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16); return 'rgba('+r+','+g+','+b+','+a+')'; }
+  function wrapText(ctx,txt,x,y,mw,lh){ const ws=txt.split(''); let line='',yy=y; ws.forEach(function(c){ if(ctx.measureText(line+c).width>mw){ ctx.fillText(line,x,yy); line=c; yy+=lh; } else line+=c; }); ctx.fillText(line,x,yy); }
+  cv.addEventListener('mousemove', function(e){
+    const r=cv.getBoundingClientRect();
+    const cell=Math.min(30,(r.width*0.52)/N);
+    const j=Math.floor((e.clientX-r.left-54)/cell), i=Math.floor((e.clientY-r.top-40)/cell);
+    if(i>=0&&i<N&&j>=0&&j<N){ TIP.style.display='block'; TIP.style.left=(e.clientX+14)+'px'; TIP.style.top=(e.clientY+14)+'px';
+      TIP.innerHTML='<b>'+LAB[i]+'</b>（'+({prefix:'prefix',fast:'FAST',expert:'专家'})[typeOf(i)]+'）'+ (visible(i,j)?' <span style="color:#7fb">能</span>':' <span style="color:#f99">不能</span>')+' attend 到 <b>'+LAB[j]+'</b>'; }
+    else TIP.style.display='none';
+  });
+  cv.addEventListener('mouseleave', function(){ TIP.style.display='none'; });
+  document.querySelectorAll('[data-t]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('act',x===b));
+      sel=b.dataset.t; read.innerHTML=MSG[sel]; draw();
+    });
+  });
+  draw();
+})();
+</script>
+<script>
+/* ---------- 演示 3：共训练消融 ---------- */
+(function(){
+  const cv = document.getElementById('cv-abl'); if(!cv) return;
+  const read = document.getElementById('abl-read');
+  const M=['分布内 · 跟随率','分布内 · 成功率','OOD · 跟随率','OOD · 成功率'];
+  const D=[
+    {k:'π0.5 完整', c:ACC,  v:[86,83,94,94]},
+    {k:'no WD',     c:'#9aa3b8', v:[86,82,80,74]},
+    {k:'no CE',     c:PUR,  v:[74,67,67,49]},
+    {k:'no ME',     c:WARM, v:[66,57,33,31]} ];
+  const MSG=[
+    '分布内跟随率：π0.5 与 no WD 持平（<b>86%</b>），但移除机器人数据源（CE→74%，ME→<b>66%</b>）显著下跌——熟悉物品上，动作数据多样性比 Web 常识更关键。',
+    '分布内成功率：π0.5 <b>83%</b>；no ME 跌至 <b>57%</b>（-26 点）——静态臂在多家庭采的数据，为移动机器人输送了可迁移的抓取技能。',
+    'OOD 跟随率：no ME 崩到 <b>33%</b>（-61 点！），no WD 也跌至 80%——面对<b>没见过类别的物品</b>，多环境机器人数据与 Web 语义知识缺一不可。',
+    'OOD 成功率：no WD 跌至 <b>74%</b>（-20 点），no CE 49%、no ME <b>31%</b>——Web 数据管"认不认得新东西"，跨本体数据管"做不做得成"。' ];
+  let m=0, hov=null;
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.clearRect(0,0,W,H);
+    const ox=64, oy=26, pw=W-ox-24, ph=H-110;
+    ctx.font='11px sans-serif'; ctx.fillStyle=FAINT; ctx.textAlign='right';
+    for(let g=0; g<=4; g++){
+      const y=oy+ph*g/4, v=100-25*g;
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(ox,y); ctx.lineTo(ox+pw,y); ctx.stroke();
+      ctx.fillText(v+'%', ox-10, y+4);
+    }
+    ctx.textAlign='left';
+    const bw=Math.min(96, pw/4*0.55);
+    D.forEach(function(d,i){
+      const cx=ox+pw*(i+0.5)/4, v=d.v[m], bh=ph*v/100;
+      ctx.fillStyle=d.c; 
+      roundTop(ctx,cx-bw/2,oy+ph-bh,bw,bh,6); ctx.fill();
+      if(i===0){ ctx.strokeStyle=ACC; ctx.lineWidth=2; roundTop(ctx,cx-bw/2-3,oy+ph-bh-3,bw+6,bh+6,8); ctx.stroke(); ctx.lineWidth=1; }
+      ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(v+'%', cx, oy+ph-bh-10);
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif';
+      ctx.fillText(d.k, cx, oy+ph+22);
+      if(i===0){ ctx.fillStyle=ACC; ctx.font='10.5px sans-serif'; ctx.fillText('（完整配方）', cx, oy+ph+38); }
+      ctx.textAlign='left';
+    });
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    ctx.fillText(M[m]+'（%，语言跟随评估两场景平均）', ox, oy+ph+56);
+  }
+  function roundTop(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x,y+h); ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+w,y,r); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.lineTo(x+w,y+h); ctx.closePath(); }
+  cv.addEventListener('mousemove', function(e){
+    const r=cv.getBoundingClientRect();
+    const ox=64, pw=r.width-ox-24;
+    const i=Math.floor((e.clientX-r.left-ox)/pw*4);
+    if(i>=0&&i<4 && e.clientY-r.top<r.height-84){
+      TIP.style.display='block'; TIP.style.left=(e.clientX+14)+'px'; TIP.style.top=(e.clientY+14)+'px';
+      TIP.innerHTML='<b>'+D[i].k+'</b><br>分布内 跟随/成功：'+D[i].v[0]+'% / '+D[i].v[1]+'%<br>OOD 跟随/成功：'+D[i].v[2]+'% / '+D[i].v[3]+'%';
+    } else TIP.style.display='none';
+  });
+  cv.addEventListener('mouseleave', function(){ TIP.style.display='none'; });
+  document.querySelectorAll('[data-m]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('act',x===b));
+      m=+b.dataset.m; read.innerHTML=MSG[m]; draw();
+    });
+  });
+  draw();
+})();
+</script>
+<script>
+/* ---------- 演示 4：环境数 scaling（示意） ---------- */
+(function(){
+  const cv = document.getElementById('cv-scale'); if(!cv) return;
+  const read = document.getElementById('scale-read');
+  const sl = document.getElementById('sl-loc'), sv = document.getElementById('sl-loc-v');
+  const btn = document.getElementById('btn-baseline');
+  const LOCS=[3,12,22,53,82,104], BASE=80, CTRL=38;
+  function perf(n){ return 80-48*Math.pow(Math.log(104/n)/Math.log(104/3),0.8); }
+  let idx=5, showBase=true;
+  const MSG=[
+    '仅 3 个训练地点：泛化差距巨大——环境多样性是食谱的第一推动力，单一场景的动作数据撑不起开放世界。',
+    '12 个地点：性能稳步爬升。论文对照实验同时表明：没有共训练，即使数据来自测试家庭也显著更差。',
+    '22 个地点：提升仍在继续，未见饱和——scaling 的主要驱动力是"不同家庭的数量"而非总时长。',
+    '53 个地点：过半程。泛化曲线开始逼近"测试环境直训"的对照性能。',
+    '82 个地点：差距进一步收窄。',
+    '104 个训练地点：完整食谱的性能已<b>接近"直接在测试家庭训练"的对照</b>——约 100 个环境的多样性，足以把泛化差距基本填平。' ];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.clearRect(0,0,W,H);
+    const ox=64, oy=24, pw=W-ox-30, ph=H-96;
+    const xmin=Math.log(3), xmax=Math.log(104);
+    function X(n){ return ox+pw*(Math.log(n)-xmin)/(xmax-xmin); }
+    function Y(p){ return oy+ph*(88-p)/(88-28); }
+    ctx.font='11px sans-serif';
+    [30,40,50,60,70,80].forEach(function(v){
+      ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(ox,Y(v)); ctx.lineTo(ox+pw,Y(v)); ctx.stroke();
+      ctx.fillStyle=FAINT; ctx.textAlign='right'; ctx.fillText(v, ox-10, Y(v)+4); ctx.textAlign='left';
+    });
+    LOCS.forEach(function(n){ ctx.fillStyle=FAINT; ctx.textAlign='center'; ctx.fillText(n, X(n), oy+ph+18); });
+    ctx.fillText('训练家庭数量（对数轴）', ox+pw/2-56, oy+ph+40);
+    ctx.save(); ctx.translate(16, oy+ph/2+40); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('任务进度（示意刻度）', 0, 0); ctx.restore();
+    /* 对照线（无共训练） */
+    ctx.strokeStyle='#c9a44a'; ctx.setLineDash([2,4]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(X(3),Y(CTRL)); ctx.lineTo(X(104),Y(CTRL)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#a8873a'; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('无共训练对照（104 地点纯 MM，显著更差）', X(40), Y(CTRL)-8);
+    /* test-home 基线 */
+    if(showBase){
+      ctx.strokeStyle=GRN; ctx.setLineDash([6,5]); ctx.lineWidth=1.8;
+      ctx.beginPath(); ctx.moveTo(X(3),Y(BASE)); ctx.lineTo(X(104),Y(BASE)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=GRN; ctx.fillText('对照：直接在测试家庭训练', X(40), Y(BASE)-8);
+    }
+    /* 完整食谱曲线 */
+    ctx.strokeStyle=ACC; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let n=3; n<=104; n+=0.5){ const x=X(n),y=Y(perf(n)); n===3?ctx.moveTo(x,y):ctx.lineTo(x,y); } ctx.stroke();
+    LOCS.forEach(function(n,i){
+      ctx.fillStyle = i===idx? WARM : ACC;
+      ctx.beginPath(); ctx.arc(X(n),Y(perf(n)), i===idx?7:4.5,0,7); ctx.fill();
+      if(i===idx){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1; }
+    });
+    /* 当前点标注 */
+    const n=LOCS[idx], p=perf(n);
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(n+' 地点 ≈ '+p.toFixed(0), Math.min(Math.max(X(n),70), W-70), Y(p)-14);
+  }
+  function upd(){ sv.textContent=LOCS[idx]; read.innerHTML=MSG[idx]; draw(); }
+  sl.addEventListener('input', function(){ idx=+sl.value; upd(); });
+  btn.addEventListener('click', function(){ showBase=!showBase; btn.classList.toggle('act',showBase); draw(); });
+  upd();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

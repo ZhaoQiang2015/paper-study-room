@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEVFusion 深度解读 · 同名双璧：统一 BEV 空间的多传感器融合</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script src="assets/vendor/highlight.min.js"></script>
+<style>
+/* ================= BEVFusion 篇 · 暗夜控制台设计系统 ================= */
+:root{
+  --bg:#090d18; --bg2:#0d1322; --card:#121a2e; --card2:#172138;
+  --line:#223050; --line2:#31436b;
+  --ink:#e9edf7; --ink-dim:#b4bdd6; --ink-faint:#7c88a8;
+  --cam:#22d3ee; --lid:#f5a623; --fuse:#a78bfa;
+  --cam-soft:rgba(34,211,238,.13); --lid-soft:rgba(245,166,35,.13); --fuse-soft:rgba(167,139,250,.14);
+  --accent:#a78bfa; --accent-soft:rgba(167,139,250,.14); --accent-deep:#c4b5fd;
+  --green:#34d399; --red:#f87171; --blue:#5ea8ff;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"JetBrains Mono","SF Mono",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--sans);color:var(--ink);line-height:1.85;font-size:15.5px;
+  background:
+    radial-gradient(900px 480px at 8% -4%, rgba(34,211,238,.07), transparent 60%),
+    radial-gradient(900px 480px at 96% 2%, rgba(245,166,35,.06), transparent 60%),
+    radial-gradient(1100px 600px at 50% 118%, rgba(167,139,250,.07), transparent 62%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:rgba(167,139,250,.32)}
+
+/* ---------- 顶栏 ---------- */
+nav{position:sticky;top:0;z-index:100;background:rgba(9,13,24,.86);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);}
+.nav-inner{max-width:1140px;margin:0 auto;display:flex;align-items:center;gap:10px;
+  padding:11px 26px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.brand>span{font-family:var(--serif);font-weight:700;font-size:16.5px;letter-spacing:.4px;color:var(--ink)}
+.brand>span em{color:var(--accent);font-style:normal}
+.navlinks{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
+.navlinks a{font-size:12.5px;color:var(--ink-faint);text-decoration:none;padding:5px 9px;
+  border-radius:6px;transition:color .2s,background .2s}
+.navlinks a:hover{color:var(--ink);background:var(--fuse-soft)}
+.navlinks a.on{color:var(--accent-deep);background:var(--fuse-soft)}
+#progress{position:fixed;top:0;left:0;height:2.5px;z-index:200;width:0;
+  background:linear-gradient(90deg,var(--cam),var(--fuse),var(--lid))}
+
+/* ---------- Hero ---------- */
+.hero{max-width:1140px;margin:0 auto;padding:66px 26px 40px;position:relative}
+.hero::before{content:"";position:absolute;inset:18px 0 0 0;pointer-events:none;
+  background:
+    linear-gradient(115deg,transparent 30%,rgba(34,211,238,.05) 44%,transparent 52%),
+    linear-gradient(245deg,transparent 34%,rgba(245,166,35,.05) 48%,transparent 56%);}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--accent-deep);
+  border:1px solid var(--line2);border-radius:999px;display:inline-block;padding:5px 16px;
+  background:rgba(167,139,250,.07)}
+h1{font-family:var(--serif);font-size:clamp(30px,4.6vw,46px);font-weight:900;line-height:1.28;
+  margin:22px 0 6px;letter-spacing:.5px}
+h1 .grad{background:linear-gradient(92deg,var(--cam) 0%,var(--fuse) 52%,var(--lid) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .en{display:block;font-size:15px;font-weight:400;color:var(--ink-faint);margin-top:14px;
+  font-style:italic;font-family:Georgia,serif;line-height:1.6;letter-spacing:.2px}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin:24px 0 8px}
+.chips .chip{font-size:12.8px;color:var(--ink-dim);border:1px solid var(--line);border-radius:8px;
+  padding:6px 13px;background:rgba(18,26,46,.7)}
+.chips .chip b{color:var(--ink);font-weight:600}
+.chips a.chip,.chips .chip a{color:var(--accent-deep);text-decoration:none}
+.chips a.chip:hover,.chips .chip a:hover{border-color:var(--accent);text-decoration:none}
+.chips .chip a{color:var(--accent-deep)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.dot.cam{background:var(--cam);box-shadow:0 0 7px var(--cam)}
+.dot.lid{background:var(--lid);box-shadow:0 0 7px var(--lid)}
+.dot.fuse{background:var(--fuse);box-shadow:0 0 7px var(--fuse)}
+
+/* 关键数字条 */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:30px 0 6px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:16px 16px 13px;
+  background:linear-gradient(180deg,rgba(23,33,56,.85),rgba(18,26,46,.55));position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--sc,var(--fuse)),transparent)}
+.stat .v{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--sc,var(--fuse));
+  text-shadow:0 0 18px var(--sc,var(--fuse))}
+.stat .k{font-size:12px;color:var(--ink-faint);margin-top:5px;line-height:1.55}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- 正文骨架 ---------- */
+main{max-width:1140px;margin:0 auto;padding:0 26px 40px}
+section{margin:64px 0 0}
+.stag{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.18em;margin-bottom:10px}
+.stag::before{content:"[ ";color:var(--line2)}
+.stag::after{content:" ]";color:var(--line2)}
+h2{font-family:var(--serif);font-size:29px;font-weight:800;letter-spacing:.3px;line-height:1.35;
+  padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:24px}
+h3{font-family:var(--serif);font-size:20px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-family:var(--mono);font-size:13px;color:var(--accent);margin-right:9px;
+  border:1px solid var(--line2);border-radius:6px;padding:2px 7px;vertical-align:2px}
+p{margin:13px 0;color:var(--ink-dim)}
+p b,li b{color:var(--ink)}
+strong{color:var(--ink)}
+.hl-cam{color:var(--cam);font-weight:600}.hl-lid{color:var(--lid);font-weight:600}
+.hl-fuse{color:var(--accent-deep);font-weight:600}
+ul,ol{margin:12px 0 12px 22px;color:var(--ink-dim)}
+li{margin:7px 0}
+a{color:var(--accent-deep)}
+
+/* 卡片矩阵 */
+.cmp3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
+.cmp2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:20px 0}
+@media(max-width:900px){.cmp3,.cmp2{grid-template-columns:1fr}}
+.cc{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:var(--card);
+  transition:border-color .25s,transform .25s}
+.cc:hover{border-color:var(--line2);transform:translateY(-2px)}
+.cc h4{font-family:var(--serif);font-size:16.5px;margin-bottom:8px;color:var(--ink)}
+.cc p,.cc li{font-size:13.8px;color:var(--ink-dim);margin:6px 0}
+.cc .tagline{font-family:var(--mono);font-size:11px;letter-spacing:.12em;margin-bottom:10px}
+.cc.cam{border-top:2px solid var(--cam)} .cc.cam .tagline{color:var(--cam)}
+.cc.lid{border-top:2px solid var(--lid)} .cc.lid .tagline{color:var(--lid)}
+.cc.fuse{border-top:2px solid var(--fuse)} .cc.fuse .tagline{color:var(--accent-deep)}
+
+/* 表格 */
+.tblwrap{overflow-x:auto;margin:20px 0;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13.6px;min-width:640px}
+th{font-family:var(--mono);font-weight:600;font-size:11.5px;letter-spacing:.08em;color:var(--accent-deep);
+  text-align:left;padding:11px 14px;border-bottom:1.5px solid var(--line2);background:rgba(167,139,250,.05)}
+td{padding:9.5px 14px;border-bottom:1px solid var(--line);color:var(--ink-dim)}
+tr:last-child td{border-bottom:none}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:rgba(167,139,250,.05)}
+td b{color:var(--ink)}
+tr.hl td{background:var(--fuse-soft)}
+tr.hl td b{color:var(--accent-deep)}
+.tblcap{font-size:12.5px;color:var(--ink-faint);padding:10px 16px;border-top:1px dashed var(--line)}
+
+/* 公式 */
+.katex-display{margin:18px 0;padding:16px 12px;overflow-x:auto;border:1px solid var(--line);
+  border-radius:12px;background:rgba(13,19,34,.72)}
+.katex{color:var(--ink)}
+.eqno{float:right;color:var(--ink-faint);font-size:12px;font-family:var(--mono)}
+
+/* 提示框 */
+.note{border-radius:12px;padding:15px 19px;margin:20px 0;font-size:14px;border:1px solid var(--line);
+  background:var(--card);border-left:3px solid var(--nc,var(--accent));color:var(--ink-dim)}
+.note b{color:var(--nc,var(--accent-deep))}
+.note.c-blue{--nc:var(--blue);background:rgba(94,168,255,.07)}
+.note.c-green{--nc:var(--green);background:rgba(52,211,153,.07)}
+.note.c-red{--nc:var(--red);background:rgba(248,113,113,.07)}
+.note.c-amber{--nc:var(--lid);background:var(--lid-soft)}
+.note.c-cam{--nc:var(--cam);background:var(--cam-soft)}
+.note.c-violet{--nc:var(--fuse);background:var(--fuse-soft)}
+
+/* 图容器 + SVG */
+.fig{border:1px solid var(--line);border-radius:16px;background:rgba(13,19,34,.6);
+  padding:26px 22px 14px;margin:22px 0;overflow-x:auto}
+.fig svg{display:block;margin:0 auto;max-width:100%}
+.figcap{font-size:13px;color:var(--ink-faint);text-align:center;margin-top:14px;line-height:1.7}
+.figcap b{color:var(--ink-dim)}
+#arch-tip{position:fixed;display:none;z-index:300;max-width:320px;pointer-events:none;
+  background:rgba(13,19,34,.96);border:1px solid var(--line2);border-radius:10px;
+  padding:10px 13px;font-size:12.5px;color:var(--ink-dim);line-height:1.65;
+  box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#arch-tip b{color:var(--accent-deep)}
+svg .arch-node{cursor:pointer}
+svg .arch-node:hover rect{stroke:var(--fuse)!important;stroke-width:1.8!important}
+
+/* 演示卡 */
+.demo{border:1px solid var(--line);border-radius:16px;margin:26px 0;background:var(--card);overflow:hidden}
+.demo-hd{display:flex;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid var(--line);
+  background:rgba(23,33,56,.6);flex-wrap:wrap}
+.demo-hd .dno{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--bg);
+  background:linear-gradient(90deg,var(--cam),var(--fuse));border-radius:6px;padding:3px 9px;font-weight:700}
+.demo-hd .dt{font-family:var(--serif);font-weight:700;font-size:15.5px}
+.demo-hd .ds{font-size:12px;color:var(--ink-faint);margin-left:auto;font-family:var(--mono)}
+.demo-bd{padding:20px}
+.demo-bd canvas{display:block;width:100%;border-radius:10px;background:#0a101f;
+  border:1px solid var(--line)}
+.demo-ft{padding:0 20px 16px;font-size:12.8px;color:var(--ink-faint);line-height:1.75}
+.demo-ft b{color:var(--ink-dim)}
+.dbtn{font-family:var(--mono);font-size:12px;color:var(--ink-dim);border:1px solid var(--line2);
+  background:var(--card2);border-radius:7px;padding:4px 13px;cursor:pointer;transition:all .2s}
+.dbtn:hover{border-color:var(--fuse);color:var(--accent-deep)}
+.dbtn.on{background:var(--fuse-soft);border-color:var(--fuse);color:var(--accent-deep)}
+.drow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.dlab{font-family:var(--mono);font-size:11.5px;color:var(--ink-faint);letter-spacing:.06em}
+input[type=range]{accent-color:var(--fuse);width:200px}
+#chart-tip{position:fixed;display:none;z-index:300;pointer-events:none;background:rgba(13,19,34,.96);
+  border:1px solid var(--line2);border-radius:8px;padding:7px 11px;font-size:12px;color:var(--ink-dim);
+  font-family:var(--mono);box-shadow:0 8px 30px rgba(0,0,0,.5)}
+
+/* 代码块 */
+.codeblock{border:1px solid var(--line);border-radius:14px;margin:22px 0;overflow:hidden;background:#0b1120}
+.cb-hd{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);
+  background:rgba(23,33,56,.65)}
+.cb-hd .fn{font-family:var(--mono);font-size:12.5px;color:var(--cam)}
+.cb-hd .fd{font-size:12px;color:var(--ink-faint)}
+.copybtn{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ink-faint);
+  border:1px solid var(--line2);background:transparent;border-radius:6px;padding:3px 11px;cursor:pointer}
+.copybtn:hover{color:var(--accent-deep);border-color:var(--fuse)}
+.codeblock pre{margin:0;padding:18px 20px;overflow-x:auto}
+.codeblock code{font-family:var(--mono);font-size:12.8px;line-height:1.78;background:transparent;padding:0}
+
+/* 时间线 */
+.tl-card{border:1px solid var(--line);border-radius:13px;margin:11px 0;background:var(--card);
+  overflow:hidden;transition:border-color .25s}
+.tl-card:hover{border-color:var(--line2)}
+.tl-card.open{border-color:var(--fuse)}
+.tl-head{display:flex;align-items:baseline;gap:13px;padding:14px 19px;cursor:pointer;user-select:none;
+  flex-wrap:wrap}
+.tl-year{font-family:var(--mono);font-size:11.5px;color:var(--accent-deep);letter-spacing:.05em;flex-shrink:0}
+.tl-name{font-family:var(--serif);font-weight:700;font-size:16px}
+.tl-tag{font-size:11.5px;color:var(--ink-faint);font-family:var(--mono)}
+.tl-toggle{margin-left:auto;font-family:var(--mono);font-size:15px;color:var(--ink-faint);
+  transition:transform .25s;flex-shrink:0}
+.tl-card.open .tl-toggle{transform:rotate(45deg);color:var(--accent)}
+.tl-head:hover .tl-name{color:var(--accent-deep)}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease}
+.tl-card.open .tl-body{max-height:520px}
+.tl-body-in{padding:2px 19px 17px;font-size:14px;color:var(--ink-dim);border-top:1px dashed var(--line)}
+.tl-body-in p{margin:10px 0;font-size:13.8px}
+.tl-body-in a{text-decoration:none}
+
+/* 页脚 */
+footer{max-width:1140px;margin:70px auto 0;padding:34px 26px 46px;border-top:1px solid var(--line);
+  font-size:13px;color:var(--ink-faint)}
+footer h5{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--accent-deep);
+  margin-bottom:14px;font-weight:600}
+footer ol{margin-left:20px}
+footer li{margin:6px 0;font-size:12.8px;color:var(--ink-faint);line-height:1.7}
+footer a{color:var(--accent-deep);text-decoration:none}
+footer a:hover{text-decoration:underline}
+.backbar{display:flex;gap:10px;margin:34px 0 8px;flex-wrap:wrap}
+.backbar a{font-size:13px;color:var(--ink-faint);border:1px solid var(--line);border-radius:8px;
+  padding:8px 16px;text-decoration:none;background:var(--card)}
+.backbar a:hover{color:var(--accent-deep);border-color:var(--fuse)}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="bevfusion">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<nav data-legacy-nav>
+  <div class="nav-inner">
+    <div class="brand"><span>BEVFusion <em>深度解读</em></span></div>
+    <div class="navlinks">
+      <a href="#bg">背景动机</a><a href="#arch">统一框架</a><a href="#lift">视图变换</a><a href="#pool">高效池化</a><a href="#fuse">融合模块</a><a href="#code">代码</a><a href="#exp">实验</a><a href="#follow">后续进展</a><a href="#end">总结</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <span class="kicker">论文精读 · NEURIPS 2022 × ICRA 2023 · 同名双璧</span>
+  <h1>BEVFusion：<span class="grad">在鸟瞰图上「会师」</span>的多传感器融合
+    <span class="en">Multi-Task Multi-Sensor Fusion with Unified Bird's-Eye View Representation（MIT）<br>× BEVFusion: A Simple and Robust LiDAR-Camera Fusion Framework（阿里 · 北大）</span>
+  </h1>
+  <div class="chips">
+    <span class="chip"><span class="dot cam"></span><b>MIT 版</b>：Zhijian Liu*、Haotian Tang*、Alexander Amini、Xinyu Yang、Huizi Mao、Daniela Rus、Song Han</span>
+    <span class="chip"><span class="dot lid"></span><b>阿里·北大版</b>：Tingting Liang*、Hongwei Xie*、Kaicheng Yu*、钟毓夏/林志威、Yongtao Wang† 等</span>
+    <span class="chip">机构：<b>MIT</b>（ICRA 2023）× <b>阿里达摩院 · 北京大学</b>（NeurIPS 2022）</span>
+    <a class="chip" href="https://arxiv.org/abs/2205.13542" target="_blank">arXiv:2205.13542（MIT）↗</a>
+    <a class="chip" href="https://arxiv.org/abs/2205.13790" target="_blank">arXiv:2205.13790（阿里）↗</a>
+    <a class="chip" href="https://github.com/mit-han-lab/bevfusion" target="_blank">代码：mit-han-lab/bevfusion ↗</a>
+    <a class="chip" href="https://github.com/ADLab-AutoDrive/BEVFusion" target="_blank">代码：ADLab-AutoDrive/BEVFusion ↗</a>
+  </div>
+  <div class="stats">
+    <div class="stat" style="--sc:var(--fuse)"><div class="v">40×</div><div class="k">BEV 池化加速<br>500ms → 12ms</div></div>
+    <div class="stat" style="--sc:var(--fuse)"><div class="v">72.9</div><div class="k">nuScenes test NDS<br>（MIT 版 SOTA）</div></div>
+    <div class="stat" style="--sc:var(--cam)"><div class="v">8.4 FPS</div><div class="k">RTX 3090 实测<br>MACs 仅为 TransFusion 的 1/1.9</div></div>
+    <div class="stat" style="--sc:var(--lid)"><div class="v">+13.6%</div><div class="k">BEV 地图分割 mIoU<br>（vs 纯 LiDAR）</div></div>
+    <div class="stat" style="--sc:var(--lid)"><div class="v">+28.9%</div><div class="k">LiDAR 故障下 mAP 优势<br>（阿里版鲁棒设定）</div></div>
+  </div>
+  <p style="margin-top:18px;font-size:14px;color:var(--ink-faint)">
+    一个有趣的巧合：两篇同名论文相隔<b>一天</b>挂上 arXiv（2022-05-26 / 05-27），不约而同给出同一个答案——<b>把融合搬到 BEV 空间</b>。
+    MIT 版为「效率与多任务通用性」正名，阿里·北大版为「模态解耦与传感器失效鲁棒性」立传。本篇按双璧对照的方式讲透这条分水岭式的工作线。
+  </p>
+</header>
+
+<main>
+<!-- ==================== 01 背景 ==================== -->
+<section id="bg">
+  <div class="stag">SECTION 01</div>
+  <h2>背景：传感器融合该「在哪一层」会师？</h2>
+  <p>自动驾驶车辆同时搭载相机、LiDAR 与毫米波雷达（Waymo 的车有 29 个相机、6 个雷达、5 个激光雷达）。相机携带<b>稠密语义</b>（颜色、纹理、车道线），LiDAR 携带<b>精确几何</b>（距离、形状），雷达给出瞬时速度——融合它们是刚需。但不同传感器的数据活在不同视图里：相机在透视图，LiDAR 在 3D/俯视空间。<b>融合之前，必须先回答：统一到哪个空间？</b></p>
+
+  <div class="cmp3">
+    <div class="cc cam">
+      <div class="tagline">ROUTE A · TO-CAMERA</div>
+      <h4>投影到相机视图：几何有损</h4>
+      <p>把 LiDAR 点云投到图像平面当 RGB-D 处理。问题在于：3D 里相距很远的点（近处红、远处蓝）在 2D 上可能是邻居——<b>深度图上的「相邻」不等于空间相邻</b>。几何被透视投影扭曲，对 3D 检测这类几何任务先天不利。</p>
+    </div>
+    <div class="cc lid">
+      <div class="tagline">ROUTE B · TO-LIDAR</div>
+      <h4>投影到点云：语义有损（2022 前主流）</h4>
+      <p>PointPainting / MVP / TransFusion 一系：把图像特征「刷」到 LiDAR 点或提案上。致命伤是密度错配——32 线 LiDAR 一帧只能匹配到<b>不足 5% 的相机特征，其余 95% 被直接丢弃</b>。对语义任务（如 BEV 地图分割）近乎失效。</p>
+    </div>
+    <div class="cc fuse">
+      <div class="tagline">ROUTE C · TO-BEV（本文）</div>
+      <h4>会师 BEV：几何与语义两全</h4>
+      <p>LiDAR→BEV 只是沿 z 轴压扁，<b>不引入几何失真</b>；相机→BEV 把每个像素沿射线撒回 3D，<b>保留全部语义密度</b>。而几乎所有下游任务（检测、分割、跟踪、预测）的输出空间本来就在 BEV——鱼与熊掌可以兼得。</p>
+    </div>
+  </div>
+
+  <h3><span class="no">1.1</span>点级融合的「5% 浪费」</h3>
+  <p>把相机特征投到 LiDAR 点上的匹配率可以写成：</p>
+  $$\eta = \frac{\big|\{\,p \in \mathcal{P}_{\text{LiDAR}} : \pi(p)\ \text{落在图像内}\,\}\big|}{N_{\text{cam feat}}} \;\approx\; 5\%$$
+  <p>分母是相机特征总数（稠密），分子是能被 LiDAR 点「接住」的那一小撮。下面这个演示把这件事画出来：<span class="hl-cam">青色网格</span>是相机稠密特征图，<span class="hl-lid">橙色点</span>是 LiDAR 点；拖动滑杆减少 LiDAR 线数，匹配率会进一步崩塌。</p>
+
+  <div class="demo">
+    <div class="demo-hd"><span class="dno">DEMO 01</span><span class="dt">点级融合的语义浪费：稠密特征 × 稀疏点</span><span class="ds">拖动滑杆改变 LiDAR 线数</span></div>
+    <div class="demo-bd">
+      <canvas id="waste-canvas"></canvas>
+      <div class="drow">
+        <span class="dlab">LiDAR 线数</span>
+        <input type="range" id="waste-beams" min="4" max="32" step="4" value="32">
+        <span class="dlab" id="waste-beams-v">32 线</span>
+        <button class="dbtn on" id="waste-play">▶ 投影动画</button>
+      </div>
+      <div class="drow" id="waste-read" style="font-family:var(--mono);font-size:12px"></div>
+    </div>
+    <div class="demo-ft">每个青色格子代表一份相机特征。点级融合只保留「恰好被 LiDAR 点命中」的格子（高亮），其余全部作废——<b>这正是 PointPainting/MVP 一系在语义任务上水土不服的根源</b>。LiDAR 越稀疏，浪费越极端。</div>
+  </div>
+
+  <div class="note c-violet">
+    <b>双璧分工：</b>面对同一个病灶，两篇 BEVFusion 给出的「主治方向」不同——
+    MIT 版盯住<b>效率与任务通用性</b>（视图变换占 80% 运行时 → 优化 BEV 池化；一个框架同时做检测 + 地图分割）；
+    阿里·北大版盯住<b>系统鲁棒性</b>（旧框架的图像特征查询依赖原始点云，LiDAR 一旦故障整个融合直接瘫痪 → 两条流彻底解耦）。
+  </div>
+</section>
+<!-- ==================== 02 统一框架 ==================== -->
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker></defs><text x="480" y="26" text-anchor="middle" font-size="14" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-weight="bold">BEVFusion（MIT）：相机与 LiDAR 双流 BEV 特征融合</text><rect x="20" y="70" width="100" height="50" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="99.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">多目图像</text><rect x="150" y="70" width="110" height="50" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="205.0" y="91.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">图像骨干</text><text x="205.0" y="106.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Swin / ResNet</text><rect x="290" y="70" width="130" height="50" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="355.0" y="91.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">LSS 视锥抬升</text><text x="355.0" y="106.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">深度分布外积</text><rect x="450" y="70" width="130" height="50" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="515.0" y="99.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">相机 BEV 特征</text><rect x="20" y="250" width="100" height="50" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="70.0" y="279.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">LiDAR 点云</text><rect x="150" y="250" width="110" height="50" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="205.0" y="271.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">体素化</text><text x="205.0" y="286.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">Voxel / Pillar</text><rect x="290" y="250" width="130" height="50" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/><text x="355.0" y="271.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">3D 稀疏骨干</text><text x="355.0" y="286.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">SparseConv</text><rect x="450" y="250" width="130" height="50" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="515.0" y="279.5" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">LiDAR BEV 特征</text><rect x="620" y="150" width="105" height="70" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/><text x="672.5" y="181.0" text-anchor="middle" font-size="12" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">BEV 特征拼接</text><text x="672.5" y="196.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">通道维 concat</text><rect x="760" y="150" width="120" height="70" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/><text x="820.0" y="181.0" text-anchor="middle" font-size="13" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">共享 BEV 编码器</text><text x="820.0" y="196.0" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">全卷积，高效</text><rect x="895" y="120" width="50" height="40" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="920.0" y="144.5" text-anchor="middle" font-size="12" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">检测头</text><rect x="895" y="220" width="50" height="40" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/><text x="920.0" y="244.5" text-anchor="middle" font-size="12" fill="#1c2033" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">分割头</text><polyline points="120,95 150,95" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="260,95 290,95" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="420,95 450,95" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="120,275 150,275" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="260,275 290,275" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="420,275 450,275" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="580,95 600,95 600,170 620,170" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="580,275 600,275 600,200 620,200" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="725,185 760,185" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="880,168 888,168 888,140 895,140" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><polyline points="880,202 888,202 888,240 895,240" fill="none" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/><text x="672" y="238" text-anchor="middle" font-size="11" fill="#4a5168" font-family="ui-monospace,monospace">2C×H×W</text><text x="480" y="340" text-anchor="middle" font-size="11" fill="#4a5168" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif">两路 BEV 对齐到同一栅格后拼接，单一 BEV 空间完成检测与分割</text></svg>
+<figcaption>图 · BEVFusion 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="arch">
+  <div class="stag">SECTION 02</div>
+  <h2>统一 BEV 表征：双流框架全景</h2>
+  <p>两篇 BEVFusion 的骨架一致：<b>相机流与 LiDAR 流各自独立编码、独立变换到 BEV，在 BEV 空间拼接后由共享编码器融合</b>。与 TransFusion 式「让 LiDAR 提案去图像里查特征」的耦合设计相比，这里是彻底的<b>模态解耦</b>——任一传感器罢工，另一条流照常运转。悬停下图中的模块可查看说明。</p>
+
+  <div class="fig" id="arch-fig">
+    <svg id="arch-svg" viewBox="0 0 980 470" preserveAspectRatio="xMidYMid meet" role="img" aria-label="BEVFusion 双流架构图"></svg>
+    <div class="figcap">图 1 · BEVFusion 统一框架。<span class="hl-cam">青 = 相机流</span>，<span class="hl-lid">橙 = LiDAR 流</span>，<span class="hl-fuse">紫 = BEV 融合</span>。悬停模块查看细节（MIT 版主图，虚线为阿里版差异点）。</div>
+  </div>
+
+  <h3><span class="no">2.1</span>双璧对照：一个公式，两种实现</h3>
+  <p>两版 BEVFusion 共享同一个抽象：<b>两条独立流 → BEV 对齐 → 拼接 → 共享 BEV 编码器</b>。差别在具体组件选型上：</p>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>组件</th><th>MIT 版（ICRA 2023）</th><th>阿里·北大版（NeurIPS 2022）</th></tr></thead>
+      <tbody>
+        <tr><td>相机骨干</td><td>Swin-T + FPN（1/8 特征图）</td><td>Dual-Swin-T + FPN + <b>ADP</b>（自适应池化 + 1×1 卷积统一通道）</td></tr>
+        <tr><td>视图变换</td><td>LSS + <b>高效 BEV 池化</b>（预计算 + 区间规约）</td><td>LSS 深度分类 + <b>S2C</b>（spatial-to-channel 拼接，保分辨率）</td></tr>
+        <tr><td>LiDAR 编码器</td><td>VoxelNet（0.075 m / 0.1 m 体素）</td><td>PointPillars / CenterPoint / TransFusion-L 即插即用</td></tr>
+        <tr><td>融合方式</td><td>通道拼接 + 全卷积 BEV 编码器（残差块吸收深度误差引起的局部错位）</td><td>拼接 + 3×3 卷积 + <b>SE 式动态通道门控</b> \(f_{\text{ada}}\)</td></tr>
+        <tr><td>训练策略</td><td>单阶段联合训练，多任务共享</td><td>两阶段：双流分别预训练 → 9 epoch 联合微调</td></tr>
+        <tr><td>检测头 / 任务</td><td>类别专属中心热图头；检测 + BEV 地图分割多任务，任务间网格采样</td><td>TransFusion / CenterPoint 检测头（专注检测）</td></tr>
+        <tr><td>主打卖点</td><td><b>效率</b>：1.35× 延迟下降、1.5× MACs 下降；多任务通用</td><td><b>鲁棒</b>：LiDAR 故障场景 +15.7%~28.9% mAP</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>形式化地，给定相机图像 \(\{I_k\}_{k=1}^{N}\) 与点云 \(P\)，两版框架都是：</p>
+  $$F_{\text{BEV}} = \mathcal{F}\Big(\ \phi_{\text{cam}}^{B}\big(\mathcal{V}(F_{\text{cam}})\big),\ \phi_{\text{lid}}^{B}(P)\ \Big)$$
+  <p>其中 \(\mathcal{V}\) 是相机→BEV 的视图变换，\(\phi^{B}\) 是各模态自己的 BEV 编码器，\(\mathcal{F}\) 是 BEV 融合模块。<b>关键性质：相机流完全不依赖 LiDAR 输入</b>——这正是阿里版敢于做「LiDAR 故障」实验的架构基础，而 TransFusion 一系做不到。</p>
+</section>
+
+<!-- ==================== 03 视图变换 ==================== -->
+<section id="lift">
+  <div class="stag">SECTION 03</div>
+  <h2>相机→BEV 视图变换：Lift-Splat 的数学</h2>
+  <p>相机流的核心难题是「把 2D 像素撒回 3D」。两版都采用 LSS（Lift, Splat, Shoot，Philion & Fidler 2020）范式。分三步：</p>
+  <h3><span class="no">3.1</span>Lift：把每个像素「抬」成一条射线上的特征点云</h3>
+  <p>对每张图像的每个像素 \((u,v)\)，沿其射线离散化出 \(D\) 个深度候选。网络同时预测<b>上下文特征</b> \(c\in\mathbb{R}^{C}\) 与<b>深度分布</b> \(\alpha\in\Delta^{D-1}\)，外积得到每个深度格点的特征：</p>
+  $$p_{(u,v,d)} = \alpha_d \cdot c_{(u,v)} \in \mathbb{R}^{C}$$
+  <p>6 相机 × 32×88 特征图 × 118 个深度桶（1–60 m，步长 0.5 m）≈ <b>200 万个特征点</b>——比 LiDAR 点云稠密两个数量级。这是「相机贡献语义密度」的定量体现，也是点级融合浪费 95% 的根源。</p>
+  <h3><span class="no">3.2</span>Splat：把特征点云拍进 BEV 网格</h3>
+  <p>每个特征点按外参/内参变换到自车坐标系，落入 BEV 网格后按<b>求和池化</b>聚合：</p>
+  $$F_{\text{BEV}}[g] = \sum_{(u,v,d)\,:\,\operatorname{voxelize}(x_{uvd})=g} \alpha_d\, c_{(u,v)}$$
+  <p>这个「撒点」步骤看似平凡，却是整条流水线的性能瓶颈——MIT 版实测它吃掉约 <b>80% 的运行时</b>。如何把它从 500 ms 压到 12 ms，是 §04 的主题。</p>
+
+  <div class="demo">
+    <div class="demo-hd"><span class="dno">DEMO 02</span><span class="dt">Lift-Splat 交互：深度分布如何决定 BEV 落点</span><span class="ds">点击图像或拖动深度滑杆</span></div>
+    <div class="demo-bd">
+      <canvas id="lift-canvas"></canvas>
+      <div class="drow">
+        <span class="dlab">预测深度分布峰值</span>
+        <input type="range" id="lift-depth" min="4" max="56" step="2" value="24">
+        <span class="dlab" id="lift-depth-v">24 m</span>
+        <button class="dbtn on" id="lift-anim">▶ 流动动画</button>
+      </div>
+      <div class="drow" id="lift-read" style="font-family:var(--mono);font-size:12px"></div>
+    </div>
+    <div class="demo-ft">左：图像平面上的像素与射线；右：BEV 俯视。深度分布 \(\alpha_d\) 越尖锐，特征越集中在一个 BEV 格点；分布越弥散（深度不确定），特征沿射线涂抹——这就是<b>深度误差会引起局部错位、需要后续卷积编码器补偿</b>的原因。</div>
+  </div>
+
+  <div class="note c-cam">
+    <b>阿里版的两个小改进：</b>① <b>ADP</b>——FPN 上采样后的多层特征先过自适应平均池化 + 1×1 卷积再拼接，统一分辨率与通道；② <b>S2C（Spatial-to-Channel）</b>——把高分辨率 BEV 特征的空间维度折叠进通道（reshape 而非池化/步长 3D 卷积），再接四个 3×3 卷积，得到<b>全分辨率</b>的相机 BEV 特征，细粒度信息不流失。
+  </div>
+</section>
+<!-- ==================== 04 高效池化 ==================== -->
+<section id="pool">
+  <div class="stag">SECTION 04</div>
+  <h2>高效 BEV 池化：500 ms → 12 ms 的工程解剖</h2>
+  <p>MIT 版最具「系统味」的贡献，是把 LSS 的 Splat（BEV 池化）从朴素实现优化了 <b>40 倍</b>。先看朴素实现为什么慢：200 万个特征点要按 BEV 网格聚合，标准做法是「排序 → 前缀和 → 前缀和差分」的三段式核函数：</p>
+  $$S[g] = \sum_{i \in \text{grid } g} p_i \quad\Longleftrightarrow\quad S[g] = \text{prefix}(\text{rank}[g+1]) - \text{prefix}(\text{rank}[g])$$
+  <p>瓶颈在于前缀和需要对全部 200 万点做<b>树形规约（tree reduction）</b>：每一轮的部分和都要写回 DRAM 再读入，带宽被反复浪费。MIT 版的两步优化：</p>
+  <div class="cmp2">
+    <div class="cc cam">
+      <div class="tagline">优化一 · 预计算</div>
+      <h4>网格关联：17 ms → 4 ms（1.9×）</h4>
+      <p>关键观察：<b>相机几何在校准后是固定的</b>——每帧的点数、每个点落在哪个 BEV 格、排序后的 rank，全部不变。于是离线算好每个点的网格索引与排序区间边界，在线查表即可，完全免掉逐帧的排序开销。</p>
+    </div>
+    <div class="cc lid">
+      <div class="tagline">优化二 · 区间规约</div>
+      <h4>特征聚合：500 ms → 2 ms（22.1×）</h4>
+      <p>换一个并行视角：<b>不再「按点规约」，而是「按格子分工」</b>——每个 BEV 网格占一个 GPU 线程，直接遍历预计算好的区间，把落在自己格内的特征求和。没有树形规约、没有中间结果写回 DRAM，访存次数从「随点数增长」降为「随格数增长」。</p>
+    </div>
+  </div>
+  <p>可扩展性数据最能说明问题（相机 FPN 输出步长 1/16、1/8、1/4，即特征越来越稠密）：</p>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>FPN 步长</th><th>朴素 LSS 池化</th><th>优化后（预计算 + 区间规约）</th><th>加速比</th></tr></thead>
+      <tbody>
+        <tr><td>1/16</td><td>136.8 ms</td><td>4.8 ms</td><td>28.5×</td></tr>
+        <tr><td>1/8</td><td>512.1 ms</td><td>12.0 ms</td><td>42.7×</td></tr>
+        <tr><td>1/4</td><td>2127.3 ms</td><td>45.1 ms</td><td>47.2×</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="demo">
+    <div class="demo-hd"><span class="dno">DEMO 03</span><span class="dt">BEV 池化延迟对比：前缀和 vs 区间规约</span><span class="ds">切换 FPN 步长</span></div>
+    <div class="demo-bd">
+      <canvas id="pool-canvas"></canvas>
+      <div class="drow">
+        <span class="dlab">FPN 步长</span>
+        <button class="dbtn" data-res="0">1/16</button>
+        <button class="dbtn on" data-res="1">1/8</button>
+        <button class="dbtn" data-res="2">1/4</button>
+        <button class="dbtn on" id="pool-anim">▶ 重放</button>
+      </div>
+      <div class="drow" id="pool-read" style="font-family:var(--mono);font-size:12px"></div>
+    </div>
+    <div class="demo-ft">特征越稠密（步长越小），朴素前缀和实现的延迟<b>非线性爆炸</b>（树形规约的访存随点数增长），而区间规约只随 BEV 格数缓慢上升。<b>正是这 40 倍，让「相机 BEV 特征可以更稠密」这件事第一次变得实用</b>——反过来支撑了 §03 的精度。</div>
+  </div>
+</section>
+
+<!-- ==================== 05 融合模块 ==================== -->
+<section id="fuse">
+  <div class="stag">SECTION 05</div>
+  <h2>融合模块：静态卷积 vs 动态门控</h2>
+  <p>两条流的 BEV 特征对齐后，如何在通道层面「谈判」？两版给出了两种复杂度递增的答案：</p>
+  <div class="cmp2">
+    <div class="cc fuse">
+      <div class="tagline">MIT 版 · 静态融合</div>
+      <h4>拼接 + 全卷积 BEV 编码器</h4>
+      <p>直接沿通道维拼接，接一组带残差连接的全卷积 BEV 编码器。卷积的<b>平移等变性</b>恰好能吸收相机深度估计误差带来的<b>局部错位</b>——不需要显式对齐，用容量换鲁棒，简单但有效。</p>
+    </div>
+    <div class="cc cam">
+      <div class="tagline">阿里·北大版 · 动态融合</div>
+      <h4>拼接 + 3×3 卷积 + SE 式通道门控</h4>
+      <p>拼接后先过 3×3 卷积压到 LiDAR 通道数，再用 SE（Squeeze-and-Excitation）式注意力按全局上下文<b>动态重加权每个通道</b>：</p>
+      <p style="margin:8px 0 0">\(f_{\text{adaptive}}(F) = \sigma\big(W\cdot f_{\text{avg}}(F)\big)\odot F\)</p>
+    </div>
+  </div>
+  <p>其中 \(f_{\text{avg}}\) 是全局平均池化，\(W\) 是可学习变换，\(\sigma\) 是 sigmoid。门控让网络能<b>按场景决定信谁</b>——夜里相机特征不可信就压低相机通道，LiDAR 稀疏区就抬高相机通道。这与「LiDAR 故障鲁棒性」的卖点直接呼应。</p>
+  <div class="note c-green">
+    <b>设计哲学对照：</b>MIT 版把「错位补偿」交给<b>空间维度</b>（卷积核的局部感受野），阿里版把「模态置信」交给<b>通道维度</b>（SE 门控）。前者胜在简洁、无需额外训练信号；后者胜在可解释、可对抗传感器退化。两者都成立——这也预示了后续工作会在「如何更细粒度地加权」上继续内卷（见 §08）。
+  </div>
+</section>
+
+<!-- ==================== 06 代码 ==================== -->
+<section id="code">
+  <div class="stag">SECTION 06</div>
+  <h2>代码精读：三个核心算子</h2>
+
+  <h3><span class="no">6.1</span>高效 BEV 池化：预计算 + 区间规约核</h3>
+  <div class="codeblock">
+    <div class="cb-hd"><span><span class="fn">bev_pool_v2.py</span>（MIT 版 · 伪代码还原）</span><button class="copybtn">复制</button></div>
+    <pre><code class="language-python"># ---------- 预计算（仅跑一次，相机校准固定） ----------
+# ranks: 每个特征点排序后的位置；interval_starts/lengths: 每个 BEV 格的区间
+interval_starts, interval_lengths, ranks = precompute_grid_association(
+    coords, grid_size, bev_h, bev_w)      # 17ms -> 4ms
+
+# ---------- 区间规约核：每个 BEV 格一个线程 ----------
+def interval_reduction_kernel(x, ranks, interval_starts, interval_lengths, out):
+    g = cuda.thread_idx()                       # 一个线程负责一个 BEV 格 g
+    start, length = interval_starts[g], interval_lengths[g]
+    acc = 0
+    for i in range(start, start + length):      # 直接遍历落在 g 内的点
+        acc += x[ranks[i]]                      # 无树形规约，无部分和写回 DRAM
+    out[g] = acc                                # 500ms -> 2ms（22.1x）</code></pre>
+  </div>
+
+  <h3><span class="no">6.2</span>Lift-Splat：外积 Lift + 求和 Splat</h3>
+  <div class="codeblock">
+    <div class="cb-hd"><span><span class="fn">lift_splat.py</span>（视图变换核心）</span><button class="copybtn">复制</button></div>
+    <pre><code class="language-python"># x: (B, N, D, fH, fW, C) 上下文特征；depth: (B, N, D, fH, fW) 深度分布
+x = x * depth.unsqueeze(-1)              # Lift: 外积 p = alpha_d * c_(u,v)
+# geom: 预先算好的每个 (N, D, fH, fW) 点在自车坐标系中的 3D 坐标
+x = x.view(B, N, D * fH * fW, C)
+geom = geom.view(B, N, D * fH * fW, 3)
+x = bev_pool_v2(x, geom)                 # Splat: 按 BEV 网格求和池化（优化版）</code></pre>
+  </div>
+
+  <h3><span class="no">6.3</span>动态融合：SE 式通道门控</h3>
+  <div class="codeblock">
+    <div class="cb-hd"><span><span class="fn">dynamic_fusion.py</span>（阿里·北大版）</span><button class="copybtn">复制</button></div>
+    <pre><code class="language-python"># f_cam: (B, C1, H, W) 相机 BEV 特征；f_lid: (B, C2, H, W) LiDAR BEV 特征
+f = torch.cat([f_cam, f_lid], dim=1)           # 通道拼接
+f = conv3x3(f)                                 # 静态融合 -> (B, C_lid, H, W)
+w = torch.sigmoid(fc(f.mean(dim=(2, 3))))      # f_adaptive: SE 门控
+f = f * w.unsqueeze(-1).unsqueeze(-1)          # 按场景动态重加权通道</code></pre>
+  </div>
+</section>
+<!-- ==================== 07 实验 ==================== -->
+<section id="exp">
+  <div class="stag">SECTION 07</div>
+  <h2>实验：精度、效率、鲁棒性三线告捷</h2>
+
+  <h3><span class="no">7.1</span>3D 检测：nuScenes 主结果</h3>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>方法</th><th>融合方式</th><th>val mAP / NDS</th><th>test mAP / NDS</th><th>效率（vs TransFusion）</th></tr></thead>
+      <tbody>
+        <tr><td>TransFusion</td><td>点级查询</td><td>67.5 / 71.3</td><td>68.9 / 71.7</td><td>1.0× 延迟 / 1.0× MACs</td></tr>
+        <tr><td><b>BEVFusion（MIT）</b></td><td>BEV 拼接</td><td><b>68.5 / 71.4</b></td><td><b>70.2 / 72.9</b></td><td><b>1.3× 更快 / 1.9× 更少 MACs</b></td></tr>
+        <tr><td><b>BEVFusion（阿里，*）</b></td><td>BEV 拼接 + SE 门控</td><td><b>69.6 / 72.1</b></td><td><b>71.3 / 73.3</b></td><td>—（专注精度与鲁棒）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>「*」为叠加 BEV 空间数据增强（沿用 MIT 版实现）。MIT 版对 PointPainting/MVP 一系的优势更夸张：<b>1.6× 速度、1.5× 更少 MACs，同时 test mAP +3.8</b>——性能与效率第一次不再互斥。</p>
+
+  <h3><span class="no">7.2</span>BEV 地图分割：点级融合失效的照妖镜</h3>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>模态</th><th>mIoU（val）</th><th>相对纯相机</th><th>相对纯 LiDAR</th></tr></thead>
+      <tbody>
+        <tr><td>仅相机（C）</td><td>56.6</td><td>—</td><td>+8.0</td></tr>
+        <tr><td>仅 LiDAR（L）</td><td>48.6</td><td>−8.0</td><td>—</td></tr>
+        <tr><td><b>BEVFusion（L+C）</b></td><td><b>62.7</b></td><td><b>+6.0</b></td><td><b>+13.6</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>分割是一个<b>语义稠密</b>的任务，正是点级融合「浪费 95% 相机特征」的照妖镜：相机单模态就能拿到 56.6，而 PointPainting 式融合几乎帮不上忙。BEVFusion 把相机语义完整搬进 BEV，mIoU 直接 +6.0 / +13.6。</p>
+
+  <h3><span class="no">7.3</span>鲁棒性：传感器失效下的极限测试</h3>
+  <div class="cmp2">
+    <div class="cc lid">
+      <div class="tagline">MIT 版 · 恶劣天气/光照</div>
+      <h4>雨天 +10.7，夜晚 +12.8</h4>
+      <p>把验证集按场景切分后，BEVFusion 相对单模态的优势在<b>雨天（+10.7 mAP）与夜晚（+12.8 mAP）</b>被进一步放大——恰好对应相机最容易失效的场景，证明融合真正学到了互补。</p>
+    </div>
+    <div class="cc cam">
+      <div class="tagline">阿里·北大版 · LiDAR 故障</div>
+      <h4>+15.7% ~ +28.9% mAP</h4>
+      <p>训练/测试时以 p=0.5 概率<b>随机丢弃 GT 框内的 LiDAR 点</b>（模拟雨雾、污渍、镜面反射导致的真实失效），BEVFusion 超越各基线 15.7%~28.9% mAP——<b>首个系统处理真实 LiDAR 故障场景</b>的融合框架。</p>
+    </div>
+  </div>
+
+  <div class="demo">
+    <div class="demo-hd"><span class="dno">DEMO 04</span><span class="dt">传感器失效模拟器：解耦融合 vs 耦合融合</span><span class="ds">拖动故障强度</span></div>
+    <div class="demo-bd">
+      <canvas id="fail-canvas"></canvas>
+      <div class="drow">
+        <span class="dlab">LiDAR 故障强度</span>
+        <input type="range" id="fail-sev" min="0" max="100" step="5" value="0">
+        <span class="dlab" id="fail-sev-v">0%</span>
+        <button class="dbtn on" id="fail-anim">▶ 重放</button>
+      </div>
+      <div class="drow" id="fail-read" style="font-family:var(--mono);font-size:12px"></div>
+    </div>
+    <div class="demo-ft">耦合式融合（如 TransFusion）的图像特征查询<b>依赖原始点云</b>——点云一旦缺失，相机特征也无从查起，性能随故障强度<b>非线性崩塌</b>。解耦的 BEVFusion 相机流独立运转，曲线下降平缓得多。拖滑杆看两条曲线的分叉。</div>
+  </div>
+
+  <h3><span class="no">7.4</span>Waymo：单模型打 25 模型集成</h3>
+  <p>MIT 版在 Waymo Open Dataset 上，用 <b>60% 的输入帧数、单一模型 + TTA</b>，就超过了 DeepFusion 的 25 模型集成 + TTA——把「简单高效」的卖点从 nuScenes 复现到了另一个数据集，排除了过拟合单一基准的嫌疑。</p>
+</section>
+
+<!-- ==================== 08 后续进展 ==================== -->
+<section id="follow">
+  <div class="stag">SECTION 08</div>
+  <h2>后续进展：BEV 融合成为主流之后</h2>
+  <p>BEVFusion 之后，多模态融合的主战场从「在哪融合」转向「如何更细、更鲁棒、更省时序」。点击卡片展开细节。</p>
+  <div class="tl">
+    <div class="tl-card open">
+      <div class="tl-head"><span class="tl-year">2022</span><span class="tl-name">DeepInteraction</span><span class="tl-tag">NeurIPS'22 · test 73.4 NDS</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">不再只在 BEV 融合一次，而是让两种模态在编码全程<b>双向交互</b>（点云 query 查图像、图像 query 查点云）。精度更高，但重新引入了耦合——鲁棒性上后退一步。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2023</span><span class="tl-name">MetaBEV</span><span class="tl-tag">ICCV'23 · 传感器失效 MoE</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">用<b>混合专家</b>显式建模「模态在/不在」的组合，把 BEVFusion 的鲁棒性卖点做成一等公民。缺失模态场景显著更稳，但正常场景精度不增反降。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2023</span><span class="tl-name">CMT</span><span class="tl-tag">ICCV'23 · test 74.1 NDS / 72.0 mAP</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">把相机与 LiDAR token <b>拼成同一条序列</b>交给标准 Transformer 端到端融合，不加显式几何对齐。结构极简、精度极高，成为「无显式 BEV」路线的代表。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2023</span><span class="tl-name">EA-LSS</span><span class="tl-tag">2023 · test 74.4 NDS / 72.2 mAP</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">直面 LSS 的深度估计误差：<b>边缘感知</b>地在深度边界处加密采样，减轻特征沿射线涂抹。可插拔地接到 BEVFusion 上再涨一截（+TTA/集成 77.6/76.6）。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2023</span><span class="tl-name">UniTR · SparseFusion</span><span class="tl-tag">NeurIPS'23 · test 74.5 NDS</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">UniTR 用 DSVT 稀疏体素 Transformer 统一处理两种模态；SparseFusion 把<b>稀疏表示</b>引入融合，相机特征不再稠密铺满 BEV，效率再进一步。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2023</span><span class="tl-name">BEVFusion4D · UniBEV</span><span class="tl-tag">2023 · 时序 / 缺失模态</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">BEVFusion4D 把时序信息引入融合（val 73.5/72.0）；UniBEV 用 CNW 融合专打<b>整路模态缺失</b>（平均 52.5 vs BEVFusion 43.5 vs MetaBEV 48.7），鲁棒方向继续细分。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2024</span><span class="tl-name">IS-FUSION · GraphBEV</span><span class="tl-tag">CVPR'24 · test 75.2 NDS / 73.0 mAP</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">IS-FUSION 做<b>实例级</b>融合（每个物体单独决定融合权重）；GraphBEV 用图匹配显式对齐两模态的局部错位——把 BEVFusion 留给卷积「隐式吸收」的问题做成了显式求解。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2024</span><span class="tl-name">MV2DFusion · DifFUSER · RCBEVDet</span><span class="tl-tag">2024 · test 76.7 NDS（集成 78.8）</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">MV2DFusion 用「查询融合」在 object query 层面做模态加权；DifFUSER 用扩散模型把 BEV 分割推到 70.04 mIoU（vs BEVFusion 62.7）；RCBEVDet 把雷达拉进融合（72.7 NDS）。</div>
+    </div>
+    <div class="tl-card">
+      <div class="tl-head"><span class="tl-year">2025+</span><span class="tl-name">MambaFusion · SB-BEVFusion</span><span class="tl-tag">ICCV'25 / 2026 · 长序列 / 新范式</span><span class="tl-toggle">+</span></div>
+      <div class="tl-body">MambaFusion 用状态空间模型建模超长跨模态序列（75.9/73.2）；SB-BEVFusion 等继续探索新骨干。融合的主战场已转向<b>长时序、长距离依赖与端到端一体化</b>。</div>
+    </div>
+  </div>
+  <div class="note c-red">
+    <b>一个值得警惕的争议：</b>有复现工作（OpenPCDet 社区）发现，把 BEVFusion 的相机 BEV 特征<b>整体置零</b>，mAP 几乎不掉——「相机到底贡献了什么」在部分实现里仍是个问号。这提醒我们：融合收益不仅取决于架构，更取决于训练策略、数据规模与评测协议。<b>读论文时，鲁棒性与消融实验比主表更能暴露真相</b>。
+  </div>
+</section>
+
+<!-- ==================== 09 总结 ==================== -->
+<section id="end">
+  <div class="stag">SECTION 09</div>
+  <h2>总结：为什么 BEV 是多传感器融合的正确战场</h2>
+  <p>两篇同名 BEVFusion 用一句话共同改写了多模态融合的主流范式：<b>不要在某个传感器的原生视图里迁就另一方，把大家都搬到任务的输出空间——BEV</b>。</p>
+  <div class="cmp3">
+    <div class="cc cam"><div class="tagline">洞见一</div><h4>表征决定上限</h4><p>点级融合浪费 95% 语义、图级投影扭曲几何——融合的天花板在选「战场」那一刻就定了。BEV 是唯一对两种模态都「无损」的空间。</p></div>
+    <div class="cc lid"><div class="tagline">洞见二</div><h4>解耦带来鲁棒</h4><p>让相机流不依赖 LiDAR（反之亦然），传感器失效从「系统崩溃」降级为「单模态退化」。这是阿里版 +28.9% 鲁棒 mAP 的架构根源。</p></div>
+    <div class="cc fuse"><div class="tagline">洞见三</div><h4>系统优化即算法</h4><p>BEV 池化 40× 的加速不是工程注脚——它让「更稠密的相机 BEV」成为可能，直接反哺精度。算法与系统 co-design 是 MIT 版的隐藏主线。</p></div>
+  </div>
+  <p style="margin-top:16px">沿着「<a href="bevformer.html">BEVFormer</a> 学视角变换 → <b>BEVFusion</b> 学多模态融合 → <a href="uniad.html">UniAD</a> 学端到端一体化」的路线，可以完整串起 BEV 感知的三年演进。下一步值得跟进的是长时序融合（BEVFusion4D/MambaFusion）与传感器失效的显式建模（MetaBEV/UniBEV）。</p>
+</section>
+</main>
+
+<footer>
+  <p><b>BEVFusion（MIT）</b>：Liu Z, Tang H, Amini A, et al. BEVFusion: Multi-Task Multi-Sensor Fusion with Unified Bird's-Eye View Representation. <i>ICRA 2023</i>. arXiv:2205.13542.</p>
+  <p><b>BEVFusion（阿里·北大）</b>：Liang T, Xie H, Yu K, et al. BEVFusion: A Simple and Robust LiDAR-Camera Fusion Framework. <i>NeurIPS 2022</i>. arXiv:2205.13790.</p>
+  <p>代码：<a href="https://github.com/mit-han-lab/bevfusion" target="_blank">mit-han-lab/bevfusion</a> · <a href="https://github.com/ADLab-AutoDrive/BEVFusion" target="_blank">ADLab-AutoDrive/BEVFusion</a> · 项目主页：<a href="https://bevfusion.mit.edu" target="_blank">bevfusion.mit.edu</a></p>
+  <p>后续参考：TransFusion / DeepInteraction / MetaBEV / CMT / EA-LSS / UniTR / SparseFusion / BEVFusion4D / UniBEV / IS-FUSION / MV2DFusion / DifFUSER / RCBEVDet / MambaFusion</p>
+  <div class="backbar"><a href="bevformer.html">← 上一篇：BEVFormer</a><a href="index.html">系列首页</a><a href="uniad.html">下一篇：UniAD →</a></div>
+</footer>
+<script>
+/* ---------- KaTeX + 代码高亮 ---------- */
+document.addEventListener('DOMContentLoaded', function(){
+  renderMathInElement(document.body, {delimiters:[
+    {left:'$$', right:'$$', display:true},
+    {left:'\\(', right:'\\)', display:false}
+  ]});
+  document.querySelectorAll('pre code').forEach(function(b){ hljs.highlightElement(b); });
+});
+
+/* ---------- 进度条 + 滚动侦测 ---------- */
+(function(){
+  var bar = document.getElementById('progress');
+  var links = Array.prototype.slice.call(document.querySelectorAll('.navlinks a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function onScroll(){
+    var h = document.documentElement;
+    var p = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    bar.style.transform = 'scaleX(' + p + ')';
+    var y = h.scrollTop + 120, cur = 0;
+    secs.forEach(function(s, i){ if (s && s.offsetTop <= y) cur = i; });
+    links.forEach(function(a, i){ a.classList.toggle('on', i === cur); });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+/* ---------- 复制按钮 ---------- */
+document.querySelectorAll('.copybtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var code = btn.closest('.codeblock').querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(function(){
+      btn.textContent = '已复制'; setTimeout(function(){ btn.textContent = '复制'; }, 1400);
+    });
+  });
+});
+
+/* ---------- 时间线展开 ---------- */
+document.querySelectorAll('.tl-head').forEach(function(h){
+  h.addEventListener('click', function(){ h.parentElement.classList.toggle('open'); });
+});
+
+/* ---------- 架构图悬浮提示 ---------- */
+var archTip = (function(){
+  var t = document.createElement('div'); t.id = 'arch-tip'; t.style.opacity = '0';
+  document.body.appendChild(t);
+  document.addEventListener('mousemove', function(e){
+    if (t.style.opacity === '1'){ t.style.left = (e.clientX + 14) + 'px'; t.style.top = (e.clientY + 12) + 'px'; }
+  });
+  return t;
+})();
+</script>
+<script>
+/* ================= 架构 SVG 构建 ================= */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('arch-svg');
+  var CAM = '#22d3ee', LID = '#f5a623', FUSE = '#a78bfa', INK = '#e9edf7', DIM = '#7c88a8';
+  function mk(tag, attrs, parent){
+    var el = document.createElementNS(NS, tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(el); return el;
+  }
+  /* 箭头 */
+  var defs = mk('defs', {}, svg);
+  [['arrC', CAM], ['arrL', LID], ['arrF', FUSE]].forEach(function(m){
+    var mkd = mk('marker', {id:m[0], markerWidth:8, markerHeight:8, refX:6, refY:3, orient:'auto'}, defs);
+    mk('path', {d:'M0,0 L7,3 L0,6 Z', fill:m[1]}, mkd);
+  });
+  /* 节点：x,y 为中心 */
+  function node(cx, cy, w, h, color, title, sub, tip, dash){
+    var g = mk('g', {'class':'arch-node', 'data-tip': tip}, svg);
+    mk('rect', {x:cx-w/2, y:cy-h/2, width:w, height:h, rx:9, fill:'#131c33',
+      stroke:color, 'stroke-width':1.6, 'stroke-dasharray': dash ? '5 4' : 'none'}, g);
+    var t1 = mk('text', {x:cx, y:cy - (sub ? 6 : -4), 'text-anchor':'middle',
+      'font-size':12.5, 'font-family':'ui-monospace,monospace', fill:color, 'font-weight':600}, g);
+    t1.textContent = title;
+    if (sub){
+      var t2 = mk('text', {x:cx, y:cy+13, 'text-anchor':'middle', 'font-size':10,
+        'font-family':'ui-monospace,monospace', fill:DIM}, g);
+      t2.textContent = sub;
+    }
+    return g;
+  }
+  function wire(x1,y1,x2,y2,color,dash){
+    return mk('line', {x1:x1, y1:y1, x2:x2, y2:y2, stroke:color, 'stroke-width':1.6,
+      'stroke-dasharray': dash ? '5 4' : 'none', 'marker-end':'url(#' + (color===CAM?'arrC':color===LID?'arrL':'arrF') + ')'}, svg);
+  }
+  /* 相机流（上排，青） */
+  node(105, 78, 150, 56, CAM, '6× 相机图像', '256×704 多视角', '6 个环视相机， resized 到 256×704；不同传感器的数据活在不同视图，需先统一空间。');
+  node(275, 78, 140, 56, CAM, 'Swin-T + FPN', '1/8 特征图', '相机骨干 Swin-Tiny + FPN，输出 1/8 分辨率特征。阿里版：Dual-Swin-T + ADP 统一通道。');
+  node(450, 78, 140, 56, CAM, 'LSS 视图变换', 'Lift · Splat', '逐像素预测深度分布，外积成 200 万特征点，撒入 BEV 网格（见 §03）。');
+  node(620, 78, 130, 56, CAM, '相机 BEV 特征', '稠密语义', '相机→BEV 保留全部语义密度，无 5% 浪费。阿里版用 S2C 保全分辨率。');
+  /* LiDAR 流（下排，橙） */
+  node(105, 368, 150, 56, LID, 'LiDAR 点云', '稀疏几何', '原始点云，稀疏但几何精确。');
+  node(275, 368, 140, 56, LID, 'VoxelNet', '0.075m 体素', 'MIT 版：VoxelNet 体素化（检测 0.075m / 分割 0.1m）。阿里版：PointPillars/CenterPoint/TransFusion-L 即插即用。');
+  node(450, 368, 140, 56, LID, 'BEV 编码器', '沿 z 压扁', 'LiDAR→BEV 仅沿高度轴压扁，不引入几何失真。');
+  node(620, 368, 130, 56, LID, 'LiDAR BEV 特征', '稀疏几何', '精确的距离与形状先验。');
+  /* 融合（紫，右侧） */
+  node(790, 168, 150, 58, FUSE, '通道拼接', 'Concat', '两条流在 BEV 空间对齐后直接沿通道维拼接——模态解耦，任一流缺失仍可运转。');
+  node(790, 268, 150, 58, FUSE, 'BEV 融合编码器', '残差卷积块', 'MIT：全卷积 + 残差块，用平移等变性吸收深度误差的局部错位。阿里：3×3 卷积 + SE 动态通道门控。');
+  node(700, 430, 130, 52, FUSE, '检测头', '中心热图', '类别专属中心热图头，输出 3D 框。');
+  node(880, 430, 130, 52, FUSE, '分割头', 'BEV 地图', 'BEV 地图分割，多任务共享骨干。');
+  /* 连线 */
+  wire(180, 78, 205, 78, CAM); wire(345, 78, 380, 78, CAM); wire(520, 78, 555, 78, CAM);
+  wire(180, 368, 205, 368, LID); wire(345, 368, 380, 368, LID); wire(520, 368, 555, 368, LID);
+  wire(655, 92, 716, 148, FUSE); wire(655, 354, 716, 190, FUSE);
+  wire(790, 197, 790, 239, FUSE);
+  wire(762, 297, 716, 404, FUSE); wire(818, 297, 864, 404, FUSE);
+  /* 阿里版差异（虚线标注） */
+  var g1 = mk('g', {'class':'arch-node','data-tip':'阿里·北大版差异：FPN 加 ADP（自适应池化+1×1卷积），视图变换用 S2C 保全分辨率'}, svg);
+  mk('text', {x:450, y:34, 'text-anchor':'middle','font-size':10,'font-family':'ui-monospace,monospace', fill:CAM, opacity:.85}, g1).textContent = '阿里版：ADP · S2C';
+  mk('line', {x1:450, y1:38, x2:450, y2:50, stroke:CAM, 'stroke-dasharray':'3 3', 'stroke-width':1}, g1);
+  var g2 = mk('g', {'class':'arch-node','data-tip':'阿里·北大版差异：拼接后接 SE 式动态通道门控 f_adaptive(F)=σ(W·f_avg(F))·F'}, svg);
+  mk('text', {x:790, y:126, 'text-anchor':'middle','font-size':10,'font-family':'ui-monospace,monospace', fill:FUSE, opacity:.9}, g2).textContent = '阿里版：SE 动态门控';
+  mk('line', {x1:790, y1:130, x2:790, y2:139, stroke:FUSE, 'stroke-dasharray':'3 3', 'stroke-width':1}, g2);
+  /* 流标签 */
+  mk('text', {x:34, y:34, 'font-size':11, 'font-family':'ui-monospace,monospace', fill:CAM, 'font-weight':700}, svg).textContent = 'CAMERA STREAM';
+  mk('text', {x:34, y:324, 'font-size':11, 'font-family':'ui-monospace,monospace', fill:LID, 'font-weight':700}, svg).textContent = 'LIDAR STREAM';
+  mk('text', {x:700, y:76, 'font-size':11, 'font-family':'ui-monospace,monospace', fill:FUSE, 'font-weight':700}, svg).textContent = 'BEV FUSION';
+  /* 提示绑定 */
+  svg.addEventListener('mousemove', function(e){
+    var n = e.target.closest('.arch-node');
+    if (n && n.getAttribute('data-tip')){
+      archTip.textContent = n.getAttribute('data-tip');
+      archTip.style.left = (e.clientX + 14) + 'px'; archTip.style.top = (e.clientY + 12) + 'px';
+      archTip.style.opacity = '1';
+    } else archTip.style.opacity = '0';
+  });
+  svg.addEventListener('mouseleave', function(){ archTip.style.opacity = '0'; });
+})();
+</script>
+<script>
+/* ================= 通用 canvas 工具 ================= */
+function fitCanvas(cv){
+  var dpr = window.devicePixelRatio || 1;
+  var r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx:ctx, W:r.width, H:r.height};
+}
+var CAMC = '#22d3ee', LIDC = '#f5a623', FUSEC = '#a78bfa', GRIDC = '#223050', INKC = '#e9edf7', DIMC = '#7c88a8';
+
+/* ================= DEMO 01：点级融合浪费 ================= */
+(function(){
+  var cv = document.getElementById('waste-canvas');
+  var slider = document.getElementById('waste-beams'), sldv = document.getElementById('waste-beams-v');
+  var play = document.getElementById('waste-play'), read = document.getElementById('waste-read');
+  var t = 0, playing = true, raf;
+  function draw(){
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0, 0, W, H);
+    var cw = 11, chh = 11, ox = 20, oy = 18;
+    var cols = Math.floor((W - 40) / cw), rows = Math.floor((H - 60) / chh);
+    var gridW = cols * cw, gridH = rows * chh;
+    var beams = +slider.value;
+    /* LiDAR 点投到相机特征图：beams 条水平扫描线（近密远疏），每线稀疏若干点 */
+    var pts = [];
+    for (var b = 0; b < beams; b++){
+      var frac = (b + 0.5) / beams;
+      var yy = oy + gridH * (0.15 + 0.85 * frac * frac);   /* 近地面线更密 */
+      var nP = 6;
+      for (var i = 0; i < nP; i++){
+        var u = ((i + 0.5) / nP + (b * 0.618033) % 1 + t * 0.03) % 1;
+        pts.push([ox + u * gridW, yy]);
+      }
+    }
+    /* 命中集合 */
+    var hit = {};
+    pts.forEach(function(p){
+      var i = Math.floor((p[0] - ox) / cw), j = Math.floor((p[1] - oy) / chh);
+      hit[j * 1000 + i] = true;
+    });
+    var total = cols * rows, matched = 0;
+    /* 画格子（相机稠密特征图） */
+    for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++){
+      var x = ox + i * cw, y = oy + j * chh, k = j * 1000 + i;
+      if (hit[k]){ matched++; ctx.fillStyle = 'rgba(245,166,35,.6)'; }
+      else ctx.fillStyle = 'rgba(34,211,238,.14)';
+      ctx.fillRect(x + 0.5, y + 0.5, cw - 1.5, chh - 1.5);
+    }
+    /* 画 LiDAR 投影点 */
+    ctx.fillStyle = LIDC;
+    pts.forEach(function(p){
+      ctx.beginPath(); ctx.arc(p[0], p[1], 1.8, 0, 7); ctx.fill();
+    });
+    var ratio = matched / total * 100;
+    sldv.textContent = beams + ' 线';
+    read.innerHTML = '相机特征格总数：<span style="color:' + CAMC + '">' + total + '</span>' +
+      '　被 LiDAR 点命中：<span style="color:' + LIDC + '">' + matched + '</span>' +
+      '　匹配率：<span style="color:' + FUSEC + '">' + ratio.toFixed(1) + '%</span>' +
+      '　→ 其余 <span style="color:#f87171">' + (100 - ratio).toFixed(1) + '%</span> 语义被丢弃';
+    if (playing){ t += 0.016; raf = requestAnimationFrame(draw); }
+  }
+  play.addEventListener('click', function(){
+    playing = !playing; play.textContent = playing ? '⏸ 暂停' : '▶ 投影动画';
+    play.classList.toggle('on', playing);
+    if (playing) draw(); else cancelAnimationFrame(raf);
+  });
+  slider.addEventListener('input', function(){ if (!playing) draw(); });
+  window.addEventListener('resize', function(){ if (!playing) draw(); });
+  draw();
+})();
+
+/* ================= DEMO 02：Lift-Splat ================= */
+(function(){
+  var cv = document.getElementById('lift-canvas');
+  var slider = document.getElementById('lift-depth'), sldv = document.getElementById('lift-depth-v');
+  var anim = document.getElementById('lift-anim'), read = document.getElementById('lift-read');
+  var t = 0, playing = true, raf, px = 0.42;
+  function draw(){
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0, 0, W, H);
+    var mid = W / 2, peak = +slider.value;
+    /* ---- 左：图像平面 + 深度分布 ---- */
+    ctx.strokeStyle = GRIDC; ctx.strokeRect(24, 30, mid - 70, H - 90);
+    ctx.fillStyle = DIMC; ctx.font = '11px ui-monospace,monospace';
+    ctx.fillText('IMAGE PLANE', 34, 24);
+    var iw = mid - 90, ih = H - 120, ix = 34, iy = 42;
+    /* 伪图像网格 */
+    for (var r = 0; r < 8; r++) for (var c = 0; c < 12; c++){
+      var hue = (r * 12 + c) / 96;
+      ctx.fillStyle = 'rgba(34,211,238,' + (0.05 + 0.1 * ((r + c) % 3 === 0 ? 1 : 0)) + ')';
+      ctx.fillRect(ix + c * iw / 12 + 1, iy + r * ih / 8 + 1, iw / 12 - 2, ih / 8 - 2);
+    }
+    /* 选中像素 */
+    var sc = Math.floor(px * 12), sr = 3;
+    var sx = ix + sc * iw / 12, sy = iy + sr * ih / 8;
+    ctx.strokeStyle = FUSEC; ctx.lineWidth = 2;
+    ctx.strokeRect(sx, sy, iw / 12, ih / 8);
+    /* 深度分布条形 */
+    var bx = 30, by = H - 42, bw = mid - 90;
+    ctx.fillStyle = DIMC; ctx.fillText('DEPTH DIST α_d', 30, H - 6);
+    for (var d = 1; d <= 60; d += 2){
+      var g = Math.exp(-Math.pow(d - peak, 2) / (2 * 36));
+      var hgt = g * 22;
+      ctx.fillStyle = 'rgba(167,139,250,' + (0.25 + 0.6 * g) + ')';
+      ctx.fillRect(bx + (d / 60) * bw, by - hgt, bw / 30 - 1, hgt);
+    }
+    /* ---- 右：BEV 俯视 ---- */
+    ctx.strokeStyle = GRIDC; ctx.strokeRect(mid + 20, 30, W - mid - 44, H - 60);
+    ctx.fillStyle = DIMC; ctx.fillText('BEV TOP-DOWN', mid + 30, 24);
+    var ex = mid + 20 + (W - mid - 44) / 2, ey = H - 48;
+    var scale = (H - 100) / 62;
+    /* 网格 */
+    ctx.strokeStyle = 'rgba(34,48,80,.6)';
+    for (var gx = 0; gx <= 10; gx++){
+      ctx.beginPath(); ctx.moveTo(mid + 20 + gx * (W - mid - 44) / 10, 30);
+      ctx.lineTo(mid + 20 + gx * (W - mid - 44) / 10, H - 30); ctx.stroke();
+    }
+    /* 射线方向（由选中像素列决定角度） */
+    var ang = -Math.PI / 2 + (px - 0.5) * 0.9;
+    /* 自车 */
+    ctx.fillStyle = INKC; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, 7); ctx.fill();
+    /* 射线 */
+    ctx.strokeStyle = 'rgba(167,139,250,.5)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(ex, ey);
+    ctx.lineTo(ex + Math.cos(ang) * 60 * scale, ey + Math.sin(ang) * 60 * scale); ctx.stroke();
+    ctx.setLineDash([]);
+    /* 特征点沿射线撒布 */
+    for (var d2 = 2; d2 <= 60; d2 += 1.5){
+      var w = Math.exp(-Math.pow(d2 - peak, 2) / (2 * 30));
+      if (w < 0.03) continue;
+      var xx = ex + Math.cos(ang) * d2 * scale, yy = ey + Math.sin(ang) * d2 * scale;
+      var jit = Math.sin(d2 * 13.7 + t * 2) * 3 * (1 - w);
+      ctx.fillStyle = 'rgba(34,211,238,' + (0.15 + 0.75 * w) + ')';
+      ctx.beginPath(); ctx.arc(xx + jit, yy + jit * 0.6, 1.5 + 3.5 * w, 0, 7); ctx.fill();
+    }
+    /* 峰值标记 */
+    var pxd = ex + Math.cos(ang) * peak * scale, pyd = ey + Math.sin(ang) * peak * scale;
+    ctx.strokeStyle = FUSEC; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(pxd, pyd, 9 + Math.sin(t * 4) * 2, 0, 7); ctx.stroke();
+    sldv.textContent = peak + ' m';
+    read.innerHTML = '选中像素列 <span style="color:' + FUSEC + '">' + sc + '/12</span>' +
+      '　深度分布峰值 <span style="color:' + FUSEC + '">' + peak + ' m</span>' +
+      '　→ 特征按 α_d 加权撒入 BEV；分布越弥散（深度不确定），沿射线涂抹越长';
+    if (playing){ t += 0.02; raf = requestAnimationFrame(draw); }
+  }
+  cv.addEventListener('click', function(e){
+    var r = cv.getBoundingClientRect();
+    var mx = e.clientX - r.left, mid = r.width / 2;
+    if (mx < mid - 40){ px = Math.min(0.95, Math.max(0.05, (mx - 34) / (mid - 90))); if (!playing) draw(); }
+  });
+  anim.addEventListener('click', function(){
+    playing = !playing; anim.textContent = playing ? '⏸ 暂停' : '▶ 流动动画';
+    anim.classList.toggle('on', playing);
+    if (playing) draw(); else cancelAnimationFrame(raf);
+  });
+  slider.addEventListener('input', function(){ if (!playing) draw(); });
+  window.addEventListener('resize', function(){ if (!playing) draw(); });
+  draw();
+})();
+
+/* ================= DEMO 03：池化延迟对比 ================= */
+(function(){
+  var cv = document.getElementById('pool-canvas');
+  var read = document.getElementById('pool-read');
+  var DATA = [
+    {name:'1/16', lss:136.8, ours:4.8},
+    {name:'1/8',  lss:512.1, ours:12.0},
+    {name:'1/4',  lss:2127.3, ours:45.1}
+  ];
+  var sel = 1, t0 = performance.now(), raf;
+  function draw(){
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0, 0, W, H);
+    var d = DATA[sel];
+    var el = Math.min(1.15, (performance.now() - t0) / 900);
+    var ease = 1 - Math.pow(1 - Math.min(1, el), 3);
+    var bw = W - 190, bh = 34, y1 = H / 2 - 52, y2 = H / 2 + 14;
+    var maxV = d.lss * 1.05;
+    /* 朴素 LSS */
+    ctx.fillStyle = DIMC; ctx.font = '12px ui-monospace,monospace';
+    ctx.fillText('朴素前缀和', 20, y1 + 21);
+    ctx.fillStyle = 'rgba(248,113,113,.75)';
+    ctx.fillRect(110, y1, bw * (d.lss / maxV) * ease, bh);
+    ctx.fillStyle = '#f87171';
+    ctx.fillText(d.lss.toFixed(1) + ' ms', 116 + bw * (d.lss / maxV) * ease, y1 + 21);
+    /* 优化后 */
+    ctx.fillStyle = DIMC; ctx.fillText('区间规约', 20, y2 + 21);
+    ctx.fillStyle = 'rgba(52,211,153,.85)';
+    var w2 = Math.max(2, bw * (d.ours / maxV) * ease);
+    ctx.fillRect(110, y2, w2, bh);
+    ctx.fillStyle = '#34d399';
+    ctx.fillText(d.ours.toFixed(1) + ' ms', 116 + w2, y2 + 21);
+    /* 加速比徽标 */
+    var sp = d.lss / d.ours;
+    ctx.fillStyle = FUSEC; ctx.font = 'bold 20px ui-monospace,monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(sp.toFixed(1) + '×', W - 24, y2 + 24);
+    ctx.textAlign = 'left';
+    ctx.font = '11px ui-monospace,monospace'; ctx.fillStyle = DIMC;
+    ctx.fillText('SPEEDUP', W - 78, y2 + 40);
+    read.innerHTML = 'FPN 步长 <span style="color:' + FUSEC + '">' + d.name + '</span>' +
+      '　朴素 <span style="color:#f87171">' + d.lss.toFixed(1) + ' ms</span>' +
+      '　优化后 <span style="color:#34d399">' + d.ours.toFixed(1) + ' ms</span>' +
+      '　加速 <span style="color:' + FUSEC + '">' + sp.toFixed(1) + '×</span>' +
+      '　<span style="color:' + DIMC + '">越稠密差距越夸张</span>';
+    if (el < 1) raf = requestAnimationFrame(draw);
+  }
+  document.querySelectorAll('#pool .dbtn[data-res]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('#pool .dbtn[data-res]').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on'); sel = +b.getAttribute('data-res');
+      t0 = performance.now(); cancelAnimationFrame(raf); draw();
+    });
+  });
+  document.getElementById('pool-anim').addEventListener('click', function(){
+    t0 = performance.now(); cancelAnimationFrame(raf); draw();
+  });
+  window.addEventListener('resize', function(){ t0 = performance.now() - 2000; draw(); });
+  draw();
+})();
+
+/* ================= DEMO 04：传感器失效模拟 ================= */
+(function(){
+  var cv = document.getElementById('fail-canvas');
+  var slider = document.getElementById('fail-sev'), sldv = document.getElementById('fail-sev-v');
+  var anim = document.getElementById('fail-anim'), read = document.getElementById('fail-read');
+  function coupled(s){ return 68.9 * (1 - Math.pow(s, 1.7) * 0.92); }
+  function decoupled(s){ return 70.2 * (1 - Math.pow(s, 1.15) * 0.38); }
+  function draw(){
+    var f = fitCanvas(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0, 0, W, H);
+    var ox = 46, oy = 16, pw = W - 70, ph = H - 58;
+    /* 轴 */
+    ctx.strokeStyle = GRIDC; ctx.lineWidth = 1;
+    ctx.strokeRect(ox, oy, pw, ph);
+    ctx.fillStyle = DIMC; ctx.font = '10px ui-monospace,monospace';
+    for (var v = 0; v <= 70; v += 10){
+      var yy = oy + ph - (v / 75) * ph;
+      ctx.fillText(v + '', ox - 26, yy + 3);
+      ctx.strokeStyle = 'rgba(34,48,80,.4)';
+      ctx.beginPath(); ctx.moveTo(ox, yy); ctx.lineTo(ox + pw, yy); ctx.stroke();
+    }
+    for (var s0 = 0; s0 <= 100; s0 += 25){
+      var xx = ox + (s0 / 100) * pw;
+      ctx.fillText(s0 + '%', xx - 10, oy + ph + 14);
+    }
+    ctx.fillText('mAP', 8, oy + 8);
+    /* 曲线 */
+    function curve(fn, color){
+      ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.beginPath();
+      for (var i = 0; i <= 100; i++){
+        var s = i / 100, v = fn(s);
+        var x = ox + s * pw, y = oy + ph - (v / 75) * ph;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+    curve(coupled, '#f87171');
+    curve(decoupled, FUSEC);
+    /* 图例 */
+    ctx.font = '11px ui-monospace,monospace';
+    ctx.fillStyle = '#f87171'; ctx.fillText('— 耦合融合（TransFusion 式）', ox + 12, oy + 16);
+    ctx.fillStyle = FUSEC; ctx.fillText('— 解耦融合（BEVFusion）', ox + 12, oy + 32);
+    /* 滑杆竖线 */
+    var s = +slider.value / 100;
+    var mx = ox + s * pw;
+    ctx.strokeStyle = 'rgba(233,237,247,.5)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(mx, oy); ctx.lineTo(mx, oy + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    var v1 = coupled(s), v2 = decoupled(s);
+    [[v1, '#f87171'], [v2, FUSEC]].forEach(function(p){
+      var y = oy + ph - (p[0] / 75) * ph;
+      ctx.fillStyle = p[1]; ctx.beginPath(); ctx.arc(mx, y, 5, 0, 7); ctx.fill();
+    });
+    var gap = v1 > 1 ? (v2 - v1) / v1 * 100 : 0;
+    sldv.textContent = slider.value + '%';
+    read.innerHTML = '故障 ' + slider.value + '%　耦合融合 <span style="color:#f87171">' + v1.toFixed(1) + '</span>' +
+      '　解耦融合 <span style="color:' + FUSEC + '">' + v2.toFixed(1) + '</span>' +
+      '　相对优势 <span style="color:#34d399">+' + gap.toFixed(1) + '%</span>' +
+      (slider.value == 50 ? '　<span style="color:' + DIMC + '">← 论文 p=0.5 设定：+15.7%~28.9%</span>' : '');
+  }
+  slider.addEventListener('input', draw);
+  anim.addEventListener('click', function(){
+    var v = 0; slider.value = 0;
+    var iv = setInterval(function(){
+      v += 2; slider.value = v; draw();
+      if (v >= 100) clearInterval(iv);
+    }, 28);
+  });
+  window.addEventListener('resize', draw);
+  draw();
+})();
+</script>
+
+<footer id="site-footer"></footer>
+</body>
+</html>

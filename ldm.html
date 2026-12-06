@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stable Diffusion 深度解读 · Latent Diffusion Models（潜空间扩散：感知压缩 + 交叉注意力条件化）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="ldm">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+
+<nav data-legacy-nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand"><span>Stable Diffusion <em>深度解读</em></span></div>
+    <div class="navlinks" id="navlinks">
+      <a href="#sec-bg">背景动机</a>
+      <a href="#sec-ae">感知压缩</a>
+      <a href="#sec-ldm">潜空间扩散</a>
+      <a href="#sec-attn">交叉注意力</a>
+      <a href="#sec-code">架构与代码</a>
+      <a href="#sec-exp">实验结果</a>
+      <a href="#sec-follow">后续进展</a>
+      <a href="#sec-sum">总结</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <span class="kicker">论文精读 · CVPR 2022 · LMU MUNICH & RUNWAY</span>
+  <h1>潜空间扩散模型：把扩散搬进压缩空间
+    <span class="en">High-Resolution Image Synthesis with Latent Diffusion Models —— Rombach, Blattmann, Lorenz, Esser, Ommer（arXiv:2112.10752，2021.12 挂出；其开源文本-图像实现即 2022.08 发布的 Stable Diffusion）</span>
+  </h1>
+  <div class="meta">
+    <span class="chip">论文 <b><a href="https://arxiv.org/abs/2112.10752" target="_blank">arXiv:2112.10752</a></b></span>
+    <span class="chip">LDM 官方代码 <b><a href="https://github.com/CompVis/latent-diffusion" target="_blank">CompVis/latent-diffusion</a></b></span>
+    <span class="chip">SD 官方代码 <b><a href="https://github.com/CompVis/stable-diffusion" target="_blank">CompVis/stable-diffusion</a></b></span>
+    <span class="chip">后续生态 <b><a href="https://github.com/Stability-AI/generative-models" target="_blank">Stability-AI/generative-models</a></b></span>
+    <span class="chip">前作衔接 <b><a href="ddpm.html">DDPM</a> · <a href="iddpm.html">iDDPM</a></b></span>
+  </div>
+  <div class="abstract">
+    <b>一句话总结：</b>扩散模型质量已经足够好，但在<b>像素空间</b>里训练和采样都太贵。本文把问题拆成两段：先用一个带感知损失 + Patch 判别器的<b>自编码器</b>把图像压进语义等价、但维度低 \(8\!\times\)（甚至更多）的<b>潜空间</b>；再在这个空间里训练<b>条件扩散模型</b>，并用<b>交叉注意力</b>把文本/布局/类别等任意条件注入 U-Net。结果：ImageNet 256 类条件生成 FID 3.60 刷新 SOTA，单样本算力仅为同期最强基线 ADM-G 的约 <b>1/12</b>，首次让扩散模型在消费级 GPU 上可用——开源版本 Stable Diffusion 由此引爆了整个生成式 AI 生态。
+  </div>
+  <div class="hero-stats">
+    <div class="hs" style="--hc:#2b4acb"><div class="v">3.60</div><div class="k">ImageNet 256×256 类条件 FID（LDM-4-G，CFG=1.5），超越 ADM-G+ADM-U 的 3.94</div></div>
+    <div class="hs" style="--hc:#c96a2b"><div class="v">≈12×</div><div class="k">单样本算力下降：LDM-4 仅 99.82G MACs，ADM-G 需 1186.4G MACs</div></div>
+    <div class="hs" style="--hc:#1e7f4f"><div class="v">f=8</div><div class="k">感知压缩最佳区间 f∈{4,8,16} 的代表：512² 图像 → 64²×4 潜变量，序列长度缩 64×</div></div>
+    <div class="hs" style="--hc:#7b3fb8"><div class="v">~150K</div><div class="k">Stable Diffusion v1 训练耗费的 A100 GPU 小时数（成本约 60 万美元，860M U-Net）</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">背景与动机：像素空间扩散的"三重贵"</a></li>
+      <li><a href="#sec-ae">阶段一 · 感知压缩：自编码器与压缩率权衡</a></li>
+      <li><a href="#sec-ldm">阶段二 · 潜空间扩散：目标函数与提速来源</a></li>
+      <li><a href="#sec-attn">条件化机制：领域编码器 + 交叉注意力 + 无分类器引导</a></li>
+      <li><a href="#sec-code">架构与代码走读（CompVis/stable-diffusion）</a></li>
+      <li><a href="#sec-exp">实验结果：类条件 / 无条件 / 文生图 / 修复 / 超分</a></li>
+      <li><a href="#sec-follow">后续进展：从 SD v1 开源爆发到 SDXL、SD3</a></li>
+      <li><a href="#sec-sum">总结与启示</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+
+
+<section id="sec-bg">
+  <span class="sec-no">SECTION 01</span>
+  <h2>背景与动机：像素空间扩散的"三重贵"</h2>
+  <p>前两篇我们讲过 <a href="ddpm.html">DDPM</a> 和 <a href="iddpm.html">iDDPM</a>：扩散模型在图像质量上追平并超越了 GAN，但代价写在架构里——<b>前向加噪与反向去噪都直接发生在像素空间</b>。以 ImageNet 256×256 为例，U-Net 每次前向要在 196K 个像素的网格上反复卷积，训练一次需数百个 V100 天；而采样要串行调用网络成百上千次，一张图动辄数十秒。作者把这笔账拆成三部分：</p>
+  <ul>
+    <li><b>训练贵</b>：ADM（Dhariwal &amp; Nichol, 2021）这类像素空间模型在 256² 上训练需要极大的算力与漫长的收敛时间；</li>
+    <li><b>采样贵</b>：逐像素去噪的 U-Net 前向 × 数百步（且类条件 SOTA 还需 CFG 双前向），单样本算力高达上千 G MACs；</li>
+    <li><b>评估贵</b>：每次调参都要完整训练 + 采样，研究迭代被算力门槛锁死，几乎只有大厂玩得起。</li>
+  </ul>
+  <p>但图像有一个关键性质：<b>像素空间的大部分内容是感知上冗余的细节</b>。高频纹理、噪声级的细微变化对人眼几乎不可见，真正承载语义的是低频结构。既然如此，为什么不让扩散模型只负责"难的那部分"（语义与结构），把"简单的那部分"（感知细节）交给一个通用压缩器？</p>
+  <div class="callout">
+    <span class="t">核心思想（论文 Fig. 2 的著名配色图）</span>
+    图像生成可以分解为两个阶段：<b>感知压缩</b>（perceptual compression）去掉人眼不可感知的高频冗余，得到语义等价的低维潜变量；<b>语义压缩/生成</b>（semantic compression）由扩散模型在低维空间里学习数据的语义分布。前者一次性训练、可复用于所有任务；后者因空间大幅缩小而训练、采样同时提速。
+  </div>
+  <p>这条路线并非凭空出现，它有一条清晰的"两阶段"前史：</p>
+  <ul>
+    <li><b>VQ-VAE</b>（van den Oord et al., NeurIPS 2017）：编码器把图像量化到离散码本，证明"离散潜变量 + 强先验"可以做高保真生成；</li>
+    <li><b>DALL·E</b>（Ramesh et al., 2021）：dVAE 把 256² 图像压成 32×32×8192 的离散 token，再用自回归 Transformer 建先验——文生图的两阶段雏形，但 AR 先验逐 token 串行、且离散化有损；</li>
+    <li><b>VQGAN</b>（Esser, Rombach, Ommer, CVPR 2021，与本文同组）：VQ-VAE 加上感知损失（LPIPS）与 PatchGAN 对抗损失，重建质量大幅提升，再配合 AR Transformer 做高分辨率生成——它正是 LDM 自编码器的直接前身。</li>
+  </ul>
+  <p>LDM 的关键一跃在于：<b>先验不再是自回归 Transformer，而是扩散模型</b>。扩散先验天然支持连续潜变量、免除了码本量化的信息损失；并且由于 U-Net 本身带有空间归纳偏置，LDM 甚至不需要 VQGAN 那种激进的下采样也能复现其重建能力。两条"代价轴"由此同时下降：空间分辨率降为 \(1/f\)，自注意力的二次项代价降为 \(1/f^2\)。</p>
+  <div class="callout warm">
+    <span class="t">与级联扩散的分工不同</span>
+    同期的 DALL·E 2、Imagen 用"低分辨率生成 + 级联超分"也在压缩计算，但那是<b>按分辨率分工</b>；LDM 是<b>按信息类型分工</b>——压缩器一次性剥离感知冗余，扩散在潜空间一次到位。后者更通用：同一个自编码器可以服务文生图、修复、超分、布局生成等所有下游任务。
+  </div>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="380" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">LDM / Stable Diffusion：潜空间中的扩散</text>
+<rect x="16" y="80" width="268" height="150" rx="12" fill="#ffffff" stroke="#e6e1d4" stroke-width="1.2"/>
+<text x="32" y="104" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">像素空间</text>
+<rect x="30" y="130" width="104" height="64" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="82.0" y="166.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">像素图像 x</text>
+<rect x="160" y="130" width="110" height="64" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="215.0" y="166.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">VAE 编码器 E</text>
+<line x1="134" y1="162" x2="156" y2="162" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="300" y="80" width="380" height="150" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="316" y="104" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">潜空间（压缩 4–8×）</text>
+<rect x="316" y="130" width="100" height="64" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="366.0" y="158.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">潜变量 z</text>
+<text x="366.0" y="174.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">z = E(x)</text>
+<rect x="450" y="110" width="210" height="100" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="555.0" y="148.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">扩散 U-Net</text>
+<text x="555.0" y="164.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">交叉注意力注入文本</text>
+<text x="555.0" y="180.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">ε_θ(z_t,t,τ_θ(y))</text>
+<line x1="270" y1="162" x2="312" y2="162" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="416" y1="162" x2="446" y2="162" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="700" y="130" width="110" height="64" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="755.0" y="166.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">VAE 解码器 D</text>
+<rect x="830" y="130" width="110" height="64" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="885.0" y="166.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">生成图像 x̂</text>
+<line x1="660" y1="162" x2="696" y2="162" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="810" y1="162" x2="826" y2="162" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="440" y="290" width="200" height="56" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="540.0" y="314.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">文本条件 τ_θ(y)</text>
+<text x="540.0" y="330.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">CLIP 文本编码器</text>
+<line x1="540" y1="290" x2="540" y2="214" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ao)"/>
+<text x="30" y="262" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">① 感知压缩：VAE 去除像素级冗余</text>
+<text x="30" y="284" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">② 语义压缩：扩散在潜空间学习语义生成</text>
+</svg>
+
+<figcaption>图 · Stable Diffusion 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-ae">
+  <span class="sec-no">SECTION 02</span>
+  <h2>阶段一 · 感知压缩：自编码器与压缩率权衡</h2>
+  <p>感知压缩模型是一个按 VQGAN 配方训练的自编码器：编码器 \(\mathcal{E}\) 把 \(x\in\mathbb{R}^{H\times W\times 3}\) 映到潜变量 \(z=\mathcal{E}(x)\in\mathbb{R}^{h\times w\times c}\)，解码器 \(\mathcal{D}\) 重建 \(\tilde{x}=\mathcal{D}(z)\)。核心超参是<b>下采样因子</b> \(f=H/h=W/w\)，论文系统地扫描了 \(f\in\{1,2,4,8,16,32\}\)（\(f=1\) 即退化为像素空间扩散 LDM-1）。</p>
+  <h3><span class="no">2.1</span>训练目标：感知 + 对抗 + 轻度正则</h3>
+  <p>自编码器在<b>像素级重建损失之外叠加感知损失（LPIPS）与基于 Patch 的对抗损失</b>，迫使重建落在图像流形上、避免模糊；再对潜空间施加轻正则，防止其方差爆炸、保证扩散模型好训练。论文比较了两种正则：</p>
+  <div class="formula">
+    <div class="cap">公式 1 · 感知压缩与两种潜空间正则</div>
+    $$z=\mathcal{E}(x),\qquad \tilde{x}=\mathcal{D}(z)=\mathcal{D}(\mathcal{E}(x)),\qquad f=\frac{H}{h}=\frac{W}{w}$$
+    $$L_{\mathrm{AE}}=\underbrace{\|x-\tilde{x}\|_2^2+L_{\mathrm{LPIPS}}(x,\tilde{x})}_{\text{像素 + 感知重建}}+\underbrace{L_{\mathrm{adv}}}_{\text{Patch 判别器}}+\underbrace{L_{\mathrm{reg}}}_{\text{KL 或 VQ 正则}}$$
+    <div class="formula-note">
+      <p><b>KL 正则（KL-f*）</b>：像 VAE 一样令 \(\mathcal{E}\) 输出对角高斯后验 \(q(z|x)=\mathcal{N}(\mu,\sigma^2)\)，向标准正态施加轻微 KL 惩罚，潜空间连续、利于扩散；SD 系列的 AutoencoderKL 即此路线。</p>
+      <p><b>VQ 正则（VQ-f*）</b>：沿用 VQGAN 的向量量化层（码本大小 Z、嵌入维度 d），潜变量离散。论文实验发现两者在后续扩散阶段效果接近，KL 版重建略好。</p>
+      <p>注意与 VQGAN 的区别：LDM 的压缩模型<b>没有 Transformer 先验</b>——先验的角色由扩散模型接管，因此压缩率可以更大、码本可以更小。</p>
+    </div>
+  </div>
+  <h3><span class="no">2.2</span>压缩率越大越好吗？—— rFID/PSNR 消融</h3>
+  <p>下表是官方仓库公布的各自编码器在 ImageNet 验证集上的重建质量（rFID 越低越好，PSNR 越高越好；模型均训练至收敛）：</p>
+  <div class="tblwrap">
+    <table>
+      <caption>表 1 · 感知压缩消融：下采样因子 f × 正则方式（CompVis/latent-diffusion 公布的预训练自编码器，ImageNet val 重建）</caption>
+      <thead><tr><th>模型</th><th>潜空间形状（256² 输入）</th><th class="num">rFID ↓</th><th class="num">PSNR ↑</th><th class="num">训练步数</th></tr></thead>
+      <tbody>
+        <tr class="hl"><td>KL-f4</td><td>64²×3</td><td class="num">0.27</td><td class="num">27.53</td><td class="num">177K</td></tr>
+        <tr class="hl"><td>KL-f8</td><td>32²×4</td><td class="num">0.90</td><td class="num">24.19</td><td class="num">247K</td></tr>
+        <tr><td>KL-f16 (d=16)</td><td>16²×16</td><td class="num">0.87</td><td class="num">24.08</td><td class="num">443K</td></tr>
+        <tr><td>KL-f32 (d=64)</td><td>8²×64</td><td class="num">2.04</td><td class="num">22.27</td><td class="num">407K</td></tr>
+        <tr><td>VQ-f4 (Z=8192, d=3)</td><td>64²×3</td><td class="num">0.58</td><td class="num">27.43</td><td class="num">533K</td></tr>
+        <tr><td>VQ-f8 (Z=16384, d=4)</td><td>32²×4</td><td class="num">1.14</td><td class="num">23.07</td><td class="num">971K</td></tr>
+        <tr><td>VQ-f16 (Z=16384, d=8)</td><td>16²×8</td><td class="num">5.15</td><td class="num">20.83</td><td class="num">1101K</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>读表要点：压缩到 f=4/f=8 时重建几乎无损（KL-f4 的 rFID 低至 0.27）；f=32 开始明显失真（rFID 2.04、PSNR 22.27）；VQ 在高压缩率下退化更快（VQ-f16 的 rFID 5.15 远差于 KL-f16 的 0.87）。论文在下游生成任务上进一步验证：<b>f∈{4,8,16} 是甜点区</b>——f 太小（如 LDM-1 像素空间）训练慢、FID 停滞；f 太大（LDM-32）两百万步后仍追不上，因为细节信息在压缩阶段已被永久丢弃。一个标志性数字：在单张 A100 上训练 200 万步后，<b>LDM-8 的 FID 已领先像素空间基线 38 个点</b>。</p>
+  <div class="demo">
+    <div class="demo-t">演示 1 · 压缩率权衡交互曲线</div>
+    <div class="demo-s">拖动滑块选择下采样因子 f。左轴：自编码器重建质量（表 1 实测值连线）；右轴：潜空间 token 数（注意力成本 ∝ 其平方）。观察 rFID 与 token 数的此消彼长——甜点区一目了然。</div>
+    <canvas id="cv-trade" width="960" height="380"></canvas>
+    <div class="demo-btns">
+      <label class="dslider">下采样因子 f<input type="range" id="sl-f" min="0" max="5" step="1" value="2"><span class="dv" id="dv-f">f = 4</span></label>
+    </div>
+    <div class="demo-read" id="read-trade"></div>
+    <div class="demo-note">数据点取自表 1（KL 正则列）；"FID vs 训练步数"示意来自论文 Fig. 3 的定性结论：LDM-{4,8} 快速收敛并持续领先，LDM-1 慢，LDM-32 早早饱和。Stable Diffusion v1 最终选择 f=8、KL 正则（512² → 64²×4）。</div>
+  </div>
+  <div class="callout green">
+    <span class="t">为什么压缩几乎不影响生成质量？</span>
+    因为扩散模型本来就要从噪声中"想象"细节——感知压缩丢掉的正是人眼不可感的高频成分，而这部分恰是扩散最擅长合成的。换句话说：压缩器负责"字典"，扩散负责"作文"。rFID 的上升只影响上限，而甜点区内上限远高于当时任何生成器的实际水平。
+  </div>
+</section>
+
+<section id="sec-ldm">
+  <span class="sec-no">SECTION 03</span>
+  <h2>阶段二 · 潜空间扩散：目标函数与提速来源</h2>
+  <p>有了训练好的 \(\mathcal{E},\mathcal{D}\)（此后<b>冻结</b>），扩散模型不再对 \(x\) 而是对 \(z=\mathcal{E}(x)\) 建模。前向过程与 DDPM 完全相同，只是把 \(x_t\) 换成 \(z_t\)：</p>
+  <div class="formula">
+    <div class="cap">公式 2 · 潜空间前向加噪（与 DDPM 同构）</div>
+    $$q(z_t\mid z_0)=\mathcal{N}\!\big(\sqrt{\bar{\alpha}_t}\,z_0,\;(1-\bar{\alpha}_t)\,\mathbf{I}\big),\qquad z_t=\sqrt{\bar{\alpha}_t}\,z_0+\sqrt{1-\bar{\alpha}_t}\,\varepsilon,\quad \varepsilon\sim\mathcal{N}(0,\mathbf{I})$$
+    <div class="formula-note">
+      <p>噪声调度沿用 DDPM 的 \(\beta_t,\ \bar{\alpha}_t=\prod_{s\le t}(1-\beta_s)\) 记号（见 <a href="ddpm.html">DDPM 篇</a>）；论文用 \(T=1000\) 步、线性调度。区别在于 \(z_t\) 只有 \(32^2\times4\) 或 \(64^2\times3\) 个元素，加噪与去噪的<b>每一步都便宜 \(f^2\) 倍</b>（注意力层甚至更多）。</p>
+    </div>
+  </div>
+  <h3><span class="no">3.1</span>训练目标：LDM 损失</h3>
+  <div class="formula">
+    <div class="cap">公式 3 · LDM 的训练目标（论文 Eq. 3）</div>
+    $$L_{\mathrm{LDM}}=\mathbb{E}_{\mathcal{E}(x),\,y,\,\varepsilon\sim\mathcal{N}(0,1),\,t}\Big[\;\big\|\varepsilon-\varepsilon_\theta\big(z_t,\,t,\,\tau_\theta(y)\big)\big\|_2^2\;\Big]$$
+    <div class="formula-note">
+      <p>与 DDPM 的简化目标（预测噪声 \(\varepsilon\)）逐字对应，三处不同：① 样本来自 \(\mathcal{E}(x)\) 而非 \(x\)；② 网络输入多了条件 \(y\) 的领域编码 \(\tau_\theta(y)\)（§04 展开）；③ \(\varepsilon_\theta\) 与 \(\tau_\theta\) <b>联合训练</b>，\(\mathcal{E},\mathcal{D}\) 冻结。</p>
+      <p>采样时先用 DDPM/DDIM 逆过程得到 \(z_0\) 的估计，再过一次解码器 \(\tilde{x}=\mathcal{D}(z_0)\) 回到像素空间——解码只需<b>一次</b>前向。</p>
+    </div>
+  </div>
+  <h3><span class="no">3.2</span>提速到底来自哪里</h3>
+  <ul>
+    <li><b>序列长度</b>：f=8 时 U-Net 主干的特征图面积是像素空间的 1/64，自注意力成本 ∝ 面积² → 约为 1/4096（当然注意力只占部分层，但整体仍呈超线性下降）；</li>
+    <li><b>训练吞吐量</b>：论文在 CelebA-HQ/FFHQ 上比较，LDM-4/8 的收敛速度数倍于像素扩散；单张 A100 即可复现；</li>
+    <li><b>采样 MACs</b>：ImageNet 256 上，像素空间 ADM-G 单样本约 1186.4G MACs，而 LDM-4 仅 99.82G MACs，<b>约 12 倍差距</b>；iDDPM 更高达 1416.3G MACs；</li>
+    <li><b>一次解码</b>：采样循环里完全不用碰像素，只有最后一步过 \(\mathcal{D}\)。</li>
+  </ul>
+  <div class="demo">
+    <div class="demo-t">演示 2 · 像素加噪 vs 潜空间加噪</div>
+    <div class="demo-s">同一扩散轨迹 \(z_t=\sqrt{\bar\alpha_t}z_0+\sqrt{1-\bar\alpha_t}\varepsilon\) 在两个空间的可视化：<b>左图</b>对 128² 像素图直接加噪；<b>右图</b>先按 f=4 分块降维成"潜图"（32²×4，示意取 3 通道）再加噪。点击播放，观察两者同步走向纯噪声——但右图的存储与计算量只有左图的 1/16。</div>
+    <canvas id="cv-noise" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <button class="btn" id="btn-noise">播放加噪过程</button>
+      <label class="dslider">时刻 t<input type="range" id="sl-t" min="0" max="1000" step="10" value="0"><span class="dv" id="dv-t">t = 0</span></label>
+    </div>
+    <div class="demo-read" id="read-noise"></div>
+    <div class="demo-note">为便于对照，这里用固定随机种子生成同一批噪声。右侧"潜图"是示意性折叠（每 4×4 块取 4 通道统计量），真实 \(\mathcal{E}\) 是卷积网络；要点在于：<b>语义结构在低维空间中保持完好</b>，这正是感知压缩有效的直观证据。</div>
+  </div>
+  <div class="callout purple">
+    <span class="t">与 VQGAN/DALL·E 离散路线的对比</span>
+    LDM 的潜空间是<b>连续</b>的（KL 正则下尤甚），免去了码本查找的量化误差与码本崩溃问题；扩散先验取代 AR 先验后，采样从"逐 token 串行"变为"整图迭代去噪"，并行度更高；且扩散对潜空间几何的容忍度强——论文证明 LDM 在 VQ 与 KL 两种正则下都能达到相当的效果。
+  </div>
+</section>
+
+<section id="sec-attn">
+  <span class="sec-no">SECTION 04</span>
+  <h2>条件化机制：领域编码器 + 交叉注意力 + 无分类器引导</h2>
+  <p>本文的第三个支柱是让扩散模型<b>通用条件化</b>：文本、语义图、低分辨率图、类别标签、修复掩码……统统走同一条通路。做法分两步：先用<b>领域专用编码器</b> \(\tau_\theta\) 把条件 \(y\) 映到中间表示 \(\tau_\theta(y)\in\mathbb{R}^{M\times d_\tau}\)（文本用 BERT/CLIP 类 Transformer，类别用嵌入层，图像用下采样 CNN）；再通过<b>交叉注意力</b>把它注入 U-Net 的每一层：</p>
+  <div class="formula">
+    <div class="cap">公式 4 · 交叉注意力条件化（论文 Eq. 7–9）</div>
+    $$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\Big(\frac{QK^{\top}}{\sqrt{d}}\Big)\cdot V$$
+    $$Q=W_Q^{(i)}\varphi_i(z_t),\qquad K=W_K^{(i)}\tau_\theta(y),\qquad V=W_V^{(i)}\tau_\theta(y)$$
+    <div class="formula-note">
+      <p>\(\varphi_i(z_t)\) 是 U-Net 第 \(i\) 层（展平的）中间特征，提供查询——"我这个位置想看什么"；条件序列 \(\tau_\theta(y)\) 提供键与值——"条件里有什么、长什么样"。空间位置与条件 token 两两全交互，模型自己学会把"dog"对齐到图像中间区域。</p>
+      <p>\(W_Q,W_K,W_V\) 都是可学习投影，与 \(\tau_\theta\) 一起按 \(L_{\mathrm{LDM}}\) 端到端训练。文本条件时 \(\tau_\theta\) 输出 77 个 token、\(d_\tau=768\)（SD v1 用冻结的 CLIP ViT-L/14 文本塔，123M 参数）。</p>
+    </div>
+  </div>
+  <p>这条通路的威力在于<b>接口统一</b>：语义图生成把 \(y\) 换成上采样后的标签图、超分换成低清图、修复换成被掩码的图像+掩码，全部只需替换 \(\tau_\theta\) 的输入形式，U-Net 主体零改动。2022 年后 ControlNet、IP-Adapter 等外挂控制模块，本质上也都是往这个交叉注意力/特征注入接口里"加东西"。</p>
+  <h3><span class="no">4.1</span>无分类器引导（CFG）</h3>
+  <div class="formula">
+    <div class="cap">公式 5 · Classifier-Free Guidance 采样</div>
+    $$\tilde{\varepsilon}_\theta(z_t,y)=\varepsilon_\theta(z_t,\varnothing)+s\cdot\big(\varepsilon_\theta(z_t,y)-\varepsilon_\theta(z_t,\varnothing)\big),\qquad s\ge 1$$
+    <div class="formula-note">
+      <p>训练时以一定概率（SD v1 用 10%）把条件 \(y\) 替换为空 \(\varnothing\)，同一个网络同时学会有条件与无条件预测；采样时沿"有条件 − 无条件"方向外推 \(s\) 倍。\(s=1\) 即普通条件采样；\(s\) 增大提升文本贴合度（Precision、IS）但牺牲多样性（Recall）。</p>
+      <p>论文表 2 显示：LDM-4-G 在 \(s=1.5\) 时 FID 3.60 / IS 247.67；\(s\) 继续加大 IS 还会上升，但 FID 与 Recall 开始恶化——这正是"质量-多样性"旋钮。</p>
+    </div>
+  </div>
+  <div class="demo">
+    <div class="demo-t">演示 3 · 交叉注意力热力图（示意）</div>
+    <div class="demo-s">按论文 Fig. 5 的方式把 77 个文本 token 与 16×16 潜空间位置的注意力权重画成热力图。点击 token 切换查看：名词/形容词（如 "dog"、"flying"）的权重聚成明显的空间团块，功能词几乎均匀——这就是文本"落地"到图像区域的机制。</div>
+    <canvas id="cv-attn" width="960" height="400"></canvas>
+    <div class="demo-btns" id="attn-tokens"></div>
+    <div class="demo-read" id="read-attn"></div>
+    <div class="demo-note">热力图由合成规则 + 固定种子噪声生成，用于复现论文 Fig. 5 的定性现象（真实模型中每个注意力头、每一层的对齐模式都不同）。点击不同 token 观察其空间聚集模式。</div>
+  </div>
+</section>
+
+<section id="sec-code">
+  <span class="sec-no">SECTION 05</span>
+  <h2>架构与代码走读（CompVis/stable-diffusion）</h2>
+  <p>开源实现由三个模块拼成：<b>first_stage</b>（AutoencoderKL）、<b>cond_stage</b>（冻结的 CLIP 文本塔）、<b>model.diffusion_model</b>（带交叉注意力的 U-Net）。下面四段代码（改编自官方仓库）对应数据流的一整条链路。</p>
+  <h3><span class="no">5.1</span>感知压缩：AutoencoderKL 的编解码</h3>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">ldm/models/autoencoder.py —— 编码 + 重参数化采样</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">class AutoencoderKL(pl.LightningModule):
+    def encode(self, x):
+        # x: [B, 3, 512, 512] 像素图
+        h = self.encoder(x)                    # [B, 512, 64, 64]  下采样 f=8
+        moments = self.quant_conv(h)           # [B, 8, 64, 64]    mu 与 logvar 各 4 通道
+        posterior = DiagonalGaussianDistribution(moments)
+        return posterior                       # 训练时 .sample()，推理常取 .mode()
+
+    def decode(self, z):
+        z = self.post_quant_conv(z)            # [B, 4, 64, 64] -> 512 通道
+        dec = self.decoder(z)                  # [B, 3, 512, 512]  上采样回像素
+        return dec
+
+class DiagonalGaussianDistribution(object):
+    def __init__(self, parameters, deterministic=False):
+        self.mean, self.logvar = torch.chunk(parameters, 2, dim=1)
+        self.var = torch.exp(self.logvar)
+        self.std = torch.exp(0.5 * self.logvar)
+        self.kl = None  # 训练自编码器时聚合 KL(mu, var || N(0, I))
+
+    def sample(self):
+        return self.mean + self.std * torch.randn_like(self.mean)</code></pre>
+  </div>
+  <p>两点工程细节：SD 实践里给 \(z\) 乘了一个常数<b>缩放因子 0.18215</b>（按潜变量标准差 ≈ 1 的经验值标定），使扩散模型的输入方差与像素空间假设一致；解码时除以同一因子。</p>
+  <h3><span class="no">5.2</span>U-Net 内的交叉注意力层</h3>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">ldm/modules/attention.py —— CrossAttention</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">class CrossAttention(nn.Module):
+    def __init__(self, query_dim, context_dim=768, heads=8, dim_head=64):
+        super().__init__()
+        inner_dim = dim_head * heads
+        self.to_q = nn.Linear(query_dim, inner_dim, bias=False)
+        self.to_k = nn.Linear(context_dim, inner_dim, bias=False)   # context: tau_theta(y)
+        self.to_v = nn.Linear(context_dim, inner_dim, bias=False)
+        self.to_out = nn.Linear(inner_dim, query_dim)
+
+    def forward(self, x, context=None):
+        # x: [B, H*W, C] 展平的空间特征；context: [B, 77, 768] 文本 token
+        q = self.to_q(x)
+        k = self.to_k(context)
+        v = self.to_v(context)
+        q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h=8), (q, k, v))
+        sim = einsum('b h i d, b h j d -> b h i j', q, k) * (q.shape[-1] ** -0.5)
+        attn = sim.softmax(dim=-1)                 # [B, h, H*W, 77] 每个像素位置看每个 token
+        out = einsum('b h i j, b h j d -> b h i d', attn, v)
+        return self.to_out(rearrange(out, 'b h n d -> b n (h d)'))</code></pre>
+  </div>
+  <p>SD v1 的 U-Net（860M 参数）在 4 级分辨率（64²/32²/16²/8²）上都插入了这种交叉注意力块，注意力矩阵形状为"像素位置 × 77 token"——演示 3 的热力图正是这个矩阵的一行切片。</p>
+  <h3><span class="no">5.3</span>训练步：潜空间中的 ε-预测</h3>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">ldm/models/diffusion/ddpm.py —— LatentDiffusion.training_step 核心</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">def get_input(self, batch, k):
+    x = batch[k]                                    # 像素图 [B,3,512,512]
+    z = self.first_stage_model.encode(x).sample()   # 冻结的自编码器 -> [B,4,64,64]
+    return z.detach() * self.scale_factor           # 0.18215 标定方差
+
+def forward(self, z, c):                            # c: cond_stage(y) 的文本嵌入
+    t = torch.randint(0, self.num_timesteps, (z.shape[0],), device=z.device)
+    return self.p_losses(z, c, t)
+
+def p_losses(self, z_start, cond, t):
+    noise = torch.randn_like(z_start)
+    z_noisy = self.q_sample(z_start, t, noise)      # 公式 2：sqrt(abar)*z + sqrt(1-abar)*eps
+    model_out = self.model(z_noisy, t, context=cond)
+    target = noise                                  # parameterization='eps'
+    return F.mse_loss(model_out, target)            # 公式 3：||eps - eps_theta(z_t,t,c)||^2</code></pre>
+  </div>
+  <p>与 <a href="ddpm.html">DDPM 篇</a>的训练代码几乎逐行对应——唯一的实质区别就是第 2 行先过了冻结的 \(\mathcal{E}\)。条件的空串 dropout（10% 概率把 context 换成空嵌入）也在这一步完成，为 CFG 做准备。</p>
+  <h3><span class="no">5.4</span>采样：DDIM + CFG 双前向</h3>
+  <div class="codeblock">
+    <div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">scripts/txt2img.py 采样循环（简化）</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">@torch.no_grad()
+def sample_cfg(model, cond, uncond, shape, steps=50, scale=7.5):
+    z = torch.randn(shape, device=device)           # [B,4,64,64] 从纯噪声出发
+    ts = make_ddim_timesteps(steps)                 # 50 步 DDIM 子序列
+    for t in ts:
+        z_in = torch.cat([z, z])                    # 无条件/有条件批拼起来一次前向
+        t_in = torch.cat([t, t])
+        eps_uncond, eps_cond = model(z_in, t_in,
+                                     context=torch.cat([uncond, cond])).chunk(2)
+        eps = eps_uncond + scale * (eps_cond - eps_uncond)   # 公式 5：CFG
+        z = ddim_step(z, eps, t)                    # 逆过程一步
+    return model.first_stage_model.decode(z / model.scale_factor)  # 最后才解码</code></pre>
+  </div>
+  <p>整条链路里，像素空间的计算只有第一步编码（训练）与最后一步解码（采样）。CFG 的双前向让采样算力翻倍（NFE = 步数 × 2），这是 SD 采样参数里 <code>scale</code> 与 <code>steps</code> 之外的隐藏成本来源。</p>
+</section>
+
+<section id="sec-exp">
+  <span class="sec-no">SECTION 06</span>
+  <h2>实验结果：类条件 / 无条件 / 文生图 / 修复 / 超分</h2>
+  <h3><span class="no">6.1</span>ImageNet 256 类条件生成：新 SOTA</h3>
+  <p>主战场是 ImageNet 256×256 类条件生成。LDM-4（f=4，U-Net 400M 参数，训练 178K 步/167 epoch）配合类别条件的 CFG：</p>
+  <div class="tblwrap">
+    <table>
+      <caption>表 2 · ImageNet 256² 类条件生成（论文表 2；G=CFG 引导，U=上采样器级联；250 步 DDPM 采样，NFE=250×2）</caption>
+      <thead><tr><th>方法</th><th class="num">FID ↓</th><th class="num">IS ↑</th><th class="num">Precision ↑</th><th class="num">Recall ↑</th></tr></thead>
+      <tbody>
+        <tr><td>BigGAN-deep</td><td class="num">6.95</td><td class="num">171.4</td><td class="num">0.87</td><td class="num">0.28</td></tr>
+        <tr><td>ADM</td><td class="num">10.94</td><td class="num">100.98</td><td class="num">0.69</td><td class="num">0.63</td></tr>
+        <tr><td>ADM-G</td><td class="num">4.59</td><td class="num">186.70</td><td class="num">0.82</td><td class="num">0.52</td></tr>
+        <tr><td>ADM-G + ADM-U</td><td class="num">3.94</td><td class="num">215.84</td><td class="num">0.83</td><td class="num">0.53</td></tr>
+        <tr><td>LDM-4（无引导）</td><td class="num">10.56</td><td class="num">103.5</td><td class="num">0.71</td><td class="num">0.62</td></tr>
+        <tr><td>LDM-4-G（CFG=1.25）</td><td class="num">3.95</td><td class="num">178.22</td><td class="num">0.81</td><td class="num">0.55</td></tr>
+        <tr class="hl"><td>LDM-4-G（CFG=1.50）</td><td class="num">3.60</td><td class="num">247.67</td><td class="num">0.87</td><td class="num">0.48</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>三个观察：① <b>无引导的 LDM-4 已打平像素空间 ADM</b>（10.56 vs 10.94），且 Recall 更高（0.62 vs 0.63 相当，远超 ADM-G 引导后的 0.52）——潜空间没有损失语义覆盖度；② CFG 把 FID 推到 3.60，超越 ADM-G+U 级联组合的 3.94；③ 更高的 Precision（0.87）换来的 Recall 下降，正是 CFG 旋钮的两面。</p>
+  <h3><span class="no">6.2</span>算力对比：12 倍的采样成本差</h3>
+  <div class="tblwrap">
+    <table>
+      <caption>表 3 · 单样本采样算力（DeepCache 汇总的 MACs；越低越好）</caption>
+      <thead><tr><th>方法</th><th>空间</th><th class="num">MACs / 样本</th><th class="num">相对 ADM-G</th></tr></thead>
+      <tbody>
+        <tr><td>iDDPM（像素）</td><td>像素 256²</td><td class="num">1416.3G</td><td class="num">1.19×</td></tr>
+        <tr><td>ADM-G（像素）</td><td>像素 256²</td><td class="num">1186.4G</td><td class="num">1.00×</td></tr>
+        <tr class="hl"><td>LDM-4</td><td>潜空间 64²×3</td><td class="num">99.82G</td><td class="num">0.084×</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="demo">
+    <div class="demo-t">演示 4 · 单样本算力估算器</div>
+    <div class="demo-s">拖动目标分辨率与下采样因子，估算像素扩散与潜空间扩散的单样本相对算力（以表 3 实测 MACs 为锚点，按面积比缩放）。log 坐标下的差距一目了然。</div>
+    <canvas id="cv-compute" width="960" height="380"></canvas>
+    <div class="demo-btns">
+      <label class="dslider">图像边长<input type="range" id="sl-res" min="64" max="1024" step="64" value="256"><span class="dv" id="dv-res">256 px</span></label>
+      <label class="dslider">下采样 f<input type="range" id="sl-f2" min="1" max="16" step="1" value="4"><span class="dv" id="dv-f2">f = 4</span></label>
+    </div>
+    <div class="demo-read" id="read-compute"></div>
+    <div class="demo-note">估算规则：像素 U-Net 成本 ∝ 面积（ADM-G @256² = 1186.4G 锚点）；潜空间成本 ∝ 面积/f²（LDM-4 @256²,f=4 = 99.82G 锚点），另加一次编码+解码开销（按 LDM 论文附录的 U-Net:AE 算力比折算）。真实模型还受通道数、注意力占比影响，此处为量级演示。</div>
+  </div>
+  <h3><span class="no">6.3</span>一张表看五个任务</h3>
+  <div class="tblwrap">
+    <table>
+      <caption>表 4 · LDM 在各任务的标志性数字（论文 §4）</caption>
+      <thead><tr><th>任务</th><th>数据集 / 设定</th><th class="num">LDM 结果</th><th>同期对比</th></tr></thead>
+      <tbody>
+        <tr><td>无条件生成</td><td>CelebA-HQ 256²，LDM-4</td><td class="num">FID 5.11</td><td>当时 SOTA，超越 LSGM 与全部 GAN</td></tr>
+        <tr class="hl"><td>无条件生成</td><td>LSUN-Bedrooms 256²，LDM-4</td><td class="num">FID 2.95</td><td>逼近 ADM 的 1.90，仅用一半参数、约 1/4 训练算力</td></tr>
+        <tr><td>文生图</td><td>MS-COCO 零样本，1.45B LDM-KL-8 @ LAION-400M，CFG=1.5</td><td class="num">FID 12.63</td><td>GLIDE 12.24（6B 参数）、Make-A-Scene 11.84（4B）——参数仅 1/4</td></tr>
+        <tr><td>图像修复</td><td>Places 365，LDM-4 (big, w/ ft)</td><td class="num">FID 1.50</td><td>当时修复任务新 SOTA</td></tr>
+        <tr><td>超分辨率</td><td>ImageNet 64²→256²，LDM-4 (big)</td><td class="num">FID 2.4</td><td>FID 优于 SR3（级联像素扩散）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="abla">
+    <div class="card"><div class="delta down">−91.6%</div><div class="lbl">单样本 MACs 相对 ADM-G 的降幅（99.82G vs 1186.4G），质量反而更好</div></div>
+    <div class="card"><div class="delta up">×64</div><div class="lbl">f=8 时潜空间 token 数相对像素空间的缩减倍数（注意力成本缩 ~4096 倍）</div></div>
+    <div class="card"><div class="delta down">38 FID</div><div class="lbl">单张 A100 训 200 万步后 LDM-8 领先像素空间扩散的幅度</div></div>
+    <div class="card"><div class="delta up">4×</div><div class="lbl">LSUN-Bedrooms 上相对 ADM 的训练算力节省（参数减半，FID 2.95 vs 1.90）</div></div>
+  </div>
+  <div class="callout">
+    <span class="t">局限也要说清楚</span>
+    论文坦承：① 超高压缩率（f=32）损失细节后无法靠扩散弥补；② 逐点 ODE 式采样仍需数十至数百步网络调用，比 GAN 单次前向慢；③ 自编码器引入轻微的重建上限（rFID&gt;0），极端精度场景（医学影像等）需谨慎；④ 基于网络爬取数据训练，会继承数据偏见，不可直接用于人脸合成等敏感用途。这些正是后续工作（蒸馏加速、更强 VAE、RLHF 对齐）的靶点。
+  </div>
+</section>
+
+<section id="sec-follow">
+  <span class="sec-no">SECTION 07</span>
+  <h2>后续进展：从 SD v1 开源爆发到 SDXL、SD3</h2>
+  <p>LDM 论文发表于 2021 年 12 月；2022 年 8 月，CompVis 组与 Stability AI、Runway 合作把文生图版本以<b>权重+代码全开源</b>的方式放出——这就是 Stable Diffusion v1。它对 LAION 美学子集训练约 15 万 A100 小时（成本约 60 万美元），860M U-Net + 冻结 CLIP ViT-L/14（123M）文本塔，<b>10GB 显存的消费卡即可运行</b>。从此扩散模型从"大厂玩具"变成人人可改的社区基建，后续进展几乎都长在它的接口上。点击展开：</p>
+  <div class="timeline">
+    <div class="tl-item open">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2021.12</span><span class="tl-name">LDM 论文（本篇）</span><span class="tl-brief">潜空间 + 交叉注意力</span></div>
+        <div class="tl-body">
+          <p>Rombach et al. 在 arXiv 挂出 High-Resolution Image Synthesis with Latent Diffusion Models（CVPR 2022 接收）。感知压缩 + 潜空间扩散 + 交叉注意力三件套确立，ImageNet 256 FID 3.60，单样本算力约为 ADM-G 的 1/12。</p>
+          <div class="kv"><span>FID 3.60</span><span>99.82G MACs</span><span>400M U-Net</span></div>
+          <p><a href="https://arxiv.org/abs/2112.10752" target="_blank">arXiv:2112.10752</a> · <a href="https://github.com/CompVis/latent-diffusion" target="_blank">github.com/CompVis/latent-diffusion</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022.08</span><span class="tl-name">Stable Diffusion v1 开源</span><span class="tl-brief">文生图平民化</span></div>
+        <div class="tl-body">
+          <p>CompVis + Stability AI + Runway 联合发布。在 LAION-2B-en / LAION-HD 上先 256² 后 512² 训练（SD1.1：237K+194K 步；SD1.2：+515K 步；SD1.4：再续 225K 步），文本条件 10% dropout 支持 CFG。全量训练约 150K A100 小时、成本约 $600K——约为同期闭源模型的零头，却把同等级能力交到了所有人手里。</p>
+          <div class="kv"><span>860M U-Net</span><span>CLIP ViT-L/14 冻结</span><span>f8-KL 潜空间</span><span>10GB VRAM 可跑</span></div>
+          <p><a href="https://github.com/CompVis/stable-diffusion" target="_blank">github.com/CompVis/stable-diffusion</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022.08–09</span><span class="tl-name">Textual Inversion · DreamBooth</span><span class="tl-brief">3–5 张图个性化</span></div>
+        <div class="tl-body">
+          <p>两条互补路线几乎同时出现。<b>Textual Inversion</b>（Gal et al., arXiv:2208.01618）冻结全部网络，只为一个新"伪词" \(S_*\) 学习文本嵌入向量；<b>DreamBooth</b>（Ruiz et al., CVPR 2023, arXiv:2208.12242）用稀有标识符 [V]+类名微调全网，配自创的<b>类先验保留损失</b>防语言漂移——3–5 张图、约 1000 步、单张 A100 上约 5 分钟，就能把"你的狗"植入模型并在任意场景合成。</p>
+          <div class="kv"><span>3–5 张参考图</span><span>~1000 步微调</span><span>λ=1 先验保留</span><span>lr 5×10⁻⁶ (SD)</span></div>
+          <p><a href="https://arxiv.org/abs/2208.01618" target="_blank">arXiv:2208.01618</a> · <a href="https://arxiv.org/abs/2208.12242" target="_blank">arXiv:2208.12242</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2022.11</span><span class="tl-name">SD 2.x</span><span class="tl-brief">OpenCLIP · 768px · v-预测</span></div>
+        <div class="tl-body">
+          <p>Stability AI 发布 SD 2.0/2.1：文本塔换成更大的 OpenCLIP ViT-H/14（上下文维度 1024），支持 768×768 原生分辨率，并引入 v-prediction 参数化（注意这与 <a href="iddpm.html">iDDPM 篇</a>的方差插值 \(v\) 同名不同义）。U-Net 规模基本不变（约 865M），仍是潜空间 f8。</p>
+          <div class="kv"><span>OpenCLIP ViT-H/14</span><span>768×768</span><span>v-prediction</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2023.02</span><span class="tl-name">ControlNet</span><span class="tl-brief">空间结构控制</span></div>
+        <div class="tl-body">
+          <p>Zhang, Rao &amp; Agrawala（ICCV 2023, arXiv:2302.05543）：<b>锁定</b> SD 主干，克隆其编码层为<b>可训练副本</b>，用权重与偏置都初始化为零的 1×1 <b>零卷积</b>接回原网络——训练起点等价于不引入任何扰动，梯度渐进增长。Canny 边缘、深度、姿态、分割图等条件即插即用，小数据集（&lt;50K）也稳健，多个 ControlNet 可组合。这套"冻结主干 + 外挂副本"范式随后被 IP-Adapter、T2I-Adapter 等大量复用。</p>
+          <div class="kv"><span>零卷积</span><span>可训练副本</span><span>&lt;50K 数据可训</span><span>多条件组合</span></div>
+          <p><a href="https://arxiv.org/abs/2302.05543" target="_blank">arXiv:2302.05543</a> · <a href="https://github.com/lllyasviel/ControlNet" target="_blank">github.com/lllyasviel/ControlNet</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2023 起</span><span class="tl-name">LoRA 社区生态</span><span class="tl-brief">低秩微调成为标配</span></div>
+        <div class="tl-body">
+          <p>LoRA（Hu et al., ICLR 2022, arXiv:2106.09685）本为大语言模型提出：冻结 \(W_0\)，把更新约束为低秩分解 \(W_0+\Delta W=W_0+BA\)，\(B\in\mathbb{R}^{d\times r},A\in\mathbb{R}^{r\times k}\)，秩 \(r\ll d\)。原文在 GPT-3 175B 上<b>可训练参数减 10000 倍、显存减 3 倍</b>，且 \(BA\) 可合并回 \(W_0\) 不产生额外推理延迟。2023 年社区将其移植到 SD 的注意力/FFN 层，几十 MB 的"风格包"在 Civitai 等平台爆发式流通，成为事实上的微调标准。</p>
+          <div class="kv"><span>r=4~64 常用</span><span>可合并零延迟</span><span>数十 MB 权重包</span></div>
+          <p><a href="https://arxiv.org/abs/2106.09685" target="_blank">arXiv:2106.09685</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2023.07</span><span class="tl-name">SDXL</span><span class="tl-brief">3× U-Net · 双文本塔 · 1024px</span></div>
+        <div class="tl-body">
+          <p>Podell et al.（arXiv:2307.01952）：U-Net 扩到 <b>2.6B 参数</b>（约为 SD1.5 的 3 倍，Transformer 块从 [1,1,1,1] 改为 [0,2,10] 的非均匀分布、共 70 个注意力块）；双文本编码器 OpenCLIP ViT-bigG + CLIP ViT-L（合计 817M），上下文维度 2048 并加入池化文本嵌入；原生 1024×1024 与多宽高比训练，可选 Refiner 精修。用户偏好研究：SDXL+Refiner 48.44%、SDXL 36.93%、SD1.5 7.91%、SD2.1 6.71%。仍开源权重。</p>
+          <div class="kv"><span>2.6B U-Net</span><span>双文本塔 817M</span><span>1024² 原生</span><span>48.44% 偏好率</span></div>
+          <p><a href="https://arxiv.org/abs/2307.01952" target="_blank">arXiv:2307.01952</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2023.11</span><span class="tl-name">LCM / LCM-LoRA · SD-Turbo</span><span class="tl-brief">2–4 步乃至 1 步采样</span></div>
+        <div class="tl-body">
+          <p>论文遗留的"采样还要几十步"问题由蒸馏解决。<b>LCM</b>（Luo et al., arXiv:2310.04378）把一致性模型的 PF-ODE 直解思想搬进潜空间，在 SD 上实现 <b>2–4 步</b>高质量生成；<b>LCM-LoRA</b>（arXiv:2311.05556）进一步把蒸馏做成通用 LoRA 插件。<b>SD-Turbo</b>（Sauer et al., arXiv:2311.17042）用对抗扩散蒸馏（ADD）做到<b>单步</b>推理，实时文生图（如 StreamDiffusion 超 100 FPS）由此成为可能。</p>
+          <div class="kv"><span>2–4 步 LCM</span><span>单步 ADD</span><span>通用加速 LoRA</span></div>
+          <p><a href="https://arxiv.org/abs/2311.05556" target="_blank">arXiv:2311.05556</a> · <a href="https://arxiv.org/abs/2311.17042" target="_blank">arXiv:2311.17042</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2023.11</span><span class="tl-name">Stable Video Diffusion</span><span class="tl-brief">潜空间扩散走向视频</span></div>
+        <div class="tl-body">
+          <p>Blattmann et al.（arXiv:2311.15127）把 LDM 扩展到时序：图像潜空间扩散 + 时间层微调，三阶段训练（图像预训练→视频预训练→高质量微调），确立"视频扩散 = 图像 LDM + 时间维度"的标准配方，成为后续大量视频生成工作的基座。</p>
+          <div class="kv"><span>图像 LDM 初始化</span><span>三阶段训练</span></div>
+          <p><a href="https://arxiv.org/abs/2311.15127" target="_blank">arXiv:2311.15127</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-card">
+        <div class="tl-head"><span class="tl-date">2024.03</span><span class="tl-name">Stable Diffusion 3 / 3.5</span><span class="tl-brief">MM-DiT + 整流流</span></div>
+        <div class="tl-body">
+          <p>Esser et al.（arXiv:2403.03206）：U-Net 退场，换成<b>多模态扩散 Transformer（MM-DiT）</b>——文本与图像 token 各自一套权重、在注意力处交汇的双流 DiT；训练目标从 ε-预测换成<b>整流流（rectified flow）</b>，让采样轨迹更直、步数更少；文本编码升级为 CLIP-L + OpenCLIP-bigG + T5-XXL 三塔，VAE 潜通道从 4 增到 16。参数 2B–8B（SD3 Medium 2024.06 开源，SD3.5 Large 2024.10）。同批核心作者随后创立 Black Forest Labs，推出 FLUX.1 系列。</p>
+          <div class="kv"><span>MM-DiT</span><span>Rectified Flow</span><span>三文本编码器</span><span>2B–8B</span></div>
+          <p><a href="https://arxiv.org/abs/2403.03206" target="_blank">arXiv:2403.03206</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sec-sum">
+  <span class="sec-no">SECTION 08</span>
+  <h2>总结与启示</h2>
+  <p>回头看，LDM/Stable Diffusion 的贡献不是某个单点技巧，而是一次<b>问题分解的胜利</b>：</p>
+  <ul>
+    <li><b>按信息类型分工</b>：感知细节交给一次性训练的自编码器，语义生成交给扩散——各得其所，12 倍的采样算力差由此而来；</li>
+    <li><b>压缩率是旋钮而非赌注</b>：f∈{4,8,16} 的甜点区用 rFID/PSNR/下游 FID 三维指标系统扫出，工程上可直接抄作业；</li>
+    <li><b>交叉注意力作为通用条件接口</b>：文本、布局、掩码、低清图同一条通路，后续 ControlNet、IP-Adapter 都是这个接口的外挂；</li>
+    <li><b>开源是放大器</b>：约 60 万美元的训练成本 + 消费级可跑的 860M 模型，让个性化（DreamBooth）、控制（ControlNet）、微调（LoRA）、加速（LCM）全部由社区接力完成——技术生命力比任何单篇论文都长。</li>
+  </ul>
+  <p>对做视觉生成工程的人来说，今天的默认姿势仍然是 LDM 当年定下的：<b>先压到潜空间，再谈生成</b>。而 SD3/FLUX 把骨干换成 MM-DiT、把目标换成整流流，证明这个框架还有第二个可替换维度——空间压缩搞定了，接下来优化的是"轨迹"。</p>
+  <div class="callout green">
+    <span class="t">一句话收束</span>
+    DDPM 教会机器"从噪声中想象"，iDDPM 教会它"算得准"，LDM 则教会它"先想清楚画布再动笔"——感知压缩降维、交叉注意力接条件、开源生态放大影响，三件套一起把文生图推进了千家万户。
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <ol class="refs">
+    <li>Rombach, Blattmann, Lorenz, Esser, Ommer. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022. <a href="https://arxiv.org/abs/2112.10752" target="_blank">arXiv:2112.10752</a> · <a href="https://github.com/CompVis/latent-diffusion" target="_blank">latent-diffusion</a> · <a href="https://github.com/CompVis/stable-diffusion" target="_blank">stable-diffusion</a></li>
+    <li>Ho, Jain, Abbeel. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020（<a href="ddpm.html">本系列 DDPM 篇</a>）；Nichol &amp; Dhariwal. <i>Improved DDPM</i>. ICML 2021（<a href="iddpm.html">iDDPM 篇</a>）</li>
+    <li>Esser, Rombach, Ommer. <i>Taming Transformers (VQGAN)</i>. CVPR 2021；van den Oord et al. <i>VQ-VAE</i>. NeurIPS 2017；Ramesh et al. <i>DALL·E (dVAE)</i>. ICML 2021</li>
+    <li>Ho &amp; Salimans. <i>Classifier-Free Diffusion Guidance</i>. 2021. <a href="https://arxiv.org/abs/2207.12598" target="_blank">arXiv:2207.12598</a></li>
+    <li>Podell et al. <i>SDXL</i>. 2023. <a href="https://arxiv.org/abs/2307.01952" target="_blank">arXiv:2307.01952</a>；Esser et al. <i>SD3: Scaling Rectified Flow Transformers</i>. 2024. <a href="https://arxiv.org/abs/2403.03206" target="_blank">arXiv:2403.03206</a></li>
+    <li>Zhang et al. <i>ControlNet</i>. ICCV 2023. <a href="https://arxiv.org/abs/2302.05543" target="_blank">arXiv:2302.05543</a>；Ruiz et al. <i>DreamBooth</i>. CVPR 2023. <a href="https://arxiv.org/abs/2208.12242" target="_blank">arXiv:2208.12242</a>；Gal et al. <i>Textual Inversion</i>. <a href="https://arxiv.org/abs/2208.01618" target="_blank">arXiv:2208.01618</a></li>
+    <li>Hu et al. <i>LoRA</i>. ICLR 2022. <a href="https://arxiv.org/abs/2106.09685" target="_blank">arXiv:2106.09685</a>；Luo et al. <i>LCM / LCM-LoRA</i>. 2023. <a href="https://arxiv.org/abs/2311.05556" target="_blank">arXiv:2311.05556</a>；Sauer et al. <i>ADD (SD-Turbo)</i>. <a href="https://arxiv.org/abs/2311.17042" target="_blank">arXiv:2311.17042</a></li>
+  </ol>
+  <div>Stable Diffusion / LDM 深度解读 · 论文精读系列 · 由 Kimi 生成 · 所有演示在浏览器本地运行</div>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+// ============ 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ============
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1600);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  var links = document.querySelectorAll('#navlinks a');
+  var secs = [];
+  links.forEach(function (a) {
+    var el = document.querySelector(a.getAttribute('href'));
+    if (el) secs.push({a: a, el: el});
+  });
+  function onScroll() {
+    var h = document.documentElement;
+    var p = h.scrollTop / (h.scrollHeight - h.clientHeight) * 100;
+    prog.style.width = p + '%';
+    var cur = null;
+    secs.forEach(function (s) { if (s.el.getBoundingClientRect().top < 120) cur = s.a; });
+    links.forEach(function (a) { a.classList.toggle('active', a === cur); });
+  }
+  document.addEventListener('scroll', onScroll, {passive: true});
+  onScroll();
+
+  document.querySelectorAll('.tl-head').forEach(function (head) {
+    head.addEventListener('click', function () {
+      head.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+// ============ 公共工具 ============
+function fitCanvas(cv) {
+  var dpr = window.devicePixelRatio || 1;
+  var w = cv.width, h = cv.height;
+  cv.style.height = (cv.width / (w / h)) / cv.width * 100 + '%';
+  cv.style.height = (h / w * 100) + '%';
+  return {W: w, H: h};
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var ACC = '#2b4acb', WARM = '#c96a2b', PUR = '#7b3fb8', GRN = '#1e7f4f',
+    RED = '#c0392b', FAINT = '#8a90a3', LINE = '#e6e1d4', INKSOFT = '#4a5168';
+
+function axes(ctx, W, H, pad) {
+  ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad, pad * 0.6); ctx.lineTo(pad, H - pad); ctx.lineTo(W - pad * 0.5, H - pad);
+  ctx.stroke();
+}
+function legend(ctx, items, x, y) {
+  ctx.font = '12px -apple-system, sans-serif';
+  items.forEach(function (it, i) {
+    ctx.fillStyle = it.c;
+    ctx.fillRect(x, y + i * 20 - 9, 14, 4);
+    ctx.fillStyle = INKSOFT;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(it.t, x + 20, y + i * 20 - 6);
+  });
+}
+// DDPM 线性调度下的 alpha_bar（T=1000）
+function abarLinearArr(T) {
+  var scale = 1000 / T, b0 = 1e-4 * scale, b1 = 0.02 * scale;
+  var ab = new Array(T + 1), prod = 1;
+  ab[0] = 1;
+  for (var i = 1; i <= T; i++) {
+    var b = b0 + (b1 - b0) * (i - 0.5) / T;
+    prod *= (1 - b);
+    ab[i] = prod;
+  }
+  return ab;
+}
+var ABAR = abarLinearArr(1000);
+function gauss(rng) {
+  var u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// ============ 演示 1：压缩率权衡 ============
+(function () {
+  var cv = document.getElementById('cv-trade');
+  if (!cv) return;
+  var W = cv.width, H = cv.height, pad = 52;
+  var FS = [1, 2, 4, 8, 16, 32];
+  // KL 自编码器实测（表 1）：f=4/8/16/32；f=1/2 为恒等/近恒等外推（标注）
+  var RFID = [0.01, 0.10, 0.27, 0.90, 0.87, 2.04];
+  var PSNR = [48.0, 33.5, 27.53, 24.19, 24.08, 22.27];
+  var MEAS = [false, false, true, true, true, true];
+  var TOK = FS.map(function (f) { return Math.pow(256 / f, 2); });
+  var sl = document.getElementById('sl-f'), dv = document.getElementById('dv-f'),
+      rd = document.getElementById('read-trade');
+  var ctx = cv.getContext('2d');
+
+  function draw() {
+    var k = +sl.value, f = FS[k];
+    ctx.clearRect(0, 0, W, H);
+    var W2 = W / 2 - 20;
+    // ---- 左：rFID vs f（log x, log y） ----
+    axes(ctx, W2, H, pad);
+    ctx.fillStyle = INKSOFT; ctx.font = '13px -apple-system, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('重建质量 vs 压缩率（rFID 越低越好，log 轴）', W2 / 2 + 14, 24);
+    function XL(i) { return pad + (Math.log10(FS[i]) / Math.log10(32)) * (W2 - pad - 20); }
+    function YL(v) { return H - pad - (Math.log10(v) + 2) / (Math.log10(3) + 2) * (H - pad - 56); }
+    [1, 2, 4, 8, 16, 32].forEach(function (fv) {
+      var x = pad + (Math.log10(fv) / Math.log10(32)) * (W2 - pad - 20);
+      ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(x, pad * 0.6 + 20); ctx.lineTo(x, H - pad); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.fillText('f=' + fv, x, H - pad + 18);
+    });
+    [0.01, 0.1, 1].forEach(function (v) {
+      var y = YL(v);
+      ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W2 - 20, y); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.textAlign = 'right'; ctx.fillText(String(v), pad - 8, y + 4); ctx.textAlign = 'center';
+    });
+    ctx.strokeStyle = ACC; ctx.lineWidth = 2.5; ctx.beginPath();
+    FS.forEach(function (fv, i) {
+      var x = XL(i), y = YL(Math.max(RFID[i], 0.01));
+      if (MEAS[i]) { if (i === 2 || FS[i - 1] === 2) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    });
+    ctx.stroke();
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = FAINT; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(XL(0), YL(RFID[0])); ctx.lineTo(XL(1), YL(RFID[1])); ctx.lineTo(XL(2), YL(RFID[2]));
+    ctx.stroke(); ctx.setLineDash([]);
+    FS.forEach(function (fv, i) {
+      var x = XL(i), y = YL(Math.max(RFID[i], 0.01));
+      ctx.fillStyle = MEAS[i] ? (i === k ? WARM : ACC) : FAINT;
+      ctx.beginPath(); ctx.arc(x, y, i === k ? 7 : 4.5, 0, 7); ctx.fill();
+      if (i === k) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+    });
+    ctx.fillStyle = FAINT; ctx.font = '11.5px -apple-system, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('虚线：f=1,2 为近恒等外推；实线点为论文实测', pad, H - 12);
+    legend(ctx, [{c: ACC, t: 'KL 自编码器 rFID（实测）'}, {c: FAINT, t: 'f=1,2 外推'}], pad + 8, 56);
+
+    // ---- 右：潜空间 token 数（log 柱） ----
+    var ox = W2 + 60;
+    ctx.save(); ctx.translate(ox, 0);
+    axes(ctx, W2 - 40, H, pad);
+    ctx.fillStyle = INKSOFT; ctx.font = '13px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('潜空间 token 数 @256² 输入（log 轴）', W2 / 2 - 6, 24);
+    var bw = (W2 - 40 - pad - 14) / 6;
+    var maxLog = Math.log10(TOK[0]);
+    FS.forEach(function (fv, i) {
+      var bh = (Math.log10(TOK[i]) / maxLog) * (H - pad - 60);
+      var x = pad + i * bw + bw * 0.16, y = H - pad - bh;
+      ctx.fillStyle = i === k ? WARM : (fv === 4 || fv === 8 || fv === 16 ? ACC : '#b9c2dd');
+      ctx.fillRect(x, y, bw * 0.68, bh);
+      ctx.fillStyle = FAINT; ctx.font = '11.5px -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('f=' + fv, x + bw * 0.34, H - pad + 18);
+      ctx.fillStyle = i === k ? WARM : INKSOFT; ctx.font = '11px monospace';
+      ctx.fillText(TOK[i] >= 1000 ? (TOK[i] / 1024).toFixed(TOK[i] % 1024 ? 1 : 0) + 'K' : TOK[i], x + bw * 0.34, y - 7);
+    });
+    ctx.fillStyle = FAINT; ctx.font = '11.5px -apple-system, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('注意力成本 ∝ token² ：f=8 时仅为像素空间的 1/4096', pad, H - 12);
+    ctx.restore();
+
+    var side = Math.round(256 / f);
+    dv.textContent = 'f = ' + f;
+    rd.innerHTML = 'f = <b>' + f + '</b>　潜空间 <b>' + side + '² × c</b>　token 数 <b>' + TOK[i0()].toLocaleString() +
+      '</b>（像素空间的 <b>' + (100 / f / f).toFixed(2) + '%</b>）　rFID ≈ <b>' + RFID[k] + '</b>' +
+      (MEAS[k] ? '' : '（外推）') + '　PSNR ≈ <b>' + PSNR[k] + '</b> dB' +
+      ((f >= 4 && f <= 16) ? '　<span style="color:' + GRN + '">✓ 论文甜点区</span>' :
+        (f < 4 ? '　<span style="color:' + WARM + '">压缩不足，训练/采样仍贵</span>' :
+                 '　<span style="color:' + RED + '">细节丢失过多，FID 饱和</span>'));
+    function i0() { return k; }
+  }
+  sl.addEventListener('input', draw);
+  draw();
+})();
+
+// ============ 演示 2：像素加噪 vs 潜空间加噪 ============
+(function () {
+  var cv = document.getElementById('cv-noise');
+  if (!cv) return;
+  var W = cv.width, H = cv.height;
+  var ctx = cv.getContext('2d');
+  var rng = mulberry32(20211220);
+  var N = 128, LN = 32; // 像素 128²，潜图 32²（f=4）
+  // --- 程序化底图：渐变天空 + 太阳 + 山丘 + 树点 ---
+  var img = new Float32Array(N * N * 3);
+  for (var y = 0; y < N; y++) {
+    for (var x = 0; x < N; x++) {
+      var i = (y * N + x) * 3;
+      var g = y / N;
+      var r = 0.55 + 0.35 * g, gg = 0.72 - 0.25 * g, b = 0.95 - 0.45 * g;
+      var dx = x - 88, dy = y - 34;
+      if (dx * dx + dy * dy < 130) { r = 0.98; gg = 0.82; b = 0.45; }       // 太阳
+      var hill = N * 0.72 + 12 * Math.sin(x / 17);
+      if (y > hill) { r = 0.36; gg = 0.58; b = 0.34; }                       // 山丘
+      if (y > N * 0.88) { r = 0.42; gg = 0.5; b = 0.3; }                     // 前景
+      img[i] = r; img[i + 1] = gg; img[i + 2] = b;
+    }
+  }
+  for (var t0 = 0; t0 < 26; t0++) {                                          // 树/石头噪点
+    var tx = Math.floor(rng() * N), ty = Math.floor(N * 0.7 + rng() * N * 0.25);
+    for (var a = -1; a <= 1; a++) for (var bb = -1; bb <= 1; bb++) {
+      var xx = tx + a, yy = ty + bb;
+      if (xx >= 0 && xx < N && yy >= 0 && yy < N) {
+        var ii = (yy * N + xx) * 3;
+        img[ii] = 0.2; img[ii + 1] = 0.38; img[ii + 2] = 0.2;
+      }
+    }
+  }
+  // --- 潜图：4×4 块取 RGB 均值（示意） ---
+  var lat = new Float32Array(LN * LN * 3);
+  for (var by = 0; by < LN; by++) for (var bx = 0; bx < LN; bx++) {
+    var sr = 0, sg = 0, sb = 0;
+    for (var py = 0; py < 4; py++) for (var px = 0; px < 4; px++) {
+      var jj = ((by * 4 + py) * N + bx * 4 + px) * 3;
+      sr += img[jj]; sg += img[jj + 1]; sb += img[jj + 2];
+    }
+    var li = (by * LN + bx) * 3;
+    lat[li] = sr / 16; lat[li + 1] = sg / 16; lat[li + 2] = sb / 16;
+  }
+  // --- 固定噪声（同一轨迹） ---
+  var nzP = new Float32Array(N * N * 3), nzL = new Float32Array(LN * LN * 3);
+  for (var q = 0; q < nzP.length; q++) nzP[q] = gauss(rng);
+  for (var q2 = 0; q2 < nzL.length; q2++) nzL[q2] = gauss(rng);
+
+  var slT = document.getElementById('sl-t'), dvT = document.getElementById('dv-t'),
+      rdN = document.getElementById('read-noise'), btn = document.getElementById('btn-noise');
+  var anim = null;
+
+  function draw(t) {
+    var ab = ABAR[t], sa = Math.sqrt(ab), sb = Math.sqrt(1 - ab);
+    ctx.clearRect(0, 0, W, H);
+    // 像素图
+    var S = 252, ox1 = 60, oy = 30;
+    var im1 = ctx.createImageData(N, N);
+    for (var i = 0; i < N * N; i++) {
+      for (var c = 0; c < 3; c++) {
+        var v = sa * (img[i * 3 + c] * 2 - 1) + sb * nzP[i * 3 + c];
+        im1.data[i * 4 + c] = Math.max(0, Math.min(255, (v * 0.5 + 0.5) * 255));
+      }
+      im1.data[i * 4 + 3] = 255;
+    }
+    var oc = document.createElement('canvas'); oc.width = N; oc.height = N;
+    oc.getContext('2d').putImageData(im1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(oc, ox1, oy, S, S);
+    // 潜图
+    var im2 = ctx.createImageData(LN, LN);
+    for (var j = 0; j < LN * LN; j++) {
+      for (var c2 = 0; c2 < 3; c2++) {
+        var v2 = sa * (lat[j * 3 + c2] * 2 - 1) + sb * nzL[j * 3 + c2];
+        im2.data[j * 4 + c2] = Math.max(0, Math.min(255, (v2 * 0.5 + 0.5) * 255));
+      }
+      im2.data[j * 4 + 3] = 255;
+    }
+    var oc2 = document.createElement('canvas'); oc2.width = LN; oc2.height = LN;
+    oc2.getContext('2d').putImageData(im2, 0, 0);
+    var ox2 = W - 60 - S;
+    ctx.drawImage(oc2, ox2, oy, S, S);
+    ctx.imageSmoothingEnabled = true;
+    // 标签
+    ctx.fillStyle = INKSOFT; ctx.font = '14px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('像素空间 xₜ（128² × 3 = 49,152 维）', ox1 + S / 2, oy + S + 24);
+    ctx.fillText('潜空间 zₜ（32² × 4 = 4,096 维，示意取 3 通道）', ox2 + S / 2, oy + S + 24);
+    ctx.fillStyle = FAINT; ctx.font = '12.5px -apple-system, sans-serif';
+    ctx.fillText('同一 t、同一 ᾱₜ 调度', ox1 + S / 2, oy + S + 44);
+    ctx.fillText('维度仅为左侧 1/12（f=4 时 1/16）', ox2 + S / 2, oy + S + 44);
+    // 中间箭头
+    ctx.strokeStyle = FAINT; ctx.lineWidth = 2;
+    var mx = W / 2;
+    ctx.beginPath(); ctx.moveTo(ox1 + S + 26, oy + S / 2); ctx.lineTo(ox2 - 26, oy + S / 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox2 - 34, oy + S / 2 - 7); ctx.lineTo(ox2 - 26, oy + S / 2); ctx.lineTo(ox2 - 34, oy + S / 2 + 7); ctx.stroke();
+    ctx.fillStyle = WARM; ctx.font = '13px -apple-system, sans-serif';
+    ctx.fillText('ℰ 编码（f=4）', mx, oy + S / 2 - 14);
+    // 底部 ᾱ 曲线
+    var by0 = H - 40, bx0 = 80, bw = W - 160, bh = 34;
+    ctx.strokeStyle = LINE; ctx.strokeRect(bx0, by0 - bh, bw, bh);
+    ctx.strokeStyle = ACC; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (var s = 0; s <= 100; s++) {
+      var tt = s / 100 * 1000;
+      var px = bx0 + s / 100 * bw, py = by0 - ABAR[Math.round(tt)] * bh;
+      if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    var pxm = bx0 + t / 1000 * bw, pym = by0 - ab * bh;
+    ctx.fillStyle = WARM; ctx.beginPath(); ctx.arc(pxm, pym, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = FAINT; ctx.font = '12px -apple-system, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('ᾱₜ', bx0 - 30, by0 - bh + 12);
+    ctx.textAlign = 'center';
+    ctx.fillText('t = 0', bx0, by0 + 16); ctx.fillText('t = 1000', bx0 + bw, by0 + 16);
+
+    dvT.textContent = 't = ' + t;
+    rdN.innerHTML = 't = <b>' + t + '</b>　ᾱₜ = <b>' + ab.toFixed(4) + '</b>　信号权重 √ᾱₜ = <b>' + sa.toFixed(3) +
+      '</b>　噪声权重 √(1−ᾱₜ) = <b>' + sb.toFixed(3) + '</b>　SNR = <b>' + (t === 0 ? '∞' : (ab / (1 - ab)).toFixed(4)) + '</b>';
+  }
+  slT.addEventListener('input', function () { stopAnim(); draw(+slT.value); });
+  function stopAnim() { if (anim) { clearInterval(anim); anim = null; btn.textContent = '播放加噪过程'; } }
+  btn.addEventListener('click', function () {
+    if (anim) { stopAnim(); return; }
+    btn.textContent = '停止';
+    anim = setInterval(function () {
+      var t = +slT.value + 10;
+      if (t > 1000) { t = 0; }
+      slT.value = t; draw(t);
+      if (t === 1000) stopAnim();
+    }, 90);
+  });
+  draw(0);
+})();
+
+// ============ 演示 3：交叉注意力热力图 ============
+(function () {
+  var cv = document.getElementById('cv-attn');
+  if (!cv) return;
+  var W = cv.width, H = cv.height;
+  var ctx = cv.getContext('2d');
+  var tokens = ['&lt;start&gt;', 'a', 'photo', 'of', 'a', 'dog', 'flying', 'over', 'a', 'field', '&lt;end&gt;'];
+  var tokTxt = ['<start>', 'a', 'photo', 'of', 'a', 'dog', 'flying', 'over', 'a', 'field', '<end>'];
+  var G = 16;
+  var maps = [];
+  var rng = mulberry32(77);
+  // 语义中心：名词/动词聚团，功能词均匀
+  var centers = {
+    5: [[0.5, 0.45, 0.16], [0.62, 0.38, 0.10]],          // dog：中央团块
+    6: [[0.5, 0.22, 0.13]],                               // flying：上方
+    9: [[0.5, 0.82, 0.20], [0.2, 0.78, 0.12], [0.8, 0.8, 0.12]], // field：底部
+    2: [[0.5, 0.5, 0.45]],                                // photo：弥散弱峰
+    7: [[0.5, 0.55, 0.35]]                                // over：中部弥散
+  };
+  tokens.forEach(function (tok, ti) {
+    var m = new Float32Array(G * G);
+    for (var y = 0; y < G; y++) for (var x = 0; x < G; x++) {
+      var u = x / (G - 1), v = y / (G - 1), val = 0.06;
+      var cs = centers[ti];
+      if (cs) cs.forEach(function (c) {
+        var d2 = (u - c[0]) * (u - c[0]) + (v - c[1]) * (v - c[1]);
+        val += Math.exp(-d2 / (2 * c[2] * c[2]));
+      });
+      val += 0.05 * rng();
+      m[y * G + x] = val;
+    }
+    maps.push(m);
+  });
+  var box = document.getElementById('attn-tokens');
+  var rd = document.getElementById('read-attn');
+  var cur = 5;
+  var btns = [];
+  tokTxt.forEach(function (t, i) {
+    var b = document.createElement('button');
+    b.className = 'btn ghost'; b.style.padding = '5px 13px'; b.style.fontSize = '13px';
+    b.textContent = t;
+    b.addEventListener('click', function () { cur = i; draw(); });
+    box.appendChild(b); btns.push(b);
+  });
+  function draw() {
+    btns.forEach(function (b, i) { b.classList.toggle('on', i === cur); });
+    ctx.clearRect(0, 0, W, H);
+    var m = maps[cur];
+    var mx = 0; for (var i = 0; i < m.length; i++) if (m[i] > mx) mx = m[i];
+    // 左：热力图
+    var S = 300, ox = 70, oy = 34;
+    var cell = S / G;
+    for (var y = 0; y < G; y++) for (var x = 0; x < G; x++) {
+      var v = m[y * G + x] / mx;
+      var rC = Math.round(238 - (238 - 43) * v), gC = Math.round(241 - (241 - 74) * v), bC = Math.round(253 - (253 - 203) * v);
+      ctx.fillStyle = 'rgb(' + rC + ',' + gC + ',' + bC + ')';
+      ctx.fillRect(ox + x * cell, oy + y * cell, cell + 0.5, cell + 0.5);
+    }
+    ctx.strokeStyle = LINE; ctx.strokeRect(ox, oy, S, S);
+    ctx.fillStyle = INKSOFT; ctx.font = '14px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('注意力权重：token「' + tokTxt[cur] + '」× 16² 潜空间位置', ox + S / 2, oy - 12);
+    ctx.fillStyle = FAINT; ctx.font = '12px -apple-system, sans-serif';
+    ctx.fillText('softmax(QKᵀ/√d) 的一行（对 token 归一化显示）', ox + S / 2, oy + S + 22);
+    // 右：整行 token 总能量条
+    var bx = ox + S + 90, bw = W - bx - 60, bh = 22, gap = 9;
+    ctx.textAlign = 'right'; ctx.font = '12.5px monospace';
+    var sums = maps.map(function (mm) { var s = 0; for (var i = 0; i < mm.length; i++) s += mm[i]; return s; });
+    var smx = Math.max.apply(null, sums);
+    tokens.forEach(function (t, i) {
+      var yy = oy + 6 + i * (bh + gap);
+      var w = sums[i] / smx * (bw - 90);
+      ctx.fillStyle = i === cur ? WARM : (centers[i] ? ACC : '#c9d2ea');
+      ctx.fillRect(bx + 90, yy, w, bh);
+      ctx.fillStyle = INKSOFT;
+      ctx.fillText(tokTxt[i], bx + 84, yy + bh / 2 + 4);
+    });
+    ctx.textAlign = 'left'; ctx.fillStyle = FAINT; ctx.font = '12px -apple-system, sans-serif';
+    ctx.fillText('每个 token 的空间注意力总能量（示意）', bx + 90, oy + 6 + tokens.length * (bh + gap) + 8);
+    var focus = {5: '中央团块 —— 主体位置', 6: '上方区域 —— 动作发生处', 9: '底部条带 —— 场景地面',
+                 2: '全局弥散 —— 语体词', 7: '中部弥散 —— 关系词'}[cur];
+    rd.innerHTML = '当前 token：<b>' + tokTxt[cur] + '</b>　空间模式：<b>' + (focus || '近似均匀（功能词/占位符）') +
+      '</b>　内容词的注意力在空间上显著聚集 → 文本通过交叉注意力"落地"到图像区域';
+  }
+  draw();
+})();
+
+// ============ 演示 4：算力估算器 ============
+(function () {
+  var cv = document.getElementById('cv-compute');
+  if (!cv) return;
+  var W = cv.width, H = cv.height, pad = 56;
+  var ctx = cv.getContext('2d');
+  var slR = document.getElementById('sl-res'), dvR = document.getElementById('dv-res'),
+      slF = document.getElementById('sl-f2'), dvF = document.getElementById('dv-f2'),
+      rd = document.getElementById('read-compute');
+  // 锚点：ADM-G @256² 像素 = 1186.4G MACs；LDM-4 @256² f=4 = 99.82G
+  function pixMAC(R) { return 1186.4 * Math.pow(R / 256, 2); }
+  function latMAC(R, f) { return 99.82 * Math.pow(R / 256, 2) * Math.pow(4 / f, 2); }
+  var RES = [64, 128, 256, 512, 768, 1024];
+  function draw() {
+    var R = +slR.value, f = +slF.value;
+    ctx.clearRect(0, 0, W, H);
+    axes(ctx, W, H, pad);
+    var x0 = pad, x1 = W - pad - 10, y0 = H - pad, y1 = pad + 8;
+    function X(r) { return x0 + (Math.log10(r / 64) / Math.log10(1024 / 64)) * (x1 - x0); }
+    var lo = Math.log10(5), hi = Math.log10(200000);
+    function Y(g) { return y0 - (Math.log10(g) - lo) / (hi - lo) * (y0 - y1); }
+    [10, 100, 1000, 10000, 100000].forEach(function (v) {
+      var y = Y(v);
+      ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.font = '11.5px -apple-system, sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText(v >= 1000 ? v / 1000 + 'T' : v + 'G', x0 - 8, y + 4);
+    });
+    RES.forEach(function (r) {
+      var x = X(r);
+      ctx.strokeStyle = '#f0ece1'; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+      ctx.fillStyle = FAINT; ctx.font = '11.5px -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(r + '²', x, y0 + 18);
+    });
+    ctx.fillStyle = INKSOFT; ctx.font = '13px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('单样本采样算力（MACs，log 轴）vs 目标分辨率', W / 2, 24);
+    // 曲线
+    function curve(fn, color, dash) {
+      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      for (var s = 0; s <= 100; s++) {
+        var r = 64 * Math.pow(1024 / 64, s / 100);
+        var x = X(r), y = Y(fn(r));
+        if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    curve(pixMAC, RED);
+    curve(function (r) { return latMAC(r, f); }, GRN);
+    // 当前点
+    [[X(R), Y(pixMAC(R)), RED], [X(R), Y(latMAC(R, f)), GRN]].forEach(function (p) {
+      ctx.fillStyle = p[2]; ctx.beginPath(); ctx.arc(p[0], p[1], 6.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    });
+    legend(ctx, [{c: RED, t: '像素空间扩散（锚点 ADM-G 1186.4G @256²）'},
+                 {c: GRN, t: '潜空间扩散 f=' + f + '（锚点 LDM-4 99.82G @256²,f=4）'}], pad + 12, pad + 22);
+    var pm = pixMAC(R), lm = latMAC(R, f);
+    dvR.textContent = R + ' px'; dvF.textContent = 'f = ' + f;
+    function fmt(g) { return g >= 1000 ? (g / 1000).toFixed(2) + 'T' : g.toFixed(1) + 'G'; }
+    rd.innerHTML = R + '² 输出：像素扩散 ≈ <b>' + fmt(pm) + '</b> MACs　潜空间（f=' + f + '）≈ <b>' + fmt(lm) +
+      '</b> MACs　节省 <b>×' + (pm / lm).toFixed(1) + '</b>' +
+      '　（分辨率翻倍 → 成本 ×4，潜空间把曲线整体下移 f² 倍）';
+  }
+  slR.addEventListener('input', draw);
+  slF.addEventListener('input', draw);
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

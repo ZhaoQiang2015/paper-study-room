@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pi 精读 · Agent Harness 架构与源码（固定提交 5c29582）</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2052BB; --accent-soft:#e7eefb;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(32,82,187,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-5.css">
+<style id="page-hero">
+/* ============ 本篇专属：Royal Blue 工具系列头图（参考深 royal blue #2052BB × off-white #F8F8F8） ============ */
+header.hero{
+  max-width:none !important; margin:0 !important; padding:0 !important;
+  background:
+    radial-gradient(900px 320px at 88% -10%, rgba(120,160,255,.35), transparent 62%),
+    radial-gradient(700px 300px at 4% 108%, rgba(10,26,80,.5), transparent 60%),
+    linear-gradient(158deg, #16337f 0%, #2052BB 46%, #2f63d6 100%) !important;
+  border-bottom:none !important;
+  box-shadow:0 10px 34px -22px rgba(13,33,94,.75);
+}
+.hero-inner{max-width:1080px; margin:0 auto; padding:74px 28px 46px}
+header.hero .kicker{
+  color:#d8e4ff !important; border:1px solid rgba(248,248,248,.38) !important;
+  background:rgba(248,248,248,.1) !important;
+}
+header.hero h1{color:#F8F8F8; text-shadow:0 2px 14px rgba(10,25,80,.35)}
+header.hero h1 .en{color:rgba(248,248,248,.66)}
+header.hero .chip{
+  background:rgba(248,248,248,.94) !important; border:1px solid rgba(248,248,248,.5) !important;
+  color:#3d4666;
+}
+header.hero .chip b{color:#16337f}
+header.hero .chip a{color:#2052BB}
+header.hero .abstract{
+  background:rgba(248,248,248,.96); border:1px solid rgba(248,248,248,.55) !important;
+  border-radius:12px; color:#3d4666;
+  box-shadow:0 10px 30px -18px rgba(10,25,80,.6);
+}
+header.hero .abstract b{color:#16337f}
+header.hero .abstract code{background:rgba(32,82,187,.09) !important; border-color:rgba(32,82,187,.2) !important}
+header.hero .hero-stats .hs{background:rgba(248,248,248,.93) !important; border:1px solid rgba(248,248,248,.5) !important}
+header.hero .hero-stats .k{color:#5a6280}
+header.hero .toc-mini{background:rgba(248,248,248,.95) !important; border:1px solid rgba(248,248,248,.5) !important}
+header.hero .toc-mini a{color:#2052BB}
+header.hero .hero-meta{color:rgba(248,248,248,.78) !important}
+header.hero .hero-meta b{color:#cfe0ff !important}
+header.hero .hero-meta a{color:#dbe6ff !important; text-decoration:underline; text-underline-offset:3px}
+header.hero details.toc-fold>summary{color:rgba(248,248,248,.82) !important}
+header.hero details.toc-fold>summary::before{color:#cfe0ff !important}
+header.hero details.toc-fold>summary:hover{color:#fff !important}
+@media(max-width:760px){
+  .hero-inner{padding:56px 16px 36px}
+}
+</style>
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="piharness">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="hero-inner">
+<div class="kicker">Harness Agent 工具精读 · 第 1 篇 · 架构与源码篇</div>
+<h1>Pi：一个极简、可扩展的 Agent Harness——沿固定提交 5c29582 拆透 Agent Loop 与会话树</h1>
+<div class="en">Pi: A Minimal, Extensible Agent Harness — Agent Loop, Provider Abstraction, Session Tree, Extensions &amp; SDK at Commit 5c29582</div>
+<div class="meta"><span class="chip">earendil-works · Pi <b>v1.5.2</b> · MIT · Node.js ≥ 22.19</span><span class="chip"><a href="https://github.com/earendil-works/pi" target="_blank">github.com/earendil-works/pi</a> · 固定提交 <b>5c29582</b></span><span class="chip">Agent Loop · Provider · Session · Extension · SDK</span><span class="chip">Harness 1 / 2 篇</span></div>
+<p class="abstract">本篇是 Harness Agent 工具精读的第一篇，精读最具工程洁癖的开源项目之一 <b>Pi</b>——自我定位为「minimal, extensible agent harness」的 TypeScript monorepo。源码固定在 <b>2026-11-16 的提交 5c29582</b>（12 个包、全量 v1.5.2），逐层回答四个问题：<b>Agent loop 怎么转</b>（内外双层循环、事件流、工具并行/顺序）；<b>多 Provider 如何统一</b>（pi-ai 的 catalog/auth/stream）；<b>会话如何持久化与分叉</b>（JSONL v3 的 id/parentId 树、compaction）；<b>CLI/SDK/RPC 如何共用同一颗心脏</b>（AgentSession 与 createAgentSession）。所有论断附固定提交链接，可逐行复核。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2052BB"><div class="v">12 个包</div><div class="k">全量同版 v1.5.2：四大支柱 + 8 个扩展生态包</div></div>
+<div class="hs" style="--hc:#2052BB"><div class="v">952 / 4,580 行</div><div class="k">agent-loop.ts 与 agent-session.ts：循环极小，会话编排极厚</div></div>
+<div class="hs" style="--hc:#2052BB"><div class="v">JSONL v3</div><div class="k">id/parentId 树，active leaf 决定分支，compaction 只改视图</div></div>
+<div class="hs" style="--hc:#2052BB"><div class="v">4 种接口</div><div class="k">TUI / print·JSON / RPC / SDK，共用同一个 AgentSession</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">什么是 Agent Harness：四层边界</a></li>
+<li><a href="#s2">Monorepo 架构：12 包地图与五层调用栈</a></li>
+<li><a href="#s3">Agent loop 源码精读：内外循环与工具执行</a></li>
+<li><a href="#s4">Session 树与上下文重建：compaction 与插队语义</a></li>
+<li><a href="#s5">工具、Extension 与安全边界</a></li>
+<li><a href="#s6">SDK 实战与四种接口对照</a></li>
+<li><a href="#s7">设计取舍、常见坑与旧资料差异</a></li>
+<li><a href="#s8">源码阅读路线与系列展望</a></li>
+</ol>
+</div>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>什么是 Agent Harness：模型 / Agent / Harness / 产品的边界</h2>
+<p>「Agent」这个词在 2026 年已经通胀到几乎失去意义。要写、要评、要选型，先得把四个被混用的层次分开：</p>
+<ul>
+<li><b>模型（Model）</b>：无状态函数——输入 token 序列，输出 token 序列。它不会「用工具」，只会按训练好的格式<b>提议</b>工具调用（tool call 本质是一段结构化输出文本）。</li>
+<li><b>Agent（智能体）</b>：模型 × loop × 工具集——解析模型输出、执行工具、把结果拼回上下文再问模型，直到模型不再提议工具调用。</li>
+<li><b>Agent Harness（智能体外壳/挽具）</b>：让这个循环「能在真实世界长期干活」的全部工程——会话持久化与分叉、上下文管理（compaction）、多 Provider 切换、权限与扩展边界、事件分发、崩溃恢复。Harness 不改变模型的智能，但决定这份智能<b>能否被可靠地调度</b>。</li>
+<li><b>产品（Product）</b>：Harness 之上的人机界面——终端 TUI、IDE 插件、CI 批处理。同一个 harness 可以套多个产品壳。</li>
+</ul>
+<div class="callout"><div class="t">Pi 的自我定位</div>
+README 第一句：<i>「Pi is a minimal, extensible agent harness that you can make your own.」</i>它明确「ships with powerful defaults but <b>skips features like sub-agents and plan mode</b>」——把这类「智能策略」留给扩展实现，harness 只管运行时。这是理解全部设计决策的钥匙：<b>核心做薄，边界做清，其余皆可替换</b>。</div>
+<p>为什么精读 harness 比精读 Agent 论文更有复利？论文告诉你「该让模型做什么」，harness 告诉你「模型做砸时系统会怎样」——截断的 JSON 参数会不会被执行（§3）、上下文爆了谁负责压缩（§4）、扩展拿到多大权限（§5）、进程死掉会话还在不在（§4）。这些才是生产事故的来源。Pi 给出四种用法——<b>交互 TUI、print/JSON 批处理、RPC 子进程、TypeScript SDK</b>——共用同一套会话内核（§6），正是「harness 与产品分离」的样板。</p>
+<div class="callout warm"><div class="t">版本声明（重要）</div>
+本篇是<b>源码快照精读</b>：所有路径、行号、行为描述固定在官方仓库 <a href="https://github.com/earendil-works/pi" target="_blank">earendil-works/pi</a> 的提交 <code>5c295828e2ef5eb838210cf323e6692a64bf3002</code>（2026-11-16T14:50:35Z，<i>docs(p3): identifiers stay unminified, with the measured cost</i>），此时 12 个包全部为 <b>v1.5.2</b>，MIT，要求 Node.js ≥ 22.19。我们不声称所有旧/新 release 行为与此一致，引用结论请核对提交号。旧资料中的 <code>badlogic/pi-mono</code> 仓库名与 <code>@mariozechner/*</code> 作用域已是历史（§7 对照）。</div>
+</section>
+<section id="s2">
+<h2><span>02</span>Monorepo 分层架构：12 个包的地图与五层调用栈</h2>
+<p>Pi 是一个 TypeScript monorepo，<code>packages/</code> 下共 <b>12 个包</b>，版本号全部锁定 <b>1.5.2</b>。它们不是平铺的孤岛，而是清晰的五层栈：<b>四大支柱</b>（agent-core、ai、coding-agent、tui）构成主链路，其余 8 个按需接入：</p>
+<div class="arch-fig"><div class="af-t">Pi 五层调用栈（固定提交 5c29582）</div>
+<svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SF Mono,Consolas,monospace">
+<defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+<rect x="30" y="14" width="900" height="72" rx="12" fill="#eef3fd" stroke="#2052BB" stroke-width="1.4"/>
+<text x="52" y="36" font-size="12" font-weight="700" fill="#16337f">L1 · 接口层（产品壳）</text>
+<g font-size="11" fill="#1c2033">
+<rect x="52" y="44" width="168" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="136" y="63" text-anchor="middle">交互 TUI（pi）</text>
+<rect x="236" y="44" width="168" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="320" y="63" text-anchor="middle">print / JSON 模式</text>
+<rect x="420" y="44" width="168" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="504" y="63" text-anchor="middle">RPC 子进程</text>
+<rect x="604" y="44" width="168" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="688" y="63" text-anchor="middle">TypeScript SDK</text>
+<rect x="788" y="44" width="120" height="30" rx="7" fill="#f6f2e9" stroke="#c96a2b"/><text x="848" y="63" text-anchor="middle">你的应用</text>
+</g>
+<rect x="30" y="106" width="900" height="84" rx="12" fill="#e7eefb" stroke="#2052BB" stroke-width="1.8"/>
+<text x="52" y="128" font-size="12" font-weight="700" fill="#16337f">L2 · 会话层 · coding-agent（pi-coding-agent）</text>
+<g font-size="11" fill="#1c2033">
+<rect x="52" y="136" width="204" height="40" rx="7" fill="#fff" stroke="#16337f"/><text x="154" y="152" text-anchor="middle" font-weight="700">AgentSession</text><text x="154" y="168" text-anchor="middle" font-size="10" fill="#4a5168">四接口共享的会话核心</text>
+<rect x="272" y="136" width="204" height="40" rx="7" fill="#fff" stroke="#16337f"/><text x="374" y="152" text-anchor="middle" font-weight="700">SessionManager</text><text x="374" y="168" text-anchor="middle" font-size="10" fill="#4a5168">JSONL v3 树 · compaction</text>
+<rect x="492" y="136" width="216" height="40" rx="7" fill="#fff" stroke="#16337f"/><text x="600" y="152" text-anchor="middle" font-weight="700">DefaultResourceLoader</text><text x="600" y="168" text-anchor="middle" font-size="10" fill="#4a5168">扩展 / 技能 / 提示模板</text>
+<rect x="724" y="136" width="184" height="40" rx="7" fill="#fff" stroke="#16337f"/><text x="816" y="152" text-anchor="middle" font-weight="700">内置工具 ×8</text><text x="816" y="168" text-anchor="middle" font-size="10" fill="#4a5168">read·bash·edit·write…</text>
+</g>
+<rect x="30" y="210" width="900" height="80" rx="12" fill="#dce8fb" stroke="#16337f" stroke-width="2"/>
+<text x="52" y="232" font-size="12" font-weight="700" fill="#16337f">L3 · 循环层 · agent（pi-agent-core）</text>
+<g font-size="11" fill="#1c2033">
+<rect x="52" y="240" width="264" height="38" rx="7" fill="#fff" stroke="#16337f"/><text x="184" y="263" text-anchor="middle" font-weight="700">Agent（messages / tools / 双队列）</text>
+<rect x="336" y="240" width="300" height="38" rx="7" fill="#fff" stroke="#16337f"/><text x="486" y="263" text-anchor="middle" font-weight="700">runAgentLoop（内外循环 · 事件流）</text>
+<rect x="656" y="240" width="252" height="38" rx="7" fill="#fff" stroke="#16337f"/><text x="782" y="263" text-anchor="middle" font-weight="700">AgentLoopConfig（types.ts）</text>
+</g>
+<rect x="30" y="310" width="900" height="72" rx="12" fill="#eef3fd" stroke="#2052BB" stroke-width="1.4"/>
+<text x="52" y="332" font-size="12" font-weight="700" fill="#16337f">L4 · 模型层 · ai（pi-ai）：统一多 Provider LLM API</text>
+<g font-size="11" fill="#1c2033">
+<rect x="52" y="340" width="264" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="184" y="359" text-anchor="middle">Provider：catalog / auth / stream</text>
+<rect x="336" y="340" width="280" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="476" y="359" text-anchor="middle">统一事件 + 工具 JSON Schema</text>
+<rect x="636" y="340" width="272" height="30" rx="7" fill="#fff" stroke="#2052BB"/><text x="772" y="359" text-anchor="middle">共享 wire 实现 · cost 追踪</text>
+</g>
+<rect x="30" y="402" width="900" height="58" rx="12" fill="#f6f2e9" stroke="#c96a2b" stroke-width="1.6"/>
+<text x="52" y="424" font-size="12" font-weight="700" fill="#8a4a1d">L5 · 操作系统层：无内置沙箱，默认继承启动进程的 OS 权限</text>
+<text x="52" y="444" font-size="11" fill="#4a5168">文件 read/edit/write · 子进程 bash/powershell · 网络（Provider / MCP）· codemode 沙箱只罩模型脚本</text>
+<g stroke="#4a5168" stroke-width="1.6" marker-end="url(#arw)">
+<line x1="480" y1="86" x2="480" y2="102"/><line x1="480" y1="190" x2="480" y2="206"/>
+<line x1="480" y1="290" x2="480" y2="306"/><line x1="480" y1="382" x2="480" y2="398"/>
+</g>
+<text x="500" y="98" font-size="10" fill="#4a5168">session.prompt()</text>
+<text x="500" y="202" font-size="10" fill="#4a5168">agent.prompt() → runAgentLoop</text>
+<text x="500" y="302" font-size="10" fill="#4a5168">StreamFn(model, context, options)</text>
+<text x="500" y="394" font-size="10" fill="#4a5168">工具执行（进程内，同权限）</text>
+</svg>
+<figcaption>图 1 · Pi 五层调用栈。L3 是不到千行的循环核心，L4 把众多 Provider 收敛成一个 StreamFn，L5 提醒：工具就在你的进程里跑，权限边界只能靠 OS。</figcaption>
+</div>
+<h3><span class="no">2.1</span>12 个包逐一点名</h3>
+<div class="tblwrap"><table>
+<caption>packages/ 12 包地图（名称取自各 package.json，版本均 1.5.2 · 固定提交 5c29582）</caption>
+<thead><tr><th>目录</th><th>npm 名</th><th>层</th><th>职责（据各包 README 与源码）</th></tr></thead>
+<tbody>
+<tr class="hl"><td><code>agent</code></td><td><code>@earendil-works/pi-agent-core</code></td><td>L3</td><td>低层 Agent loop：agentLoop/runAgentLoop、事件流、工具顺序/并行、截断保护；Agent 是其 stateful wrapper</td></tr>
+<tr class="hl"><td><code>ai</code></td><td><code>@earendil-works/pi-ai</code></td><td>L4</td><td>统一多 Provider LLM API：Provider 拥有 catalog/auth/stream，可共享 wire 实现；统一事件与工具 JSON Schema</td></tr>
+<tr class="hl"><td><code>coding-agent</code></td><td><code>@earendil-works/pi-coding-agent</code></td><td>L2</td><td>产品与会话核心：AgentSession、SessionManager、内置工具、扩展运行时；四种接口全部从这里进出</td></tr>
+<tr class="hl"><td><code>tui</code></td><td><code>@earendil-works/pi-tui</code></td><td>L1</td><td>终端 UI 组件库：交互模式界面层，支持扩展自绘组件</td></tr>
+<tr><td><code>mcp</code></td><td><code>@earendil-works/pi-mcp</code></td><td>扩展</td><td>独立 MCP 客户端（不依赖官方 SDK）：stdio 与 streamable HTTP 传输</td></tr>
+<tr><td><code>codemode</code></td><td><code>@earendil-works/pi-codemode</code></td><td>扩展</td><td>QuickJS（WASM）沙箱跑模型生成的 JS：对外唯一通道是注入的工具；嵌套调用不进 LLM 上下文</td></tr>
+<tr><td><code>schema</code></td><td><code>@earendil-works/pi-schema</code></td><td>地基</td><td>JSON Schema 校验与类型工具：工具参数执行前统一过它</td></tr>
+<tr><td><code>env</code></td><td><code>@earendil-works/pi-env</code></td><td>扩展</td><td>远程执行环境：durable agent 的工具跑在另一台机器（常走 SSH），凭据留本地</td></tr>
+<tr><td><code>durable</code></td><td><code>@earendil-works/pi-durable</code></td><td>扩展</td><td>持久化 harness（README 标注 <b>Experimental</b>）：先落存储再展示，进程死亡可续跑</td></tr>
+<tr><td><code>chord</code></td><td><code>@earendil-works/chord</code></td><td>地基</td><td>跨进程对象/插件运行时，durable 的文档状态建立在其上</td></tr>
+<tr><td><code>telemetry</code></td><td><code>@earendil-works/pi-telemetry</code></td><td>地基</td><td>厂商中立的遥测契约与 typed schema 工具</td></tr>
+<tr><td><code>evals</code></td><td><code>@earendil-works/pi-evals</code></td><td>工具</td><td>基于 vitest-evals 的 coding agent 行为评测集</td></tr>
+</tbody>
+</table></div>
+<p>三个立刻可用的判断：<b>① 循环核心刻意做小</b>——runLoop 仅约 160 行，所有「策略」（压缩、重试、排队）都经 <code>AgentLoopConfig</code> 钩子注入。<b>② 产品层厚在会话</b>——agent-session.ts 有 4,580 行，是 loop 的近 5 倍。<b>③ 生态包全部可缺席</b>——SDK 默认甚至不加载 CLI 内置的 codemode/tool_search/MCP 扩展（§5、§7）。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>Agent loop 源码精读：内外循环、事件流与工具执行</h2>
+<p>整个 Pi 的心脏是 <a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/agent/src/agent-loop.ts" target="_blank">agent-loop.ts</a>（952 行）。文件头注释定调：<i>「works with AgentMessage throughout. Transforms to Message[] only at the LLM call boundary.」</i>——loop 内部全程用 harness 自己的 <code>AgentMessage</code>，<b>只在发给 LLM 的那一刻</b>才转成 provider 认识的 <code>Message[]</code>：模型看到的上下文是可被重塑的<b>视图</b>，会话里存的才是<b>事实</b>。</p>
+<h3><span class="no">3.1</span>入口三件套与主循环骨架</h3>
+<p>三个入口：<code>agentLoop(prompts, …)</code>（新 prompt 启动一轮 run）、<code>agentLoopContinue(context, …)</code>（不追加消息直接续跑，用于自动重试——硬性要求上下文尾消息经 <code>convertToLlm</code> 后是 user 或 toolResult，源码对 assistant 结尾直接抛错）、以及共用的 <code>runLoop</code>。下面的骨架忠实于源码，<b>为讲解省略 prepare 分支与类型细节</b>：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">agent-loop.ts · runLoop 骨架（压缩讲解版，对应源码 L172–L330）</span><button class="copybtn">复制</button></div><pre><code class="language-typescript"><span class="kw">let</span> pendingMessages = (<span class="kw">await</span> config.getSteeringMessages?.()) || [];  <span class="cm">// 启动前先捞一次 steering</span>
+
+<span class="kw">while</span> (<span class="kw">true</span>) {                          <span class="cm">// ══ 外循环：agent 本该停下时，检查 follow-up 接力 ══</span>
+  <span class="kw">let</span> hasMoreToolCalls = <span class="kw">true</span>;
+  <span class="kw">while</span> (hasMoreToolCalls || pendingMessages.length &gt; <span class="num">0</span>) {   <span class="cm">// ══ 内循环：工具 + steering ══</span>
+    <span class="cm">// ① 消化队列消息：发 message_start/end 事件并推入 context</span>
+    <span class="kw">for</span> (<span class="kw">const</span> m <span class="kw">of</span> declareToolChanges(currentContext, [...prepared, ...pendingMessages])) {
+      <span class="kw">await</span> emit({ type: <span class="str">"message_start"</span>, message: m });
+      <span class="kw">await</span> emit({ type: <span class="str">"message_end"</span>,   message: m });
+      currentContext.messages.push(m); newMessages.push(m);
+    }
+    pendingMessages = [];
+
+    <span class="cm">// ② 流式请求：LLM 边界（transformContext → convertToLlm → normalizeContext）</span>
+    <span class="kw">const</span> message = <span class="kw">await</span> streamAssistantResponse(currentContext, config, signal, emit, streamFn);
+    newMessages.push(message);
+    <span class="kw">if</span> (message.stopReason === <span class="str">"error"</span> || message.stopReason === <span class="str">"aborted"</span>) {
+      <span class="kw">await</span> emit({ type: <span class="str">"agent_end"</span>, messages: newMessages }); <span class="kw">return</span>;
+    }
+
+    <span class="cm">// ③ 工具调用：stopReason=length 时参数可能残缺——全部判失败，绝不执行（L273–L279）</span>
+    <span class="kw">const</span> toolCalls = message.content.filter(<span class="fn">c</span> =&gt; c.type === <span class="str">"toolCall"</span>);
+    <span class="kw">if</span> (toolCalls.length &gt; <span class="num">0</span>) {
+      <span class="kw">const</span> batch = message.stopReason === <span class="str">"length"</span>
+        ? <span class="kw">await</span> failToolCallsFromTruncatedMessage(toolCalls, emit)          <span class="cm">// 错误结果让模型重发</span>
+        : <span class="kw">await</span> executeToolCalls(currentContext, message, config, signal, emit); <span class="cm">// 顺序或并行</span>
+      toolResults.push(...batch.messages);
+      hasMoreToolCalls = !batch.terminate;            <span class="cm">// 全部结果 terminate=true 才停</span>
+      <span class="kw">for</span> (<span class="kw">const</span> r <span class="kw">of</span> toolResults) { currentContext.messages.push(r); newMessages.push(r); }
+    }
+
+    <span class="cm">// ④ turn 收尾：finishTurn 可强制 end/continue；再捞一次 steering</span>
+    <span class="kw">const</span> decision = <span class="kw">await</span> config.finishTurn?.(lastCompletedTurn, signal);
+    <span class="kw">await</span> emit({ type: <span class="str">"turn_end"</span>, message, toolResults });
+    <span class="kw">if</span> (decision?.action === <span class="str">"end"</span>) { <span class="kw">await</span> emit({ type: <span class="str">"agent_end"</span>, ... }); <span class="kw">return</span>; }
+    pendingMessages = (<span class="kw">await</span> config.getSteeringMessages?.()) || [];
+  }
+
+  <span class="cm">// ⑤ 内循环排空 = agent 本来要停：follow-up 非空则塞回 pending，再转一圈外循环</span>
+  <span class="kw">const</span> followUpMessages = (<span class="kw">await</span> config.getFollowUpMessages?.()) || [];
+  <span class="kw">if</span> (followUpMessages.length &gt; <span class="num">0</span>) { pendingMessages = followUpMessages; <span class="kw">continue</span>; }
+  <span class="kw">break</span>;
+}
+<span class="kw">await</span> emit({ type: <span class="str">"agent_end"</span>, messages: newMessages });</code></pre></div>
+<p>把骨架压成状态转移：令第 \(t\) 次模型调用的上下文为 \(C_t=(M_t,T_t,H_t)\)——\(M_t\) 消息序列，\(T_t\) 工具集，\(H_t\) 钩子配置。一次内循环迭代：</p>
+<div class="formula"><div class="cap">内循环的一步状态转移（\(\oplus\) 追加，\(\rho\) 工具执行映射）</div>
+$$M_{t+1} \;=\; M_t \;\oplus\; \hat{m}_t \;\oplus\; \rho(\hat{m}_t), \qquad \hat{m}_t \;\sim\; \mathrm{StreamFn}\bigl(\mathrm{normalizeContext}(\mathrm{convertToLlm}(M_t)),\; T_t\bigr)$$
+<div class="formula-note"><p>\(\hat{m}_t\) 是流式产出的 assistant 消息；\(\rho(\hat{m}_t)\) 是执行其中 toolCall 得到的 toolResult 序列。终止条件：\(\hat{m}_t\) 不含 toolCall（或全部 terminate）且 steering/follow-up 队列为空。stopReason=length 时 \(\rho\) 被替换为「全部返回错误结果」——截断参数不进入执行。</p></div></div>
+<h3><span class="no">3.2</span>LLM 边界与事件流</h3>
+<p><code>streamAssistantResponse</code>（L390–L479）是唯一的「模型接触点」：<code>transformContext</code> → <code>convertToLlm</code> → <code>normalizeContext</code>，最后交给 <code>StreamFn</code>——types.ts 的核心合同：<b>不许为请求失败抛异常，失败必须编码进事件流</b>（终态消息带 stopReason "error"/"aborted"）。流式中它把 provider 增量事件翻译成 harness 事件（<code>start / text_delta / thinking_delta / toolcall_* / done / error</code>），并把部分消息就地替换进 <code>context.messages</code> 尾部——UI 任何时刻读到的都是最新部分响应。</p>
+<h3><span class="no">3.3</span>工具执行：并行是默认，顺序是声明</h3>
+<p><code>executeToolCalls</code>（L518–L533）的选择逻辑只有两条：<code>config.toolExecution === "sequential"</code>，<b>或</b>任一被调工具声明 <code>executionMode === "sequential"</code>——满足其一整批走顺序。否则并行：<b>prepare 串行</b>（查工具、JSON Schema 校验、beforeToolCall），<b>执行并发</b>（Promise.all），<code>tool_execution_end</code> 按完成序发，toolResult 消息仍按调用源序生成。两个保命细节：</p>
+<ul>
+<li><b>截断保护</b>：流式参数用「尽力而为的 JSON 抢救」解析，stopReason=length 可能产出<b>能过校验但语义残缺</b>的参数。<code>failToolCallsFromTruncatedMessage</code>（L488–L513）全部判错误让模型重发——<b>不执行</b>。自写 loop 最易漏的事故点。</li>
+<li><b>abort 兜底</b>：signal 中止时 <code>prepareToolCall</code> 直接返回 immediate 错误结果，「不让任何一次调用没有结果记录」（源码注释引 #9986）——永不出现「有 toolCall 没 toolResult」的悬挂状态。</li>
+</ul>
+<div class="arch-fig"><div class="af-t">内外循环状态机（runLoop 的控制流）</div>
+<svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SF Mono,Consolas,monospace">
+<defs><marker id="arw2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+<g font-size="12" fill="#1c2033">
+<rect x="40" y="160" width="140" height="50" rx="10" fill="#eef3fd" stroke="#2052BB" stroke-width="1.6"/>
+<text x="110" y="181" text-anchor="middle" font-weight="700">agent_start</text><text x="110" y="197" text-anchor="middle" font-size="10" fill="#4a5168">prompt 入队发事件</text>
+<rect x="240" y="150" width="180" height="70" rx="10" fill="#dce8fb" stroke="#16337f" stroke-width="1.8"/>
+<text x="330" y="175" text-anchor="middle" font-weight="700">turn：stream assistant</text><text x="330" y="192" text-anchor="middle" font-size="10" fill="#4a5168">text_delta / toolcall_*</text><text x="330" y="207" text-anchor="middle" font-size="10" fill="#4a5168">stopReason=length → 禁执行</text>
+<rect x="490" y="150" width="180" height="70" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.8"/>
+<text x="580" y="175" text-anchor="middle" font-weight="700">execute tools</text><text x="580" y="192" text-anchor="middle" font-size="10" fill="#4a5168">parallel 默认 / sequential 声明</text><text x="580" y="207" text-anchor="middle" font-size="10" fill="#4a5168">toolResult 按源序落上下文</text>
+<rect x="740" y="150" width="180" height="70" rx="10" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.8"/>
+<text x="830" y="175" text-anchor="middle" font-weight="700">turn_end · 队列检查</text><text x="830" y="192" text-anchor="middle" font-size="10" fill="#4a5168">steering → 内循环继续</text><text x="830" y="207" text-anchor="middle" font-size="10" fill="#4a5168">follow-up → 外循环接力</text>
+<rect x="400" y="290" width="160" height="50" rx="10" fill="#f4edfb" stroke="#7b3fb8" stroke-width="1.8"/>
+<text x="480" y="311" text-anchor="middle" font-weight="700">agent_end</text><text x="480" y="327" text-anchor="middle" font-size="10" fill="#4a5168">携带 newMessages 全集</text>
+</g>
+<g stroke="#4a5168" stroke-width="1.6" fill="none" marker-end="url(#arw2)">
+<line x1="180" y1="185" x2="236" y2="185"/>
+<line x1="420" y1="185" x2="486" y2="185"/>
+<line x1="670" y1="185" x2="736" y2="185"/>
+<path d="M 830 150 C 830 96, 330 96, 330 146"/>
+<path d="M 580 150 C 580 110, 460 110, 428 138"/>
+<path d="M 830 220 C 830 315, 640 315, 564 315"/>
+</g>
+<g font-size="10" fill="#4a5168">
+<text x="186" y="177">emit 事件</text>
+<text x="436" y="177">有 toolCall</text>
+<text x="560" y="90">无 toolCall 但 steering/follow-up 非空 → 开新 turn</text>
+<text x="410" y="124">结果回写后再问模型</text>
+<text x="660" y="302">队列全空 → 收束</text>
+</g>
+</svg>
+<figcaption>图 2 · runLoop 状态机。内循环（蓝→橙→绿）处理「工具 + steering」，外循环处理「本该停止时的 follow-up 接力」；agent_end 只在所有队列排空后发出。</figcaption>
+</div>
+<p>下面的实验室把状态机按事件粒度重演：六条生命线，每步推进一个真实事件类型。可切换<b>并行/顺序工具执行</b>，也可打开 <b>steering</b> 看队列消息何时进入上下文（答案：当前 turn 与其工具调用结束后、下一次请求前）。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · Pi Agent Loop 事件流</div><div class="ds">播放/单步推进一轮真实结构的 run；切换并行/顺序与 steering 开关，观察事件顺序与消息栈变化。机制示意／确定性仿真，不调用真实模型或工具</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="al-play" class="on">▶ 播放</button>
+<button id="al-step">单步 →</button>
+<button id="al-reset">↺ 重置</button>
+<button id="al-mode">工具执行：parallel</button>
+<button id="al-steer">steering：关</button>
+</div>
+<div class="cv-scroll"><canvas id="cv-al" width="1040" height="520" style="width:100%;border-radius:10px;background:#fff"></canvas></div>
+<div class="cv-hint">左右滑动图表，查看完整生命线与事件标签 →</div>
+<div class="legend"><span><i style="background:#2052BB"></i>模型请求/流式响应</span><span><i style="background:#c96a2b"></i>工具执行</span><span><i style="background:#1e7f4f"></i>会话持久化</span><span><i style="background:#7b3fb8"></i>steering 注入</span><span><i style="background:#4a5168"></i>控制事件（agent_start/end 等）</span></div>
+<div class="demo-read" id="al-read"></div>
+<div class="demo-note">事件序列依据 agent-loop.ts L172–L330 与 agent-session.ts L1147 手工编排；工具耗时由 mulberry32 固定种子生成，可复现。并行：end 按完成序；顺序：第二个 start 等第一个 end。steering 按 agent.ts 语义在 turn 与其工具调用之后进入。</div>
+</div>
+</div>
+</section>
+<section id="s4">
+<h2><span>04</span>Session 树与上下文重建：compaction、steering 与 follow-up</h2>
+<p>如果 agent-loop 是心脏，<a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/src/core/session-manager.ts" target="_blank">session-manager.ts</a>（2,036 行）就是记忆系统。会话落盘为 <b>JSONL</b>（每行一个带 <code>type</code> 的对象），当前版本 <code>CURRENT_SESSION_VERSION = 3</code>（L41；v1 线性、v2 引入 id/parentId 树、v3 更名 custom 角色）。每个 entry 有 <code>id / parentId / timestamp</code>——<b>会话不是日志，是一棵树</b>：根到 active leaf 的路径是活跃分支，只有它进入下一次请求的上下文；分叉只是移动 leaf 指针，被放弃的分支原样留在文件里。</p>
+<div class="arch-fig"><div class="af-t">Session JSONL 树：id / parentId 与 active leaf</div>
+<svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SF Mono,Consolas,monospace">
+<defs><marker id="arw3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5168"/></marker></defs>
+<g font-size="11.5" fill="#1c2033">
+<!-- 主分支 -->
+<rect x="40" y="60" width="130" height="46" rx="8" fill="#fff" stroke="#2052BB" stroke-width="1.4"/>
+<text x="105" y="79" text-anchor="middle" font-weight="700">e01 header</text><text x="105" y="95" text-anchor="middle" font-size="9.5" fill="#8a90a3">version: 3</text>
+<rect x="200" y="60" width="130" height="46" rx="8" fill="#eef3fd" stroke="#2052BB" stroke-width="1.4"/>
+<text x="265" y="79" text-anchor="middle" font-weight="700">e02 message</text><text x="265" y="95" text-anchor="middle" font-size="9.5" fill="#8a90a3">user · parentId=e01</text>
+<rect x="360" y="60" width="130" height="46" rx="8" fill="#eef3fd" stroke="#2052BB" stroke-width="1.4"/>
+<text x="425" y="79" text-anchor="middle" font-weight="700">e03 message</text><text x="425" y="95" text-anchor="middle" font-size="9.5" fill="#8a90a3">assistant+toolCall</text>
+<rect x="520" y="60" width="130" height="46" rx="8" fill="#eef3fd" stroke="#2052BB" stroke-width="1.4"/>
+<text x="585" y="79" text-anchor="middle" font-weight="700">e04 message</text><text x="585" y="95" text-anchor="middle" font-size="9.5" fill="#8a90a3">toolResult</text>
+<rect x="680" y="60" width="140" height="46" rx="8" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="2"/>
+<text x="750" y="79" text-anchor="middle" font-weight="700">e07 compaction</text><text x="750" y="95" text-anchor="middle" font-size="9.5" fill="#1d4a33">active leaf ★</text>
+<!-- 分叉分支 -->
+<rect x="360" y="190" width="130" height="46" rx="8" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.4"/>
+<text x="425" y="209" text-anchor="middle" font-weight="700">e05 message</text><text x="425" y="225" text-anchor="middle" font-size="9.5" fill="#8a4a1d">user（重问）· parent=e02</text>
+<rect x="520" y="190" width="130" height="46" rx="8" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.4"/>
+<text x="585" y="209" text-anchor="middle" font-weight="700">e06 message</text><text x="585" y="225" text-anchor="middle" font-size="9.5" fill="#8a4a1d">assistant（被放弃）</text>
+<!-- model_change 等 -->
+<rect x="40" y="190" width="130" height="46" rx="8" fill="#f4edfb" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="105" y="209" text-anchor="middle" font-weight="700">model_change</text><text x="105" y="225" text-anchor="middle" font-size="9.5" fill="#45246b">/ thinking_level…</text>
+</g>
+<g stroke="#4a5168" stroke-width="1.5" fill="none" marker-end="url(#arw3)">
+<line x1="170" y1="83" x2="196" y2="83"/><line x1="330" y1="83" x2="356" y2="83"/>
+<line x1="490" y1="83" x2="516" y2="83"/><line x1="650" y1="83" x2="676" y2="83"/>
+<path d="M 300 106 C 340 150, 380 170, 400 186"/>
+<line x1="490" y1="213" x2="516" y2="213"/>
+</g>
+<g font-size="10.5" fill="#4a5168">
+<text x="40" y="140">活跃分支（进入上下文）：e01 → e02 → e03 → e04 → e07</text>
+<text x="40" y="270">橙色：分叉重问留下的分支——entry 不删除，只是不再是 leaf</text>
+<text x="40" y="292">紫色：元数据 entry（model_change / thinking_level_change / custom…）</text>
+<text x="40" y="330" font-weight="700" fill="#1e7f4f">compaction：e07 携 summary + firstKeptEntryId，重建时替换更早条目——原始记录全部保留</text>
+</g>
+</svg>
+<figcaption>图 3 · Session 树示意。多条分支与多种 entry 并存于同一文件；「当前对话」只是根到 active leaf 的一条路径。</figcaption>
+</div>
+<h3><span class="no">4.1</span>entry 类型与真实的 JSONL</h3>
+<p>除 message 外，树里还有：<code>model_change</code>、<code>thinking_level_change</code>、<code>compaction</code>（压缩边界）、<code>context_edit</code>（对既有条目的视图编辑，不改原文）、<code>custom</code> / <code>custom_message</code>（扩展注入）。示例行直接取自 session-format.md（固定提交）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">~/.pi/agent/sessions/--path--/…jsonl —— v3 树形会话（节选自 session-format.md）</span><button class="copybtn">复制</button></div><pre><code class="language-json"><span class="cm">{"type":"model_change","id":"d4e5f6g7","parentId":"c3d4e5f6","timestamp":"2024-12-03T14:05:00.000Z","provider":"openai","modelId":"gpt-4o"}</span>
+<span class="cm">{"type":"thinking_level_change","id":"e5f6g7h8","parentId":"d4e5f6g7","timestamp":"2024-12-03T14:06:00.000Z","thinkingLevel":"high"}</span>
+<span class="cm">{"type":"compaction","id":"f6g7h8i9","parentId":"e5f6g7h8","timestamp":"2024-12-03T14:10:00.000Z","summary":"User discussed X, Y, Z...","firstKeptEntryId":"c3d4e5f6","tokensBefore":50000,"systemMessage":{...}}</span>
+<span class="cm">{"type":"context_edit","id":"g6h7i8j9","parentId":"f6g7h8i9","timestamp":"2024-12-03T14:11:00.000Z","targetId":"c3d4e5f6","replacement":null}</span></code></pre></div>
+<h3><span class="no">4.2</span>上下文重建：模型看到的是「投影」，不是「档案」</h3>
+<p>重建分两步（session-format.md）：<code>buildContextEntries()</code> 从当前 leaf 向根回溯，遇 compaction 边界即停——<b>compaction 条目打头（摘要 + firstKeptEntryId），其后只接保留区间与边界之后的新条目</b>；然后 <code>buildSessionProjection()</code> 应用最新的 context_edit，<b>原始 entry 一个字节都不改</b>。system message 条目还持久化 prompt sections 与 toolsAdded/toolsRemoved，重放时精确还原工具集变化。「不可变档案 + 可变投影」让压缩、编辑、分叉全部可逆。</p>
+<h3><span class="no">4.3</span>steering 与 follow-up：两种插队的精确语义</h3>
+<p>agent.ts 把「用户中途插话」拆成两个队列：</p>
+<ul>
+<li><b>steer(message)</b>：在<b>当前 assistant turn 及其全部工具调用结束之后</b>注入上下文（内循环下一轮）。适合「方向修正」：看到 agent 走偏了立刻补一句约束。</li>
+<li><b>followUp(message)</b>：在<b>agent 本来要停止时</b>（内循环排空）接力——外循环 continue。适合「排队任务」：挂上三个需求，做完一个自动开始下一个。</li>
+</ul>
+<p>两个队列各有 <code>QueueMode</code>：<code>"one-at-a-time"</code>（默认，每个抽取点放一条）或 <code>"all"</code>（一次清空）。Agent 默认 <code>toolExecution = "parallel"</code>（agent.ts L261）；两个队列的默认值可被 settings 覆盖——<code>steeringMode / followUpMode</code> 由 SettingsManager 读出并传给 Agent（sdk.ts L433–L434）。<code>toolExecution</code> 没有对应 settings 项，需经 <code>runtimeOptions.toolExecution</code> 配置，或直接设置公开的 <code>agent.toolExecution</code> 字段；AgentSession 在运行时会读取该字段（agent-session.ts L801）。</p>
+<div class="callout green"><div class="t">一句话记忆</div>
+loop 管「转」，SessionManager 管「记」；上下文 = 活跃分支经 compaction/context_edit 投影后的视图；steering 插在回合间，follow-up 接在收束时。</div>
+</section>
+<section id="s5">
+<h2><span>05</span>工具、Extension 与安全边界：MCP 与 codemode 的真实定位</h2>
+<h3><span class="no">5.1</span>内置工具：默认四件套与 read-only 组</h3>
+<p><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/src/core/tools/index.ts" target="_blank">tools/index.ts</a> 把 8 个内置工具组织成三族：<code>createCodingTools</code>（默认：<b>read / bash / edit / write</b>）、<code>createReadOnlyTools</code>（<b>read / grep / find / ls</b>）、Windows 场景的 <b>powershell</b>。每个工具两层定义：<code>ToolDefinition</code>（给模型看）与 <code>AgentTool</code>（给 loop 执行）——声明与执行分离，declareToolChanges 才能向模型精确播报 toolsAdded/toolsRemoved。参数执行前统一过 pi-schema 的 JSON Schema 校验（校验前做宽松类型矫正）。</p>
+<h3><span class="no">5.2</span>Extension：进程内、同权限、可阻断</h3>
+<p>扩展是一个 TypeScript 文件，默认导出<b>工厂函数</b>接收 <code>ExtensionAPI</code>（可 async，会在 session_start 前被 await），能注册工具、命令、事件、UI、provider 与 MCP。最关键的扩展点是 <code>tool_call</code> 事件——<b>在 tool_execution_start 之后、执行之前触发，可阻断或原地改写参数</b>：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">~/.pi/agent/extensions/guard.ts —— 用 tool_call 事件做危险命令护栏（依 extensions.md 官方示例）</span><button class="copybtn">复制</button></div><pre><code class="language-typescript"><span class="kw">import</span> { <span class="kw">type</span> ExtensionAPI, isToolCallEventType } <span class="kw">from</span> <span class="str">"@earendil-works/pi-coding-agent"</span>;
+
+<span class="kw">export default function</span> (pi: ExtensionAPI) {
+  pi.on(<span class="str">"tool_call"</span>, <span class="kw">async</span> (event, ctx) =&gt; {
+    <span class="cm">// 收窄到 bash 后 event.input 有类型：{ command: string; timeout?: number }</span>
+    <span class="kw">if</span> (isToolCallEventType(<span class="str">"bash"</span>, event) &amp;&amp; event.input.command.includes(<span class="str">"rm -rf"</span>)) {
+      <span class="kw">const</span> ok = <span class="kw">await</span> ctx.ui.confirm(<span class="str">"Dangerous!"</span>, <span class="str">"Allow rm -rf?"</span>);
+      <span class="kw">if</span> (!ok) <span class="kw">return</span> { block: <span class="kw">true</span>, reason: <span class="str">"Blocked by user"</span> };   <span class="cm">// 阻断</span>
+    }
+    <span class="cm">// event.input 可变：原地改写作用于真实执行（改写后不再重新校验）</span>
+  });
+}</code></pre></div>
+<p>文档明示两条语义：① 并行模式下同批兄弟调用的 <code>tool_call</code> <b>顺序预检</b>，但看不到彼此结果；② 被阻断/跳过的调用仍收到带错误结果的 <code>tool_execution_end</code>——「观察每一次定案，请挂 tool_execution_end」。扩展事件正是 loop 钩子在产品层的再暴露。</p>
+<h3><span class="no">5.3</span>安全边界：没有沙箱，只有责任划分</h3>
+<p>security.md 说得直白：<b>「Pi can read, change, and execute files with the permissions of the account that started it, and it does not ask for approval before every tool call.」</b>三个必须记住的事实：</p>
+<ul>
+<li><b>默认继承进程 OS 权限</b>——没有内置完整权限系统/沙箱。想收窄，用专用账户、容器或 OS 级隔离。</li>
+<li><b>project trust ≠ 安全边界</b>——只控制「启动时是否加载项目目录的设置与扩展」；它<b>不</b>让模型之后的动作变安全（文档原文：project trust、reviewing changes「do not create a security boundary」）。</li>
+<li><b>扩展与 Pi 同进程同权限</b>——安装扩展 ≈ 安装软件，按此标准审查。</li>
+</ul>
+<h3><span class="no">5.4</span>MCP 与 codemode：两种「接外部世界」的当前定位</h3>
+<ul>
+<li><b>MCP</b>：不依赖官方 SDK 的独立客户端，支持 <b>stdio</b> 与 <b>streamable HTTP</b>（<code>sse</code> 被拒）。CLI 以内置扩展加载；<b>SDK 默认不加载</b>，需自行加 <code>createMcpExtension()</code>（§7 坑 3）。</li>
+<li><b>codemode</b>：模型写的 JS 在编译到 WASM 的 <b>QuickJS 沙箱</b>执行——无 Node API/文件/网络/定时器，对外唯一通道是<b>注入的工具</b>，嵌套调用中间结果不进 LLM 上下文。关键澄清：<b>被沙箱的是模型脚本，不是 Pi 进程</b>——bash/edit/write 仍全权限跑。</li>
+<li><b>durable + env（前瞻）</b>：durable 把「先落存储再展示」做到 turn 粒度、进程死掉可续跑（README 标 <b>Experimental</b>）；env 让工具在远端（SSH）执行而凭据留本地——指向「长跑 agent」，但本提交下还不是主线。</li>
+</ul>
+<div class="callout red"><div class="t">安全心智模型</div>
+把 Pi 想成「一个会写代码的实习生坐在你的终端里」：ta 有你的全部钥匙（OS 权限），你可以装摄像头（事件观察）、装门禁（tool_call 阻断）、把 ta 关进单间（容器）——但别以为「入职登记过」（project trust）就等于「干不了坏事」。</div>
+</section>
+<section id="s6">
+<h2><span>06</span>SDK 实战：createAgentSession 最小例子与四种接口对照</h2>
+<p>SDK 入口是 <a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/src/core/sdk.ts" target="_blank">sdk.ts</a> 的 <code>createAgentSession()</code>（L191）。函数体就是一张装配图：依次构造 <b>ModelRuntime</b>（模型解析 + auth + 流式）、<b>SettingsManager</b>、<b>SessionManager</b>、<b>DefaultResourceLoader</b>（L204），然后 <b>L403 <code>new Agent({...})</code></b>——<code>streamFn</code> 委托 <code>modelRuntime.streamSimple</code>、<code>transformContext</code> 委托扩展 runner——最后 <b>L455 <code>new AgentSession({...})</code></b> 装进会话核心。最小例子：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">hello-pi.ts —— createAgentSession 最小集成（Node.js ≥ 22.19）</span><button class="copybtn">复制</button></div><pre><code class="language-typescript"><span class="kw">import</span> { createAgentSession } <span class="kw">from</span> <span class="str">"@earendil-works/pi-coding-agent"</span>;
+
+<span class="cm">// ① 装配全自动；默认带持久会话（~/.pi/...jsonl），不要文件传 SessionManager.inMemory()</span>
+<span class="kw">const</span> { session } = <span class="kw">await</span> createAgentSession({ cwd: process.cwd() });
+
+<span class="cm">// ② 订阅事件：与 CLI 看到的是同一颗心脏在跳</span>
+<span class="kw">const</span> unsubscribe = session.subscribe(<span class="kw">async</span> (event) =&gt; {
+  <span class="kw">switch</span> (event.type) {
+    <span class="kw">case</span> <span class="str">"message_update"</span>:      <span class="cm">/* 流式部分消息：驱动 UI */</span> <span class="kw">break</span>;
+    <span class="kw">case</span> <span class="str">"tool_execution_end"</span>: <span class="cm">/* 每次工具定案（含被阻断的） */</span> <span class="kw">break</span>;
+    <span class="kw">case</span> <span class="str">"agent_end"</span>:          <span class="cm">/* 一轮 run 结束——可能马上自动重试/续跑 */</span> <span class="kw">break</span>;
+    <span class="kw">case</span> <span class="str">"agent_settled"</span>:      <span class="cm">/* 真正静止：集成方等这个（§7 坑 1） */</span> <span class="kw">break</span>;
+  }
+});
+
+<span class="kw">await</span> session.prompt(<span class="str">"把 src 下残留的 console.log 换成 logger，并跑一遍测试"</span>);
+<span class="cm">// prompt() 内部：扩展命令 → 输入钩子 → 技能/模板展开 → _preparePrompt → _startRun；</span>
+<span class="cm">// _startRun（L1956）在 L1982 调 agent.prompt(messages)，之后自动重试 / compaction /</span>
+<span class="cm">// 队列沉降，直到 _emitAgentSettled()</span>
+unsubscribe();</code></pre></div>
+<h3><span class="no">6.1</span>四种接口一张表</h3>
+<div class="tblwrap"><table>
+<caption>Pi 的四种使用接口（对照 rpc.md 与本篇源码阅读）</caption>
+<thead><tr><th>接口</th><th>进程模型</th><th>控制方式</th><th>事件粒度</th><th>最适合</th></tr></thead>
+<tbody>
+<tr><td><b>交互 TUI</b>（敲 <code>pi</code>）</td><td>本进程</td><td>键盘 + 斜杠命令</td><td>全量事件 → pi-tui 渲染</td><td>日常结对编程</td></tr>
+<tr><td><b>print / JSON</b>（<code>pi -p</code>）</td><td>一次性进程</td><td>命令行参数 + stdout</td><td>终态输出（JSON 结构化）</td><td>shell 管道、CI 批处理</td></tr>
+<tr class="hl"><td><b>RPC 模式</b></td><td>常驻子进程</td><td>stdin/stdout 上 JSONL 命令-响应-事件</td><td>全量事件流</td><td>非 TS 语言、IDE 插件、进程隔离</td></tr>
+<tr class="hl"><td><b>TypeScript SDK</b></td><td>进程内</td><td>方法调用 + 事件订阅</td><td>全量事件 + 完整 API</td><td>Node.js / Bun 宿主，要完全控制</td></tr>
+</tbody>
+</table></div>
+<p>选型直觉：<b>要完全控制且宿主是 Node/Bun → SDK；要语言无关或进程隔离 → RPC（官方提供替你拉进程、关联响应的 RpcClient）；脚本串联 → print/JSON；给人用 → TUI。</b>四者共享 L2 以下的一切，§3/§4 的机制对四种接口同样成立。</p>
+<h3><span class="no">6.2</span>一次 prompt 的完整调用链（可对照源码逐行跳）</h3>
+<ol>
+<li><code>session.prompt(text)</code>（L2175）→ 扩展命令检查、输入钩子、技能/模板展开（_preparePrompt，L2215）；</li>
+<li><code>_startRun(trigger)</code>（L1956）→ _prepareRun 装配消息（系统提示 + 活跃分支投影 + 工具声明）；</li>
+<li><b>L1982 <code>agent.prompt(messages)</code></b> → runPromptMessages → <code>runAgentLoop</code>（agent-loop.ts L111）；</li>
+<li>runLoop 内：<code>streamAssistantResponse</code> → 注入的 streamFn → <code>modelRuntime.streamSimple</code> → pi-ai 的 provider wire 实现；</li>
+<li>事件原路返回：provider → loop → AgentSession 加工（如 agent_end 附 willRetry，L1211）→ 订阅者；</li>
+<li>工具调用：executeToolCalls → AgentTool.execute（内置或扩展注册）；tool_call/tool_result 同时喂给扩展 runner；</li>
+<li>每个 entry 实时经 SessionManager 追加进 JSONL；agent_end 后处理重试/compaction/队列，安静后 <code>agent_settled</code>（L1147）收场。</li>
+</ol>
+</section>
+<section id="s7">
+<h2><span>07</span>设计取舍、常见坑与旧资料差异</h2>
+<h3><span class="no">7.1</span>三个核心取舍</h3>
+<ul>
+<li><b>核心做薄 vs 开箱即用</b>：sub-agents、plan mode、权限系统被刻意推出核心，用扩展生态补。换来 952 行可读尽的循环；代价是「装上就能打」不如重型框架——README 自己都说「Ask Pi to build what you want」。</li>
+<li><b>不可变档案 + 可变投影</b>：会话树只增不改，compaction/context_edit 都是新 entry。分叉、撤销、审计免费；代价是重建逻辑比「直接改数组」复杂得多。</li>
+<li><b>StreamFn 合同 vs 异常</b>：模型层失败一律编码进事件流而非抛出，loop 控制流永远「正常收尾」；代价是调用方必须养成「检查 stopReason」的习惯。</li>
+</ul>
+<h3><span class="no">7.2</span>七个高频坑（现象 → 根因 → 对策）</h3>
+<div class="callout red"><div class="t">坑 1 · 等到 agent_end 就宣布「任务完成」</div>
+agent_end 只表示「这一轮 run 结束」——之后还可能自动重试（事件带 willRetry 标记，L1211）、消化队列再续跑。<b>SDK 集成请等 <code>agent_settled</code></b>（L1147）。</div>
+<div class="callout red"><div class="t">坑 2 · 直接覆盖 agent.state.messages 当作「恢复历史」</div>
+sdk.md 原话：<i>「Assigning session.agent.state.messages does not replace persisted context.」</i>内存数组只是投影，持久树才是事实——用装有目标 entries 的 SessionManager 构造会话。</div>
+<div class="callout red"><div class="t">坑 3 · SDK 里找不到 codemode / tool_search / MCP</div>
+CLI 把这三者作为内置扩展自动加载，<b>SDK 默认不加载</b>：把 <code>createCodemodeExtension()</code> 等加进 extensionFactories 并按需启用（defaultTools 加 "+codemode"）；MCP 在 session_start 才连服务器，记得 <code>session.bindExtensions()</code>。</div>
+<div class="callout warm"><div class="t">坑 4 · 并行工具的副作用交错</div>
+默认 parallel：同批 toolCall 并发，两个写操作落同一文件就是竞态。对策：有副作用的工具声明 <code>executionMode: "sequential"</code>（整批降级，L526–L531）。</div>
+<div class="callout warm"><div class="t">坑 5 · 把 project trust 当沙箱</div>
+trust 只决定启动时加不加载项目扩展与设置（被拒项目也已被读过 sessionDir），不约束模型之后的动作。要隔离：专用账户 / 容器 / VM。</div>
+<div class="callout warm"><div class="t">坑 6 · 自写 loop 时执行了截断的工具参数</div>
+流式 JSON 抢救解析会让 stopReason=length 产出「语法合法但语义残缺」的参数。Pi 全批判错误让模型重发；漏掉这段，就可能拿半个路径去 rm。</div>
+<div class="callout purple"><div class="t">坑 7 · agentLoopContinue 报「Cannot continue from message role: assistant」</div>
+续跑要求上下文尾消息经 convertToLlm 后是 user 或 toolResult——重试前先处理掉失败的 assistant 消息。</div>
+<h3><span class="no">7.3</span>与旧资料的差异（迁移备忘）</h3>
+<ul>
+<li><b>仓库</b>：旧笔记里的 <code>badlogic/pi-mono</code> 已迁移为 <a href="https://github.com/earendil-works/pi" target="_blank">earendil-works/pi</a>；</li>
+<li><b>包名</b>：<code>@mariozechner/*</code> 作用域已统一为 <code>@earendil-works/*</code>；</li>
+<li><b>架构</b>：旧文常讲「四包架构」——四支柱仍在，但本提交已有 <b>12 个包</b>，其余 8 个构成扩展与地基生态（§2 表）；</li>
+<li><b>会话格式</b>：v1 线性序列已是历史，当前 v3（id/parentId 树 + custom 角色），旧文件加载时自动迁移。</li>
+</ul>
+</section>
+<section id="s8">
+<h2><span>08</span>源码阅读路线与系列展望</h2>
+<p>本篇把 Pi 拆成五层：接口（§6）→ 会话（§4）→ 循环（§3）→ 模型抽象（§2/§5）→ OS 工具（§5）。亲自读源码的话，推荐这条由薄到厚的路线（每站都有固定提交锚点）：</p>
+<div class="timeline">
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 01</div><div class="tl-title">README + docs/how-pi-works.md：官方心智模型</div></div><div class="tl-body"><p>四种接口与「skip sub-agents / plan mode」定位；agent loop、活跃分支、系统提示装配——先对齐词汇表。</p><div class="kv"><span>minimal, extensible</span><span>active branch</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 02</div><div class="tl-title">types.ts（551 行）：合同的集合</div></div><div class="tl-body"><p>StreamFn、AgentLoopConfig、QueueMode、工具钩子——全部扩展点在此签名化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 03</div><div class="tl-title">agent-loop.ts（952 行）：runLoop 主循环</div></div><div class="tl-body"><p>按 §3 骨架对照原文：内外循环（L172–L330）、截断保护（L488）、并行执行（L592–L660）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 04</div><div class="tl-title">agent.ts（623 行）：stateful wrapper 与双队列</div></div><div class="tl-body"><p>prompt→runPromptMessages→runAgentLoop；默认 toolExecution=parallel（L261）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 05</div><div class="tl-title">sdk.ts（481 行）：createAgentSession 装配图</div></div><div class="tl-body"><p>L191 入口 → L204 ResourceLoader → L403 new Agent → L455 new AgentSession。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 06</div><div class="tl-title">agent-session.ts + session-manager.ts + session-format.md</div></div><div class="tl-body"><p>厚产品层（L1982 agent.prompt、L1147 agent_settled）与持久层（v3 树、projection、compaction）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">路线 07</div><div class="tl-title">按需外延：extensions / security / mcp / codemode / durable</div></div><div class="tl-body"><p>tool_call 阻断、安全责任划分、MCP 双传输、QuickJS 沙箱边界、Experimental 持久化 harness。</p></div></div>
+</div>
+<h3><span class="no">8.1</span>系列展望</h3>
+<p>本篇是 <a href="index.html">Harness Agent 工具精读</a> 的 L1（架构与源码篇）。Pi 提供了近乎教科书的参照系：loop 极小、边界极清、一切可替换。<a href="codexharness.html">L2 · Codex CLI</a> 已用同一把尺子拆解另一份答卷：Rust Core、App Server 协议边界、TurnInput、Responses、读写锁与操作系统沙箱。再看到「支持 sub-agents / plan mode / 权限审批」时，第一反应应该是问：<b>这些是核心的一部分，还是扩展点上的策略？</b></p>
+<div class="callout"><div class="t">本篇速记卡</div>
+① 四层分清：模型 / Agent（模型×loop×工具）/ Harness / 产品。② 双循环：内管工具+steering，外管 follow-up；length 截断参数不执行。③ 会话是 id/parentId 树，上下文是活跃分支的投影。④ agent_end ≠ agent_settled；SessionManager 是事实之源。⑤ 默认继承 OS 权限，project trust 非沙箱，codemode 沙箱只罩模型脚本。⑥ 一切结论锚定提交 5c29582（v1.5.2）。</div>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Pi 官方仓库：<a href="https://github.com/earendil-works/pi" target="_blank">earendil-works/pi</a>，固定提交 <a href="https://github.com/earendil-works/pi/tree/5c295828e2ef5eb838210cf323e6692a64bf3002" target="_blank">5c29582</a>（2026-11-16，全量 v1.5.2，MIT）。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/README.md" target="_blank">README.md</a>：minimal, extensible agent harness 定位、四种接口、Node.js ≥ 22.19。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/agent/src/agent-loop.ts" target="_blank">agent-loop.ts</a>：runLoop 内外循环（L172–L330）、LLM 边界（L390–L479）、截断保护（L488–L513）、并行/顺序执行（L518–L660）。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/agent/src/agent.ts" target="_blank">agent.ts</a>：Agent stateful wrapper、steering/followUp 双队列、默认 toolExecution=parallel。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/agent/src/types.ts" target="_blank">types.ts</a>：StreamFn 合同、AgentLoopConfig、QueueMode/ToolExecutionMode、工具钩子。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/src/core/sdk.ts" target="_blank">core/sdk.ts</a>：createAgentSession（L191）、new Agent（L403）、new AgentSession（L455）。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/src/core/agent-session.ts" target="_blank">core/agent-session.ts</a>：prompt 管线（L2175）、_startRun（L1956/L1982）、agent_settled（L1147）。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/src/core/session-manager.ts" target="_blank">core/session-manager.ts</a>：CURRENT_SESSION_VERSION=3（L41）、id/parentId 树、上下文重建。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/session-format.md" target="_blank">docs/session-format.md</a>：JSONL 条目类型、compaction 语义、buildContextEntries/projection。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/extensions.md" target="_blank">docs/extensions.md</a>：ExtensionAPI 工厂、tool_call 阻断/改写、JSON Schema 参数校验。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/security.md" target="_blank">docs/security.md</a> 与 <a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/how-pi-works.md" target="_blank">docs/how-pi-works.md</a>：权限继承与 project trust 的真实边界、官方架构心智模型。</li>
+<li><a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/rpc.md" target="_blank">docs/rpc.md</a>、<a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/sdk.md" target="_blank">docs/sdk.md</a>、<a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/mcp.md" target="_blank">docs/mcp.md</a>、<a href="https://github.com/earendil-works/pi/blob/5c295828e2ef5eb838210cf323e6692a64bf3002/packages/coding-agent/docs/codemode.md" target="_blank">docs/codemode.md</a>：接口对照、SDK 内置扩展差异、MCP 双传输与 QuickJS 沙箱边界。</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2052BB', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示：Pi Agent Loop 事件流实验室（确定性仿真） ================= */
+(function(){
+  const cv=document.getElementById('cv-al'); if(!cv) return;
+  const read=document.getElementById('al-read');
+  const btnPlay=document.getElementById('al-play'), btnStep=document.getElementById('al-step'),
+        btnReset=document.getElementById('al-reset'), btnMode=document.getElementById('al-mode'),
+        btnSteer=document.getElementById('al-steer');
+  /* 生命线：0 User · 1 AgentSession · 2 Agent · 3 Provider · 4 Tools · 5 Session */
+  const LANES=['User','AgentSession','Agent (core)','Provider','Tools','Session (JSONL)'];
+  const KC={llm:ACC, tool:WARM, persist:GRN, steer:PUR, ctrl:LINE, user:INK};
+  let mode='parallel', steering=false, step=0, playing=false, timer=null;
+
+  function build(){
+    const rng=mulberry32(mode==='parallel'?20261116:20261117);   /* 固定种子：耗时可复现 */
+    const dRead=Math.round(24+rng()*30), dGrep=Math.round(8+rng()*14);
+    const E=[], stack=['system（提示词 + 工具声明）'];
+    const add=function(from,to,label,kind,note,push){
+      if(push) stack.push(push);
+      E.push({from:from,to:to,label:label,kind:kind,note:note||'',stack:stack.slice()});
+    };
+    add(0,1,'session.prompt("修 src/auth.ts 的登录态刷新")','user','CLI / SDK 同一入口（L2175）');
+    add(1,2,'agent.prompt(messages) · _startRun','ctrl','agent-session.ts L1982','user（任务）');
+    add(2,5,'append user message','persist','JSONL v3 · id/parentId 树');
+    add(2,3,'streamFn：transformContext → convertToLlm','llm','LLM 边界（agent-loop.ts L390）');
+    add(3,2,'start → text_delta（流式部分消息）','llm','partial 就地替换 context 尾部');
+    add(3,2,'toolcall_end ×2：read · grep(refreshToken)','llm','assistant 消息含 2 个 toolCall','assistant₁（text + 2 toolCall）');
+    add(2,5,'append assistant 消息','persist','');
+    if(steering){
+      add(0,1,'steer("顺便确认 token 过期时间配置")','steer','用户在 agent 工作时输入');
+      add(1,2,'steering 进入队列 pending','steer','steering 队列，turn 结束后注入');
+    }
+    add(2,4,'tool_execution_start：read','tool','prepare 串行：schema 校验 + beforeToolCall');
+    if(mode==='parallel'){
+      add(2,4,'tool_execution_start：grep','tool','随后并发执行（Promise.all）');
+      add(4,2,'tool_execution_end：grep（'+dGrep+'ms，先完成）','tool','end 按完成序');
+      add(4,2,'tool_execution_end：read（'+dRead+'ms）','tool','toolResult 仍按源序','toolResult(read) · toolResult(grep)');
+    }else{
+      add(4,2,'tool_execution_end：read（'+dRead+'ms）','tool','sequential：完成后才启动下一个','toolResult(read)');
+      add(2,4,'tool_execution_start：grep（串行等待后）','tool','工具声明或 config 设 sequential');
+      add(4,2,'tool_execution_end：grep（'+dGrep+'ms）','tool','','toolResult(grep)');
+    }
+    add(2,5,'append toolResult（按调用源序）','persist','');
+    if(steering){
+      add(1,2,'steering 消息注入上下文（turn 之间）','steer','内循环①：消化 pending 后再请求','user（steering）');
+      add(2,5,'append steering 消息','persist','');
+    }
+    add(2,3,'第二次请求：尾部 = toolResult（+steering）','llm','agentLoopContinue 的合法形态');
+    add(3,2,'text_delta → done（stop，无 toolCall）','llm','内循环将排空','assistant₂（最终答复）');
+    add(2,5,'append assistant 最终消息','persist','');
+    add(2,1,'turn_end → agent_end','ctrl','follow-up 为空 → 外循环收束');
+    add(1,0,'agent_end（messages）','ctrl','注意：不等于完全静止');
+    add(1,0,'agent_settled —— 真正静止','ctrl','SDK 集成等这个（L1147）');
+    return E;
+  }
+  let EV=build();
+
+  function laneX(W,i){ return W*(0.075+i*0.175); }
+  function arrow(ctx,x1,y1,x2,y2,color,alpha,lw){
+    ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=lw;
+    if(x1===x2){  /* 自环 */
+      ctx.beginPath(); ctx.arc(x1+16,y1,10,Math.PI*0.55,Math.PI*1.75); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1+8,y1-8); ctx.lineTo(x1+2,y1-12); ctx.lineTo(x1+4,y1-3); ctx.closePath(); ctx.fill();
+    }else{
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      const a=Math.atan2(y2-y1,x2-x1), s=7;
+      ctx.beginPath(); ctx.moveTo(x2,y2);
+      ctx.lineTo(x2-s*Math.cos(a-0.42), y2-s*Math.sin(a-0.42));
+      ctx.lineTo(x2-s*Math.cos(a+0.42), y2-s*Math.sin(a+0.42));
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fbfaf6'; ctx.fillRect(0,0,W,H);
+    const headY=H*0.045, headH=Math.max(26,H*0.055), laneTop=headY+headH+8, laneBot=H*0.655;
+    /* 生命线头与虚线 */
+    for(let i=0;i<6;i++){
+      const x=laneX(W,i);
+      ctx.strokeStyle='rgba(74,81,104,.30)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(x,laneTop); ctx.lineTo(x,laneBot); ctx.stroke(); ctx.setLineDash([]);
+      const bw=Math.min(W*0.155,150);
+      ctx.fillStyle=i===2?'#dce8fb':(i===5?'#e9f5ee':'#eef3fd');
+      ctx.strokeStyle=i===2?'#16337f':(i===5?'#1e7f4f':'#2052BB'); ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.roundRect(x-bw/2,headY,bw,headH,8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INK; ctx.font='700 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(LANES[i],x,headY+headH/2+0.5);
+    }
+    /* 事件窗口：最多显示最近 11 条 */
+    const shown=Math.min(step,EV.length), win=11;
+    const start=Math.max(0,shown-win);
+    const rh=(laneBot-laneTop-8)/win;
+    ctx.textBaseline='middle';
+    for(let k=start;k<shown;k++){
+      const e=EV[k], j=k-start, y=laneTop+10+(j+0.5)*rh;
+      const cur=(k===shown-1), c=KC[e.kind]||LINE;
+      const x1=laneX(W,e.from), x2=laneX(W,e.to);
+      arrow(ctx,x1,y,x2,y,c,cur?1:0.32,cur?2.4:1.4);
+      /* 事件序号 */
+      ctx.fillStyle=cur?c:FAINT; ctx.font=(cur?'700 ':'')+'9.5px monospace'; ctx.textAlign='center';
+      ctx.fillText(String(k+1),W*0.012+8,y);
+      /* 标签 */
+      let label=e.label;
+      ctx.font=(cur?'700 ':'')+'10.5px sans-serif';
+      let tw=ctx.measureText(label).width;
+      const maxTw=Math.abs(x2-x1)>4?Math.max(90,Math.abs(x2-x1)-14):W*0.30;
+      while(tw>maxTw&&label.length>6){ label=label.slice(0,-2); tw=ctx.measureText(label+'…').width; }
+      if(label!==e.label) label+='…';
+      let lx=(x1+x2)/2; if(x1===x2) lx=x1+16+tw/2+6;
+      lx=Math.max(tw/2+18,Math.min(W-tw/2-6,lx));
+      if(cur){ ctx.fillStyle='rgba(255,255,255,.92)'; ctx.fillRect(lx-tw/2-4,y-9,tw+8,18); }
+      ctx.fillStyle=cur?INK:'rgba(28,32,51,.55)'; ctx.textAlign='center';
+      ctx.fillText(label,lx,y);
+    }
+    if(shown===0){
+      ctx.fillStyle=FAINT; ctx.font='12.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('按 ▶ 播放 或 单步 → 开始（共 '+EV.length+' 个事件）',W/2,(laneTop+laneBot)/2);
+    }
+    /* 消息栈面板 */
+    const py=H*0.685;
+    ctx.strokeStyle='rgba(28,32,51,.14)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(14,py-8); ctx.lineTo(W-14,py-8); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('消息栈 M_t（context.messages 当前内容）',14,py+12);
+    const cur=shown>0?EV[shown-1].stack:['system（提示词 + 工具声明）'];
+    let cx=14, cy=py+34; const ch=22, gap=6;
+    ctx.font='10.5px sans-serif';
+    cur.forEach(function(m,idx){
+      const tw=ctx.measureText(m).width+18;
+      if(cx+tw>W-14){ cx=14; cy+=ch+gap; }
+      const last=idx===cur.length-1&&shown>0;
+      ctx.fillStyle=last?'rgba(32,82,187,.14)':'rgba(74,81,104,.07)';
+      ctx.strokeStyle=last?ACC:'rgba(74,81,104,.35)'; ctx.lineWidth=last?1.6:1;
+      ctx.beginPath(); ctx.roundRect(cx,cy,tw,ch,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=last?'#16337f':INKSOFT; ctx.textAlign='left';
+      ctx.fillText(m,cx+9,cy+ch/2+0.5);
+      cx+=tw+gap;
+    });
+    /* 状态行 */
+    if(shown>0){
+      const e=EV[shown-1];
+      read.innerHTML='事件 <b>'+shown+' / '+EV.length+'</b> · <b>'+e.kind+'</b> · '+e.label+(e.note?'<br>↳ '+e.note:'')+'<br>模式：工具 <b>'+mode+'</b> · steering <b>'+(steering?'开':'关')+'</b>';
+    }else{
+      read.innerHTML='就绪 · 共 <b>'+EV.length+'</b> 个事件 · 模式：工具 <b>'+mode+'</b> · steering <b>'+(steering?'开':'关')+'</b>';
+    }
+  }
+  function pause(){ playing=false; btnPlay.textContent='▶ 播放'; clearInterval(timer); }
+  function tick(){ if(step<EV.length){ step++; draw(); } else pause(); }
+  btnPlay.addEventListener('click',function(){
+    if(playing){ pause(); return; }
+    if(step>=EV.length){ step=0; }
+    playing=true; btnPlay.textContent='⏸ 暂停'; timer=setInterval(tick,950);
+  });
+  btnStep.addEventListener('click',function(){ pause(); tick(); });
+  btnReset.addEventListener('click',function(){ pause(); step=0; draw(); });
+  btnMode.addEventListener('click',function(){
+    pause(); mode=(mode==='parallel')?'sequential':'parallel';
+    btnMode.textContent='工具执行：'+mode; step=0; EV=build(); draw();
+  });
+  btnSteer.addEventListener('click',function(){
+    pause(); steering=!steering;
+    btnSteer.textContent='steering：'+(steering?'开':'关');
+    btnSteer.classList.toggle('on',steering); step=0; EV=build(); draw();
+  });
+  let rzT=null;
+  window.addEventListener('resize',function(){ clearTimeout(rzT); rzT=setTimeout(draw,150); });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

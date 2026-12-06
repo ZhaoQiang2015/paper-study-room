@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 追踪、评估与回归 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/agent.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" class="agent-article" data-entry="agenteval">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>Agent 追踪、评估与回归</h1><p><a href="topic.html?track=harness">Agent 工程专题</a></p></noscript>
+<section id="signals">
+  <h2>把过程和任务结果各自量化</h2>
+  <p>一条 trace 汇集同次运行的模型、工具、交接和应用事件。span 表示其中的一段工作，通常带开始与结束时间、关联 ID 和状态。做 Agent 评估时，可检查轨迹中的必要行为，以及最后输出是否完成用户任务。<a href="https://developers.openai.com/api/docs/guides/agent-evals">Evaluate agent workflows</a></p>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>同一个工具调用，分别查三层证据</caption>
+    <thead><tr><th scope="col">检查层</th><th scope="col">可验收条件</th><th scope="col">失败从哪里查</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">消息契约</th><td>每个 call_id 先有请求，后有对应结果</td><td>路由、回填或恢复</td></tr>
+      <tr><th scope="row">执行过程</th><td>合法参数只触发一次正确计算</td><td>校验、工具处理、重复送达</td></tr>
+      <tr><th scope="row">实际任务</th><td>最终答案保留 55 分钟</td><td>结果如何传给模型与最后如何总结</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="source">
+  <h2>在 SDK 源码里分开 span 构建和导出</h2>
+  <p>Agents SDK <code>v0.7.0</code> 的 <code>create.py</code> 负责创建 trace 与不同类别的 span。看 <code>function_span()</code> 怎样选择父上下文和记录名称，再看 <code>TracingProcessor</code> 收到哪些开始与结束回调。<a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/tracing/create.py#L122">create.py</a> · <a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/tracing/processor_interface.py#L9">processor_interface.py</a></p>
+  <p><code>set_trace_processors()</code> 可更换处理器列表，适合接自己的观测设施。配置文档还给出 <code>trace_include_sensitive_data</code>，可控制输入与输出正文的采集。设计测试时先保留关联 ID、工具名、版本、时间、错误类别等必要字段，再按用途确定哪些正文可被采集。<a href="https://github.com/openai/openai-agents-python/blob/v0.7.0/src/agents/tracing/__init__.py#L92">处理器注册</a> · <a href="https://openai.github.io/openai-agents-python/tracing/">Tracing 文档</a></p>
+</section>
+<section id="regression">
+  <h2>用四个固定样本做一次回归</h2>
+  <p>下面四条轨迹来自站内 Python 算例。每条使用相同的任务和预期结果，过程检查以事件序列为准。用规则验收可精确判断的字段。面对需要判断质量的开放回答，可另加明确评分标准和人工抽检。<a href="https://developers.openai.com/api/docs/guides/trace-grading">Trace grading</a></p>
+  <div class="table-scroll"><table class="agent-table">
+    <caption>四种输入与预期检查结果</caption>
+    <thead><tr><th scope="col">情形</th><th scope="col">过程证据</th><th scope="col">答案</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">正常</th><td>1 对调用与结果，工具执行 1 次</td><td>55，正确</td></tr>
+      <tr><th scope="row">参数错误后修正</th><td>拒绝 1 次，第二个 ID 的参数合法，执行 1 次</td><td>55，正确</td></tr>
+      <tr><th scope="row">重复送达</th><td>相同 ID 有 2 对消息，执行 1 次并复用 1 次</td><td>55，正确</td></tr>
+      <tr><th scope="row">工具正确，回答写错</th><td>调用配对，工具算出 55，过程通过</td><td>54，失败</td></tr>
+    </tbody>
+  </table></div>
+  <pre><code class="language-bash">python3 experiments/agent_replay.py --scenario all
+python3 experiments/agent_replay.py --scenario wrong-answer</code></pre>
+  <p>运行后查看最后一条 <code>grade</code> 事件。<code>call_ids_matched</code> 检查配对及先后顺序，<code>one_correct_execution</code> 检查执行结果与次数，<code>answer_correct</code> 检查最终文本对应的结构化数值。<a href="agent-lab.html">打开离线回放</a></p>
+</section>
+<section id="operate">
+  <h2>比较版本时保持测试条件一致</h2>
+  <ol><li>每条用例保留输入、离线工具返回与预期事件。分别覆盖正常、边界和失败恢复。</li><li>改 prompt、模型、工具 schema 或宿主时记录版本，逐用例对照过程、正确率、模型轮数和耗时。</li><li>将扣分定位到可观察的步骤。调用配对失败先修消息链，答案错误再查模型读到的结果和总结。</li></ol>
+  <details class="agent-review"><summary>工具结果正确，为什么过程通过仍可能算一次失败？</summary><p>任务评分以最终输出是否满足用户请求为准。合计任务要求 55。回填虽正确，输出 54 时仍会触发答案回归。这两个标记都保留，调试时就能定位到工具结果之后。</p></details>
+  <p>遇到复杂编排，可再加一个“当前 Agent 或节点”的维度。<a href="agentorchestrate.html">回到编排方式对照</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

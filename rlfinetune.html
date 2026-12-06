@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>离线转在线 RL · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlfinetune">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>离线转在线 RL</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="change">
+      <h2>阶段切换同时改变了数据与价值目标</h2>
+      <p>离线训练可以先从示范或历史策略中学会基本行为。上线收集新数据后，策略会访问新状态，奖励分布、归一化统计和动作覆盖也会变化。最容易遗漏的是切换点。保留进入在线阶段前的 checkpoint、初始成功率与离线训练预算，在线步数从 0 单独计。</p>
+      <p>只用新数据可能很快冲掉原有覆盖。长期只用旧数据则难以学习新行为。记录两路缓冲大小、实际采样构成、环境每步的更新次数，以及新旧数据各自的误差。</p>
+    </section>
+    <section id="recipes">
+      <h2>两条路线分别从数据与价值入手</h2>
+      <div class="rl-scroll table-scroll"><table>
+        <caption>RLPD 与 Cal-QL 的切入点</caption>
+        <thead><tr><th scope="col">方法</th><th scope="col">核心变化</th><th scope="col">建议读数</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">RLPD</th><td>在线训练时等量采样离线与在线数据，结合 critic 集成和 LayerNorm 等稳定设计</td><td>两路 TD 误差、回放占比、更新与采样比</td></tr>
+          <tr><th scope="row">Cal-QL</th><td>离线阶段给保守价值估计加入由参考回报提供的下界校准</td><td>切换前后价值尺度、在线初期曲线、何时超过行为基线</td></tr>
+        </tbody>
+      </table></div>
+      <p>RLPD 可以从在线阶段起直接使用已有日志，原论文用 symmetric sampling 表示混合批里等量的两路样本。组成固定后，离线池越来越小或在线池刚开始时，都可能重复采同几条轨迹。定义采样是否放回以及 warm-up 规则。</p>
+      <p>Cal-QL 则关注离线得到的 Q 是否过分悲观。它希望学习策略的估计保持保守，同时不低于一个较弱参考策略的价值。在保守正则的相应项中，用参考回报钳住过低 Q，再做分布外动作抑制。实际训练是带有限日志的近似，比较时应回看原文的目标和返回估计。</p>
+    </section>
+    <section id="sampling">
+      <h2>混合批按来源采样，再沿同一张量轴打包</h2>
+      <p>下面只演示数据调度。输入为带来源前缀的记录 ID。两路都必须有数据，实际训练可先为在线缓冲收集一个明确大小的 warm-up。真实 batch 的观测、动作、奖励和边界字段应在两路上用同一语义。</p>
+      <pre><code class="language-python">from random import Random
+
+def balanced_batch(offline, online, batch_size, rng):
+    if batch_size &lt; 2 or batch_size % 2 or not offline or not online:
+        raise ValueError("use a positive even size and two nonempty buffers")
+    half = batch_size // 2
+    batch = rng.choices(offline, k=half) + rng.choices(online, k=half)
+    rng.shuffle(batch)
+    return batch
+
+batch = balanced_batch(["old:0", "old:1"], ["new:0"], 8, Random(7))
+assert sum(key.startswith("old:") for key in batch) == 4
+assert sum(key.startswith("new:") for key in batch) == 4</code></pre>
+      <p>验证在线更新之前先取一批离线、一批在线数据，比较动作反归一化和奖励直方图。终止与超时按 <a href="rlrollout.html#masks">两个掩码的接口</a>定义。回放里若需要 n-step 目标，单独检查轨迹边界。</p>
+    </section>
+    <section id="experiment">
+      <h2>固定真实交互预算，拆开混合比例与初始化</h2>
+      <ol><li>用仅在线训练作为参照。</li><li>加入相同离线日志，从相同初始化开始，对比纯在线回放和对称采样。</li><li>固定在线采样和优化设置，再对比无离线训练及不同离线预训练。</li></ol>
+      <p>分别报告从 0 步开始的成功率、在线早期最差点和达到离线起点水平的步数。每一组保存真实数据预算，以便定位是初始化更强还是在线学得更快。</p>
+      <details class="rl-review"><summary>在线一开始掉点，为什么先查价值尺度？</summary><p>预训练的 Q 偏低、奖励定义换单位和在线第一批样本过少，都可能让 actor 改向。用同一组状态动作对比切换前后的 Q、实际回报和采样比例，逐项排除。</p></details>
+      <p>向下可读 <a href="rlrobot.html">机器人经验与优势条件</a>。如果希望在日志上先做检查，复用 <a href="rleval.html#ope">离策略评估的覆盖诊断</a>。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

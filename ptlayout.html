@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>张量布局、视图与内存格式 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="ptlayout">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>张量布局、视图与内存格式</h1><p><a href="topic.html?track=pt">PyTorch 专题</a></p></noscript>
+<section id="address">
+  <h2>逻辑下标如何变成地址</h2>
+  <p>Tensor 把一段 storage 解释成多维数组。<code>shape</code> 给每一轴的有效下标范围，<code>stride</code> 给该轴前进一步时跨过的元素数，<code>storage_offset</code> 指出第一个逻辑元素在 storage 内的位置。</p>
+  <div class="compute-math">\[\mathrm{addr}(i)=\mathrm{base}+\mathrm{element\_size}\bigl(\mathrm{offset}+\textstyle\sum_d i_d\,s_d\bigr).\]</div>
+  <p>连续 <code>[32,64]</code> 张量的 stride 是 <code>(64,1)</code>。<code>x[2,3]</code> 指向第 <code>2×64+3=131</code> 个元素。转置交换两条轴，<code>x.t()[3,2]</code> 用 <code>(1,64)</code> 算出同一个位置。做 <code>x[:,1:]</code> 时，只靠 <code>data_ptr()</code> 判断是否共享会误判，因为它指向切片的首元素。这个例子的 <code>untyped_storage().data_ptr()</code> 仍然相同。</p>
+</section>
+<section id="views">
+  <h2>什么时候可用视图改变形状</h2>
+  <p><code>view()</code> 要求被合并的一组相邻维度可以用同一递推关系表示，常用判据是 \(s_i=\mathrm{size}_{i+1}\,s_{i+1}\)。元素总数相等只是前提。比如 <code>x.t().view(-1)</code> 无法用单一 stride 表示转置以后的遍历次序，<code>x.t().reshape(-1)</code> 可以通过复制给出结果。原地操作可能影响共享同一个 storage 的多个视图。</p>
+  <div class="layout-table table-scroll">
+    <table><caption>PyTorch 布局对照</caption><thead><tr><th scope="col">操作</th><th scope="col">形状</th><th scope="col">stride</th><th scope="col">本例的 storage</th></tr></thead><tbody>
+      <tr><th scope="row">x</th><td>[32,64]</td><td>(64,1)</td><td>原始存储</td></tr>
+      <tr><th scope="row">x.t()</th><td>[64,32]</td><td>(1,64)</td><td>共享原始存储</td></tr>
+      <tr><th scope="row">x.t().contiguous()</th><td>[64,32]</td><td>(32,1)</td><td>分配并复制</td></tr>
+      <tr><th scope="row">x[:,:1].expand_as(x)</th><td>[32,64]</td><td>(64,0)</td><td>同行的 64 个下标别名到同个元素</td></tr>
+    </tbody></table>
+  </div>
+  <p>零 stride 很适合只读广播。需要按列分别写时先 <code>clone()</code>，保证每个位置独立。对四维图像，<code>channels_last</code> 可以保持逻辑 <code>[N,C,H,W]</code>，例如 <code>[2,3,4,5]</code> 对应 stride <code>(60,1,15,3)</code>。选择布局时观察下游算子是否支持及中间格式转换的成本。</p>
+</section>
+<section id="implementation">
+  <h2>读代码 · 从 view_impl 回到 Python</h2>
+  <p>PyTorch v2.8.0 在 <code>TensorShape.cpp</code> 的 <code>view_impl</code> 先推断目标形状，再由 <code>computeStride</code> 求可行 stride。检查通过后，用同一 storage 构造新视图。以下脚本可在 CPU 上检查共享、复制、存储偏移与内存格式。</p>
+  <pre data-filename="pytorch_checks.py"><code class="language-python">def storage_layout():
+    x = torch.arange(32 * 64).reshape(32, 64)
+    view = x.t()
+    dense = view.contiguous()
+    broadcast = x[:, :1].expand_as(x)
+    assert x.stride() == (64, 1) and view.stride() == (1, 64)
+    assert dense.stride() == (32, 1) and broadcast.stride() == (64, 0)
+    assert view.untyped_storage().data_ptr() == x.untyped_storage().data_ptr()
+    assert dense.untyped_storage().data_ptr() != x.untyped_storage().data_ptr()
+    clipped = x[:, 1:]
+    assert clipped.storage_offset() == 1
+    assert clipped.data_ptr() == x.data_ptr() + x.element_size()
+    image = torch.empty(2, 3, 4, 5).contiguous(memory_format=torch.channels_last)
+    assert image.shape == (2, 3, 4, 5) and image.stride() == (60, 1, 15, 3)
+    print("stride", x.stride(), view.stride(), dense.stride(), broadcast.stride())</code></pre>
+  <p>输出的最后一项 <code>(64,0)</code> 直观地说明了广播的别名关系。代码中的 <code>arange</code> 默认 <code>int64</code>，产生 8 B 的元素。下面访存实验使用 FP32 和 FP16，只沿用形状与 stride。</p>
+</section>
+<section id="practice">
+  <h2>把 stride 放进 Warp 访存实验</h2>
+  <p>对一个 32 B 对齐的 FP32 基址，让 32 个 lane 对应逻辑第一行的前 32 列。连续布局中相邻地址差 4 B，命中 4 个 sector。转置视图中相邻地址差 256 B，命中 32 个。连续转置副本恢复 4 个 sector，并为此复制全张量。整个模型只计算这一条读指令。</p>
+  <p>调试多相机特征时，把 <code>[B,Ncam,C,H,W]</code> 改成采样器需要的排列之后，打印 shape 和 stride，两者一起记录。再检查下游算子预期的内存格式、是否拷贝，以及这次转换能否由多次计算摊薄。</p>
+  <p class="compute-actions"><a href="layout-lab.html">打开布局与访存实验</a><a href="experiments/compute/pytorch_checks.py" download>下载 PyTorch 算例</a><a href="cudatranspose.html">读 CUDA 转置内核</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

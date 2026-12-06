@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>在线 Softmax 与 FlashAttention · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="compute-article" data-entry="cudaonline">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>在线 Softmax 与 FlashAttention</h1><p><a href="topic.html?track=cuda">CUDA 专题</a></p></noscript>
+<section id="stable">
+  <h2>大分数先减最大值，再求指数</h2>
+  <p>一行 softmax 的分数 \(s_i\) 可能很大。统一减去这一行的最大值不改变归一化结果，指数参数均不大于 0。在线算法把这行分成几段，在不同局部最大值下分别累积，再用共同的最大值合并。</p>
+  <div class="compute-math">\[m=\max_i s_i,\qquad \ell=\sum_i e^{s_i-m},\qquad o=\sum_i e^{s_i-m}v_i,\qquad y=o/\ell.\]</div>
+  <p>\(m\) 是缩放参考，\(\ell\) 是分母，\(o\) 是尚未归一化的值加权和。实际注意力中 \(v_i\) 和 \(o\) 是向量，每个 Query 行都有自己的这三项状态。处理带掩码的输入时，教学公式只统计有效 Key。空分块跳过，整行没有有效 Key 时由外层预先约定输出，避免对 0 分母求商。</p>
+</section>
+<section id="merge">
+  <h2>换参考点时，已有分子和分母一起缩放</h2>
+  <p>两块分别有最大值 \(m_a,m_b\)。统一参考值 \(m=\max(m_a,m_b)\)，将 A 的原状态乘 \(\alpha=e^{m_a-m}\)，B 的原状态乘 \(\beta=e^{m_b-m}\)。</p>
+  <div class="compute-math">\[\ell=\alpha\ell_a+\beta\ell_b,\qquad o=\alpha o_a+\beta o_b.\]</div>
+  <div class="layout-table table-scroll">
+    <table><caption>分块稳定 Softmax 手算</caption><thead><tr><th scope="col">块</th><th scope="col">最大值</th><th scope="col">局部 ℓ</th><th scope="col">局部 o</th></tr></thead><tbody>
+      <tr><th scope="row">分数 [1000,1001]，值 [2,4]</th><td>1001</td><td>e⁻¹ + 1</td><td>2e⁻¹ + 4</td></tr>
+      <tr><th scope="row">分数 [999]，值 [8]</th><td>999</td><td>1</td><td>8</td></tr>
+      <tr><th scope="row">合并到 1001</th><td>1001</td><td>1 + e⁻¹ + e⁻²</td><td>4 + 2e⁻¹ + 8e⁻²</td></tr>
+    </tbody></table>
+  </div>
+  <p>合并后 B 的两项都乘 \(e^{-2}\)，结果约为 <code>3.87066535</code>。换成先处理一项再处理两项，精确算术的结果相同。浮点数的舍入误差由不同的计算次序决定。</p>
+</section>
+<section id="code">
+  <h2>读代码 · 两次分块都与整行相符</h2>
+  <pre data-filename="math_checks.py"><code class="language-python">from math import exp
+
+
+def softmax_summary(scores, values):
+    peak = max(scores)
+    weights = [exp(score - peak) for score in scores]
+    return peak, sum(weights), sum(w * v for w, v in zip(weights, values))
+
+
+def merge_softmax(left, right):
+    left_peak, left_mass, left_value = left
+    right_peak, right_mass, right_value = right
+    peak = max(left_peak, right_peak)
+    a = exp(left_peak - peak)
+    b = exp(right_peak - peak)
+    return peak, a * left_mass + b * right_mass, a * left_value + b * right_value</code></pre>
+  <pre data-filename="online_softmax_example.py"><code class="language-python">scores = [1000, 1001, 999]
+values = [2, 4, 8]
+left = softmax_summary(scores[:2], values[:2])
+right = softmax_summary(scores[2:], values[2:])
+_, mass, numerator = merge_softmax(left, right)
+print(f"{numerator / mass:.8f}")  # 3.87066535</code></pre>
+  <p>运行 <code>python3 experiments/compute/math_checks.py</code> 可复核切分在第 1 或第 2 项之后的结果。上面的两个函数面向非空分块和标量 V。换成向量 V 时，分子沿向量的每个分量相加，分母仍是标量。</p>
+</section>
+<section id="io">
+  <h2>FlashAttention 的分块节省哪些读写</h2>
+  <p>以原版 FlashAttention 的算法为线索，取 Q、K、V 的块计算部分 logits，把归一化统计和加权结果更新进当前的 Query 块。数学参考会显式构造完整的 \(L\times S\) 分数和概率矩阵。分块融合减少此类中间矩阵对 HBM 的读写。在稠密自注意力 \(L=S\) 且隐藏维固定时，分数计算仍随序列长度二次增长。</p>
+  <p>由此可以分开跟踪三项。FP64 的参考误差检查实现，峰值内存反映中间张量，kernel 时间反映实际设备。对同一输入，PyTorch SDPA 可能选择不同内核，核对后端、掩码、训练和 dropout 设置再比较。</p>
+  <p class="compute-actions"><a href="experiments/compute/math_checks.py" download>下载稳定 Softmax 核对脚本</a><a href="experiments/compute/layout-data.js" download>下载核对脚本所用布局数据</a><a href="ptattention.html">回到 PyTorch 的 SDPA</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

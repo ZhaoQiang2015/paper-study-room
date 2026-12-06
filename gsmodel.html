@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3DGS 原论文 · 椭球表示与 COLMAP 初始化 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/slam-gs.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="slam-article" data-entry="gsmodel">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>3DGS 原论文 · 椭球表示与 COLMAP 初始化</h1><p><a href="topic.html?track=slam">SLAM 与 3DGS 渲染</a></p></noscript>
+<section id="representation">
+  <h2>一个高斯描述中心、方向和空间扩展</h2>
+  <p>想象稀疏点云里每个点都有一个可转动、可伸缩的椭球。3DGS 用中心 \(\mu\)、三个主轴标准差 \(s\)、四元数 q、基础不透明度 a 和颜色参数描述它。以旋转矩阵 \(R(q)\) 为主轴方向，三维协方差和高斯响应是</p>
+  <div class="slam-math">\[\Sigma=R(q)\operatorname{diag}(s_x^2,s_y^2,s_z^2)R(q)^\top,\qquad
+    G(p)=\exp\left(-\tfrac12(p-\mu)^\top\Sigma^{-1}(p-\mu)\right).\]</div>
+  <p>每个主轴的标准差单位和世界坐标一致。把 q 归一化，令 \(s=\exp(\ell)\) 且 \(a=\operatorname{sigmoid}(o)\)，就可用自由实数优化 log-scale 与 opacity logit。图上椭球只是等响应面，在 \(1\sigma\) 方向上的响应为 \(e^{-1/2}\)。</p>
+</section>
+<section id="appearance">
+  <h2>颜色跟位置与视角一起进相机</h2>
+  <div class="table-scroll"><table><caption>每枚高斯的参数与投影作用</caption>
+    <thead><tr><th scope="col">训练参数</th><th scope="col">送给渲染器的量</th><th scope="col">可观察影响</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">中心 [3]</th><td>世界系均值</td><td>投影中心与深度</td></tr>
+      <tr><th scope="row">log-scale [3]、四元数 [4]</th><td>正标准差与方向</td><td>屏幕椭圆的长短轴和旋转</td></tr>
+      <tr><th scope="row">opacity logit [1]</th><td>基础不透明度 a</td><td>中心贡献和遮挡强度</td></tr>
+      <tr><th scope="row">球谐颜色 [(L+1)²,3]</th><td>按观察方向求基函数并加权</td><td>L=0 方向不变，更高阶可表达视角相关颜色</td></tr>
+    </tbody>
+  </table></div>
+  <p>球谐的高阶项可以表示一定的视角变化。训练覆盖不足时，某些方向的颜色可能不稳定。几何也可能用拉长的椭球解释图像，在新视角或点云距离上暴露误差。</p>
+</section>
+<section id="source">
+  <h2>源码 · 从 COLMAP 点云到 GaussianModel</h2>
+  <ol class="gs-steps">
+    <li>原论文从 Structure-from-Motion 得到的稀疏点与训练相机起步。读 COLMAP 的 <code>images</code>、<code>cameras</code> 和 <code>points3D</code>，将图像 ID、相机 ID、内参与外参关联起来。</li>
+    <li>官方代码 <code>scene/gaussian_model.py · create_from_pcd</code> 用点坐标初始化中心，由颜色设初始球谐直流项，用邻域距离估计初始化尺度，并给旋转、opacity 初值。</li>
+    <li><code>get_scaling</code>、<code>get_rotation</code>、<code>get_opacity</code> 分别取激活后的值。<code>gaussian_renderer.render()</code> 再把相机矩阵和这些值传给 rasterizer。训练迭代见增密篇。</li>
+  </ol>
+  <pre data-filename="gaussian_parameterization.py"><code class="language-python"># PyTorch 中构造一批协方差。R 已由单位四元数转为旋转矩阵。
+# log_scale [N,3]，R [N,3,3]，logit [N]
+s = log_scale.exp()
+scaling = torch.diag_embed(s.square())
+covariance = R @ scaling @ R.transpose(-1, -2)   # [N,3,3]
+opacity = logit.sigmoid()                       # [N]</code></pre>
+  <p>初始化时给尺度取正值。比如主轴标准差是 \(0.4,0.3,0.2\) m，且 R 为单位阵，协方差的三个特征值是 \(0.16,0.09,0.04\) m²。换主轴方向会改变坐标项，特征值保持不变。</p>
+</section>
+<section id="pipeline">
+  <h2>固定相机训练和在线 SLAM 的变量分配</h2>
+  <p>原版新视角合成通常用 SfM 得到的相机来优化高斯参数。Gaussian SLAM 还要从新图像估计相机位姿，并随可见区域扩张地图。两者共享渲染接口，观测和优化变量的配置不同。</p>
+  <p>如果把外部定位或 SfM 位姿送进 renderer，先确认光心、w2c/c2w、焦距的像素单位和检查图像缩放后主点的位置。在同一参考姿态重投一个已知地图点，确定张量中的矩阵方向再进一步看高斯椭圆。</p>
+  <p class="slam-actions"><a href="slam-gs-lab.html">看投影后的椭圆</a><a href="gsraster.html">继续读光栅化</a><a href="gstrain.html">继续读训练增密</a></p>
+</section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

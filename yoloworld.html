@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOLO-World 深度解读：开放词汇检测的实时化 · 论文精读 第 9 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="yoloworld">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 9 篇 · 目标检测</div>
+<h1>YOLO-World：把开放词汇检测拉回实时世界</h1>
+<div class="en">YOLO-World: Real-Time Open-Vocabulary Object Detection</div>
+<div class="meta"><span class="chip">腾讯 AI Lab · 程天乐（Tianheng Cheng）等 · CVPR 2024</span><span class="chip"><a href="https://arxiv.org/abs/2401.17270" target="_blank">arXiv 2401.17270</a></span><span class="chip">开放词汇 · 零样本 · 实时检测</span><span class="chip">系列 9 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · CVPR 2024 · 代码与预训练权重已开源 · Ultralytics 官方集成</div>
+<p class="abstract">开放词汇检测在 2023 年已经有了精度标杆——<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>用重型跨模态 Transformer 换来强大的零样本能力，代价是每张图几百毫秒的推理成本，进不了任何实时系统。YOLO-World 问了一个工程味十足的问题：<b>开放词汇能不能不付出延迟税？</b>答案藏在它的招牌设计里——可重参数化的视觉-语言路径聚合网络（RepVL-PAN）：训练时，CLIP 文本嵌入通过「文本引导 CSPLayer」与「图像池化注意力」两条通路深度注入 YOLOv8 的特征金字塔，再用<b>区域-文本对比损失</b>在 Objects365、GoldG 等大规模检测/接地数据上预训练；部署时，文本嵌入可以<b>离线预算、直接融进卷积与线性层权重</b>，推理管线里连文本编码器都可以整个删掉。结果：LVIS 零样本 <b>35.4 AP @ 52.0 FPS</b>（V100），比同精度级别的开放词汇模型快一个数量级以上。本篇拆解 RepVL-PAN 的双向融合机制、「先提示后检测」的部署范式，以及它与 Grounding DINO 构成的「实时 vs 精度」两路线对照。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:var(--accent)"><div class="v">35.4 AP</div><div class="k">LVIS 零样本（YOLO-World-L，含 CC3M 伪标注预训练）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">52.0 FPS</div><div class="k">V100 推理速度（L 模型）；S 模型 74.1 FPS @ 26.2 AP</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">~0 ms</div><div class="k">文本编码开销：离线词汇表重参数化进网络权重</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">1203 类</div><div class="k">LVIS 全类别零样本直评；可自由换任意提示词</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：开放词汇检测的「精度路线」与实时困境</a></li>
+<li><a href="#s2">核心思想：RepVL-PAN 与「先提示后检测」</a></li>
+<li><a href="#s3">架构与训练：YOLOv8 骨架上的视觉-语言融合</a></li>
+<li><a href="#s4">代码走读：yoloworld.py 最小骨架</a></li>
+<li><a href="#s5">实验一：LVIS 零样本——精度 × 速度双杀</a></li>
+<li><a href="#s6">实验二：迁移下游与消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：开放词汇检测的「精度路线」与实时困境</h2>
+<p>检测器的「词汇表」在很长时间里是被钉死的：Faster R-CNN（<a href="fasterrcnn.html">第 7 篇</a>）的 21 类、RetinaNet（<a href="retinanet.html">第 8 篇</a>）的 80 类，都写在分类头的输出维度里。开放词汇检测（open-vocabulary detection）要做的，是把分类头从「固定的线性层」换成「与文本嵌入的相似度计算」——类别空间由此变成推理时可自由输入的自然语言。这条路线 2021–2023 年间由三波工作铺成：CLIP（Radford 等，2021）证明了图文对比预训练的语义空间足够通用；GLIP（Li 等，2022）把检测重构为短语接地，用区域-词对齐统一检测数据与接地数据；<b>Grounding DINO</b>（<a href="groundingdino.html">第 6 篇</a>）把深度跨模态融合插进最强闭集检测器 DINO，拿下 COCO 零样本 48.4 AP，成为精度标杆。</p>
+<p>但这些模型共享同一个结构性开销：<b>文本与图像必须同时在线编码、深度融合</b>。Grounding DINO 每跑一张图，都要让 BERT 编码提示词、再让图文特征在 6 层特征增强器和 6 层跨模态解码器里反复互注意力——在 V100 上只能跑到约 1.5 FPS。GLIP、DetCLIP 同样在个位数 FPS 徘徊。对安防、机器人、移动端这些真正需要「随便说个词就检测」的场景，这等于不可用。</p>
+<div class="callout warm"><div class="t">一个不对称的机会</div>
+现实部署中，<b>词汇表往往比图像流稳定得多</b>：一个工厂的质检系统今天检「划痕、凹陷、异物」，明天还是这些词。为每帧图像重新编码一遍不变的文本，是巨大的浪费。如果能把文本嵌入「摊销」掉——提前算好、直接存进模型——开放词汇检测的边际成本就可以逼近普通 YOLO。这就是 YOLO-World 的切入点。</div>
+<p>与此同时，YOLO 系（Redmon 2016 年开创，Ultralytics YOLOv5/v8 工程化到极致）早已把闭集检测的速度-精度曲线推到工业级：单阶段、anchor-free、解耦头、C2f 模块，V100 上动辄上百 FPS。但 YOLO 系的语言能力为零。腾讯 AI Lab 的问题因此非常具体：<b>能不能在不破坏 YOLO 推理管线的前提下，把语言注入进去——并且注入的部分在部署时可以「折叠」掉？</b></p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：RepVL-PAN 与「先提示后检测」</h2>
+<p>YOLO-World 的方法论可以浓缩成一句话：<b>训练时深度融合，部署时彻底折叠</b>。它由三个组件咬合而成：一个 YOLO 检测器（YOLOv8 骨干 + 检测头）、一个冻结的 CLIP 文本编码器、以及新提出的可重参数化视觉-语言 PAN（RepVL-PAN）。其中 CLIP 文本编码器只在训练与「设定词汇表」时出现——部署阶段整个消失。</p>
+<p>RepVL-PAN 在 YOLOv8 的特征金字塔（PAFPN，自顶向下 + 自底向上双向聚合）中插入两种轻量跨模态操作，构成一个「语言 ⇄ 图像」的对称回路：</p>
+<div class="formula"><div class="cap">文本引导 CSPLayer（T-CSPLayer）：语言 → 图像</div>
+$$X_l' = X_l \cdot \delta\Big(\max_{j\in\{1..C\}}\big(X_l W_j^{\top}\big)\Big)^{\top}$$</div>
+<p>对第 \(l\) 级图像特征 \(X_l\) 的每个空间位置，计算它与全部 \(C\) 个文本嵌入 \(W_j\) 的相似度，取最大值再过 sigmoid 得到门控——<b>「这个位置与当前词汇表中任何词有多相关」</b>，然后用它调制图像特征。语言信息就这样渗入金字塔的每一层，让下游 anchor 天生「知道自己在找什么」。</p>
+<div class="formula"><div class="cap">图像池化注意力（I-Pooling Attention）：图像 → 语言</div>
+$$W' = W + \mathrm{MHCA}\big(W,\ \tilde{X},\ \tilde{X}\big),\qquad \tilde{X}=\mathrm{cat}\big(\mathrm{MP}(X_3,3),\mathrm{MP}(X_4,3),\mathrm{MP}(X_5,3)\big)$$</div>
+<p>反向通路把三级特征各做 \(3\times3\) 最大池化，拼成 27 个区域 token \(\tilde{X}\)，以文本嵌入为 query 做多头交叉注意力——<b>词嵌入被当前图像内容「接地」</b>："apple" 的嵌入在这张图里会更偏向那个红色圆形物体所在的区域特征。两条通路合称双向融合，是零样本精度的主要来源（第 6 节消融）。</p>
+<div class="callout"><div class="t">「先提示后检测」（prompt-then-detect）</div>
+部署时的关键一跃：给定固定词汇表，提前用 CLIP 编码好全部文本嵌入 \(W\)，由于 T-CSPLayer 的门控与分类头的相似度计算对 \(W\) 都是<b>线性或逐通道操作</b>，\(W\) 可以被代数地吸收进卷积/线性层的权重与偏置里（重参数化）。推理管线因此退化成一个<b>纯视觉网络</b>——没有文本编码器、没有交叉注意力，延迟与词汇表大小完全解耦。要换词汇表？重新离线编码、重新折叠一次即可。</div>
+<p>与 Grounding DINO 的对比由此清晰：后者在<b>每一次前向</b>都做双向交叉注意力（强、灵活、慢）；YOLO-World 只在<b>训练与折叠时</b>做融合，前向只剩卷积（弱一点、快一个量级）。这不是谁取代谁，而是开放词汇检测第一次有了「实时档」选项。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 离线词汇表 vs 在线提示：延迟解剖</div><div class="ds">拖动词汇表规模，对比两种部署模式的单帧延迟构成（数值为 V100 上 YOLO-World-L 量级的示意重建）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="dp-btns">
+<button data-dp="online">在线提示（每帧编码文本）</button><button data-dp="offline" class="on">离线词汇表（重参数化）</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">词汇表规模</span><input type="range" id="dp-v" min="0" max="4" value="4" step="1"><span class="sl-val" id="dp-v-v">1203 类</span></div>
+<canvas id="cv-deploy" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>视觉主干 + RepVL-PAN + 检测头</span><span><i style="background:#c96a2b"></i>CLIP 文本编码器（在线模式）</span><span><i style="background:#1e7f4f"></i>离线折叠后：文本开销归零</span></div>
+<div class="demo-read" id="dp-read"></div>
+</div>
+</div>
+</section>
+<section id="s3">
+<h2><span>03</span>架构与训练：YOLOv8 骨架上的视觉-语言融合</h2>
+<p>整体架构忠实于 YOLO 传统——骨干、颈部、检测头三段式，只是每一段都被「语言化」了一小步：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 450" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker></defs>
+<text x="480" y="26" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">YOLO-World：RepVL-PAN 连接 YOLOv8 与 CLIP 文本嵌入</text>
+<rect x="24" y="150" width="100" height="60" rx="10" fill="#ffffff" stroke="#4a5168" stroke-width="1.5"/>
+<text x="74" y="175" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">输入图像</text>
+<text x="74" y="192" font-size="10.5" fill="#4a5168" text-anchor="middle">640×640</text>
+<rect x="24" y="330" width="100" height="60" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="74" y="355" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">文本提示</text>
+<text x="74" y="372" font-size="10.5" fill="#4a5168" text-anchor="middle">"person. dog. ..."</text>
+<rect x="160" y="120" width="150" height="120" rx="12" fill="#f5f2ea" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="235" y="140" font-size="11" font-weight="bold" fill="#2b4acb" text-anchor="middle">YOLOv8 骨干</text>
+<rect x="176" y="152" width="118" height="34" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="235" y="167" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">CSPDarknet</text>
+<text x="235" y="181" font-size="9.5" fill="#4a5168" text-anchor="middle">S/M/L/X 四档</text>
+<rect x="176" y="194" width="118" height="30" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="235" y="213" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">C3 / C4 / C5</text>
+<rect x="160" y="330" width="150" height="60" rx="10" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="235" y="353" font-size="12" font-weight="bold" fill="#1c2033" text-anchor="middle">CLIP 文本编码器</text>
+<text x="235" y="370" font-size="10.5" fill="#4a5168" text-anchor="middle">冻结 · 仅训练/设词表时用</text>
+<rect x="350" y="88" width="290" height="200" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="362" y="108" font-size="11" font-weight="bold" fill="#2b4acb">RepVL-PAN（可重参数化视觉-语言 PAN）</text>
+<rect x="366" y="118" width="258" height="40" rx="9" fill="#ffffff" stroke="#2b4acb" stroke-width="1.4"/>
+<text x="495" y="135" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">自顶向下 + 自底向上聚合</text>
+<text x="495" y="150" font-size="10" fill="#4a5168" text-anchor="middle">C3/C4/C5 → P3/P4/P5（YOLOv8 PAFPN）</text>
+<rect x="366" y="166" width="124" height="50" rx="9" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="428" y="186" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">T-CSPLayer</text>
+<text x="428" y="201" font-size="9.5" fill="#4a5168" text-anchor="middle">max-sigmoid 门控</text>
+<rect x="500" y="166" width="124" height="50" rx="9" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.4"/>
+<text x="562" y="186" font-size="11" font-weight="bold" fill="#1c2033" text-anchor="middle">I-Pooling Attn</text>
+<text x="562" y="201" font-size="9.5" fill="#4a5168" text-anchor="middle">27 区域 token → 更新词嵌入</text>
+<rect x="366" y="228" width="258" height="44" rx="9" fill="#fdf1e7" stroke="#c96a2b" stroke-width="1.4"/>
+<text x="495" y="246" font-size="10.5" font-weight="bold" fill="#1c2033" text-anchor="middle">文本嵌入 W 注入双向通路</text>
+<text x="495" y="261" font-size="9.5" fill="#4a5168" text-anchor="middle">部署时 W 折叠进卷积/线性层权重 → 文本通路删除</text>
+<rect x="686" y="98" width="150" height="84" rx="12" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="698" y="118" font-size="11" font-weight="bold" fill="#2b4acb">解耦检测头</text>
+<rect x="702" y="128" width="118" height="24" rx="8" fill="#ffffff" stroke="#2b4acb" stroke-width="1.3"/>
+<text x="761" y="144" font-size="10.5" font-weight="bold" fill="#1c2033" text-anchor="middle">区域-文本对比分类</text>
+<rect x="702" y="156" width="118" height="24" rx="8" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.3"/>
+<text x="761" y="172" font-size="10.5" font-weight="bold" fill="#1c2033" text-anchor="middle">框回归（IoU+DFL）</text>
+<rect x="860" y="112" width="80" height="56" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="900" y="134" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">检测输出</text>
+<text x="900" y="150" font-size="9.5" fill="#4a5168" text-anchor="middle">任意类别</text>
+<rect x="350" y="330" width="290" height="60" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.4" stroke-dasharray="6,4"/>
+<text x="495" y="353" font-size="11" font-weight="bold" fill="#7b3fb8" text-anchor="middle">预训练数据（区域-文本对比）</text>
+<text x="495" y="370" font-size="10" fill="#4a5168" text-anchor="middle">Objects365（检测）+ GoldG（GQA/Flickr30k 接地）+ CC3M 伪标注</text>
+<line x1="124" y1="180" x2="154" y2="180" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="310" y1="180" x2="344" y2="180" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="124" y1="360" x2="154" y2="360" stroke="#c96a2b" stroke-width="1.6" marker-end="url(#ao)"/>
+<path d="M310,360 C330,360 330,250 360,250" fill="none" stroke="#c96a2b" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#ao)"/>
+<line x1="640" y1="140" x2="680" y2="140" stroke="#2b4acb" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="836" y1="140" x2="854" y2="140" stroke="#1e7f4f" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M700,182 C690,300 660,340 646,352" fill="none" stroke="#7b3fb8" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="480" y="418" font-size="11" fill="#8a90a3" text-anchor="middle">训练：分类 = 区域嵌入 × 文本嵌入的对比损失；部署：离线词汇表重参数化 → 与闭集 YOLOv8 几乎同构</text>
+<text x="480" y="436" font-size="11" fill="#c96a2b" text-anchor="middle">橙虚线＝文本嵌入流（可折叠）；紫虚线＝预训练监督；蓝实线＝视觉主流</text>
+</svg>
+<figcaption>图 · YOLO-World 方法总览——据论文图 2/图 4 与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>骨干与颈部</b>：完整沿用 YOLOv8 的 CSPDarknet 与 PAFPN，S/M/L/X 四档容量（13M/29M/48M/74M 参数）；语言交互只加在颈部的 CSPLayer 处，不动骨干——这是保留 YOLO 系所有部署优化（TensorRT、量化、剪枝生态）的关键；</li>
+<li><b>分类头 = 相似度</b>：检测头输出每个区域（anchor 位置）的区域嵌入，与文本嵌入做点积相似度 + 可学习缩放/偏置，过 sigmoid 得逐类得分——与 <a href="retinanet.html">RetinaNet（第 8 篇）</a>的逐类二分类头同构，只是「类权重向量」从学出来的参数换成了文本嵌入；框回归沿用 YOLOv8 的 IoU 损失 + DFL；</li>
+<li><b>区域-文本对比预训练</b>：训练数据三合一——Objects365（检测，365 类）、GoldG（GQA + Flickr30k 的接地数据，名词短语级标注）、CC3M 伪标注（用教师模型自动框出图文对中的名词，约 246k 张）。检测数据给「框」，接地数据给「短语」，伪标注图文数据给「规模」。</li>
+</ul>
+<p>迁移到闭集任务时还有一个漂亮的细节：微调 COCO 之前，作者<b>直接拆掉</b> T-CSPLayer 与 I-Pooling Attention——80 类闭集不需要语言交互——预计算好类别嵌入存进分类层权重。模型由此退回一个标准 YOLOv8，却能带着预训练学到的视觉-语义先验继续涨点（第 6 节）。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：yoloworld.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现基于 MMYOLO，已开源）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">yoloworld.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">YOLOWorld</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.backbone = CSPDarknet()             <span class="cm"># YOLOv8 骨干 → C3/C4/C5</span>
+        self.text_enc = CLIPTextEncoder(frozen=<span class="kw">True</span>)
+        self.neck = RepVLPAN()                   <span class="cm"># PAFPN + T-CSPLayer + I-Pooling Attn</span>
+        self.head = DecoupledHead()              <span class="cm"># 区域-文本对比分类 + IoU/DFL 回归</span>
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, image, txt_feats):       <span class="cm"># txt_feats: [C, D]，可离线缓存</span>
+        c3, c4, c5 = self.backbone(image)
+        p3, p4, p5 = self.neck([c3, c4, c5], txt_feats)   <span class="cm"># 双向语言融合</span>
+        <span class="kw">return</span> self.head([p3, p4, p5], txt_feats)         <span class="cm"># sim = scale·(region·Wᵀ)+β</span>
+
+<span class="kw">class</span> <span class="fn">RepVLPAN</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">fuse</span>(self, feats, W):
+        <span class="cm"># ① 语言 → 图像：max-sigmoid 门控</span>
+        feats = [X * sigmoid((X @ W.T).max(dim=-<span class="num">1</span>, keepdim=<span class="kw">True</span>)[<span class="num">0</span>])
+                 <span class="kw">for</span> X <span class="kw">in</span> feats]
+        <span class="cm"># ② 图像 → 语言：3×3 池化成 27 个区域 token，交叉注意力更新 W</span>
+        xt = cat([maxpool2d(X, <span class="num">3</span>).flatten(<span class="num">2</span>) <span class="kw">for</span> X <span class="kw">in</span> feats], dim=-<span class="num">1</span>)  <span class="cm"># [B,D,27]</span>
+        W = W + multihead_cross_attn(query=W, kv=xt)
+        <span class="kw">return</span> panet_aggregate(feats), W
+
+<span class="cm"># ---------- 预训练：检测 + 接地 + 伪标注图文 ----------</span>
+<span class="kw">for</span> img, boxes, nouns <span class="kw">in</span> loader:               <span class="cm"># Objects365 / GoldG / CC3M 伪标注</span>
+    W = model.text_enc(nouns)                  <span class="cm"># CLIP 编码当前 batch 的词汇</span>
+    cls, reg = model(img, W)
+    loss = contrastive_loss(cls, assign(boxes, nouns)) + iou_dfl_loss(reg, boxes)
+
+<span class="cm"># ---------- 部署：先提示后检测（prompt-then-detect） ----------</span>
+W = model.text_enc(load_vocab(<span class="st">'factory.txt'</span>))   <span class="cm"># 离线：词汇表 → 嵌入（只跑一次）</span>
+model.reparameterize(W)                        <span class="cm"># W 折叠进 neck/head 的卷积与线性层</span>
+det = model.detect_only(img)                   <span class="cm"># 在线：纯视觉前向，52 FPS @ L</span></code></pre></div>
+<p>三个工程细节值得细读：其一，<code>fuse</code> 里 max-sigmoid 门控取的是「与任意词的最大相似度」而非逐词加权——这让门控对词汇表大小不敏感，也为重参数化保留了线性结构；其二，I-Pooling Attention 的 27 个区域 token 是固定的 \(3\times3\times3\) 池化产物，与图像分辨率解耦，计算量可以忽略；其三，<code>reparameterize</code> 之所以合法，是因为分类相似度 \(\mathrm{scale}\cdot(\mathrm{region}\cdot W^\top)+\beta\) 对 \(W\) 线性——把 \(W\) 乘进最后的卷积核即可，这正是「先提示后检测」的数学基础。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：LVIS 零样本——精度 × 速度双杀</h2>
+<p>主实验在 LVIS v1（1203 类，长尾分布）minival 上做<b>完全零样本</b>评估——训练从未见过 LVIS 标注。与当时开放词汇检测的代表方法对比（V100，论文与官方仓库同表）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · LVIS 零样本对比（据论文 Table 1 / 官方仓库整理）</caption>
+<tr><th>方法</th><th>预训练数据</th><th class="num">AP</th><th class="num">APᵣ</th><th class="num">FPS (V100)</th><th>路线</th></tr>
+<tr><td>GLIP-T</td><td>O365, GoldG</td><td class="num">24.9</td><td class="num">17.7</td><td class="num">~1</td><td>重型融合（Swin-T + DyHead）</td></tr>
+<tr><td>GLIPv2-T</td><td>O365, GoldG, Cap4M</td><td class="num">29.0</td><td class="num">—</td><td class="num">~1</td><td>同上</td></tr>
+<tr><td>GroundingDINO-T</td><td>O365, GoldG, Cap4M</td><td class="num">27.4</td><td class="num">18.1</td><td class="num">1.5</td><td>跨模态 Transformer（<a href="groundingdino.html">第 6 篇</a>）</td></tr>
+<tr><td>DetCLIP-T</td><td>O365, GoldG</td><td class="num">34.4</td><td class="num">26.9</td><td class="num">2.3</td><td>并行概念词典</td></tr>
+<tr class="hl"><td>YOLO-World-S</td><td>O365, GoldG</td><td class="num">26.2</td><td class="num">19.1</td><td class="num">74.1</td><td>YOLOv8 + RepVL-PAN</td></tr>
+<tr class="hl"><td>YOLO-World-M</td><td>O365, GoldG</td><td class="num">31.0</td><td class="num">23.8</td><td class="num">58.1</td><td>同上</td></tr>
+<tr class="hl"><td>YOLO-World-L</td><td>O365, GoldG, CC3M 伪标注</td><td class="num">35.4</td><td class="num">27.6</td><td class="num">52.0</td><td>同上</td></tr>
+</table></div>
+<p>读这张表的正确姿势是看<b>帕累托前沿的整体位移</b>：此前 25–35 AP 区间对应的是 1–2 FPS，YOLO-World 把同样的精度直接拉到 50–74 FPS——<b>30–50 倍的速度差</b>，甚至最小的 S 模型（26.2 AP）在精度打平 GLIPv2-T 的同时快了约 70 倍。APᵣ（稀有类别）一栏尤其值得注意：L 模型 27.6 的 APr 超过了所有对照，说明区域-文本对比预训练确实把长尾词表「灌」进了检测器，而不只是记住了常见类。更大的 XL 模型（74M）进一步到 36.6 AP。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · RepVL-PAN 的文本引导门控</div><div class="ds">点击不同提示词，观察 max-sigmoid 门控如何在特征图上「点亮」对应区域，并给出零样本检测框（示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="pr-btns">
+<button data-pr="person" class="on">person</button><button data-pr="dog">dog</button><button data-pr="skateboard">skateboard</button><button data-pr="backpack">backpack</button><button data-pr="bench">bench</button>
+</div>
+<canvas id="cv-prompt2" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>门控强度（文本 → 图像，T-CSPLayer）</span><span><i style="background:#c0392b"></i>检测框 + 相似度得分</span><span><i style="background:#8a90a3"></i>其他物体（未被当前提示激活）</span></div>
+<div class="demo-read" id="pr-read"></div>
+</div>
+</div>
+<p>同表另一个彩蛋是<b>词汇表即接口</b>：LVIS 的 1203 个类名只是默认词汇表，换成任何短语（"red helmet"、"a man riding a skateboard"）模型同样工作——这正是 GLIP 系接地预训练的红利被完整继承到 YOLO 骨架上。可视化（论文图 5）显示，无论是常见类、稀有类还是组合短语，T-CSPLayer 的门控都能准确地聚焦到对应区域。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：迁移下游与消融</h2>
+<p>第二组实验回答「这个预训练检测器能不能当基础模型用」。三条迁移路线：</p>
+<ul>
+<li><b>闭集微调（COCO）</b>：拆掉语言交互模块、类别嵌入折叠进分类层后微调，YOLO-World-L 达 <b>53.3 AP</b>，反超从零训练的 YOLOv8-L（52.9）——视觉-语言预训练的视觉先验，在纯视觉任务上也能兑现；零样本直评 COCO 也有 44.4 AP；</li>
+<li><b>开放词汇实例分割</b>：挂上轻量 mask 头微调（LVIS），全模型微调的 L 版本达 <b>28.7 mask AP</b>——检测框的区域-文本对齐能力直接迁移到像素级任务；</li>
+<li><b>指代检测/开放词汇定位</b>：凭借接地预训练，模型可直接响应名词短语级提示，论文报告在指代表达式定位设置下的迁移结果，打开了「检测即接地」的用法。</li>
+</ul>
+<p>消融则把功劳分清楚（LVIS 零样本，YOLO-World-L）：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · RepVL-PAN 与预训练数据消融（据论文 Table 3/4 整理）</caption>
+<tr><th>配置</th><th class="num">AP</th><th class="num">APᵣ</th><th>结论</th></tr>
+<tr><td>YOLOv8-PAN 基线（仅 O365 预训练）</td><td class="num">22.4</td><td class="num">14.5</td><td>没有语言融合 = 弱零样本</td></tr>
+<tr><td>+ T-CSPLayer（语言→图像）</td><td class="num">23.2</td><td class="num">15.2</td><td>单向融合已有效</td></tr>
+<tr class="hl"><td>+ I-Pooling Attention（双向，完整 RepVL-PAN）</td><td class="num">23.5</td><td class="num">16.2</td><td>双向回路再 +0.3，APᵣ 受益最大</td></tr>
+<tr><td>换用 O365 + GQA（富文本接地数据）预训练</td><td class="num">31.9</td><td class="num">22.5</td><td>数据从「类名」升级到「名词短语」是最大单项增益</td></tr>
+<tr><td>+ GoldG（GQA+Flickr30k）+ CC3M 伪标注</td><td class="num">35.4</td><td class="num">27.6</td><td>规模与多样性补齐长尾</td></tr>
+</table></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 3 · 一个预训练模型，四种用法</div><div class="ds">点击切换任务，看 YOLO-World 如何在「零样本 / 微调 / 挂头 / 接地」四种姿势间切换（读数为论文报告值）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="tk-btns">
+<button data-tk="zs" class="on">LVIS 零样本</button><button data-tk="ft">COCO 微调</button><button data-tk="seg">+Mask 开放词汇分割</button><button data-tk="ref">指代/接地检测</button>
+</div>
+<canvas id="cv-task" width="1040" height="340" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="demo-read" id="tk-read"></div>
+</div>
+</div>
+<p>消融里最贵的教训藏在第二行到第四行的跳跃里：<b>RepVL-PAN 结构本身只值 1 个点左右，真正的杠杆是预训练数据的「文本丰富度」</b>——从类名（Objects365）到名词短语（GQA/Flickr30k）再到规模化伪标注（CC3M），每一级都带来大幅零样本提升。这与 Grounding DINO 的结论互相印证：开放词汇检测的竞争，下半场是数据的竞争。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>精度与 Grounding DINO 仍有代差</b>。LVIS 零样本 35.4 AP 赢了 T 档对手，但 Grounding DINO-L、DetCLIP 的大模型在更难的零样本设置（COCO 48.4 AP、ODinW 榜单）上仍领先。YOLO-World 买到的是「实时可用」，不是「精度封顶」——两条路线是互补而非替代。</li>
+<li><b>零样本评估的口径争议</b>。论文与官方仓库的主结果是 LVIS <i>minival</i> 上的 Fixed AP；社区复现指出在完整 LVIS val 上数字明显更低（官方仓库自评 L 模型约 26.8 AP@full val）。跨论文横比时口径必须对齐，这也是开放词汇检测目前的普遍乱象。</li>
+<li><b>语言理解停留在「名词短语」级</b>。max-sigmoid 门控 + 点积相似度本质上还是「词袋对齐」：属性组合（"红色头盔"）、关系（"人骑着的滑板"）、否定与计数都超出能力圈——这些问题是跨模态融合深度的硬约束，Grounding DINO 的深融合路线同样未能完全解决。</li>
+<li><b>伪标注数据的噪声与教师偏差</b>。CC3M 伪标注由教师模型自动生成，噪声框与漏框都会进入对比损失；消融显示它贡献 +2.4 AP，但论文未充分讨论伪标注质量对稀有类（APᵣ）的潜在偏差。</li>
+<li><b>重参数化绑定固定词表</b>。折叠进权重后，换一次词汇表就要重新编码并重新打包模型——对「每帧换提示」的交互式应用（聊天式检测、agent 在线探索）并不友好，只能退回在线模式并支付文本编码开销。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 CVPR 2024 正式版与 arXiv v3 为准；FPS 为 V100 上无 TensorRT/量化的官方测量。LVIS 零样本为 minival Fixed AP 口径，与其他论文的 full-val 数字不可直接横比（第 7 节已注明）。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>YOLO-World 把「开放词汇」从研究演示拉进了工程现实，此后一年间的走向印证了它的范式价值：官方迅速推出 v2（更强的区域-文本对齐与更大伪标注数据），社区则把它当作「实时标注机」——自动打标、长尾数据采集、机器人感知前端，与 SAM 组合的「开放词汇分割一切」流水线直接复刻了 Grounded-SAM 的玩法但快了几十倍。Ultralytics 官方也吸纳了 YOLO-World 权重，让 <code>model.set_classes()</code> 成为一行 API。</p>
+<p>放回系列脉络里看，它补齐了开放词汇检测的「对照组」：<a href="groundingdino.html">Grounding DINO（第 6 篇）</a>代表 DETR 系的精度路线——深融合、强语义、慢；YOLO-World 代表 YOLO 系的实时路线——浅融合、可折叠、快。两条路线的分歧，本质上是 <a href="detr.html">DETR（第 1 篇）</a>以来「查询范式」与「密集范式」之争在开放词汇时代的延续；而它对 <a href="retinanet.html">RetinaNet（第 8 篇）</a>逐类 sigmoid 分类头的继承，则说明好设计会自己找到新场景。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2016.05</div><div class="tl-title">YOLOv1：检测即回归，实时范式开创</div></div><div class="tl-body"><p>45fps 单阶段统一检测；此后十年 YOLO 系成为工业部署默认选项。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020–2023</div><div class="tl-title">YOLOv4–YOLOv8：工程化到极致的闭集检测</div></div><div class="tl-body"><p>CSPDarknet、PAFPN、anchor-free、解耦头——YOLO-World 直接继承的骨架。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022.03</div><div class="tl-title">GLIP：检测重构为短语接地</div></div><div class="tl-body"><p>区域-词对齐统一检测与接地数据，开放词汇预训练范式确立。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.03</div><div class="tl-title">Grounding DINO：精度路线的标杆</div></div><div class="tl-body"><p>三段式深融合 + 子句级对比，COCO 零样本 48.4 AP，但仅约 1.5 FPS（<a href="groundingdino.html">第 6 篇</a>）。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.01</div><div class="tl-title">YOLO-World：开放词汇的实时化（本篇）</div></div><div class="tl-body"><p>RepVL-PAN 双向融合 + 区域-文本对比预训练 + 离线词汇表重参数化；LVIS 零样本 35.4 AP @ 52.0 FPS。</p><div class="kv"><span>T-CSPLayer / I-Pooling Attn</span><span>prompt-then-detect</span><span>O365 + GoldG + CC3M 伪标注</span><span>COCO 微调 53.3 AP</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024 中–</div><div class="tl-title">YOLO-Worldv2 / YOLOE 与实时开放词汇生态</div></div><div class="tl-body"><p>更强对齐与更大伪标注；与 SAM 组合的实时「分割一切」；自动标注与长尾采集成为杀手级应用。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">两路线汇合？</div></div><div class="tl-body"><p>DETR 系提速度（<a href="detr.html">第 1 篇</a>起的五年收敛），YOLO 系补语义——开放词汇检测的终局可能是「既深且快」。</p></div></div>
+</div>
+<p>一句话总结：Grounding DINO 证明了检测器能听懂人话，YOLO-World 证明了听懂人话的检测器可以跑进 50 FPS——开放词汇检测从此有了生产环境的入场券。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Cheng, T., Song, L., Ge, Y., Liu, W., Wang, X., Shan, Y. <i>YOLO-World: Real-Time Open-Vocabulary Object Detection</i>. CVPR 2024. arXiv:2401.17270.（本页主角）</li>
+<li>Redmon, J., Divvala, S., Girshick, R., Farhadi, A. <i>You Only Look Once: Unified, Real-Time Object Detection</i>. CVPR 2016. arXiv:1506.02640.（YOLO 系源头）</li>
+<li>Jocher, G., Chaurasia, A., Qiu, J. <i>Ultralytics YOLOv8</i>. 2023.（YOLO-World 的骨干与颈部基座）</li>
+<li>Liu, S., Zeng, Z., Ren, T., et al. <i>Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</i>. ECCV 2024. arXiv:2303.05499.（精度路线对照，<a href="groundingdino.html">第 6 篇</a>）</li>
+<li>Li, L. H., Zhang, P., Zhang, H., et al. <i>Grounded Language-Image Pre-training (GLIP)</i>. CVPR 2022. arXiv:2112.03857.（区域-词对齐预训练的开创者）</li>
+<li>Radford, A., Kim, J. W., Hallacy, C., et al. <i>Learning Transferable Visual Models From Natural Language Supervision (CLIP)</i>. ICML 2021. arXiv:2103.00020.（文本编码器与语义空间来源）</li>
+<li>Shao, S., Li, Z., Zhang, T., et al. <i>Objects365: A Large-Scale, High-Quality Dataset for Object Detection</i>. ICCVW 2019 · Gupta, A., Dollár, P., Girshick, R. <i>LVIS: A Dataset for Large Vocabulary Instance Segmentation</i>. CVPR 2019.（预训练与评测基准）</li>
+<li>Kamath, A., Singh, M., LeCun, Y., et al. <i>MDETR: Modulated Detection for End-to-End Multi-Modal Understanding</i>. ICCV 2021. arXiv:2104.12763.（接地检测的 Transformer 先声）</li>
+<li>Lin, T.-Y., Goyal, P., Girshick, R., He, K., Dollár, P. <i>Focal Loss for Dense Object Detection (RetinaNet)</i>. ICCV 2017. arXiv:1708.02002.（逐类 sigmoid 分类头的思想来源，<a href="retinanet.html">第 8 篇</a>）</li>
+<li>Kirillov, A., Mintun, E., Ravi, N., et al. <i>Segment Anything (SAM)</i>. ICCV 2023. arXiv:2304.02643.（开放词汇分割流水线的下游搭档）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：离线词汇表 vs 在线提示 ---------- */
+(function(){
+  const cv=document.getElementById('cv-deploy'); if(!cv) return;
+  const read=document.getElementById('dp-read');
+  let mode='offline', vi=4;
+  const VOC=[10,80,365,640,1203];
+  const VISION=19.2;                                  /* YOLO-World-L 视觉通路 ~52FPS */
+  function textCost(v){ return 6+v*0.02; }            /* 在线 CLIP 文本编码（示意） */
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const v=VOC[vi], tc=textCost(v);
+    const rows=[
+      {lab:'在线提示：视觉 + CLIP 文本编码（每帧）', parts:[[VISION,ACC,'视觉 19.2ms'],[tc,WARM,'文本 '+tc.toFixed(1)+'ms']]},
+      {lab:'离线词汇表：重参数化后纯视觉前向', parts:[[VISION,GRN,'视觉 19.2ms'],[0,GRN,'']]}];
+    const maxT=60;
+    rows.forEach(function(r,i){
+      const y=H*0.22+i*H*0.30, bh=H*0.16, x0=W*0.24, bw=(W*0.62)/maxT;
+      ctx.fillStyle=INK; ctx.font=(i===0&&mode==='online'||i===1&&mode==='offline'?'700 ':'')+'13px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(r.lab, W*0.05, y-10);
+      let x=x0;
+      r.parts.forEach(function(p){
+        if(p[0]>0.01){
+          ctx.fillStyle=p[1]; ctx.beginPath(); ctx.roundRect(x,y,p[0]*bw,bh,6); ctx.fill();
+          ctx.fillStyle='#fff'; ctx.font='700 11.5px ui-monospace,monospace'; ctx.textAlign='center';
+          if(p[0]*bw>64) ctx.fillText(p[2], x+p[0]*bw/2, y+bh/2+4);
+          x+=p[0]*bw;
+        }
+      });
+      const tot=r.parts[0][0]+r.parts[1][0];
+      ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText(tot.toFixed(1)+'ms · '+(1000/tot).toFixed(1)+' FPS', x+12, y+bh/2+4);
+    });
+    /* 词汇量标注 */
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('词汇表 '+v+' 类：在线模式文本编码随词表线性增长；离线折叠后与词表大小完全解耦。', W*0.05, H*0.92);
+    const online=VISION+tc, off=VISION;
+    read.innerHTML = mode==='online'
+      ? '在线模式：'+v+' 类词表每帧需 CLIP 文本编码 <b>'+tc.toFixed(1)+'ms</b>，总延迟 <b>'+online.toFixed(1)+'ms（'+(1000/online).toFixed(1)+' FPS）</b>——词表越大越慢，适合交互式/每帧换提示的场景。'
+      : '离线模式（prompt-then-detect）：词表 '+v+' 类的嵌入提前编码并折叠进权重，文本开销 <b>≈0ms</b>，总延迟 <b>'+off.toFixed(1)+'ms（'+(1000/off).toFixed(1)+' FPS）</b>——这正是 LVIS 1203 类零样本仍达 52.0 FPS 的原因。';
+  }
+  document.querySelectorAll('[data-dp]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-dp]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.dp; draw();
+    });
+  });
+  document.getElementById('dp-v').addEventListener('input',function(e){ vi=+e.target.value;
+    document.getElementById('dp-v-v').textContent=VOC[vi]+' 类'; draw(); });
+  draw();
+})();
+/* ---------- 演示 2：RepVL-PAN 文本引导门控 ---------- */
+(function(){
+  const cv=document.getElementById('cv-prompt2'); if(!cv) return;
+  const read=document.getElementById('pr-read');
+  let cur='person';
+  const OBJ={
+    person:    {box:[60,80,230,380],  score:0.82, cname:'person'},
+    dog:       {box:[290,250,430,350], score:0.77, cname:'dog'},
+    skateboard:{box:[480,300,660,362], score:0.71, cname:'skateboard'},
+    backpack:  {box:[660,80,800,240],  score:0.66, cname:'backpack'},
+    bench:     {box:[200,340,470,386], score:0.61, cname:'bench'}};
+  const INFO={
+    person:'「person」是常见类：门控强而集中，得分最高。T-CSPLayer 的 max-sigmoid 让人形区域特征被整体放大。',
+    dog:'「dog」同为训练高频词，但姿态趴卧、尺度偏小——得分略降，门控边缘出现次级激活。',
+    skateboard:'「skateboard」在 Objects365 中较稀有：区域-文本对比预训练的长尾红利在此体现——未见 LVIS 标注也能检出。',
+    backpack:'「backpack」考验细粒度区分（与 person 高度共现）：I-Pooling Attention 用图像内容接地词嵌入，抑制误检到人体上。',
+    bench:'「bench」为大平面弱纹理物体：门控弥散但框仍准——框回归（IoU+DFL）与分类相似度解耦的好处。'};
+  function heat(ctx,bx,alpha){
+    const cx=(bx[0]+bx[2])/2, cy=(bx[1]+bx[3])/2;
+    for(let r=0;r<3;r++){
+      const rad=(Math.max(bx[2]-bx[0],bx[3]-bx[1])/2)*(1.25-r*0.3);
+      const g=ctx.createRadialGradient(cx,cy,rad*0.1,cx,cy,rad);
+      g.addColorStop(0,'rgba(43,74,203,'+(alpha*(0.55-r*0.13))+')');
+      g.addColorStop(1,'rgba(43,74,203,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill();
+    }
+  }
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const sx=W/860, sy=H/430;
+    /* 场景底图 */
+    ctx.fillStyle='#f6f4ee'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let gx=0;gx<W;gx+=Math.round(32*sx)){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,H); ctx.stroke(); }
+    for(let gy=0;gy<H;gy+=Math.round(32*sy)){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke(); }
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('特征图网格（RepVL-PAN 输出 P3–P5）· 场景：公园一角（示意）', 14, 20);
+    /* 门控热区 */
+    Object.keys(OBJ).forEach(function(k){
+      const o=OBJ[k], on=(k===cur);
+      const bx=[o.box[0]*sx,o.box[1]*sy,o.box[2]*sx,o.box[3]*sy];
+      if(on){
+        heat(ctx,bx,0.9);
+        ctx.strokeStyle=RED; ctx.lineWidth=2.4; ctx.setLineDash([]);
+        ctx.strokeRect(bx[0],bx[1],bx[2]-bx[0],bx[3]-bx[1]);
+        ctx.fillStyle=RED; ctx.font='700 13px ui-monospace,monospace';
+        ctx.fillText(o.cname+' '+o.score.toFixed(2), bx[0], bx[1]-8);
+      } else {
+        ctx.strokeStyle='#b9bfc9'; ctx.lineWidth=1.4; ctx.setLineDash([5,4]);
+        ctx.strokeRect(bx[0],bx[1],bx[2]-bx[0],bx[3]-bx[1]);
+        ctx.setLineDash([]);
+        ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+        ctx.fillText(o.cname, bx[0]+4, bx[1]+16);
+      }
+    });
+    /* 右侧说明面板 */
+    const px=W*0.86;
+    ctx.fillStyle='#fbfaf6'; ctx.strokeStyle=LINE;
+    ctx.beginPath(); ctx.roundRect(px-16,30,W*0.13,H*0.36,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=INK; ctx.font='700 11.5px ui-monospace,monospace';
+    ctx.fillText('得分 = sigmoid(', px-6, 52);
+    ctx.fillText('  s·(region·Wᵀ)+b)', px-6, 68);
+    ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif';
+    ctx.fillText('与词表大小解耦，', px-6, 92);
+    ctx.fillText('可重参数化折叠', px-6, 108);
+    read.innerHTML=INFO[cur];
+  }
+  document.querySelectorAll('[data-pr]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-pr]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      cur=b.dataset.pr; draw();
+    });
+  });
+  draw();
+})();
+/* ---------- 演示 3：四种用法 ---------- */
+(function(){
+  const cv=document.getElementById('cv-task'); if(!cv) return;
+  const read=document.getElementById('tk-read');
+  let tk='zs';
+  const TASKS={
+    zs:{steps:['图像','YOLO 主干+RepVL-PAN','离线词表（LVIS 1203 类）','检测输出'],hl:2,
+        txt:'LVIS 零样本：<b>35.4 AP / 27.6 APᵣ @ 52.0 FPS</b>——1203 类嵌入离线折叠，推理与闭集 YOLOv8 几乎同构。'},
+    ft:{steps:['图像','拆掉语言交互模块','折叠 COCO 80 类嵌入','微调 → 53.3 AP'],hl:3,
+        txt:'COCO 微调：去除 T-CSPLayer 与 I-Pooling，类别嵌入存入分类层，YOLO-World-L 微调达 <b>53.3 AP</b>（超从零训练 YOLOv8-L 的 52.9）——预训练视觉先验在闭集任务同样兑现。'},
+    seg:{steps:['图像','YOLO-World 检测框','+ 轻量 mask 头微调','开放词汇分割'],hl:2,
+        txt:'开放词汇实例分割：挂 mask 头全模型微调，LVIS 达 <b>28.7 mask AP</b>——区域-文本对齐从框级直接迁移到像素级。'},
+    ref:{steps:['名词短语提示','CLIP 文本编码','RepVL-PAN 接地','指代目标框'],hl:1,
+        txt:'指代/接地检测：直接输入名词短语（“穿红衣服的人”），利用 GoldG 接地预训练定位目标——检测器兼职 phrase grounding。'}};
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const t=TASKS[tk], n=t.steps.length, bw=W*0.19, gap=(W*0.94-bw*n)/(n-1), x0=W*0.03, y=H*0.34, bh=H*0.26;
+    t.steps.forEach(function(s,i){
+      const x=x0+(bw+gap)*i, on=(i===t.hl);
+      ctx.fillStyle=on?'#eef1fd':'#fbfaf6'; ctx.strokeStyle=on?ACC:LINE; ctx.lineWidth=on?2:1.4;
+      ctx.beginPath(); ctx.roundRect(x,y,bw,bh,12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=on?ACC:INKSOFT; ctx.font=(on?'700 ':'')+'13px sans-serif'; ctx.textAlign='center';
+      const words=s.split(''); let lines=[''],li=0;
+      words.forEach(function(ch){ if(lines[li].length>=8){lines.push('');li++;} lines[li]+=ch; });
+      lines.slice(0,3).forEach(function(ln,k){ ctx.fillText(ln, x+bw/2, y+bh/2-14+k*17); });
+      if(i<n-1){ ctx.strokeStyle=FAINT; ctx.lineWidth=1.6; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x+bw+3,y+bh/2); ctx.lineTo(x+bw+gap-3,y+bh/2); ctx.stroke();
+        ctx.fillStyle=FAINT; ctx.beginPath();
+        ctx.moveTo(x+bw+gap-9,y+bh/2-4); ctx.lineTo(x+bw+gap-3,y+bh/2); ctx.lineTo(x+bw+gap-9,y+bh/2+4); ctx.fill(); }
+    });
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(['任务① LVIS 零样本（开箱即用）','任务② COCO 闭集微调（退回纯 YOLO）','任务③ 开放词汇实例分割','任务④ 指代/接地检测'][['zs','ft','seg','ref'].indexOf(tk)], W*0.03, H*0.16);
+    read.innerHTML=t.txt;
+  }
+  document.querySelectorAll('[data-tk]').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('[data-tk]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      tk=b.dataset.tk; draw();
+    });
+  });
+  draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

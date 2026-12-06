@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>机器人 RL 与动作分块 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/katex.min.css">
+  <link rel="stylesheet" href="assets/code.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <link rel="stylesheet" href="assets/rl.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/vendor/highlight.min.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+  <script defer src="assets/vendor/katex.min.js"></script>
+  <script defer src="assets/math-render.js"></script>
+</head>
+<body data-page="article" class="rl-article" data-entry="rlrobot">
+  <a href="#content" class="study-skip">跳到正文</a>
+  <div id="study-progress-bar" aria-hidden="true"></div>
+  <header id="site-header"></header>
+  <main id="content">
+    <noscript><h1>机器人 RL 与动作分块</h1><p><a href="topic.html?track=rl">强化学习专题</a></p></noscript>
+    <section id="clock">
+      <h2>预测长度、执行长度和价值折扣有三个时钟</h2>
+      <p>机器人策略常把多个控制动作一次输出为 <code>[B,K,A]</code>。\(K\) 是预测窗口，\(A\) 是每步动作维度。实际控制可能只执行前 \(m\) 步，然后读新观测。控制周期为 0.1 秒时，\(K=8\) 给 0.8 秒预测范围，\(m=3\) 意味着 0.3 秒后刷新决策。</p>
+      <p>若 critic 把这段动作作为一次决策，可按每步折扣 \(\gamma\) 计算块回报与后续值。真正终止关闭 bootstrap，超时保留最后真实观测的估计。提前终止时，使用实际执行长度。</p>
+      <p>\[\widehat Q_{\rm target}=\sum_{i=0}^{m-1}\gamma^i r_i+\gamma^m b\,V(s').\]</p>
+    </section>
+    <section id="research">
+      <h2>Q-Chunking 与 RECAP 在不同位置使用经验</h2>
+      <div class="rl-scroll table-scroll"><table>
+        <caption>两篇论文如何让机器人从轨迹中改进</caption>
+        <thead><tr><th scope="col">工作</th><th scope="col">经验怎样进入更新</th><th scope="col">看代码时记录</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Q-Chunking</th><td>策略产生序列，critic 给整段动作估值，顺序执行该块作为时间抽象</td><td>块跨度、真实奖励、提前结束和动作张量布局</td></tr>
+          <tr><th scope="row">RECAP</th><td>用价值与实际经验计算优势条件，训练 VLA 更常产生优质动作</td><td>价值训练数据、任务门限、经验来源和干预标记</td></tr>
+        </tbody>
+      </table></div>
+      <p>Q-Chunking 原文以开环执行一段动作定义块级决策。若工程实现每次只执行块前缀，训练的 critic 输入、回报范围和下一决策状态要跟执行协议一致。</p>
+      <p>RECAP 从带优势条件的预训练策略开始，收集自主执行与可选的人类纠正，再更新价值与策略。优势来自某段经验相对状态基准的好坏。训练用阈值把它转成条件信号，推理可选择正优势条件。固定数据上的条件学习和 PPO 的概率比率更新是两套算法接口。<a href="https://www.pi.website/blog/pistar06">Physical Intelligence 项目说明</a></p>
+    </section>
+    <section id="chunk">
+      <h2>发生中断时，用真正执行的前缀计算目标</h2>
+      <pre><code class="language-python">from math import isclose
+
+def chunk_target(rewards, next_value, terminated, gamma=0.9):
+    actual_steps = len(rewards)
+    observed = sum(gamma ** i * r for i, r in enumerate(rewards))
+    return observed + gamma ** actual_steps * (not terminated) * next_value
+
+assert isclose(chunk_target([0, 0, 1], 2, False), 2.268)
+assert isclose(chunk_target([0, 0, 1], 2, True), 0.81)</code></pre>
+      <p>如果只执行了三步，先用这三行真实奖励并折扣三次。采样中若人类接管，记录接管前后实际动作和对应时间戳。由原策略提议而没有执行的动作仍可供诊断，训练样本要能追溯到真正发生的转移。</p>
+    </section>
+    <section id="validation">
+      <h2>用回放和仿真核对接口，再比较闭环表现</h2>
+      <ol><li>同一种行为在记录里保存观测、提议动作块、执行前缀、回合标志、接管与奖励。</li><li>固定初始策略与场景，比较只用示范、加入自主经验及再加入纠正的版本。训练与评测回放按场景或任务拆分。</li><li>同时报告任务成功、完成用时、接管次数和控制更新尾延迟。失败按感知、动作边界和策略决策拆开诊断。</li></ol>
+      <details class="rl-review"><summary>输出 8 步、执行 3 步，critic 可以按 8 步累计奖励吗？</summary><p>日志里只观测了三步的真实奖励与后继状态。用于这次转移的块级 TD 目标应以三步为跨度，并检查下一帧用的是执行后的真实观测。</p></details>
+      <p>结合 <a href="diffusionpolicy.html">Diffusion Policy 的执行前缀</a>理解动作生成，再读 <a href="pi06.html">π*₀.₆ 专篇</a>和 <a href="rlfinetune.html">离线转在线</a>。</p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => window.renderMathInElement(document.querySelector("main")));
+  </script>
+</body>
+</html>

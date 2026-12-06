@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SparseWorld-TC 深度解读：无 VAE 无 BEV 的稀疏锚点占据世界模型 · 论文精读 第 36 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#e9f5ee;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="sparseworldtc">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 36 篇 · 3D 感知与 BEV 表示</div>
+<h1>SparseWorld-TC：不要 VAE，也不要 BEV——稀疏锚点一次前向「去噪」出未来占据</h1>
+<div class="en">SparseWorld-TC: Trajectory-Conditioned Sparse Occupancy World Model</div>
+<div class="meta"><span class="chip">同济大学 + 理想汽车 · Jiayuan Du / Yiming Zhao / Qijun Chen 等 · <b>CVPR 2026 Oral</b></span><span class="chip"><a href="https://arxiv.org/abs/2511.22039" target="_blank">arXiv 2511.22039</a></span><span class="chip">占据世界模型 · 稀疏锚点 · 轨迹条件化</span><span class="chip">系列 36 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">3D 感知与 BEV 表示方向 · arXiv v1 2025-11-27 · 代码/脚本/预训练模型开源（GitHub: MrPicklesGG/SparseWorld）</div>
+<p class="abstract">占据世界模型的主流范式一直是「两阶段」：先用占据 VAE 把场景压成离散 token，再在稠密 BEV 上做自回归或扩散生成——<a href="occworld.html">OccWorld（第 99 篇）</a>、OccLLaMA、I²-World 都走这条路。SparseWorld-TC 把两块基石一起抽掉：借 VGGT 式<b>纯注意力前馈架构</b>，用 N 个「稀疏锚点」表示场景——每锚点是一簇围绕随机中心采样的 3D 点加一条零初始化特征；帧内 Frame Attention 与跨帧 Temporal Attention 堆叠 L 层，图像证据经可变形交叉注意力注入，随机点云在单次前向中被逐层「去噪」成多帧未来占据。未来自车轨迹 τ 编码为条件 token，同一路口可推演直行、左转、右转三种反事实未来。Occ3D-nuScenes 上 Large 配置 <b>26.42 mIoU</b>（+18.7%），8 秒长时平均 22.33——而且是<b>纯相机输入</b>超过用真值占据做输入的 COME。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">26.42 mIoU</div><div class="k">Occ3D-nuScenes 1–3s 预报（Large）：前 SOTA 22.26 → 26.42，+18.7%；IoU 44.07 → 49.21</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">22.33 mIoU</div><div class="k">8 秒长时预报平均值：仅相机输入即超 COME +17.1%（mIoU）/ +51.4%（IoU）——后者用的是真值占据输入</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">~2× 更快</div><div class="k">Small 配置 25.60 mIoU 仍超前 SOTA，推理速度约为此前方法的 2 倍</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">0 个 VAE</div><div class="k">无离散 token、无稠密 BEV：N 个稀疏锚点经 L 层注意力迭代直接解码多帧未来占据</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：占据世界模型的「VAE + 稠密 BEV」老路</a></li>
+<li><a href="#s2">核心思想：稀疏锚点 + 纯注意力前馈</a></li>
+<li><a href="#s3">方法细节：锚点去噪、时空注意力与轨迹条件化</a></li>
+<li><a href="#s4">代码走读：sparseworld_tc.py 最小骨架</a></li>
+<li><a href="#s5">实验：Occ3D-nuScenes 主结果与 8 秒长时预报</a></li>
+<li><a href="#s6">工程细节与常见坑</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：占据世界模型的「VAE + 稠密 BEV」老路</h2>
+<p>把相机图像变成 3D 场景表示的技术线，本系列已追溯完整：<a href="lss.html">Lift-Splat-Shoot（第 17 篇）</a>的显式深度抬升、<a href="bevformer.html">BEVFormer（第 21 篇）</a>的 BEV 时空注意力、<a href="gaussianformer.html">GaussianFormer（第 29 篇）</a>的对象中心 3D 高斯——感知端问题基本收敛，下一步自然是<b>预报</b>：给定历史观测，预测未来 1–3 秒乃至 8 秒的场景占据演化，这正是占据世界模型的任务。</p>
+<p>然而 2023 年以来的占据世界模型几乎共享同一副骨架：<a href="occworld.html">OccWorld（第 99 篇）</a>先用 VQ-VAE 把占据体压成离散 token，再学 GPT 式自回归生成器；OccLLaMA 把「tokenize + LLM」贯彻到底；I²-World、DOME 等在稠密 BEV 上做扩散或自回归。同方向近作里，<a href="gaussianworld.html">GaussianWorld（第 33 篇）</a>用流式高斯演化替代逐帧重建，<a href="occprophet.html">OccProphet（第 34 篇）</a>刷新效率前沿，<a href="drivetransformer.html">DriveTransformer（第 35 篇）</a>证明了「无 BEV 纯 Transformer」的可行性。但范式层面的三块「祖传地基」始终没人同时动过：</p>
+<ul>
+<li><b>占据 VAE 的表征瓶颈</b>。离散 token 词表容量有限，细粒度几何（细杆、远处小车）在 tokenize 阶段就被磨平，生成器再强也只能在「已经失真」的潜空间里工作。</li>
+<li><b>稠密 BEV 的结构限制</b>。3D 世界被压成 2.5D 网格，高度维塞进通道，跨尺度时空交互受显式几何先验束缚，算力还随分辨率平方增长。</li>
+<li><b>tokenizer 与生成器训练脱节</b>。VAE 按重建损失训练，生成器按预报损失训练，两个目标从不直接对话。</li>
+</ul>
+<div class="callout"><div class="t">SparseWorld-TC 的破题视角</div>
+VGGT（2025）证明纯注意力前馈网络可从图像直接「读出」3D 几何，无需显式表示做中介。SparseWorld-TC 把同样的赌注下到世界模型上：<b>占据可以是一组稀疏锚点而非体素网格；生成可以单次前向端到端完成，无需 tokenize 与 forecast 两阶段</b>。随机锚点在注意力迭代中逐渐「吸附」到场景结构上——形式像扩散去噪，骨子里是 DETR 式集合预测。</div>
+<p>这条路线与 <a href="drivetransformer.html">DriveTransformer（第 35 篇）</a>的「无 BEV」判断遥相呼应：后者在端到端任务上证明 BEV 不是必需品，本篇在世界模型上给出同样答案，还把 VAE 一并请出了门。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：稀疏锚点 + 纯注意力前馈</h2>
+<p>单帧场景不再是 \(X\times Y\times Z\) 的体素网格，而是 \(N\) 个锚点组成的集合 \(\mathcal{M}=\{A_i\}_{i=1}^{N}\)。每个锚点 \(A_i=(P_i, f_i)\)：\(P_i=\{p_{ij}\in\mathbb{R}^3\}\) 是一簇 3D 点，围绕均匀采样的随机中心 \(c_i\sim\mathcal{U}(\mathrm{Space})\) 加高斯噪声 \(\varepsilon\sim\mathcal{N}(0,\sigma^2 I)\) 撒布；\(f_i\) 是与锚点绑定的特征向量，<b>初始为零</b>。整个未来序列的世界模型写作：</p>
+<div class="formula"><div class="cap">稀疏占据世界模型：随机点云 → 未来场景</div>
+$$\mathcal{O}_{1:T} = \mathcal{F}\big(\mathcal{M}_{1:T},\ \mathbf{S}_{-T':0},\ \tau\big),\qquad \mathcal{M}_{1:T}=\{(P_i, f_i)\}_{i=1}^{N\times T}$$</div>
+<p>其中 \(\mathcal{M}_{1:T}\) 是全部未来帧的初始锚点状态，\(\mathbf{S}_{-T':0}\) 是过去 \(T'\) 帧（nuScenes 上 \(T'=4\)）的传感器观测，\(\tau\) 是给定的未来自车轨迹。由于锚点随机初始化，这个前馈网络在功能上等价于一个<b>条件生成模型</b>：把随机 3D 点云变换成由历史观测与未来轨迹共同约束的连续驾驶场景。每个锚点的特征经两个 MLP 解码头，分别为簇内每个点预测几何偏移 \(\Delta p\in\mathbb{R}^3\) 与语义 logits——随机点就此「去噪」成带语义的占据场。</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 980 300" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+<defs><marker id="arw" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#4a5168"/></marker></defs>
+<rect x="12" y="34" width="150" height="66" rx="10" fill="#e9f5ee" stroke="#1e7f4f"/><text x="87" y="60" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">历史图像 ×4 帧</text><text x="87" y="79" text-anchor="middle" font-size="11" fill="#4a5168">S₋T′:0 多目相机</text>
+<rect x="12" y="130" width="150" height="66" rx="10" fill="#fdf1e7" stroke="#c96a2b"/><text x="87" y="156" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">随机锚点 M₁:T</text><text x="87" y="175" text-anchor="middle" font-size="11" fill="#4a5168">c~U(空间)+N(0,σ²I), f=0</text>
+<rect x="12" y="226" width="150" height="60" rx="10" fill="#f4edfb" stroke="#7b3fb8"/><text x="87" y="250" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">未来轨迹 τ</text><text x="87" y="269" text-anchor="middle" font-size="11" fill="#4a5168">{(x,y,θ,t)} 时空嵌入</text>
+<rect x="212" y="88" width="220" height="150" rx="12" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.6"/>
+<text x="322" y="112" text-anchor="middle" font-size="13" fill="#1e7f4f" font-weight="700">× L 层堆叠</text>
+<rect x="226" y="124" width="192" height="30" rx="7" fill="#e9f5ee" stroke="#bfe3cf"/><text x="322" y="143" text-anchor="middle" font-size="11.5" fill="#1c2033">可变形交叉注意力（注入图像证据）</text>
+<rect x="226" y="160" width="192" height="30" rx="7" fill="#e9f5ee" stroke="#bfe3cf"/><text x="322" y="179" text-anchor="middle" font-size="11.5" fill="#1c2033">帧内 Frame Attention（+τ 条件）</text>
+<rect x="226" y="196" width="192" height="30" rx="7" fill="#e9f5ee" stroke="#bfe3cf"/><text x="322" y="215" text-anchor="middle" font-size="11.5" fill="#1c2033">跨帧 Temporal Attention</text>
+<rect x="482" y="88" width="180" height="66" rx="10" fill="#ffffff" stroke="#1e7f4f"/><text x="572" y="114" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">MLP 几何头</text><text x="572" y="133" text-anchor="middle" font-size="11" fill="#4a5168">每点偏移 Δp∈R³</text>
+<rect x="482" y="172" width="180" height="66" rx="10" fill="#ffffff" stroke="#1e7f4f"/><text x="572" y="198" text-anchor="middle" font-size="12.5" fill="#1c2033" font-weight="600">MLP 语义头</text><text x="572" y="217" text-anchor="middle" font-size="11" fill="#4a5168">每点语义 logits</text>
+<rect x="712" y="118" width="256" height="88" rx="12" fill="#1e7f4f"/><text x="840" y="152" text-anchor="middle" font-size="13.5" fill="#ffffff" font-weight="700">多帧未来占据 O₁:T</text><text x="840" y="174" text-anchor="middle" font-size="11" fill="#e9f5ee">单次前向 · 端到端 · 可反事实推演</text>
+<line x1="162" y1="67" x2="206" y2="120" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+<line x1="162" y1="163" x2="206" y2="163" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+<line x1="162" y1="256" x2="206" y2="206" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+<line x1="432" y1="121" x2="476" y2="121" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+<line x1="432" y1="205" x2="476" y2="205" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+<line x1="662" y1="121" x2="706" y2="150" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+<line x1="662" y1="205" x2="706" y2="174" stroke="#4a5168" stroke-width="1.5" marker-end="url(#arw)"/>
+</svg>
+<figcaption>图 1 · SparseWorld-TC 总览：随机撒布的稀疏锚点（零初始化特征）在 L 层「可变形交叉注意力 + 帧内注意力 + 跨帧注意力」中迭代吸收历史图像证据与轨迹条件，最后由两个 MLP 解码头输出每点几何偏移与语义 logits——没有 VAE，没有稠密 BEV，多帧未来占据一次前向产出</figcaption>
+</div>
+<p>与两阶段范式逐项对照：离散 token 换成<b>连续锚点特征</b>，容量不受词表限制；稠密 BEV 换成<b>无序点簇集合</b>，注意力可在任意尺度与高度间自由交互；两阶段训练换成<b>端到端单目标</b>。形式上像「点云版扩散模型」，但无需几十步采样——L 层注意力迭代就是全部「去噪步」。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：锚点去噪、时空注意力与轨迹条件化</h2>
+<h3><span class="no">3.1</span>稀疏锚点：占据的「集合式」表示</h3>
+<p>锚点初始化刻意「什么都不知道」：中心 \(c_i\) 在感知范围内均匀采样，簇内点 \(p_{ij}=c_i+\varepsilon_{ij}\) 加各向同性高斯噪声，特征 \(f_i=\mathbf{0}\)。全部语义都来自后续注意力迭代——这与 DETR 的可学习 query 不同，更像扩散模型的初始噪声：同一组随机锚点，在不同观测与不同轨迹条件下会被「去噪」成不同的未来。解码阶段，锚点特征经两个独立 MLP：</p>
+<div class="formula"><div class="cap">双 MLP 解码头：点偏移 + 语义</div>
+$$\hat{p}_{ij} = p_{ij} + \Delta p_{ij},\qquad \Delta p_{ij} = \mathrm{MLP}_{g}(f_i),\qquad s_{ij} = \mathrm{MLP}_{s}(f_i)$$</div>
+<p>\(\Delta p_{ij}\in\mathbb{R}^3\) 把随机点拉到真实表面（车辆外壳、路面、建筑立面），\(s_{ij}\) 给出该点的语义类别分布。几何与语义共用一个锚点特征但走两个头——保证「点往哪移」与「点是什么」可以独立优化。</p>
+<h3><span class="no">3.2</span>时空融合：L 层纯注意力堆叠</h3>
+<p>每一「代」迭代由三种注意力组成：<b>可变形交叉注意力</b>把锚点投影回历史帧多目图像采样特征——唯一的外部证据入口，采样位置随锚点几何实时更新；<b>帧内 Frame Attention</b>让同一未来帧的 N 个锚点交互，轨迹条件 token 也在此融合；<b>跨帧 Temporal Attention</b>让同一锚点在全部 T 帧间自注意力，保证时序一致。三者堆叠 L 层，随机点云被逐层「拧紧」到场景上。</p>
+<h3><span class="no">3.3</span>轨迹条件化：反事实推演的开关</h3>
+<div class="formula"><div class="cap">轨迹表示与条件注入</div>
+$$\tau = \{\mathbf{x}_t\}_{t=1}^{T},\qquad \mathbf{x}_t = (x,\ y,\ \theta,\ t)\in\mathbb{R}^{d}$$</div>
+<p>未来自车轨迹被参数化为逐时刻的运动状态（平面位置 \(x,y\)、航向角 \(\theta\)、时间戳 \(t\)），编码成时空嵌入后作为条件 token 参与帧内注意力。意义不只是「更准」——它让世界模型变成<b>可查询的反事实引擎</b>：固定同一段历史，分别喂入「直行」与「左转」两条 τ，模型生成两个物理一致但走向不同的未来（论文展示了分叉路口的双未来推演）。这正是规划器想要的「如果……会怎样」接口，也是与 <a href="geniedrive.html">GenieDrive（第 37 篇）</a>控制信号建模遥相呼应的设计。</p>
+<h3><span class="no">3.4</span>训练与扩展：随机帧集成监督、高斯解码</h3>
+<p>训练采用<b>随机帧集成监督</b>：随机采样监督帧组合而非固定逐帧监督，迫使模型在任意时刻切片上输出一致占据，长时鲁棒性由此而来。锚点表示还可扩展：解码头换成 3D 高斯参数回归，同一份特征即可 splat 成新视角图像——「从占据到传感器」的通路就此打通，与 <a href="gaussianworld.html">GaussianWorld（第 33 篇）</a>形成互补。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 「随机点云 → 未来场景」去噪模拟器</div><div class="ds">BEV 俯视：灰色锚点从随机撒布出发，拖「注意力迭代轮数」滑杆 0→L，锚点逐层吸附到道路与车辆轮廓并着色语义；轨迹按钮切换动态目标车的反事实未来（确定性示意仿真）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button id="dn-play">播放</button><button id="dn-reset" class="ghost">重置</button>
+<button data-traj="0" class="on">轨迹：直行</button><button data-traj="1">轨迹：左转</button><button data-traj="2">轨迹：右转</button>
+<div class="dslider">注意力迭代轮数<input type="range" id="dn-it" min="0" max="12" value="0"><span class="dv" id="dn-it-v">0 / 12</span></div>
+</div>
+<canvas id="cv-denoise" width="1040" height="480" style="width:100%;border-radius:10px;background:#fbfaf6"></canvas>
+<div class="legend"><span><i style="background:#8a90a3"></i>未去噪锚点（随机撒布）</span><span><i style="background:#1e7f4f"></i>道路 / 可行驶区语义</span><span><i style="background:#c96a2b"></i>静态车辆</span><span><i style="background:#7b3fb8"></i>动态目标车（受 τ 控制）</span><span><i style="background:#1c2033"></i>自车 + 未来轨迹 τ</span></div>
+<div class="demo-read" id="dn-msg"></div>
+</div></div>
+<p>把滑杆从 0 拖到 L 就是论文图 3 的动画版：第 0 层锚点还是一盘散沙（\(f_i=\mathbf{0}\)），交叉注意力注入证据后锚点成簇，Temporal Attention 再把各帧的簇「串」成时序一致的轨迹。切换轨迹按钮时<b>静态场景不动、只有动态目标车换未来</b>——这正是反事实推演的直觉。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：sparseworld_tc.py 最小骨架</h2>
+<p>按论文描述重建的 PyTorch 风格最小骨架（示意代码；官方实现已随 <a href="https://arxiv.org/abs/2511.22039" target="_blank">论文</a>开源，含训练/评测脚本与预训练模型）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">sparseworld_tc.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">SparseAnchors</span>(nn.Module):
+    <span class="cm"># 稀疏锚点初始化：c ~ U(感知空间)，p = c + ε, ε ~ N(0, σ²I)，f = 0</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, n_anchor=<span class="num">900</span>, n_point=<span class="num">8</span>, dim=<span class="num">256</span>, sigma=<span class="num">1.0</span>):
+        <span class="fn">super</span>().__init__()
+        self.n_a, self.n_p, self.sigma = n_anchor, n_point, sigma
+        self.f0 = nn.Parameter(torch.zeros(<span class="num">1</span>, <span class="num">1</span>, dim))  <span class="cm"># 零初始化特征</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, B, T, space):
+        c = torch.rand(B, self.n_a, <span class="num">3</span>) * (space[:, <span class="num">1</span>] - space[:, <span class="num">0</span>]) + space[:, <span class="num">0</span>]
+        p = c[:, :, None, :] + self.sigma * torch.randn(B, self.n_a, self.n_p, <span class="num">3</span>)
+        f = self.f0.expand(B, self.n_a, -<span class="num">1</span>)               <span class="cm"># 全部锚点共享同一条零特征</span>
+        <span class="kw">return</span> p, f                                       <span class="cm"># p:(B,N,K,3) f:(B,N,C)</span>
+
+<span class="kw">class</span> <span class="fn">WorldLayer</span>(nn.Module):
+    <span class="cm"># 一层「去噪」：图像证据 → 帧内交互(含轨迹条件) → 跨帧一致</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, dim=<span class="num">256</span>):
+        <span class="fn">super</span>().__init__()
+        self.img_xattn = DeformableCrossAttention(dim)   <span class="cm"># 3D 参考点投影回历史图像采样</span>
+        self.frame_attn = nn.MultiheadAttention(dim, <span class="num">8</span>, batch_first=<span class="kw">True</span>)
+        self.temp_attn  = nn.MultiheadAttention(dim, <span class="num">8</span>, batch_first=<span class="kw">True</span>)
+        self.ffn = nn.Sequential(nn.Linear(dim, dim*<span class="num">4</span>), nn.GELU(), nn.Linear(dim*<span class="num">4</span>, dim))
+    <span class="kw">def</span> <span class="fn">forward</span>(self, f, ref_pts, img_feats, traj_tok):
+        f = f + self.img_xattn(f, ref_pts, img_feats)        <span class="cm"># 唯一外部证据入口</span>
+        f = f + self.frame_attn(<span class="fn">torch.cat</span>([f, traj_tok], <span class="num">1</span>))[<span class="num">0</span>][:, :f.size(<span class="num">1</span>)]
+        f = f + self.temp_attn(f.transpose(<span class="num">0</span>, <span class="num">1</span>))[<span class="num">0</span>].transpose(<span class="num">0</span>, <span class="num">1</span>)
+        <span class="kw">return</span> f + self.ffn(f)
+
+<span class="kw">class</span> <span class="fn">SparseWorldTC</span>(nn.Module):
+    <span class="cm"># O_{1:T} = F(M_{1:T}, S_{-T':0}, τ)：单次前向出多帧未来占据</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, L=<span class="num">6</span>, dim=<span class="num">256</span>):
+        <span class="fn">super</span>().__init__()
+        self.anchors = SparseAnchors(dim=dim)
+        self.img_enc = MultiViewImageEncoder()             <span class="cm"># 历史 4 帧多目图像骨干</span>
+        self.traj_enc = SpatioTemporalEmbedding()          <span class="cm"># τ={(x,y,θ,t)} → 条件 token</span>
+        self.layers = nn.ModuleList([WorldLayer(dim) <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(L)])
+        self.head_geo = nn.Linear(dim, <span class="num">3</span>)                <span class="cm"># 每点几何偏移 Δp∈R³</span>
+        self.head_sem = nn.Linear(dim, n_classes)          <span class="cm"># 每点语义 logits</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, imgs, traj, space):
+        p, f = self.anchors(imgs.size(<span class="num">0</span>), T=<span class="num">6</span>, space=space)
+        img_feats, tok = self.img_enc(imgs), self.traj_enc(traj)
+        <span class="kw">for</span> layer <span class="kw">in</span> self.layers:                        <span class="cm"># L 层注意力迭代 = 「去噪步」</span>
+            f = layer(f, p.mean(<span class="num">2</span>), img_feats, tok)
+        <span class="kw">return</span> p + self.head_geo(f)[..., None, :].squeeze(<span class="num">3</span>), self.head_sem(f)
+
+<span class="cm"># ---------- 训练：随机帧集成监督 ----------</span>
+<span class="kw">for</span> imgs, occ_gt, traj <span class="kw">in</span> loader:
+    frames = random_frame_subset(occ_gt)          <span class="cm"># 随机采样监督帧组合（非固定逐帧）</span>
+    pts, logits = model(imgs, traj, SPACE_RANGE)
+    loss = occ_loss(render_to_voxel(pts, logits), frames)</code></pre></div>
+<p>三个细节值得对着论文读：其一，<code>SparseAnchors</code> 唯一的可学习参数是那条共享零向量——锚点的「个性」完全来自位置编码与注意力迭代；其二，<code>WorldLayer</code> 的顺序对应「证据注入 → 帧内融合（轨迹在此进入）→ 跨帧一致」，轨迹 token 不进跨帧层，避免条件信号把不同帧的表示「拉平」；其三，<code>random_frame_subset</code> 即随机帧集成监督——模型无法死记「第 k 帧该长什么样」，只能学会连续的场景动力学。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：Occ3D-nuScenes 主结果与 8 秒长时预报</h2>
+<p>主评测在 Occ3D-nuScenes 上进行：4 帧历史相机图像输入，预测未来 1–3 秒的语义占据。Large 配置把前 SOTA 的 mIoU 从 22.26 直接抬到 <b>26.42（+18.7%）</b>；Small 配置在约 2 倍推理速度下仍有 25.60——精度与效率的前沿被整体外推：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · Occ3D-nuScenes 1–3s 占据预报（据论文主表整理）</caption>
+<tr><th>方法</th><th class="num">mIoU ↑</th><th class="num">IoU ↑</th><th>备注</th></tr>
+<tr><td>前 SOTA（此前最佳）</td><td class="num">22.26</td><td class="num">44.07</td><td>两阶段 VAE + 稠密 BEV 范式</td></tr>
+<tr class="hl"><td>SparseWorld-TC Small</td><td class="num">25.60</td><td class="num">—</td><td>推理速度约 2× 于此前方法</td></tr>
+<tr class="hl"><td>SparseWorld-TC Large</td><td class="num">26.42</td><td class="num">49.21</td><td>mIoU +18.7% vs 前 SOTA</td></tr>
+<tr><td>DOME（对照）</td><td class="num">27.10</td><td class="num">—</td><td>Large* 平均口径</td></tr>
+<tr class="hl"><td>SparseWorld-TC Large*</td><td class="num">29.89</td><td class="num">—</td><td>平均 mIoU 口径，仍领先 2.79 点</td></tr>
+</table></div>
+<p>更有说服力的是<b>长时预报</b>：把预测窗口拉到 8 秒，SparseWorld-TC 平均 mIoU 22.33、IoU 45.35，分别超 COME 17.1% 与 51.4%。注意输入条件的不对称——<b>COME 用真值占据序列做历史输入，SparseWorld-TC 只用相机图像</b>：在更弱、更贴近实车的输入条件下大幅反超，说明稀疏锚点对长时动力学的建模质量，而非「看到了更干净的输入」。</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 8 秒长时预报平均指标（COME 数值按论文报告的相对提升反推，标注 *）</caption>
+<tr><th>方法</th><th>历史输入</th><th class="num">平均 mIoU ↑</th><th class="num">平均 IoU ↑</th></tr>
+<tr><td>COME</td><td>真值占据（GT）</td><td class="num">≈19.07 *</td><td class="num">≈29.95 *</td></tr>
+<tr class="hl"><td>SparseWorld-TC</td><td>仅相机图像</td><td class="num">22.33</td><td class="num">45.35</td></tr>
+</table></div>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 主结果读数对照</div><div class="ds">切换四组指标查看本篇与前 SOTA / DOME / COME 的差距；带 * 的长时对照数值为按论文「+17.1% / +51.4%」反推的近似值（柱高按组内最大值归一）</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-bm="0" class="on">1–3s mIoU</button><button data-bm="1">1–3s IoU</button><button data-bm="2">Large* 平均 mIoU</button><button data-bm="3">8s 长时平均</button>
+</div>
+<canvas id="cv-bench" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>SparseWorld-TC（本篇）</span><span><i style="background:#8a90a3"></i>对照方法</span><span><i style="background:#c96a2b"></i>COME（真值占据输入，* 为反推近似）</span></div>
+<div class="demo-read" id="bm-msg"></div>
+</div></div>
+<p>三组数字勾勒出收益结构：<b>短时</b>吃「连续表征无信息瓶颈」的红利（+4.16 mIoU）；<b>长时</b>吃「Temporal Attention + 随机帧集成监督」的红利（8 秒仍 22+）；<b>速度</b>吃「单次前向、无自回归展开」的红利（~2×）。轨迹条件化也有定量佐证：任意未来轨迹下精度稳定，分叉路口双未来见论文图 4。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>工程细节与常见坑</h2>
+<ul>
+<li><b>现象：锚点「扎堆」，边缘区域漏检。</b>根因：中心 \(c_i\) 均匀采样而场景占据高度非均匀，近处稠密区吸走大部分锚点。最佳实践：感知范围按相机视锥裁剪后再采样；N 不足时优先加锚点数而非簇内点数——覆盖度比单簇精度更稀缺。</li>
+<li><b>现象：σ 过大导致训练早期语义头震荡。</b>根因：簇内点散布半径超过典型物体尺寸，一个簇跨在两类边界上，几何头与语义头互相拉扯。最佳实践：σ 与最小语义类别尺度对齐；warmup 阶段可先冻结语义头。</li>
+<li><b>现象：轨迹条件「无效」——换 τ 输出几乎不变。</b>根因：条件 token 只在浅层参与，深层被图像证据淹没；或训练集自车轨迹多样性不足（nuScenes 直行偏多）。最佳实践：轨迹嵌入在每层帧内注意力都注入；训练时对 τ 做扰动增广，强制模型把 τ 当因果变量。</li>
+<li><b>现象：长时预报后段车辆「融化」成模糊团块。</b>根因：监督集中在近端帧时远端梯度不足。最佳实践：随机帧集成监督必须覆盖远端帧组合；评测按时刻分段统计 mIoU，勿用全程平均掩盖后段崩溃。</li>
+</ul>
+<div class="callout green"><div class="t">复现提示</div>
+官方仓库提供训练/评测脚本与预训练模型，数据准备沿用 OccWorld 系管线；注意本文<b>不需要占据 VAE 预训练阶段</b>——数据管线直通模型即可。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>稀疏表示对稠密小目标的权衡</b>。表达细杆、锥桶群等高密度小物体需要簇内点数与偏移精度同时在线；论文未给出按类别拆解的小目标 IoU，「点簇 vs 体素」在细粒度类别上的胜负尚无定论。</li>
+<li><b>纯相机输入的深度歧义仍在</b>。远距离锚点的 3D 定位依赖跨视图匹配质量；雨夜、逆光等退化场景未见专门评测。</li>
+<li><b>长时预报仍是「平均掩人」</b>。8 秒平均 22.33 mIoU 是全程均值，后段（6–8s）衰减明显——反事实推演的可信窗口主要在 1–3 秒。</li>
+<li><b>对比口径需读者自行换算</b>。COME 用真值占据输入、DOME 的 Large* 口径与主表不同，数字不能直接横比；高斯渲染仅作可行性展示，未与 <a href="gaussianworld.html">GaussianWorld（第 33 篇）</a>等专用方法定量对比。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv v1/v3 与论文主表为准；COME 对照值为按相对提升反推的近似值（表 2 已标注）。代码、脚本与预训练模型已开源，复现门槛在同方向中偏低。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>放回系列脉络，SparseWorld-TC 是本方向「去网格化」的第三块骨牌：<a href="gaussianformer.html">GaussianFormer（第 29 篇）</a>用对象中心高斯替代稠密体素做感知，<a href="drivetransformer.html">DriveTransformer（第 35 篇）</a>在端到端驾驶中证明无 BEV 可行，本篇把同一判断推进到世界模型，顺手把占据 VAE 也移除了。与同批两篇对照阅读更有意思：<a href="geniedrive.html">GenieDrive（第 37 篇）</a>走向另一端——不抛弃 VAE，而是把它改造成三平面极致压缩并与预测模块端到端联训；<a href="irwm.html">IR-WM（第 38 篇）</a>保留 BEV 但只预测残差。三篇恰好构成「抛弃表示 / 改造表示 / 改造目标」的三种范式回答。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">BEVFormer：BEV 时空注意力确立感知范式</div></div><div class="tl-body"><p>稠密 BEV + 可变形注意力成为相机 3D 感知标配（<a href="bevformer.html">第 21 篇</a>），也为后来的 BEV 世界模型埋下结构依赖。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023–2024</div><div class="tl-title">OccWorld / OccLLaMA / I²-World：两阶段范式确立</div></div><div class="tl-body"><p>占据 VAE 离散 token + 稠密 BEV 生成成为标准答案（<a href="occworld.html">OccWorld，第 99 篇</a>）；表征瓶颈与训练脱节随之固化。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">GaussianWorld / OccProphet / DriveTransformer：去网格化前奏</div></div><div class="tl-body"><p>流式高斯演化（<a href="gaussianworld.html">第 33 篇</a>）、组件化效率预报（<a href="occprophet.html">第 34 篇</a>）、无 BEV 端到端（<a href="drivetransformer.html">第 35 篇</a>）松动稠密网格的地基。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">SparseWorld-TC：无 VAE 无 BEV 的稀疏锚点世界模型（本篇）</div></div><div class="tl-body"><p>纯注意力前馈 + 稀疏锚点集合表示，单次前向出多帧未来占据；轨迹条件化实现反事实推演。26.42 mIoU（+18.7%），8 秒长时 22.33，仅相机超过 GT 输入的 COME。</p><div class="kv"><span>稀疏锚点去噪</span><span>纯注意力前馈</span><span>轨迹条件化</span><span>随机帧集成监督</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.12</div><div class="tl-title">GenieDrive：三平面 VAE + 端到端联训的另一条答案</div></div><div class="tl-body"><p>不抛弃 VAE 而是改造 VAE：三平面潜表示压到此前方法 58%，与预测模块端到端联训（<a href="geniedrive.html">第 37 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">从占据到传感器、到规划闭环</div></div><div class="tl-body"><p>高斯解码打通「占据 → 图像」渲染；与 <a href="irwm.html">IR-WM（第 38 篇）</a>的残差预报、<a href="uniad.html">UniAD（第 39 篇）</a>式规划接口合流。</p></div></div>
+</div>
+<p>一句话总结：OccWorld 把语言模型搬进占据预报，SparseWorld-TC 把纯注意力前馈与集合表示搬了进来——地基里既没有 VAE 也没有 BEV，世界模型反而更准、更快，还能回答「如果转弯会怎样」。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Du, J., Zhao, Y., Chen, Q., et al. <i>SparseWorld-TC: Trajectory-Conditioned Sparse Occupancy World Model</i>. CVPR 2026 (Oral). arXiv:2511.22039.（本页主角；代码 github.com/MrPicklesGG/SparseWorld）</li>
+<li>Zheng, W., Chen, W., Huang, Y., et al. <i>OccWorld: Learning a 3D Occupancy World Model for Autonomous Driving</i>. ECCV 2024. arXiv:2311.16038.（两阶段范式代表，<a href="occworld.html">第 99 篇</a>）</li>
+<li>Wang, J., Chen, Z., et al. <i>VGGT: Visual Geometry Grounded Transformer</i>. CVPR 2025. arXiv:2503.11651.（纯注意力前馈 3D 架构的灵感来源）</li>
+<li>Zuo, Y., et al. <i>GaussianWorld: Gaussian World Model for Streaming 3D Occupancy Prediction</i>. arXiv:2412.10373.（流式高斯预报对照，<a href="gaussianworld.html">第 33 篇</a>）</li>
+<li>Li, J., et al. <i>OccProphet</i>. arXiv:2502.15180.（效率前沿对照，<a href="occprophet.html">第 34 篇</a>）</li>
+<li>Jia, X., et al. <i>DriveTransformer: Unified Transformer for Scalable End-to-End Autonomous Driving</i>. ICLR 2025. arXiv:2503.07656.（无 BEV 判断的呼应，<a href="drivetransformer.html">第 35 篇</a>）</li>
+<li>Tian, X., et al. <i>Occ3D: A Large-Scale 3D Occupancy Prediction Benchmark</i>. NeurIPS 2023. arXiv:2304.14365.（评测基准）</li>
+<li>Yang, Z., et al. <i>GenieDrive</i>. CVPR 2026. arXiv:2512.12751.（同批对照：改造 VAE 路线，<a href="geniedrive.html">第 37 篇</a>）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#1e7f4f', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function mixHex(c1,c2,t){
+  const a=parseInt(c1.slice(1),16), b=parseInt(c2.slice(1),16);
+  const r=Math.round(((a>>16)&255)*(1-t)+((b>>16)&255)*t),
+        g=Math.round(((a>>8)&255)*(1-t)+((b>>8)&255)*t),
+        bl=Math.round((a&255)*(1-t)+(b&255)*t);
+  return 'rgb('+r+','+g+','+bl+')';
+}
+</script>
+<script>
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：随机点云 → 未来场景 去噪模拟器 ---------- */
+(function(){
+  const cv=document.getElementById('cv-denoise'); if(!cv) return;
+  const msg=document.getElementById('dn-msg');
+  const sl=document.getElementById('dn-it'), slv=document.getElementById('dn-it-v');
+  const L=12, N=240, TRAJ=['直行','左转','右转'];
+  let iter=0, traj=0, playing=false, raf=null, t0=0;
+  const rng=mulberry32(20251127);
+  /* 锚点起点（均匀撒布 + 高斯抖动，确定性） */
+  const starts=[];
+  for(let i=0;i<N;i++) starts.push({x:0.06+0.88*rng(), y:0.06+0.88*rng(), j1:gauss(rng)*0.012, j2:gauss(rng)*0.012, ph:rng()*6.283});
+  /* 场景几何（W/H 比例坐标）：直路 + 上方左右分叉 */
+  function roadPolys(){
+    return [
+      [[0.40,1.0],[0.60,1.0],[0.60,0.42],[0.40,0.42]],                 /* 直路 */
+      [[0.40,0.42],[0.52,0.42],[0.30,0.06],[0.18,0.06]],                 /* 左分支 */
+      [[0.48,0.42],[0.60,0.42],[0.82,0.06],[0.70,0.06]]                  /* 右分支 */
+    ];
+  }
+  const STATIC_CARS=[[0.335,0.62],[0.665,0.55],[0.335,0.30]];            /* 静态车中心 */
+  function dynPath(k){                                                    /* 动态目标车轨迹控制点 */
+    if(k===0) return [[0.50,0.60],[0.50,0.34],[0.50,0.12]];
+    if(k===1) return [[0.50,0.60],[0.44,0.40],[0.26,0.14]];
+    return [[0.50,0.60],[0.56,0.40],[0.74,0.14]];
+  }
+  function bez(p,t){ const u=1-t; return [u*u*p[0][0]+2*u*t*p[1][0]+t*t*p[2][0], u*u*p[0][1]+2*u*t*p[1][1]+t*t*p[2][1]]; }
+  /* 目标场景点：道路边缘（绿）/ 静态车轮廓（橙）/ 动态车路径轮廓（紫） */
+  function buildTargets(k){
+    const tg=[];
+    roadPolys().forEach(function(poly){
+      for(let e=0;e<poly.length;e++){
+        const a=poly[e], b=poly[(e+1)%poly.length];
+        for(let s=0;s<9;s++){ const t=s/9; tg.push({x:a[0]+(b[0]-a[0])*t, y:a[1]+(b[1]-a[1])*t, c:ACC}); }
+      }
+    });
+    STATIC_CARS.forEach(function(c){
+      for(let s=0;s<10;s++){ const a=s/10*6.283; tg.push({x:c[0]+0.016*Math.cos(a), y:c[1]+0.030*Math.sin(a), c:WARM}); }
+    });
+    const path=dynPath(k);
+    for(let g=0;g<4;g++){
+      const c=bez(path, g/3);
+      for(let s=0;s<8;s++){ const a=s/8*6.283; tg.push({x:c[0]+0.015*Math.cos(a), y:c[1]+0.028*Math.sin(a), c:PUR}); }
+    }
+    return tg;
+  }
+  let targets=buildTargets(0);
+  function draw(time){
+    const [ctx,W,H]=fitCanvas(cv);
+    const p=iter/L, ease=p*p*(3-2*p);
+    /* 路面 */
+    ctx.fillStyle='rgba(30,127,79,.07)';
+    roadPolys().forEach(function(poly){ ctx.beginPath(); poly.forEach(function(pt,i){ const X=pt[0]*W,Y=pt[1]*H; if(i===0)ctx.moveTo(X,Y); else ctx.lineTo(X,Y); }); ctx.closePath(); ctx.fill(); });
+    ctx.strokeStyle='rgba(30,127,79,.25)'; ctx.setLineDash([5,6]); ctx.lineWidth=1;
+    roadPolys().forEach(function(poly){ ctx.beginPath(); poly.forEach(function(pt,i){ const X=pt[0]*W,Y=pt[1]*H; if(i===0)ctx.moveTo(X,Y); else ctx.lineTo(X,Y); }); ctx.closePath(); ctx.stroke(); });
+    ctx.setLineDash([]);
+    /* 自车 */
+    ctx.fillStyle=INK; ctx.fillRect(0.485*W,0.80*H,0.03*W,0.05*H);
+    ctx.fillStyle='#fff'; ctx.font='700 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('EGO',0.5*W,0.835*H);
+    /* 未来轨迹 τ */
+    const path=dynPath(traj);
+    ctx.strokeStyle=INK; ctx.lineWidth=2; ctx.setLineDash([7,6]); ctx.beginPath();
+    ctx.moveTo(0.5*W,0.80*H);
+    for(let s=1;s<=24;s++){ const q=bez(path,s/24); ctx.lineTo(q[0]*W,q[1]*H); }
+    ctx.stroke(); ctx.setLineDash([]);
+    const tipP=bez(path,0.995), pre=bez(path,0.96);
+    const ang=Math.atan2((tipP[1]-pre[1])*H,(tipP[0]-pre[0])*W);
+    ctx.save(); ctx.translate(tipP[0]*W,tipP[1]*H); ctx.rotate(ang);
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-11,-5); ctx.lineTo(-11,5); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('τ：'+TRAJ[traj], tipP[0]*W+10, tipP[1]*H+4);
+    /* 锚点 */
+    const wob=(1-ease);
+    for(let i=0;i<N;i++){
+      const s=starts[i], tg=targets[i%targets.length];
+      const x=(s.x+(tg.x-s.x)*ease + (s.j1*Math.sin(time/300+s.ph))*wob)*W;
+      const y=(s.y+(tg.y-s.y)*ease + (s.j2*Math.cos(time/340+s.ph))*wob)*H;
+      ctx.fillStyle=mixHex('#9aa0b0', tg.c, Math.min(1,Math.max(0,(ease-0.15)/0.5)));
+      ctx.globalAlpha=0.45+0.55*ease;
+      ctx.beginPath(); ctx.arc(x,y,2.4,0,7); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    /* 读数 */
+    const snapped=Math.round(ease*100);
+    msg.innerHTML='迭代轮数 <b>'+iter+' / '+L+'</b> · 锚点吸附进度 <b>'+snapped+'%</b> · 轨迹条件 <b>τ = '+TRAJ[traj]+'</b>。'
+      +(iter===0?'fᵢ=0 的随机锚点均匀撒布——模型对场景「一无所知」，等待注意力迭代注入证据。'
+      :iter<L?'可变形交叉注意力正在注入历史图像证据：锚点朝道路边缘与车辆轮廓收拢，语义随轮数逐步着色。'
+      :'去噪完成：锚点吸附为带语义的未来场景。切换轨迹按钮，仅紫色动态目标车改变未来——反事实推演，静态世界不变。');
+    slv.textContent=iter+' / '+L;
+  }
+  function animate(ts){
+    if(!playing) return;
+    if(!t0) t0=ts;
+    const f=Math.floor((ts-t0)/220);
+    if(f>L){ playing=false; document.getElementById('dn-play').textContent='播放'; iter=L; draw(ts); return; }
+    if(f!==iter){ iter=f; }
+    draw(ts); raf=requestAnimationFrame(animate);
+  }
+  document.getElementById('dn-play').addEventListener('click',function(){
+    if(playing){ playing=false; this.textContent='播放'; if(raf)cancelAnimationFrame(raf); return; }
+    if(iter>=L){ iter=0; } t0=0; playing=true; this.textContent='暂停'; raf=requestAnimationFrame(animate);
+  });
+  document.getElementById('dn-reset').addEventListener('click',function(){
+    playing=false; if(raf)cancelAnimationFrame(raf); document.getElementById('dn-play').textContent='播放';
+    iter=0; sl.value=0; draw(0);
+  });
+  sl.addEventListener('input',function(e){ iter=+e.target.value; draw(performance.now()); });
+  document.querySelectorAll('[data-traj]').forEach(function(b){
+    b.addEventListener('click',function(){
+      traj=+b.dataset.traj; targets=buildTargets(traj);
+      document.querySelectorAll('[data-traj]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      draw(performance.now());
+    });
+  });
+  let rsz; window.addEventListener('resize',function(){ clearTimeout(rsz); rsz=setTimeout(function(){ draw(performance.now()); },150); });
+  draw(0);
+})();
+
+/* ---------- 演示 2：主结果读数对照 ---------- */
+(function(){
+  const cv=document.getElementById('cv-bench'); if(!cv) return;
+  const msg=document.getElementById('bm-msg');
+  let grp=0, animT=0, raf=null;
+  /* [标签, 值, 颜色, 角注] */
+  const GROUPS=[
+    {title:'Occ3D-nuScenes 1–3s mIoU（越高越好）', bars:[['前 SOTA',22.26,FAINT,''],['SparseWorld-TC Small',25.60,ACC,'~2× 速度'],['SparseWorld-TC Large',26.42,ACC,'+18.7%']]},
+    {title:'Occ3D-nuScenes 1–3s IoU（越高越好）', bars:[['前 SOTA',44.07,FAINT,''],['SparseWorld-TC Large',49.21,ACC,'+5.14']]},
+    {title:'Large* 平均 mIoU 口径', bars:[['DOME',27.10,FAINT,''],['SparseWorld-TC Large*',29.89,ACC,'+2.79']]},
+    {title:'8s 长时预报平均（COME 为反推近似 *）', bars:[['COME mIoU *',19.07,WARM,'GT 占据输入'],['本篇 mIoU',22.33,ACC,'仅相机'],['COME IoU *',29.95,WARM,'GT 占据输入'],['本篇 IoU',45.35,ACC,'+51.4%']]}
+  ];
+  function draw(prog){
+    const [ctx,W,H]=fitCanvas(cv);
+    const G=GROUPS[grp], padL=W*0.22, padR=W*0.14, padT=H*0.16, padB=H*0.10;
+    const pw=W-padL-padR, ph=H-padT-padB, n=G.bars.length;
+    const vmax=Math.max.apply(null,G.bars.map(function(b){return b[1];}))*1.12;
+    ctx.fillStyle=INK; ctx.font='700 13px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(G.title, padL, padT*0.55);
+    G.bars.forEach(function(b,i){
+      const y=padT+ph*(i+0.5)/n, bh=Math.min(34, ph/n*0.44);
+      const w=pw*(b[1]/vmax)*prog;
+      ctx.fillStyle=b[2]; ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(padL,y-bh/2,Math.max(2,w),bh,5); else ctx.rect(padL,y-bh/2,Math.max(2,w),bh);
+      ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.font='12.5px sans-serif'; ctx.textAlign='right';
+      ctx.fillText(b[0], padL-10, y+4);
+      ctx.fillStyle=INK; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText(b[1].toFixed(2)+(b[3]?'  '+b[3]:''), padL+w+10, y+4);
+    });
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(padL,padT-6); ctx.lineTo(padL,padT+ph+6); ctx.stroke();
+  }
+  function run(){
+    if(raf) cancelAnimationFrame(raf);
+    const t0=performance.now();
+    (function step(ts){ const p=Math.min(1,(ts-t0)/420); draw(p*p*(3-2*p)); if(p<1) raf=requestAnimationFrame(step); })(t0);
+  }
+  const NOTES=[
+    '主口径：Large <b>26.42</b> vs 前 SOTA 22.26（+18.7%）；Small 25.60 仍领先且推理约 <b>2×</b> 快。',
+    'IoU 口径：Large <b>49.21</b> vs 前 SOTA 44.07——几何占据主体更准，不止稀有类受益。',
+    'Large* 平均口径：本篇 <b>29.89</b> vs DOME 27.10，领先 2.79 点。',
+    '8s 长时：仅相机输入的本篇（<b>22.33 / 45.35</b>）超过用<b>真值占据</b>做输入的 COME（+17.1% / +51.4%）；COME 读数为按相对提升反推的近似值 *。'];
+  document.querySelectorAll('[data-bm]').forEach(function(b){
+    b.addEventListener('click',function(){
+      grp=+b.dataset.bm;
+      document.querySelectorAll('[data-bm]').forEach(function(x){ x.classList.toggle('on',x===b); });
+      msg.innerHTML=NOTES[grp]; run();
+    });
+  });
+  msg.innerHTML=NOTES[0];
+  let rsz; window.addEventListener('resize',function(){ clearTimeout(rsz); rsz=setTimeout(function(){ draw(1); },150); });
+  run();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

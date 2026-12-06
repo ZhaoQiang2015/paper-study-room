@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>论文精读 11｜DEIM：用更好的匹配把 DETR 训练砍掉一半</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="deim">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 11 篇 · 目标检测 · DETR 家族</div>
+<h1>DEIM：不改一行结构，用「更好的匹配」把 DETR 训练砍掉一半</h1>
+<div class="en">DEIM: DETR with Improved Matching for Fast Convergence</div>
+<div class="meta"><span class="chip">香港城市大学 · Intellindust AI Lab · 黄世华（Shihua Huang）等 · CVPR 2025</span><span class="chip"><a href="https://arxiv.org/abs/2412.04234" target="_blank">arXiv 2412.04234</a></span><span class="chip">稠密一对一匹配 · MAL · 训练加速</span><span class="chip">系列 11 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">目标检测方向 · arXiv 2024.12 / CVPR 2025 · 代码开源（GitHub 1600+ stars）· 直接承接 <a href="dfine.html">D-FINE（第 10 篇）</a></div>
+<p class="abstract">「DETR 收敛慢」是系列里被反复修理的老痛点：<a href="dndetr.html">DN-DETR（第 4 篇）</a>加去噪查询、<a href="dino.html">DINO（第 5 篇）</a>上对比去噪，思路都是「改查询、改结构」。DEIM 换了一条出人意料的路——<b>网络一行不改，只改训练时的「匹配」</b>。它的诊断直指匈牙利一对一（O2O）匹配的先天营养不良：传统检测器靠一对多（O2M）分配，一张图能有 80+ 个正样本，而 DETR 的 O2O 每图正样本常常不到 10 个，极端处差近 <b>10 倍</b>——监督信号稀疏，自然收敛慢。DEIM 的两味药都朴素得惊人：<b>Dense O2O</b>，训练时用 Mosaic 四图拼接 + MixUp 双图叠加把每图目标数从约 10 增密到约 25，一对一匹配结构原封不动，正样本自然翻倍，计算零额外开销；<b>MAL</b>（Matchability-Aware Loss），把 Varifocal Loss 的目标标签从 \(q\) 改为 \(q^\gamma\)（\(\gamma=1.5\)）、删去正负平衡超参 \(\alpha\)，让增密带来的大量低质量匹配得到恰当优化。结果：DEIM-D-FINE-L 只训 50 epochs 就拿到 <b>54.7 AP @ 124 FPS</b>——比 <a href="dfine.html">D-FINE-L（第 10 篇）</a>的 54.0 AP 还高 0.7，训练成本反降 <b>30%</b>；R50 主干上 36 epochs 53.9 AP，对比基线 72 epochs 53.4，<b>训练减半还更准</b>；单张 RTX 4090 训一天即达 53.2 AP。收敛总时长 <b>71 h vs 85 h</b>，单 epoch 开销几乎为零（1.183 h vs 1.181 h）。本篇拆解 Dense O2O 的增密机制、MAL 的损失地形，以及「训练框架」这一定位的边界。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#2b4acb"><div class="v">54.7 AP</div><div class="k">DEIM-D-FINE-L · 124 FPS · 仅 50 epochs（基线 72 epochs 54.0）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">56.5 AP</div><div class="k">DEIM-D-FINE-X · 78 FPS · 小目标 APS 38.8（+1.5）</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">2× 加速</div><div class="k">R50：36 epochs 53.9 AP vs 基线 72 epochs 53.4 —— 减半还 +0.5</div></div>
+<div class="hs" style="--hc:#2b4acb"><div class="v">≈0 开销</div><div class="k">单 epoch 1.183 h vs 基线 1.181 h；收敛总时长 71 h vs 85 h</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：一对一匹配的「营养不良」——正样本去哪了</a></li>
+<li><a href="#s2">核心思想：Dense O2O 增密 + MAL 匹配度感知损失</a></li>
+<li><a href="#s3">架构：训练流水线的四个改造点</a></li>
+<li><a href="#s4">代码走读：deim_denseo2o.py 最小骨架</a></li>
+<li><a href="#s5">实验一：主结果——训练减半，精度反升</a></li>
+<li><a href="#s6">实验二：目标数、γ 与 CrowdHuman 消融</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">时间线与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：一对一匹配的「营养不良」——正样本去哪了</h2>
+<p>要理解 DEIM，先得理解检测器训练里最朴素的一件事：<b>每张图有多少个预测被「认作正样本」接受监督</b>。在 <a href="fasterrcnn.html">Faster R-CNN（第 7 篇）</a>、<a href="retinanet.html">RetinaNet（第 8 篇）</a>这类密集检测器里，答案是一对齐多（one-to-many, O2M）：一个 GT 框可以同时监督几十个 anchor/网格点，SimOTA 这类分配策略单图动辄给出 80 个以上的正样本。监督稠密，梯度充沛，收敛自然快。</p>
+<p>DETR 的端到端承诺恰恰建立在相反的设计上：<a href="detr.html">DETR（第 1 篇）</a>用匈牙利算法做一对一（O2O）二分匹配——<b>每个 GT 只配一个查询</b>，其余全部当背景。这消灭了 NMS、消灭了重复框，但也把正样本数压到「每图目标有几个，正样本就几个」。COCO 平均每图约 7 个目标，也就是说一张图 300 个查询里只有个位数拿到定位梯度，剩下 290+ 个全部只学「我不是物体」。DEIM 论文给出的统计很直观：O2O 每图正样本峰值不足 10，而 O2M（SimOTA）单图可超过 80——<b>极端接近 10 倍的监督密度差</b>。</p>
+<div class="callout warm"><div class="t">稀疏之外还有「低质」</div>
+问题不止数量。DETR 的查询是随机初始化的可学习向量，与图像中目标的实际空间位置没有任何先验对齐——匹配经常把「离目标十万八千里」的查询配给 GT，产生大量低 IoU 的<b>低质量匹配</b>。现有损失（如 DETR 系常用的 Varifocal Loss，VFL）对低质量匹配的惩罚近乎平坦：IoU=0.05 的匹配无论置信度报 0.1 还是 0.9，损失几乎不变——模型没有动力把这些「半成品匹配」继续推向高 IoU。稀疏 + 低质，合起来就是 DETR 训练要吃 72 epochs 的病根。</div>
+<p>此前的补救路线大体分两派。一派改查询与结构：DN-DETR 加去噪分支、DINO 上对比去噪（系列 <a href="dndetr.html">第 4</a> / <a href="dino.html">5</a> 篇），把收敛压到 36–50 epochs；另一派干脆破坏 O2O 的纯粹性：Group DETR、H-DETR、Co-DETR 引入一对多辅助头做「混合匹配」，训完再扔掉辅助分支——有效，但等于承认一对一吃不饱，得靠「开小灶」。DEIM 的问题意识独树一帜：<b>能不能既不碰结构、也不引入 O2M 辅助，光靠「让每张图的目标变多 + 让损失善待低质量匹配」就把 O2O 喂饱？</b></p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：Dense O2O 增密 + MAL 匹配度感知损失</h2>
+<p>DEIM 的第一个设计 <b>Dense O2O</b> 朴素到让人意外：既然 O2O 的正样本数被「每图目标数」锁死，那就把每图的目标变多——用目标检测最古老的两个数据增强：Mosaic（四图拼接）与 MixUp（双图叠加）。一张增密后的图塞进约 25 个目标，匈牙利匹配照旧一对一，但<b>正样本数同比翻倍以上</b>，监督密度直逼 O2M——而匹配机制、网络结构、推理管线一个像素都没动。匹配本身仍是最小化匈牙利代价：</p>
+<div class="formula"><div class="cap">一对一匈牙利匹配（结构不变，目标变多）</div>
+$$\hat{\sigma} \;=\; \arg\min_{\sigma \in \mathfrak{S}} \sum_{i=1}^{M} \mathcal{L}_{\mathrm{match}}\big(y_i,\ \hat{y}_{\sigma(i)}\big), \qquad M:\ \text{每图目标数}\ \sim 10 \rightarrow \sim 25$$</div>
+<p>增密当然不是免费的午餐——它附带产生更多<b>低质量匹配</b>（拼接边缘的截断目标、叠加后的半透明目标，都会配到对不准的查询）。这就是第二味药登场的时机。<b>MAL</b>（Matchability-Aware Loss，匹配度感知损失）从 VFL 出发做了两个微手术：把正样本的目标标签从 \(q\)（匹配框与 GT 的 IoU）改为 \(q^\gamma\)，并删去平衡正负样本的超参 \(\alpha\)：</p>
+<div class="formula"><div class="cap">VFL → MAL：目标标签 q 变 qᵞ，删掉 α</div>
+$$\mathrm{MAL}(p,q) \;=\; \begin{cases} -\,q^{\gamma}\log p \;-\; \big(1-q^{\gamma}\big)\log(1-p), & q &gt; 0\ \text{（匹配到目标）} \\[4pt] -\,p^{\gamma}\log(1-p), & q = 0\ \text{（未匹配）} \end{cases} \qquad \gamma = 1.5\ \text{最优}$$</div>
+<p>对比 VFL 的正样本项 \(-q\big(q\log p+(1-q)\log(1-p)\big)\)，变化看似微小，损失地形却截然不同：当某个匹配的 IoU 很低（比如 \(q=0.05\)，\(q^{1.5}\approx 0.011\)），MAL 的损失由 \(-(1-q^\gamma)\log(1-p)\) 主导——<b>预测置信度越高，惩罚越陡峭</b>，模型被迫要么把这种低质量匹配修好、要么压低它的置信度；而 VFL 在此处的损失几乎平坦（论文图 3 的 ⋆ 标记处），低质量匹配处于「无人管教」状态。反过来对高质量匹配（\(q=0.95\)，\(q^{1.5}\approx 0.93\)），MAL 与 VFL 的曲线几乎重合——<b>好的激励一点没破坏</b>。第 6 节的演示 2 可以拖动 IoU 亲眼看这两条曲线的分合。</p>
+<div class="callout"><div class="t">一句话记住 DEIM</div>
+不改网络、不加辅助头：用 Mosaic/MixUp 把每图目标增密到约 25 个，让一对一匹配的正样本自然翻倍（Dense O2O）；再用 \(q^\gamma\) 让损失「看得见」匹配质量（MAL）。训练框架而非新检测器——推理时与基座逐比特一致。</div>
+<p>最后一个零件是<b>增强调度器</b>：前 4 个 epoch 做 warmup，训练进程过半（50%）后关闭 Dense O2O，最后 2 个 epoch 关闭全部增强——让模型在收官阶段回归原始数据分布，避免增密分布与真实分布的偏移拖累最终精度。这个「何时关」的时机与「增密到多少」的上限一样，是需要手调的旋钮（第 7 节）。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>架构：训练流水线的四个改造点</h2>
+<p>DEIM 没有「网络架构」可言——它的架构图是一张<b>训练流水线图</b>。四个改造点环环相扣：</p>
+<div class="arch-fig">
+<div class="af-t">训练流水线图解 · TRAINING PIPELINE</div>
+<img src="arch/deim.svg" alt="DEIM 训练流水线图" style="width:100%;height:auto;display:block">
+<div class="ac" style="font:400 12px/1.7 var(--sans);color:#8a90a3;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,32,51,.12)">图 · DEIM 方法总览——据论文图 2 与 §3 描述重绘的示意：蓝色为 Dense O2O 增密主链，橙色为 MAL 损失，灰虚线为增强调度器，紫虚线标注推理期全部移除的训练组件；模块命名按原文归纳，非官方复刻。</div>
+</div>
+<ul>
+<li><b>第一步：诊断</b>。O2O 匹配每目标仅 1 个正样本 → 监督稀疏；随机初始化的查询与目标空间不对齐 → 低质量匹配占比高。两个病灶都指向「匹配」而非「网络」；</li>
+<li><b>第二步：Dense O2O 增密</b>。训练时 Mosaic 四图拼接 + MixUp 双图叠加，把每图目标数从约 10 提到约 25；匈牙利 O2O 匹配逻辑原样保留，<b>计算零额外开销</b>（单 epoch 1.183 h vs 基线 1.181 h）；</li>
+<li><b>第三步：增强调度</b>。前 4 epoch warmup 缓入，50% 训练进程后关闭 Dense O2O，最后 2 epoch 关闭全部增强——先吃「增密红利」，再回「原生分布」收官；</li>
+<li><b>第四步：MAL 替换 VFL</b>。分类损失换成 \(q^\gamma\) 版本（\(\gamma=1.5\)），删去 \(\alpha\)；增密带来的低质量匹配被恰当惩罚而不是被忽略。整套框架套在 RT-DETRv2 或 <a href="dfine.html">D-FINE（第 10 篇）</a>上训练，<b>推理时架构与延迟分毫不变</b>。</li>
+</ul>
+<p>与混合匹配派（Group DETR / Co-DETR）的对照最能看清 DEIM 的位置：后者是「保留稀疏监督，外加 O2M 辅助头开小灶」，训练完辅助头作废；DEIM 是「直接把正餐加量」——正样本来自真实的一对一匹配，梯度方向与最终推理目标完全一致，没有辅助头带来的目标不一致问题。论文的对比实验中 DEIM 全面超越这批 O2M 辅助方法，同时训练更省。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：deim_denseo2o.py 最小骨架</h2>
+<p>按论文方法描述重建的 PyTorch 风格最小骨架（示意代码；官方实现已开源，套在 RT-DETRv2 / D-FINE 代码体系上）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">deim_denseo2o.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">DenseO2OTransform</span>(nn.Module):
+    <span class="cm">"""训练期增密：把每图目标 ~10 → ~25（结构零改动）"""</span>
+    <span class="kw">def</span> <span class="fn">__call__</span>(self, batch):
+        imgs, tgts = batch
+        imgs = mosaic(imgs)     <span class="cm"># 四图拼接：目标数 ×4 级别增长</span>
+        imgs = mixup(imgs)      <span class="cm"># 双图叠加：进一步增密</span>
+        <span class="kw">return</span> imgs, merge_targets(tgts)  <span class="cm"># GT 框同步合并/裁剪</span>
+
+<span class="kw">class</span> <span class="fn">AugScheduler</span>:
+    <span class="cm">"""增强调度器：前 4 epoch warmup，50% 后关 Dense O2O，末 2 epoch 全关"""</span>
+    <span class="kw">def</span> <span class="fn">stage</span>(self, epoch, total):
+        <span class="kw">if</span> epoch &lt; <span class="num">4</span>:               <span class="kw">return</span> <span class="st">'warmup'</span>
+        <span class="kw">if</span> epoch &gt;= total - <span class="num">2</span>:      <span class="kw">return</span> <span class="st">'clean'</span>      <span class="cm"># 关全部增强</span>
+        <span class="kw">if</span> epoch &gt;= total * <span class="num">0.5</span>:    <span class="kw">return</span> <span class="st">'plain'</span>      <span class="cm"># 关 Dense O2O</span>
+        <span class="kw">return</span> <span class="st">'dense'</span>                              <span class="cm"># 增密训练</span>
+
+<span class="kw">def</span> <span class="fn">mal_loss</span>(p, q, gamma=<span class="num">1.5</span>):
+    <span class="cm">"""匹配度感知损失：目标标签 q → q^γ，删去正负平衡超参 α"""</span>
+    qg   = q.pow(gamma)                       <span class="cm"># q^γ：低 IoU 匹配的标签被压扁</span>
+    pos  = -(qg * p.log() + (<span class="num">1</span> - qg) * (<span class="num">1</span> - p).log())   <span class="cm"># y=1：匹配到目标</span>
+    neg  = -(p.pow(gamma) * (<span class="num">1</span> - p).log())               <span class="cm"># y=0：未匹配（无 α）</span>
+    <span class="kw">return</span> torch.where(q &gt; <span class="num">0</span>, pos, neg).mean()
+
+<span class="cm"># ---------- 训练主循环（载体：RT-DETRv2 / D-FINE，结构不变） ----------</span>
+model = DFINE()                               <span class="cm"># 或 RTDETRv2()：一行不改</span>
+dense = DenseO2OTransform(); sched = AugScheduler()
+<span class="kw">for</span> epoch <span class="kw">in</span> range(<span class="num">50</span>):                      <span class="cm"># 基线 72 → DEIM 50（R50 上 36）</span>
+    <span class="kw">for</span> images, targets <span class="kw">in</span> loader:
+        <span class="kw">if</span> sched.stage(epoch, <span class="num">50</span>) == <span class="st">'dense'</span>:
+            images, targets = dense((images, targets))   <span class="cm"># 增密：正样本翻倍</span>
+        cls, boxes = model(images)            <span class="cm"># 300 查询 → 置信度 p + 框</span>
+        match  = hungarian(boxes, targets)    <span class="cm"># O2O 匹配照旧：每目标 1 查询</span>
+        q      = iou(boxes[match], targets)   <span class="cm"># 匹配质量 = IoU</span>
+        loss   = mal_loss(cls[match].sigmoid(), q) + box_loss(boxes, targets, match)
+        loss.backward(); optimizer.step()
+
+<span class="cm"># ---------- 推理：与基座模型逐比特一致 ----------</span>
+det = model.detect(img)                       <span class="cm"># 124 FPS @ DEIM-D-FINE-L（T4）</span></code></pre></div>
+<p>对着论文读三个细节：其一，<code>mal_loss</code> 里 \(q^\gamma\) 的效应是双面的——它同时压扁「正项权重」并放大「\((1-q^\gamma)\log(1-p)\) 项」，低 \(q\) 时后者主导，置信度报得越高罚得越狠；其二，<code>hungarian</code> 在增密图上跑的是同一个算法，<b>目标多了，匹配出的正样本自然多了</b>，没有任何代码层面的匹配改动；其三，调度器的三个开关（4 / 50% / 末 2 epoch）是论文消融过的经验值，不是理论最优——这既是实用主义，也是第 7 节「需手调」的来源。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验一：主结果——训练减半，精度反升</h2>
+<p>主实验分两个载体展开：D-FINE（实时 SOTA 基座）与 RT-DETRv2（R50/R101 经典主干），均在 COCO val2017 上评（T4 + TensorRT FP16 延迟口径）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · COCO val2017：DEIM vs 基线（据论文 Table 1/2/3 整理）</caption>
+<tr><th>方法</th><th class="num">Epochs</th><th class="num">AP</th><th class="num">AP<sub>S</sub></th><th class="num">延迟 (ms)</th><th>要点</th></tr>
+<tr><td>D-FINE-L（<a href="dfine.html">第 10 篇</a>）</td><td class="num">72</td><td class="num">54.0</td><td class="num">36.5</td><td class="num">8.07</td><td>基座</td></tr>
+<tr class="hl"><td><b>DEIM-D-FINE-L</b></td><td class="num"><b>50</b></td><td class="num"><b>54.7</b></td><td class="num">—</td><td class="num"><b>8.07 (124 FPS)</b></td><td>+0.7 AP，训练成本 −30%</td></tr>
+<tr><td>D-FINE-X</td><td class="num">72</td><td class="num">55.8</td><td class="num">37.3</td><td class="num">12.89</td><td>基座</td></tr>
+<tr class="hl"><td><b>DEIM-D-FINE-X</b></td><td class="num"><b>50</b></td><td class="num"><b>56.5</b></td><td class="num"><b>38.8</b></td><td class="num"><b>12.89 (78 FPS)</b></td><td>+0.7 AP，小目标 +1.5</td></tr>
+<tr><td>YOLO11-X</td><td class="num">—</td><td class="num">54.1</td><td class="num">—</td><td class="num">10.52</td><td>54.7 更快更准（表 1）</td></tr>
+<tr><td>RT-DETRv2-R50</td><td class="num">72</td><td class="num">53.4</td><td class="num">—</td><td class="num">—</td><td>经典主干基线</td></tr>
+<tr class="hl"><td><b>DEIM-RT-DETRv2-R50</b></td><td class="num"><b>36</b></td><td class="num"><b>53.9</b></td><td class="num">+1.3</td><td class="num">—</td><td><b>训练减半还 +0.5</b>；60 epochs 达 54.3</td></tr>
+<tr><td>RT-DETRv2-R101</td><td class="num">72</td><td class="num">54.3</td><td class="num">—</td><td class="num">—</td><td>大主干基线</td></tr>
+<tr class="hl"><td><b>DEIM-RT-DETRv2-R101</b></td><td class="num"><b>36</b></td><td class="num"><b>55.2</b></td><td class="num"><b>+2.1</b></td><td class="num">—</td><td>+0.9 AP；60 epochs 达 55.5</td></tr>
+<tr><td>DINO-Deformable-DETR（R50）</td><td class="num">36</td><td class="num">50.9</td><td class="num">—</td><td class="num">—</td><td>同 epoch 预算下 DEIM 领先 2.7 AP</td></tr>
+</table></div>
+<p>三个数字最值得单独拎出来。第一，<b>54.7 AP @ 50 epochs</b>：DEIM 套在 D-FINE-L 上，训练轮数从 72 压到 50（−30%），精度反而 +0.7——「训练更少、分数更高」的组合在检测领域极少见，说明此前的 O2O 训练确实存在巨大的监督浪费。第二，<b>36 epochs 53.9 AP</b>：R50 主干上训练直接减半还倒赚 0.5 AP，同预算下甩开 DINO-Deformable-DETR（50.9）2.7 AP——收敛速度这条赛道上，DEIM 把 <a href="dino.html">DINO（第 5 篇）</a>一脉的去噪路线也压了过去。第三，<b>小目标同步受益</b>：X 档 AP\(_S\) 从 37.3 涨到 38.8（+1.5），R101 上 +2.1——增密让小目标在每张图里「出现次数」变多，正好补上 DETR 小目标弱的传统短板（虽然仍未反超 YOLO 系，第 7 节）。</p>
+<p>最接地气的数字是这条：<b>单张 RTX 4090 训练一天（约 24 epochs）即达 53.2 AP</b>（RT-DETRv2 载体）。收敛总时长 71 h vs 基线 85 h，而单 epoch 开销几乎为零（1.183 h vs 1.181 h）——加速全部来自「更快收敛」，不来自任何硬件或结构 hack。对没有 8 卡集群的研究者，这是这篇论文最实际的礼物。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · 三种匹配的正样本密度对比</div><div class="ds">切换匹配方式，看一张训练图里「被认作正样本」的预测框数量差异；拖动滑杆调整目标增密强度（示意仿真，峰值数字对应论文统计）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="dm-mode">
+<button data-m="o2o" class="on">O2O（DETR 原始）</button><button data-m="dense">Dense O2O（本篇）</button><button data-m="o2m">O2M（SimOTA 参照）</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">增密强度（拼接图数）</span><input type="range" id="dm-k" min="1" max="4" value="4" step="1"><span class="sl-val" id="dm-k-v">4 图 Mosaic</span></div>
+<canvas id="cv-dense" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>正样本（匹配成功的预测框）</span><span><i style="background:#c96a2b"></i>GT 目标框</span><span><i style="background:#c3c7d6"></i>背景查询（未匹配）</span></div>
+<div class="demo-read" id="dm-read"></div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：目标数、γ 与 CrowdHuman 消融</h2>
+<p>消融围绕两个旋钮与一个泛化场景展开：</p>
+<div class="tblwrap"><table>
+<caption>表 2 · DEIM 关键消融（据论文 §4.5 与附录整理，24 epochs 快训口径）</caption>
+<tr><th>旋钮</th><th>取值范围</th><th>结论</th></tr>
+<tr><td>增密目标数（每图）</td><td>10 → 25 → 50</td><td>10→25 显著提升；<b>50 反而下降</b>——过度增密造成分布偏移，得不偿失</td></tr>
+<tr><td>MAL 指数 γ</td><td>0.5 / 1.0 / 1.5 / 2.0</td><td class="num"><b>γ=1.5 最优</b>；γ=1.0 退化为类 BCE，低质量匹配惩罚不足</td></tr>
+<tr><td>Dense O2O 与 MAL 单独/组合</td><td>基线 / 仅增密 / 仅 MAL / 全开</td><td>两者互补：增密负责「多」，MAL 负责「好」，全开最优</td></tr>
+<tr><td>增强调度时机</td><td>常开 vs 50% 后关闭</td><td>后程关闭回到原生分布，收官精度更稳</td></tr>
+<tr><td>训练开销</td><td>单 epoch / 收敛总时长</td><td>1.183 h vs 1.181 h（≈0 开销）；<b>71 h vs 85 h</b>（单卡 4090）</td></tr>
+</table></div>
+<p>泛化性在 CrowdHuman（密集行人检测）上得到验证：同样 120 epochs 配置下，D-FINE-L + DEIM 比纯 D-FINE-L <b>+1.5 AP</b>，其中 AP\(_S\) 与 AP\(_{75}\) 的提升超过 3%——密集遮挡场景正是「目标多、匹配难」的极端，Dense O2O 与 MAL 的组合在这里收益被进一步放大。从 Objects365 预训练权重微调时 DEIM 同样有效，说明它与大规模预训练管线兼容。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · MAL vs VFL：损失曲线对比</div><div class="ds">拖动匹配的 IoU（q），看两种损失对「预测置信度 p」的惩罚曲线——低质量匹配处 MAL 陡升，高质量匹配处两者重合（按论文图 3 的公式精确绘制）</div></div>
+<div class="demo-body">
+<div class="btn-row" id="ml-curve">
+<button data-c="both" class="on">VFL + MAL 对比</button><button data-c="mal">仅 MAL</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">匹配质量 IoU q</span><input type="range" id="ml-q" min="5" max="95" value="5" step="5"><span class="sl-val" id="ml-q-v">q = 0.05（低质量匹配）</span></div>
+<canvas id="cv-mal" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#2b4acb"></i>MAL（γ=1.5）</span><span><i style="background:#c96a2b"></i>VFL（α=0.75, γ=2）</span><span><i style="background:#8a90a3"></i>q=0 负样本分支（两者共享形态）</span></div>
+<div class="demo-read" id="ml-read"></div>
+</div>
+</div>
+<p>消融里最值得记住的其实是「过犹不及」那条曲线：目标增密到 50 个/图时性能不升反降。增密改变了图像的统计分布（目标尺度变小、排布变密），与原生存量分布产生偏移——这正是调度器要在 50% 进程后关闭 Dense O2O 的原因，也是第 7 节「需要手调」的实证依据。</p>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>它是训练框架，不是新检测器</b>。DEIM 的全部魔法发生在训练期：Dense O2O、调度器、MAL 在推理时全部消失，模型结构与基座逐比特一致。对已有 checkpoint 的推理<b>毫无帮助</b>——想用上 DEIM，必须从头重训。第三方评述也特别强调这一点，误读为「即插即用的精度补丁」会落空。</li>
+<li><b>增益上限受载体强度约束</b>。改进幅度在 0.5–0.9 AP 量级（D-FINE 载体 +0.7，RT-DETRv2 载体 +0.5~+0.9），它放大基座而非改写基座；VFL→MAL 的形式改动被部分评论认为「创新增量小」——更公允的看法是：<b>诊断（O2O 监督稀疏 + 低质量匹配失管）比药方更值钱</b>。</li>
+<li><b>旋钮需要手调，过密反而掉点</b>。增密目标数（25 好、50 差）、Dense O2O 关闭时机（50%）、MAL 的 γ=1.5，都是消融出来的经验值；换数据集（如目标天然密集的 CrowdHuman）时这些旋钮未必平移，需要重新扫。</li>
+<li><b>小目标仍未反超 YOLO 系</b>。尽管 AP\(_S\) 提升明显（X 档 +1.5、R101 +2.1），论文 §4.2 自承小目标仍落后 YOLOv9-E 约 1.4 AP——增密缓解的是「监督次数」，小目标的特征分辨率瓶颈仍在载体那边。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页数字以 arXiv 2412.04234v3 与 CVPR 2025 正式版（pp. 15162–15171）为准；FPS 均为 T4 + TensorRT FP16 口径。评价 DEIM 的正确坐标是「训练效率框架」：与它对比的应该是 DN-DETR/DINO 的收敛加速与 Group DETR/Co-DETR 的混合匹配，而不是任何新架构。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>时间线与系列脉络</h2>
+<p>DEIM 在系列脉络里为「DETR 收敛慢」这条五年长线画了一个意味深长的逗号。这条线从 <a href="detr.html">DETR（第 1 篇）</a>的 500 epochs 出发，经 <a href="deformable.html">Deformable DETR（第 2 篇）</a>的注意力提速、<a href="dndetr.html">DN-DETR（第 4 篇）</a>与 <a href="dino.html">DINO（第 5 篇）</a>的去噪训练，一直在「改查询、改结构」的方向上堆复杂度；Group DETR / H-DETR / Co-DETR 则走向「破坏 O2O 纯粹性」的混合匹配。DEIM 证明还有第三条路：<b>匹配本身没错，是监督喂得太少、管得太粗</b>。它同时是 <a href="dfine.html">D-FINE（第 10 篇）</a>的下游接力者——两者合体（DEIM-D-FINE）成为 2025 年实时 DETR 的事实标准训练配方。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2020.05</div><div class="tl-title">DETR：一对一匹配确立，收敛慢成宿命</div></div><div class="tl-body"><p>匈牙利 O2O + 集合预测；正样本稀疏的种子就此埋下（<a href="detr.html">第 1 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022–2023</div><div class="tl-title">DN-DETR / DINO：去噪路线加速收敛</div></div><div class="tl-body"><p>给查询加噪、对比去噪，收敛压到 36–50 epochs——改查询改结构的路线（<a href="dndetr.html">第 4</a> / <a href="dino.html">5</a> 篇）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">Group DETR / H-DETR / Co-DETR：混合匹配开小灶</div></div><div class="tl-body"><p>O2M 辅助头补监督密度，训完即弃；有效但引入目标不一致（系列未收，本篇对照组）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.09</div><div class="tl-title">RT-DETRv3：层级稠密监督</div></div><div class="tl-body"><p>实时 DETR 体系内的稠密监督尝试，与 DEIM 思路最接近的先驱。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.10</div><div class="tl-title">D-FINE：载体就位</div></div><div class="tl-body"><p>框回归分布细化把实时 DETR 精度推上 54–56 AP 档（<a href="dfine.html">第 10 篇</a>），成为 DEIM 默认载体。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12</div><div class="tl-title">DEIM：匹配革命（本篇 · CVPR 2025）</div></div><div class="tl-body"><p>Dense O2O + MAL：训练减半、精度反升；54.7 AP @ 124 FPS（50 epochs），单卡 4090 一天 53.2 AP。</p><div class="kv"><span>Dense O2O 增密</span><span>MAL（qᵞ, γ=1.5）</span><span>增强调度器</span><span>训练 71h vs 85h</span><span>CrowdHuman +1.5 AP</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.09</div><div class="tl-title">DEIMv2：按模型规模分档的再校准</div></div><div class="tl-body"><p>指出超轻量模型上自蒸馏有害，训练配方按规模分档——DEIM 生态的自我完善。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026.03</div><div class="tl-title">OV-DEIM：走向开放词汇</div></div><div class="tl-body"><p>DEIM 训练框架 + 开放词汇检测（arXiv 2603.07022），与 <a href="yoloworld.html">YOLO-World（第 9 篇）</a>一脉的实时开放词汇路线合流。</p></div></div>
+</div>
+<p>一句话总结：DEIM 没有给 DETR 加任何一个新模块，它只是把「训练时谁被监督、监督得多狠」这件最基础的事做对——<b>收敛慢不是 DETR 的宿命，是稀疏监督的账单</b>。Dense O2O 负责把账单变薄，MAL 负责把每一分钱花在刀刃上。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Huang, S., Lu, Z., Cun, X., Yu, Y., Zhou, X., Shen, X. <i>DEIM: DETR with Improved Matching for Fast Convergence</i>. CVPR 2025, pp. 15162–15171. <a href="https://arxiv.org/abs/2412.04234" target="_blank">arXiv:2412.04234</a>.（本页主角）</li>
+<li>Peng, Y., Li, H., Wu, P., et al. <i>D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement</i>. ICLR 2025. <a href="https://arxiv.org/abs/2410.13842" target="_blank">arXiv:2410.13842</a>.（<a href="dfine.html">第 10 篇</a>，DEIM 的主力载体）</li>
+<li>Lv, W., Zhao, Y., Chang, Q., et al. <i>RT-DETRv2: Improved Real-Time Object Detection with Bag-of-Freebies</i>. 2024. <a href="https://arxiv.org/abs/2407.17140" target="_blank">arXiv:2407.17140</a>.（R50/R101 主干载体）</li>
+<li>Carion, N., Massa, F., Synnaeve, G., et al. <i>End-to-End Object Detection with Transformers (DETR)</i>. ECCV 2020. <a href="https://arxiv.org/abs/2005.12872" target="_blank">arXiv:2005.12872</a>.（<a href="detr.html">第 1 篇</a>，O2O 匹配的源头）</li>
+<li>Li, F., Zhang, H., Liu, S., et al. <i>DN-DETR: Accelerate DETR Training by Introducing Query DeNoising</i>. CVPR 2022. <a href="https://arxiv.org/abs/2203.01334" target="_blank">arXiv:2203.01334</a>.（<a href="dndetr.html">第 4 篇</a>，收敛加速的去噪路线）</li>
+<li>Zhang, H., Li, F., Liu, S., et al. <i>DINO: DETR with Improved DeNoising Anchor Boxes</i>. ICLR 2023. <a href="https://arxiv.org/abs/2203.03605" target="_blank">arXiv:2203.03605</a>.（<a href="dino.html">第 5 篇</a>，36 epochs 对照组）</li>
+<li>Chen, Q., Wang, J., Han, C., et al. <i>Group DETR: Fast DETR Training with Group-Wise One-to-Many Assignment</i>. ICCV 2023. <a href="https://arxiv.org/abs/2207.13085" target="_blank">arXiv:2207.13085</a>.（混合匹配路线代表）</li>
+<li>Zong, Z., Song, G., Liu, Y. <i>Co-DETR: DETRs with Collaborative Hybrid Assignments Training</i>. ICCV 2023. <a href="https://arxiv.org/abs/2211.12860" target="_blank">arXiv:2211.12860</a>.（O2M 辅助头对照组）</li>
+<li>Zhang, H., Wang, Y., Dayoub, F., Sünderhauf, N. <i>VarifocalNet: An IoU-aware Dense Object Detector (VFL)</i>. CVPR 2021. <a href="https://arxiv.org/abs/2008.13367" target="_blank">arXiv:2008.13367</a>.（MAL 的改造起点）</li>
+<li>Bochkovskiy, A., Wang, C.-Y., Liao, H.-Y. M. <i>YOLOv4: Optimal Speed and Accuracy of Object Detection</i>. 2020. <a href="https://arxiv.org/abs/2004.10934" target="_blank">arXiv:2004.10934</a>.（Mosaic 增强出处）；Zhang, H., et al. <i>mixup: Beyond Empirical Risk Minimization</i>. ICLR 2018. <a href="https://arxiv.org/abs/1710.09412" target="_blank">arXiv:1710.09412</a>.</li>
+<li>Lin, T.-Y., Goyal, P., Girshick, R., et al. <i>Focal Loss for Dense Object Detection</i>. ICCV 2017. <a href="https://arxiv.org/abs/1708.02002" target="_blank">arXiv:1708.02002</a>.（<a href="retinanet.html">第 8 篇</a>，VFL/MAL 共同的损失远祖）</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 IIFE（DEIM） ================= */
+
+/* ---------- 演示 1：三种匹配的正样本密度对比 ---------- */
+(function(){
+  var cv=document.getElementById('cv-dense'); if(!cv) return;
+  var read=document.getElementById('dm-read');
+  var kv=document.getElementById('dm-k-v');
+  var mode='o2o', tiles=4;
+  var rng=mulberry32(24120423);
+  /* 预生成目标框与查询点（归一化坐标） */
+  var GTS=[], QUERIES=[], i;
+  for(i=0;i<60;i++){ GTS.push([rng(), rng(), 0.06+rng()*0.14, 0.08+rng()*0.16]); }
+  for(i=0;i<300;i++){ QUERIES.push([rng(), rng()]); }
+  function stats(){
+    var nGT, pos;
+    if(mode==='o2o'){ nGT=Math.min(8, GTS.length); pos=nGT; }
+    else if(mode==='dense'){ nGT=Math.min(Math.round(6.5*tiles), 25); pos=nGT; }
+    else { nGT=Math.min(Math.round(6.5*tiles), 25); pos=Math.min(80, nGT*6+Math.round(tiles*3)); }
+    return [nGT, pos];
+  }
+  function draw(){
+    var fr=fitCanvas(cv), ctx=fr[0], W=fr[1], H=fr[2];
+    ctx.clearRect(0,0,W,H);
+    var st=stats(), nGT=st[0], pos=st[1];
+    /* 左：训练图可视化 */
+    var LW=W*0.60, X0=30, Y0=52, X1=LW-20, Y1=H-40;
+    ctx.fillStyle='#f6f5f1'; ctx.fillRect(X0,Y0,X1-X0,Y1-Y0);
+    ctx.strokeStyle=LINE; ctx.strokeRect(X0,Y0,X1-X0,Y1-Y0);
+    if(mode!=='o2o' && tiles>1){ /* Mosaic 分割线 */
+      ctx.strokeStyle='#d8d2c2'; ctx.setLineDash([5,4]);
+      if(tiles>=2){ ctx.beginPath(); ctx.moveTo((X0+X1)/2,Y0); ctx.lineTo((X0+X1)/2,Y1); ctx.stroke(); }
+      if(tiles>=3){ ctx.beginPath(); ctx.moveTo(X0,(Y0+Y1)/2); ctx.lineTo(X1,(Y0+Y1)/2); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    var label = mode==='o2o' ? '原始训练图（每图 ~7 目标）' : (mode==='dense' ? 'Dense O2O 增密图（Mosaic×'+tiles+' + MixUp）' : 'O2M 参照：同图但允许一对多分配');
+    ctx.fillText(label, X0, 30);
+    /* 背景查询 */
+    var qi;
+    for(qi=0;qi<220;qi++){
+      var q=QUERIES[qi];
+      ctx.fillStyle='#c3c7d6';
+      ctx.fillRect(X0+q[0]*(X1-X0)-1.5, Y0+q[1]*(Y1-Y0)-1.5, 3, 3);
+    }
+    /* GT 框 + 正样本 */
+    var g, perGT = mode==='o2m' ? Math.max(1, Math.round(pos/Math.max(1,nGT))) : 1;
+    var drawn=0;
+    for(g=0; g<nGT && g<GTS.length; g++){
+      var b=GTS[g];
+      var bx=X0+b[0]*(X1-X0)-b[2]*(X1-X0)/2, by=Y0+b[1]*(Y1-Y0)-b[3]*(Y1-Y0)/2;
+      var bw=b[2]*(X1-X0), bh=b[3]*(Y1-Y0);
+      ctx.strokeStyle=WARM; ctx.lineWidth=1.8;
+      ctx.strokeRect(bx,by,bw,bh);
+      for(var k2=0;k2<perGT && drawn<pos;k2++,drawn++){
+        var jx=(k2===0)?0.5:0.2+0.6*((k2*0.37)%1), jy=(k2===0)?0.5:0.2+0.6*((k2*0.61)%1);
+        ctx.fillStyle=ACC;
+        ctx.beginPath();
+        ctx.arc(bx+bw*jx, by+bh*jy, mode==='o2m'?3.2:5, 0, 6.284);
+        ctx.fill();
+      }
+    }
+    ctx.lineWidth=1;
+    /* 右：统计面板 */
+    var PX=LW+20, PW=W-PX-30;
+    ctx.fillStyle='#eef1fd'; ctx.fillRect(PX, 52, PW, 130);
+    ctx.strokeStyle='#c3cdfa'; ctx.strokeRect(PX, 52, PW, 130);
+    ctx.fillStyle=ACC; ctx.font='700 30px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(String(pos), PX+PW/2, 100);
+    ctx.fillStyle=INKSOFT; ctx.font='11.5px sans-serif';
+    ctx.fillText('正样本数（被监督的预测）', PX+PW/2, 122);
+    ctx.fillText('GT 目标数：'+nGT+' · 查询总数：300', PX+PW/2, 142);
+    ctx.fillText('监督密度：'+ (pos/3).toFixed(1) +'% 查询获正梯度', PX+PW/2, 160);
+    /* 对比条形 */
+    var bars=[['O2O 原始', mode==='o2o'?pos:7, ACC],['Dense O2O', mode==='dense'?pos:25, GRN],['O2M SimOTA', mode==='o2m'?pos:83, WARM]];
+    var BY=230, BH=H-BY-50;
+    ctx.textAlign='left';
+    bars.forEach(function(bb, bi){
+      var y=BY+bi*(BH/3+14);
+      ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif';
+      ctx.fillText(bb[0], PX, y-6);
+      var wpx=(bb[1]/90)*PW*0.72;
+      ctx.fillStyle=bb[2]; ctx.globalAlpha=0.85;
+      ctx.fillRect(PX, y, wpx, 16);
+      ctx.globalAlpha=1;
+      ctx.fillStyle=INK; ctx.font='700 11px sans-serif';
+      ctx.fillText(String(bb[1]), PX+wpx+6, y+12);
+    });
+    var msg = mode==='o2o'
+      ? 'O2O：匈牙利匹配每目标只配 1 个查询——'+nGT+' 个目标只有 <b>'+pos+'</b> 个正样本（峰值不足 10），300 个查询里 97% 只学「我是背景」。监督稀疏，收敛自然慢。'
+      : mode==='dense'
+      ? 'Dense O2O：Mosaic×'+tiles+' 把每图目标增密到 <b>'+nGT+'</b> 个（峰值 ~25），匹配逻辑一行未改，正样本自然增至 <b>'+pos+'</b>——监督密度翻倍以上，计算零额外开销（1.183h vs 1.181h/epoch）。'
+      : 'O2M（SimOTA）参照：同一张图允许一对多分配，正样本可达 <b>'+pos+'</b>（论文统计可超 80，与 O2O 差近 10×）。Dense O2O 用「真目标增密」逼近这个密度，却不破坏一对一的端到端性质。';
+    read.innerHTML=msg;
+  }
+  document.querySelectorAll('#dm-mode button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#dm-mode button').forEach(function(x){ x.classList.toggle('on',x===b); });
+      mode=b.dataset.m; draw();
+    });
+  });
+  document.getElementById('dm-k').addEventListener('input',function(){
+    tiles=parseInt(this.value,10);
+    kv.textContent = tiles===1 ? '不拼接' : (tiles+' 图 Mosaic');
+    draw();
+  });
+  draw();
+})();
+
+/* ---------- 演示 2：MAL vs VFL 损失曲线 ---------- */
+(function(){
+  var cv=document.getElementById('cv-mal'); if(!cv) return;
+  var read=document.getElementById('ml-read');
+  var qv=document.getElementById('ml-q-v');
+  var show='both', q=0.05, G=1.5, VA=0.75, VG=2;
+  function mal(p, q){
+    if(q<=0) return -Math.pow(p,G)*Math.log(1-p);
+    var qg=Math.pow(q,G);
+    return -(qg*Math.log(p) + (1-qg)*Math.log(1-p));
+  }
+  function vfl(p, q){
+    if(q<=0) return -VA*Math.pow(p,VG)*Math.log(1-p);
+    return -q*(q*Math.log(p) + (1-q)*Math.log(1-p));
+  }
+  function draw(){
+    var fr=fitCanvas(cv), ctx=fr[0], W=fr[1], H=fr[2];
+    ctx.clearRect(0,0,W,H);
+    var X0=W*0.08, X1=W*0.94, Y0=46, Y1=H-64;
+    /* 坐标轴与网格 */
+    ctx.strokeStyle=LINE; ctx.fillStyle=INKSOFT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    var gx, gy;
+    for(var pi=0; pi<=10; pi++){
+      gx=X0+pi/10*(X1-X0);
+      ctx.strokeStyle = pi%5===0 ? '#d8d2c2' : '#ede8da';
+      ctx.beginPath(); ctx.moveTo(gx,Y0); ctx.lineTo(gx,Y1); ctx.stroke();
+      if(pi%2===0) ctx.fillText((pi/10).toFixed(1), gx, Y1+16);
+    }
+    var YMAX = q<0.3 ? 8 : 4;
+    for(var li=0; li<=4; li++){
+      gy=Y1-li/4*(Y1-Y0);
+      ctx.strokeStyle='#ede8da';
+      ctx.beginPath(); ctx.moveTo(X0,gy); ctx.lineTo(X1,gy); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((YMAX*li/4).toFixed(1), X0-8, gy+4); ctx.textAlign='center';
+    }
+    ctx.fillStyle=INKSOFT; ctx.textAlign='center';
+    ctx.fillText('预测置信度 p →', (X0+X1)/2, H-24);
+    ctx.save(); ctx.translate(20,(Y0+Y1)/2); ctx.rotate(-1.5708); ctx.fillText('损失', 0, 0); ctx.restore();
+    function curve(fn, color, dash){
+      ctx.strokeStyle=color; ctx.lineWidth=2.4; ctx.setLineDash(dash||[]);
+      ctx.beginPath();
+      var started=false, i2;
+      for(i2=1;i2<=200;i2++){
+        var p=i2/200*0.995+0.001;
+        var v=fn(p);
+        if(v>YMAX*1.02){ started=false; continue; }
+        var x=X0+(p)*(X1-X0), y=Y1-(v/YMAX)*(Y1-Y0);
+        if(!started){ ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+      }
+      ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
+    }
+    curve(function(p){ return mal(p,0); }, '#8a90a3', [5,4]);      /* 负样本分支（MAL 形态） */
+    curve(function(p){ return mal(p,q); }, ACC);                    /* MAL 正样本 */
+    if(show==='both') curve(function(p){ return vfl(p,q); }, WARM); /* VFL 正样本 */
+    /* 标注 */
+    ctx.fillStyle=ACC; ctx.textAlign='left'; ctx.font='11.5px sans-serif';
+    ctx.fillText('MAL 正样本（q^γ 标签）', X0+14, Y0+18);
+    if(show==='both'){ ctx.fillStyle=WARM; ctx.fillText('VFL 正样本（q 标签 + α 平衡）', X0+14, Y0+38); }
+    ctx.fillStyle='#8a90a3'; ctx.fillText('灰虚线：未匹配分支（两者同形）', X0+14, Y0+58);
+    var m05=mal(0.5,q), m09=mal(0.9,q), v05=vfl(0.5,q), v09=vfl(0.9,q);
+    var qual = q<0.3 ? '低质量匹配' : (q>0.8 ? '高质量匹配' : '中等质量匹配');
+    var msg;
+    if(q<0.3){
+      msg='q = <b>'+q.toFixed(2)+'</b>（'+qual+'）：MAL 在 p=0.9 处损失 <b>'+m09.toFixed(2)+'</b>，是 VFL（'+v09.toFixed(2)+'）的 <b>'+(m09/Math.max(v09,1e-6)).toFixed(1)+'×</b>——置信度报得越高、惩罚越陡，模型被迫修正或压低这类「半吊子匹配」。VFL 曲线几乎平坦（论文图 3 的 ⋆ 处），低质量匹配无人管教。';
+    } else if(q>0.8){
+      msg='q = <b>'+q.toFixed(2)+'</b>（'+qual+'）：MAL 与 VFL 曲线几乎重合（p=0.9 处 '+m09.toFixed(2)+' vs '+v09.toFixed(2)+'）——对好匹配的激励分毫未损。MAL 的收益全部来自低质量端，高质量端零代价。';
+    } else {
+      msg='q = <b>'+q.toFixed(2)+'</b>（'+qual+'）：MAL 曲线开始抬升（p=0.9 处 MAL '+m09.toFixed(2)+' vs VFL '+v09.toFixed(2)+'），q^γ 的压扁效应随 q 增大而减弱——惩罚强度随匹配质量自适应。';
+    }
+    read.innerHTML=msg;
+  }
+  document.querySelectorAll('#ml-curve button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#ml-curve button').forEach(function(x){ x.classList.toggle('on',x===b); });
+      show=b.dataset.c; draw();
+    });
+  });
+  document.getElementById('ml-q').addEventListener('input',function(){
+    q=parseInt(this.value,10)/100;
+    qv.textContent='q = '+q.toFixed(2)+(q<0.3?'（低质量匹配）':(q>0.8?'（高质量匹配）':''));
+    draw();
+  });
+  draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

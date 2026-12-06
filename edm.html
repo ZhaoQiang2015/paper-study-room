@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDM 深度解读 · 把扩散模型的「设计空间」厘清</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock,.codewrap{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots i,.codehead .dots span{width:11px;height:11px;border-radius:50%;display:block}
+.codehead .dots i:nth-child(1),.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots i:nth-child(2),.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots i:nth-child(3),.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre,.codewrap pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code,.codewrap pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-title{font-family:var(--serif);font-size:16px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="edm">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 60 篇 · 生成模型与扩散</div>
+<h1>EDM：把扩散模型的「设计空间」厘清</h1>
+<div class="en">EDM: Elucidating the Design Space of Diffusion-Based Generative Models</div>
+<div class="meta"><span class="chip"><b>NVIDIA</b> · NeurIPS 2022</span><span class="chip">arXiv <a href="https://arxiv.org/abs/2206.00364" target="_blank">2206.00364</a></span><span class="chip">设计空间厘清 · 采样器改进 · 训练技巧</span><span class="chip">系列 60 / 111 篇</span></div>
+<p class="abstract">2022 年的扩散论文总把「模型架构」和「采样/训练过程」的改进搅在一起：VE、VP、DDIM、DDPM 各是一套打包出售的黑话，一次 FID 改进很难归因。EDM（Karras 等，NVIDIA）把整个领域重新整理成一个干净的<b>设计空间</b>：前向过程固定为最简单的「加噪到 σ」，一切自由度收敛到三个可分离的旋钮——<b>采样器</b>（二阶 Heun 确定性 ODE）、<b>噪声调度与损失加权</b>（σ 的采样分布）、<b>预条件化</b>（c_skip / c_out / c_in / c_noise）。每个旋钮单独消融、结论清晰可操作，CIFAR-10 无条件 FID 打到 <b>1.97</b>、ImageNet-64 重训后 <b>1.36</b>，且只需 <b>35 次网络评估</b>。此后它成为所有扩散/流模型工程实践的事实参考书，也直接启发了本系列的 CM × FM × DiT 篇。</p>
+<div class="hero-stats">
+<div class="hs"><div class="v">1.97</div><div class="k">CIFAR-10 无条件 FID（当时 SOTA，条件版 1.79）</div></div>
+<div class="hs" style="--hc:var(--warm)"><div class="v">1.36</div><div class="k">ImageNet-64 条件 FID（重训后新 SOTA）</div></div>
+<div class="hs" style="--hc:var(--green)"><div class="v">NFE 35</div><div class="k">确定性采样网络评估次数（此前需 256–8192）</div></div>
+<div class="hs" style="--hc:var(--purple)"><div class="v">1 套</div><div class="k">统一连续时间框架，三个旋钮可分离消融</div></div>
+</div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#s1">背景：扩散改进的「乱麻」与 EDM 的整理目标</a></li>
+      <li><a href="#s2">统一框架：p(x;σ) 与 score = (D−x)/σ² 的最简形式</a></li>
+      <li><a href="#s3">采样器：从一阶 Euler 到二阶 Heun，确定性 ODE 的价值</a></li>
+      <li><a href="#s4">预条件化与训练：σ 采样分布、损失加权与增广技巧</a></li>
+      <li><a href="#s5">代码实现：预条件化包装 + Heun 采样循环</a></li>
+      <li><a href="#s6">实验：CIFAR-10 / ImageNet 主表、NFE 扫描与消融矩阵</a></li>
+      <li><a href="#s7">局限：仍是多步采样，对 σ 调度敏感</a></li>
+      <li><a href="#s8">后续进展与总结：从 EDM2 到一致性模型与流匹配</a></li>
+    </ol>
+  </div>
+</header>
+<main>
+<section id="s1"><h2><span>01</span>背景：扩散改进的「乱麻」与 EDM 的整理目标</h2>
+<p>2020–2022 年，扩散模型以惊人的速度迭代：DDPM（Ho et al., 2020）给出离散时间马尔可夫链视角，Score SDE（Song et al., 2021）把 VE / VP / sub-VP 统一进随机微分方程，DDIM 提出非马尔可夫加速采样，各家再配上不同的网络参数化（预测 ε、预测 x₀、预测 score）、不同的时间步调度、不同的损失加权。问题在于：<b>每篇论文都把这些自由度打包成一个「套餐」出售</b>。当一篇论文报告 FID 改进时，读者无法判断功劳属于架构、采样器、调度还是参数化；同一个底层理论（score matching + SDE）被用互不兼容的记号反复重新推导。</p>
+<div class="callout warm"><span class="t">EDM 的整理目标</span>把「哪些东西其实可以自由组合」这件事本身说清楚：给定一个训练好的去噪器，采样器、调度、预条件化都应当能像旋钮一样独立拧动、独立消融。理论框架一旦归一，工程改进就可以逐项归因、逐项复用。</div>
+<p>Karras 等人的做法有三层。其一，<b>理论归一</b>：抛弃离散时间步与方差日程的黑话，整个扩散过程只用一个量描述——噪声标准差 \(\sigma\)。其二，<b>设计空间表格化</b>：论文用一张大表（Table 1）枚举了采样与训练的全部具体选择，VE / VP / DDIM 等都退化为表中的特定填法。其三，<b>逐项消融</b>：先固定别人训练好的网络，只换采样器（Table 3）；再固定采样器，逐项叠加训练改进（Table 2 的配置 A→F），每一步的 FID 变化都有明确归属。</p>
+<p>这种「厘清」本身就是一种方法论贡献。它直接产出的数字也足够硬：在不改动任何网络架构的前提下，仅凭采样器与调度重设计，就把 Song et al. 预训练模型在 CIFAR-10 上达到相近 FID 所需的网络评估次数（NFE）从 <b>256（VP）压到 35、从 8192（VE）压到 27</b>；配合训练侧改进后，CIFAR-10 无条件 FID 1.97、条件 FID 1.79，双双刷新 SOTA。</p>
+</section>
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="420" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">EDM：统一扩散模型设计空间</text>
+<rect x="40" y="80" width="170" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="125.0" y="110.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">VE（方差爆炸）</text>
+<rect x="40" y="160" width="170" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="125.0" y="190.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">VP（方差保持）</text>
+<rect x="40" y="240" width="170" height="52" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="125.0" y="270.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">iDDPM / DDPM</text>
+<line x1="210" y1="106" x2="376" y2="196" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="210" y1="186" x2="376" y2="216" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="210" y1="266" x2="376" y2="238" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="226" y="148" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">视为设计空间特例</text>
+<rect x="380" y="180" width="200" height="100" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="480.0" y="226.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">EDM 统一框架</text>
+<text x="480.0" y="242.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">模块化设计空间</text>
+<rect x="330" y="48" width="300" height="74" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="480.0" y="81.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">预处理（Preconditioning）</text>
+<text x="480.0" y="97.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">c_in·c_out·c_skip·c_noise(σ) 缩放</text>
+<line x1="480" y1="180" x2="480" y2="126" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="640" y="180" width="280" height="100" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="780.0" y="218.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">采样器（Sampler）</text>
+<text x="780.0" y="234.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">Heun 二阶求解</text>
+<text x="780.0" y="250.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">σ(t) 噪声时间表</text>
+<line x1="580" y1="230" x2="636" y2="230" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="330" y="330" width="300" height="74" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="480.0" y="363.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">训练（Training）</text>
+<text x="480.0" y="379.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">损失权重 λ(σ) · σ 采样分布 p(σ)</text>
+<line x1="480" y1="280" x2="480" y2="326" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+</svg>
+
+<figcaption>图 · EDM 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="s2"><h2><span>02</span>统一框架：p(x;σ) 与 score = (D−x)/σ² 的最简形式</h2>
+<p>EDM 的第一步是把前向过程写成最朴素的形式。对任意噪声水平 \(\sigma\)，加噪样本 \(y = x + n,\ n \sim \mathcal{N}(0, \sigma^2 I)\)，其边际分布就是数据分布与高斯的卷积：</p>
+$$p(y;\sigma) = p_{\text{data}} \circledast \mathcal{N}(0,\sigma^2 I)$$
+<p>整个生成问题归结为：从 \(y \sim \mathcal{N}(0, \sigma_{\max}^2 I)\) 出发，沿 \(\sigma\) 从大到小逐步「去噪」到 \(\sigma \approx 0\)。核心工具是<b>去噪器</b>（denoiser）\(D(x;\sigma)\)——对加噪样本的最小二乘最优清理，它与 score 之间存在精确的代数关系（Tweedie 公式的直接推论）：</p>
+$$\nabla_x \log p(x;\sigma) = \frac{D(x;\sigma) - x}{\sigma^2} \tag{1}$$
+<div class="cap">式 (1) 是 EDM 全部故事的枢纽：score（指向数据流形方向的场）与去噪器互为 trivial 换算。训练时用回归学 \(D\)，采样时除以 \(\sigma^2\) 即得 score——无需再区分「预测噪声」「预测 x₀」等流派，它们只是 \(D\) 的线性重参数化。</div>
+<p>在 Song et al. 的一般 SDE 框架下，与任意噪声日程 \(\sigma(t)\)、缩放 \(s(t)\) 对应的概率流 ODE（probability flow ODE）为：</p>
+$$dx = \Big[\dot{s}(t)/s(t)\Big]\,x\,dt - \dot{\sigma}(t)\,\sigma(t)\,s(t)^2\,\nabla_x\log p\Big(\frac{x}{s(t)};\sigma(t)\Big)dt \tag{2}$$
+<div class="cap">EDM 的化简：直接取 \(\sigma(t)=t,\ s(t)=1\)。这不是近似，而是坐标选择——任何 \((\sigma(t), s(t))\) 日程都可以通过变量替换写成这种形式。此时 ODE 简化为 \(dx/dt = \big(x - D(x;t)\big)/t\)，方向场就是「当前位置指向去噪结果」的向量除以 \(t\)。VE、VP 等日程全部退化为该 ODE 下的不同时间参数化。</div>
+<p>训练目标同样极简：随机采一个噪声水平 \(\sigma \sim p_{\text{train}}\)，回归去噪误差：</p>
+$$\mathbb{E}_{\sigma \sim p_{\text{train}}}\;\mathbb{E}_{x, n}\;\lambda(\sigma)\,\big\| D(x + n;\sigma) - x \big\|^2 \tag{3}$$
+<div class="cap">式 (3) 中只剩两个真正的自由度：σ 的采样分布 \(p_{\text{train}}\) 与损失权重 \(\lambda(\sigma)\)。它们就是第 04 节要拧的「旋钮」；而 \(D\) 本身还要经过预条件化包装（第 04 节式 (5)），保证裸网络 \(F_\theta\) 的输入输出在各 σ 下都有良好尺度。</div>
+<div class="callout"><span class="t">为什么这个化简重要</span>在连续时间坐标下，「采样」变成一个纯粹的数值分析问题：给定 ODE 与方向场，选什么求解器、什么步长网格。架构、训练、采样三条线自此正交——这正是后来流匹配、整流、一致性模型等工作能直接对话的共同语言。</div>
+</section>
+<section id="s3"><h2><span>03</span>采样器：从一阶 Euler 到二阶 Heun，确定性 ODE 的价值</h2>
+<p>把采样视为 ODE 数值积分后，第一个旋钮自然是<b>时间步网格</b>。EDM 的网格不是等距也不是等比，而是用指数 \(\rho\) 在高噪声端放粗、低噪声端加密：</p>
+$$\sigma_i = \Big(\sigma_{\max}^{1/\rho} + \frac{i}{N-1}\big(\sigma_{\min}^{1/\rho} - \sigma_{\max}^{1/\rho}\big)\Big)^{\rho},\quad i = 0,\dots,N-1,\quad \rho = 7 \tag{4}$$
+<div class="cap">默认 \(\sigma_{\min}=0.002,\ \sigma_{\max}=80\)。\(\rho=7\) 意味着步长在低 σ 区域急剧缩小——那里 ODE 方向场曲率最大、最需要细网格；高噪声区域方向场接近线性，大步长几乎无损。</div>
+<p>第二个旋钮是<b>求解器阶数</b>。一阶 Euler 每步 1 次网络评估（NFE），局部误差 \(\mathcal{O}(\Delta t^2)\)；EDM 采用二阶 Heun（显式梯形法）：先 Euler 试走一步，再在终点补一次评估做梯形校正：</p>
+$$x_{i+1} = x_i + (t_{i+1} - t_i)\cdot\frac{d_i + d'_{i}}{2},\qquad d_i = \frac{x_i - D(x_i;t_i)}{t_i},\quad d'_i = \frac{x'_{i+1} - D(x'_{i+1};t_{i+1})}{t_{i+1}} \tag{5}$$
+<div class="cap">Heun 每步 2 NFE，但局部误差降到 \(\mathcal{O}(\Delta t^3)\)。最后一步 \(t_{i+1}=0\) 时方向场无定义，跳过校正、保留 Euler 步。因此 \(N\) 步 Heun 的代价是 \(2N-1\) 次评估：CIFAR-10 的标准配置 NFE=35 即 18 步。论文 Fig. 2 显示：在同一 NFE 预算下，Heun 几乎总是优于 Euler——低预算时差距可达数倍 FID。</div>
+<h3><span class="no">3.1</span>为什么坚持确定性？</h3>
+<p>EDM 也系统研究了随机采样（论文 Algorithm 2 的 stochastic churn：每步先把 σ 临时抬高、注入新噪声再降下来，等价于在 Langevin 与 ODE 之间插值）。结论颇有深意：<b>模型越差，随机性越能「遮丑」</b>——对 Song et al. 的预训练 VE 模型，churn 能把 FID 从 3.01 改善到 2.27（代价是 NFE 涨到 511）；<b>模型越好，随机性越是净伤害</b>——在 EDM 自己的训练配置下，任何量的 churn 都在损害 FID。确定性 ODE 采样还附带一系列工程红利：轨迹可逆（可做图像编辑、插值）、latent 可复现（固定 x₀ 即固定样本）、NFE-质量曲线平滑可外推。这也是后来 DDIM、DPM-Solver、流匹配全军倒向 ODE 的原因。</p>
+<div class="demo"><div class="demo-t">演示 1 · σ 调度与 NFE：Euler 与 Heun 的轨迹对比</div><div class="demo-s">二维玩具：数据分布是一段圆弧（灰色点），去噪器 D(x;σ) 有解析形式（对圆弧做高斯卷积的后验均值）。6 条轨迹从 σ=3 的高斯噪声出发沿 ρ=7 网格积分到 σ≈0。切换求解器并拖动 NFE：低预算时 Euler 明显「切弯抄近道」，端点偏离圆弧；Heun 在同样评估预算下仍贴合。右下小图是两种求解器的端点误差–NFE 曲线（对数轴），白点为当前设置。</div>
+<canvas id="cv-edm" width="960" height="400"></canvas>
+<div class="demo-btns">
+<button class="btn on" data-solver="heun">Heun（二阶）</button><button class="btn" data-solver="euler">Euler（一阶）</button>
+<span class="dslider">NFE 预算 <input type="range" id="sl-nfe" min="10" max="100" step="2" value="20"><span class="dv" id="dv-nfe">20</span></span>
+</div>
+<div class="demo-read" id="read-edm"></div>
+<div class="demo-note">示意模型：公平比较按 NFE（网络评估次数）对齐——同样预算下 Heun 的步数减半（每步 2 次评估）。端点误差对 6 条轨迹取平均，参考解为 1000 步 Heun。读数由当前 toy 的几何实时计算，定性结论（二阶求解器在低 NFE 下优势巨大）与论文 Fig. 2 一致。</div></div>
+</section>
+<section id="s4"><h2><span>04</span>预条件化与训练：σ 采样分布、损失加权与增广技巧</h2>
+<p>采样侧厘清之后，EDM 转向训练侧的三个旋钮。第一个是<b>预条件化</b>（preconditioning）：不让裸网络 \(F_\theta\) 直接学 \(D\)，而是把 \(D\) 参数化为：</p>
+$$D(x;\sigma) = c_{\text{skip}}(\sigma)\,x + c_{\text{out}}(\sigma)\,F_\theta\big(c_{\text{in}}(\sigma)\,x,\; c_{\text{noise}}(\sigma)\big) \tag{6}$$
+$$\begin{aligned}
+c_{\text{skip}}(\sigma) &= \frac{\sigma_{\text{data}}^2}{(\sigma-\sigma_{\min})^2 + \sigma_{\text{data}}^2}, &
+c_{\text{out}}(\sigma) &= \frac{(\sigma-\sigma_{\min})\,\sigma_{\text{data}}}{\sqrt{\sigma^2 + \sigma_{\text{data}}^2}},\\[2pt]
+c_{\text{in}}(\sigma) &= \frac{1}{\sqrt{\sigma^2 + \sigma_{\text{data}}^2}}, &
+c_{\text{noise}}(\sigma) &= \tfrac{1}{4}\ln\sigma,
+\end{aligned} \tag{7}$$
+<div class="cap">设计原则（取数据标准差 \(\sigma_{\text{data}}=0.5\)）：\(c_{\text{in}}\) 使网络输入在各 σ 下保持单位方差；\(c_{\text{out}}\) 使训练目标 \(F_\theta\) 的有效幅度为 1；\(c_{\text{skip}}\) 在 \(\sigma\to\sigma_{\min}\) 时让 \(D\to x\)（没什么可去噪），在 \(\sigma\to\infty\) 时归零（一切靠网络）；\(c_{\text{noise}}\) 把跨越 5 个数量级的 σ 压缩到温和的数值范围。这组系数的净效果：裸网络永远工作在「舒适区」，极大放宽了对架构与初始化的要求。</div>
+<p>第二个旋钮回答「训练时应该多常采哪个 σ」。直觉上，中等噪声（图像语义尚存、细节被掩）对感知质量最关键，而 VP 式日程把绝大部分训练质量压在了高噪声端。EDM 直接给出对数正态分布：</p>
+$$\ln \sigma \sim \mathcal{N}(P_{\text{mean}}, P_{\text{std}}^2),\qquad P_{\text{mean}} = -1.2,\quad P_{\text{std}} = 1.2 \tag{8}$$
+$$\lambda(\sigma) = \frac{1}{c_{\text{out}}(\sigma)^2} = \frac{\sigma^2 + \sigma_{\text{data}}^2}{(\sigma\,\sigma_{\text{data}})^2} \tag{9}$$
+<div class="cap">式 (9) 的损失权重恰好抵消 \(c_{\text{out}}\) 的缩放，使各 σ 下的<b>有效损失权重均匀</b>——σ 对最终质量的贡献不再被参数化人为扭曲，完全由 \(p_{\text{train}}\) 决定。论文 Table 2 显示，预条件化（配置 D）与新损失/σ 分布（配置 E）的叠加是整个训练侧改进中降幅最大的一步。</div>
+<p>第三个旋钮是<b>防泄漏增广</b>（non-leaky augmentation），借自 StyleGAN3/ADA 的 GAN 训练经验：训练时对图像做随机几何变换（旋转、缩放、平移、翻转等 12 种），但把增广参数作为额外条件喂给网络；推理时增广参数置零，保证只生成「未增广」的图像。这把有限数据（CIFAR-10 仅 5 万张）的有效多样性扩大了一个量级，且不会把增广「漏」进生成结果。配置 F（叠加增广）后，CIFAR-10 条件/无条件 FID 分别打到 <b>1.79 / 1.97</b>，超过此前 1.85 / 2.10 的纪录。</p>
+<div class="callout green"><span class="t">工程启示</span>三个旋钮彼此正交：预条件化管「网络学什么」，σ 分布与加权管「训练往哪儿使力」，增广管「数据不够怎么办」。此后几乎所有扩散训练框架（含本系列 DiT 篇）都把这三件事做成独立配置项——这正是 EDM 想要的结果。</div>
+</section>
+<section id="s5"><h2><span>05</span>代码实现：预条件化包装 + Heun 采样循环</h2>
+<p>EDM 官方实现（NVlabs/edm）的优雅之处在于：采样器与网络完全解耦——采样器只调用「给 x 和 σ、返回 D(x;σ)」的黑盒，预条件化则把这个黑盒包装在任意裸网络外面。下面两段是全文最核心的代码（按官方代码改写，加中文注释）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">edm_core.py · EDM 预条件化 + Heun 采样器核心片段</span><button class="copybtn">复制</button></div><pre><code class="language-python">import torch
+
+# ============ 1. 预条件化包装: 把裸网络 F_θ 包装成去噪器 D(x; σ) ============
+class EDMPrecond(torch.nn.Module):
+    def __init__(self, model, sigma_min=0.0, sigma_max=float('inf'), sigma_data=0.5):
+        super().__init__()
+        self.model = model                  # 裸网络 F_θ (如 ADM U-Net)
+        self.sigma_min  = sigma_min
+        self.sigma_max  = sigma_max
+        self.sigma_data = sigma_data        # 数据标准差, 图像取 0.5
+
+    def forward(self, x, sigma, class_labels=None):
+        x     = x.to(torch.float32)
+        sigma = sigma.to(torch.float32).reshape(-1, 1, 1, 1)
+        sd    = self.sigma_data
+        # ---- 式 (7): 四个预条件化系数 ----
+        c_skip  = sd**2 / ((sigma - self.sigma_min)**2 + sd**2)   # σ→0 时 D→x
+        c_out   = (sigma - self.sigma_min) * sd / (sigma**2 + sd**2).sqrt()
+        c_in    = 1 / (sd**2 + sigma**2).sqrt()   # 网络输入恒为单位方差
+        c_noise = sigma.log() / 4                 # 压缩 5 个数量级的 σ
+        # ---- 式 (6): D = c_skip·x + c_out·F(c_in·x, c_noise) ----
+        F_x = self.model(c_in * x, c_noise.flatten(), class_labels=class_labels)
+        D_x = c_skip * x + c_out * F_x
+        # σ 越界时退化为恒等映射 (数值保护)
+        return torch.where((sigma < self.sigma_min) | (sigma > self.sigma_max), x, D_x)
+
+# ============ 2. 确定性 Heun 采样器 (EDM Algorithm 1) ============
+@torch.no_grad()
+def edm_sampler(net, latents, class_labels=None, num_steps=18,
+                sigma_min=0.002, sigma_max=80, rho=7):
+    # ---- 式 (4): ρ=7 时间步网格, 高噪声粗 / 低噪声细 ----
+    i = torch.arange(num_steps, dtype=torch.float64, device=latents.device)
+    t_steps = (sigma_max ** (1/rho) + i / (num_steps - 1)
+               * (sigma_min ** (1/rho) - sigma_max ** (1/rho))) ** rho
+    t_steps = torch.cat([t_steps, torch.zeros_like(t_steps[:1])])  # 末尾补 t=0
+
+    x_next = latents.to(torch.float64) * t_steps[0]   # x ~ N(0, σ_max²·I)
+    for i, (t_cur, t_next) in enumerate(zip(t_steps[:-1], t_steps[1:])):
+        x_cur = x_next
+        # ---- Heun 第 1 次评估: Euler 预测步 ----
+        d_cur  = (x_cur - net(x_cur, t_cur, class_labels)) / t_cur   # ODE 导数
+        x_next = x_cur + (t_next - t_cur) * d_cur
+        # ---- Heun 第 2 次评估: 梯形校正 (t=0 的最后一步跳过) ----
+        if t_next > 0:
+            d_prime = (x_next - net(x_next, t_next, class_labels)) / t_next
+            x_next  = x_cur + (t_next - t_cur) * (d_cur + d_prime) / 2
+    return x_next   # num_steps=18 → NFE = 2×18−1 = 35
+
+# ============ 3. 训练损失: ln σ ~ N(−1.2, 1.2²), 有效权重均匀 ============
+class EDMLoss:
+    P_mean, P_std, sigma_data = -1.2, 1.2, 0.5
+    def __call__(self, net, images, labels=None):
+        rnd    = torch.randn([images.shape[0], 1, 1, 1], device=images.device)
+        sigma  = (rnd * self.P_std + self.P_mean).exp()          # 式 (8)
+        weight = (sigma**2 + self.sigma_data**2) / (sigma * self.sigma_data)**2  # 式 (9)
+        n      = torch.randn_like(images) * sigma                # 前向加噪
+        loss   = weight * ((net(images + n, sigma, labels) - images) ** 2)
+        return loss.mean()</code></pre></div>
+<p>三个细节值得停留：其一，<b>net 永远是预条件化后的 \(D\)</b>，采样循环里出现的 <code>(x − net(x,t))/t</code> 正是式 (2) 化简后的 ODE 方向场——代码与公式逐行对应；其二，整个采样器<b>对架构零假设</b>，同一个函数可以套在 DDPM++、NCSN++、ADM 任何网络上，这就是「设计空间解耦」在代码层面的样子；其三，采样用 float64 累积，避免 35 步长程积分中的精度损失——这类数值细节正是 EDM 论文附录反复打磨的地方。</p>
+</section>
+<section id="s6"><h2><span>06</span>实验：CIFAR-10 / ImageNet 主表、NFE 扫描与消融矩阵</h2>
+<h3><span class="no">6.1</span>只换采样器：同一预训练网络的效率跃迁</h3>
+<p>第一组实验固定 Song et al. 的预训练网络不动，只替换采样器与调度——这是对「设计空间解耦」最直接的检验：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · 相同预训练模型，原始采样器 vs EDM 采样器（FID / NFE）</caption>
+<tr><th>预训练模型</th><th>原始采样器（FID · NFE）</th><th>EDM 确定性采样器（FID · NFE）</th><th>黑盒 RK45（FID · NFE）</th></tr>
+<tr><td>无条件 CIFAR-10（VP 训练）</td><td class="num">2.94 · 256</td><td class="num hl" style="background:var(--accent-soft)"><b>3.01 · 35</b></td><td class="num">2.94 · 115</td></tr>
+<tr><td>无条件 CIFAR-10（VE 训练）</td><td class="num">5.45 · 8192</td><td class="num hl" style="background:var(--accent-soft)"><b>3.73 · 27</b></td><td class="num">3.69 · 93</td></tr>
+<tr><td>条件 ImageNet-64（ADM）</td><td class="num">2.85 · 250</td><td class="num hl" style="background:var(--accent-soft)"><b>2.64 · 79</b></td><td class="num">2.66 · 131</td></tr>
+</table></div>
+<p>解读：达到相近 FID 的代价下降了近一个数量级（VP 256→35，VE 8192→27），且 EDM 的手设计网格（ρ=7 + Heun）还优于通用自适应步长的 RK45——说明<b>针对扩散 ODE 结构特化的网格设计本身就有信息量</b>。再配上 EDM 预条件化重解释网络输出，ADM 的 ImageNet-64 FID 进一步从 2.07 降到接近 SOTA 的 1.55。</p>
+<h3><span class="no">6.2</span>训练改进的逐项消融（配置 A→F）</h3>
+<div class="abla">
+<div class="card"><div class="delta">3.01</div><div class="lbl"><b>A · 基线</b>：Song et al. 原始 VP 训练配置（无条件 CIFAR-10 FID）</div></div>
+<div class="card"><div class="delta">2.31</div><div class="lbl"><b>B+C · 调参与容量重分配</b>：超参微调、把容量挪到低分辨率层</div></div>
+<div class="card"><div class="delta">2.29</div><div class="lbl"><b>D · + 预条件化</b>：式 (6)(7) 包装，单独看平淡，是为下一步铺路</div></div>
+<div class="card"><div class="delta down" style="color:var(--green)">2.05</div><div class="lbl"><b>E · + 新损失与 σ 分布</b>：式 (8)(9)，论文称 dramatic improvement 的最大单步</div></div>
+<div class="card"><div class="delta down" style="color:var(--green)">1.97</div><div class="lbl"><b>F · + 防泄漏增广</b>：StyleGAN 式几何增广 + 条件化，无条件 SOTA</div></div>
+<div class="card"><div class="delta down" style="color:var(--green)">1.79</div><div class="lbl"><b>F · 条件版本</b>：CIFAR-10 类条件 FID（此前纪录 1.85）</div></div>
+</div>
+<p>消融链条清晰展示了「拧旋钮」的价值：预条件化单独看几乎不涨点（2.31→2.29），但它把损失曲面归一化之后，σ 分布与加权（E）才能发挥出最大威力——这正是不做解耦就永远发现不了的交互结构。重训后的条件 ImageNet-64 模型最终 FID <b>1.36</b>，刷新 SOTA。</p>
+<h3><span class="no">6.3</span>主表与 NFE–质量权衡</h3>
+<div class="tblwrap"><table>
+<caption>表 2 · CIFAR-10 无条件生成主表（论文 Table 2 及对照，FID 越低越好）</caption>
+<tr><th>方法</th><th>训练框架</th><th class="num">FID</th><th class="num">NFE</th></tr>
+<tr><td>DDPM（Ho et al., 2020）</td><td>离散时间</td><td class="num">3.17</td><td class="num">1000</td></tr>
+<tr><td>Score SDE（NCSN++ cont.）</td><td>VE</td><td class="num">2.20</td><td class="num">2000</td></tr>
+<tr><td>此前最佳纪录（LSGM 等）</td><td>—</td><td class="num">2.10</td><td class="num">≥ 100</td></tr>
+<tr class="hl"><td><b>EDM（本篇，确定性 Heun）</b></td><td>统一 σ 框架</td><td class="num"><b>1.97</b></td><td class="num"><b>35</b></td></tr>
+</table></div>
+<p>关于 NFE 扫描还有一个耐人寻味的发现（论文 Fig. 5）：EDM 的 FID–NFE 曲线在 35 附近已接近平台期，继续加步收益极小；且在其自训练模型上，<b>确定性采样全程优于任何随机采样配置</b>——这与此前「随机采样是质量兜底」的社区共识相反，也预示了后来蒸馏类方法（一致性模型、渐进蒸馏）能把 NFE 压到个位数的理论空间。</p>
+</section>
+<section id="s7"><h2><span>07</span>局限：仍是多步采样，对 σ 调度敏感</h2>
+<ul>
+<li><b>仍是多步采样</b>：35 次网络评估在 2022 年是数量级改进，但对实时交互与大分辨率（每一步都要过完整 U-Net）依然昂贵。EDM 自己把这个问题暴露得最清楚——既然采样是确定性 ODE，那「沿轨迹蒸馏成少数几步」就是自然而然的下一步（一致性模型、渐进蒸馏、后来的 1–4 步模型都在回答这个 EDM 自己提出的开放问题）。</li>
+<li><b>对 σ 网格与超参敏感</b>：ρ=7、σ_min/σ_max、P_mean/P_std 都是按数据集手调的；论文坦率指出 ImageNet 与 CIFAR-10 的最优配置并不相同，网格错配会让低 NFE 质量明显退化。Heun 也不是免费午餐——每步 2 次评估意味着在「同 NFE」对比中步数减半，极低预算（NFE ≲ 10）时优势收窄。</li>
+<li><b>随机 churn 参数难调</b>：Algorithm 2 引入 S_churn、S_tmin、S_tmax、S_noise 一组新超参，且收益随模型质量反转（差模型受益、好模型受损），实践中容易被误用。</li>
+<li><b>评测维度单一</b>：几乎全部结论建立在 FID 上，对多样性、文本对齐、下游可用性等维度着墨很少；EDM2 与后续工作也指出 ImageNet 类别对 FID 的影响需要更细致的校正。</li>
+<li><b>工程细节依赖重</b>：防泄漏增广、EMA、快照选择（200 Mimg 训练中按 FID 挑最优快照）等配方对复现精度影响不小——「设计空间厘清」降低了理解成本，但没有降低训练算力门槛。</li>
+</ul>
+</section>
+<section id="s8"><h2><span>08</span>后续进展与总结：从 EDM2 到一致性模型与流匹配</h2>
+<div class="timeline">
+    <div class="tl-item open"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.06 · EDM 本篇</div>
+      <div class="tl-title">设计空间厘清，成为扩散工程的事实参考书</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2206.00364" target="_blank">arXiv 2206.00364</a>（NeurIPS 2022）：统一连续时间框架 + Heun 采样器 + 预条件化 + σ 分布/加权 + 防泄漏增广。代码与预训练模型开源（NVlabs/edm），其 edm_sampler 与 EDMPrecond 成为此后大量代码库直接拷贝的「标准件」。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2022.10–2023 · Flow Matching / Rectified Flow</div>
+      <div class="tl-title">把「加噪到 σ」换成直线插值路径</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2210.02747" target="_blank">Flow Matching（arXiv 2210.02747）</a>与 Rectified Flow（arXiv 2209.03003）继承 EDM 的连续时间 ODE 语言，但把前向过程改为噪声–数据的线性插值、训练目标改为回归速度场：轨迹更直、低 NFE 采样更稳，成为 2023 后文生图/机器人策略的主流配方。详见本系列 <a href="cmfmdit.html" target="_blank">CM × FM × DiT 篇</a>。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.03 · Consistency Models</div>
+      <div class="tl-title">直接回答「EDM 仍要多步」的局限</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2303.01469" target="_blank">arXiv 2303.01469</a>：把概率流 ODE 轨迹上的任意点蒸馏映射回轨迹终点，实现 1–2 步生成。其理论基础正是 EDM 厘清的确定性 ODE 与 score–denoiser 恒等式（式 1）。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2023.12 · EDM2</div>
+      <div class="tl-title">把设计空间方法论推进到 ImageNet-512</div></div>
+      <div class="tl-body"><a href="https://arxiv.org/abs/2312.02696" target="_blank">arXiv 2312.02696</a>（Karras et al.）：重新审视预条件化、网络形状、训练时长与引导方式，ImageNet-512 条件 FID 大幅超越 EDM 与同期 DiT，证明「逐项拧旋钮」的方法论在大分辨率上同样奏效。</div>
+    </div>
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div class="tl-head"><div class="tl-date">2024+ · 工程沿用与生态沉淀</div>
+      <div class="tl-title">LDM/SD 系全面采纳连续 σ 视角</div></div>
+      <div class="tl-body">LDM / Stable Diffusion 生态在后继版本中广泛吸收 EDM 式思想：v-parameterization 可视为预条件化的等价特例，连续 σ 采样与 Heun/DPM-Solver 类二阶求解器成为推理默认；EDM 的 σ 网格（ρ=7）至今仍是 k-diffusion 等采样库的常驻选项。</div>
+    </div>
+  </div>
+<h3><span class="no">8.1</span>总结</h3>
+<p>EDM 的贡献很难用「提出了什么新模块」来概括——它提出的是一套<b>坐标系</b>。在它之前，扩散模型的每次改进都裹挟在 VE/VP、ε/x₀ 预测、离散/连续时间的记号迷雾里；在它之后，前向过程只剩「加噪到 σ」，剩下的一切——采样器阶数、时间步网格、σ 训练分布、损失加权、预条件化——都是可以在统一框架下独立设计、独立消融的自由度。这种厘清直接带来了当时最好的数字（CIFAR-10 1.79/1.97、ImageNet-64 1.36、NFE 35），更重要的是它塑造了此后三年整个领域的提问方式：一致性模型问「ODE 轨迹能否一步走完」，流匹配问「插值路径能否比加噪路径更直」，EDM2 问「每个旋钮在大分辨率下是否仍然正确」。读懂 EDM，就拿到了阅读这一切后续工作的通用钥匙。</p>
+</section>
+</main>
+<footer>
+  <div class="refs">
+    <b>参考与延伸阅读</b>
+    <ol>
+      <li>Karras, Aittala, Aila, Laine. <a href="https://arxiv.org/abs/2206.00364" target="_blank">Elucidating the Design Space of Diffusion-Based Generative Models（EDM 本篇）</a>. NeurIPS 2022, arXiv:2206.00364 · 代码：<a href="https://github.com/NVlabs/edm" target="_blank">NVlabs/edm</a>.</li>
+      <li>Song et al. <a href="https://arxiv.org/abs/2011.13456" target="_blank">Score-Based Generative Modeling through Stochastic Differential Equations（Score SDE）</a>. ICLR 2021, arXiv:2011.13456.</li>
+      <li>Ho, Jain, Abbeel. <a href="https://arxiv.org/abs/2006.11239" target="_blank">Denoising Diffusion Probabilistic Models（DDPM）</a>. NeurIPS 2020, arXiv:2006.11239.</li>
+      <li>Karras et al. <a href="https://arxiv.org/abs/2312.02696" target="_blank">Analyzing and Improving the Training Dynamics of Diffusion Models（EDM2）</a>. CVPR 2024, arXiv:2312.02696.</li>
+      <li>Song et al. <a href="https://arxiv.org/abs/2303.01469" target="_blank">Consistency Models</a>. ICML 2023, arXiv:2303.01469.</li>
+      <li>Lipman et al. <a href="https://arxiv.org/abs/2210.02747" target="_blank">Flow Matching for Generative Modeling</a>. ICLR 2023, arXiv:2210.02747.</li>
+    </ol>
+  </div>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codewrap,.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1 · σ 调度与 NFE：Euler vs Heun ================= */
+(function(){
+  const cv=document.getElementById('cv-edm'); if(!cv) return;
+  const sl=document.getElementById('sl-nfe'), dv=document.getElementById('dv-nfe'),
+        read=document.getElementById('read-edm');
+
+  /* ---- 玩具模型: 数据 = 半径 2 的上半圆弧 (20°..160°), 去噪器有解析形式 ---- */
+  const R=2, A0=20*Math.PI/180, A1=160*Math.PI/180, NQ=361;
+  const MUX=new Float64Array(NQ), MUY=new Float64Array(NQ);
+  for(let k=0;k<NQ;k++){ const th=A0+(A1-A0)*k/(NQ-1); MUX[k]=R*Math.cos(th); MUY[k]=R*Math.sin(th); }
+  function Den(x,y,sig){            /* D(x;σ): 对圆弧做高斯卷积的后验均值 */
+    let sw=0, sx=0, sy=0; const inv=-0.5/(sig*sig);
+    for(let k=0;k<NQ;k++){
+      const dx=x-MUX[k], dy=y-MUY[k], w=Math.exp(inv*(dx*dx+dy*dy));
+      sw+=w; sx+=w*MUX[k]; sy+=w*MUY[k];
+    }
+    return [sx/sw, sy/sw];
+  }
+  const SMIN=0.02, SMAX=3.0, RHO=7;
+  function sched(N){                /* 式 (4) 的 ρ=7 网格 (toy 取 σmax=3) */
+    const t=new Float64Array(N), a=Math.pow(SMAX,1/RHO), b=Math.pow(SMIN,1/RHO);
+    for(let i=0;i<N;i++) t[i]=Math.pow(a+(b-a)*i/(N-1), RHO);
+    return t;
+  }
+  function deriv(x,y,t){ const d=Den(x,y,t); return [(x-d[0])/t, (y-d[1])/t]; }
+  function solve(x0,y0,N,method){   /* 返回轨迹 [{x,y}...]; Heun 每步 2 NFE */
+    const ts=sched(N), traj=[{x:x0,y:y0}];
+    let x=x0, y=y0;
+    for(let k=0;k<N-1;k++){
+      const t0=ts[k], t1=ts[k+1], dt=t1-t0;
+      const d0=deriv(x,y,t0);
+      const xe=x+dt*d0[0], ye=y+dt*d0[1];
+      if(method==='heun' && t1>0){
+        const d1=deriv(xe,ye,t1);
+        x=x+dt*(d0[0]+d1[0])/2; y=y+dt*(d0[1]+d1[1])/2;
+      } else { x=xe; y=ye; }
+      traj.push({x:x,y:y});
+    }
+    return traj;
+  }
+
+  /* ---- 固定随机起点与参考解 (1000 步 Heun) ---- */
+  const rng=mulberry32(11), STARTS=[];
+  for(let i=0;i<6;i++) STARTS.push({x:gauss(rng)*2.2, y:gauss(rng)*2.2});
+  const REFS=STARTS.map(function(s){ const t=solve(s.x,s.y,1000,'heun'); return t[t.length-1]; });
+
+  /* ---- 数据点云 (仅展示) ---- */
+  const DATA=[]; for(let i=0;i<150;i++){ const th=A0+(A1-A0)*rng(); DATA.push({x:R*Math.cos(th),y:R*Math.sin(th)}); }
+
+  /* ---- 预计算误差-NFE 曲线 (与正文 toy 完全一致, 实时积分) ---- */
+  const BUDGETS=[10,14,20,28,40,60,80,100];
+  function meanErr(B,method){
+    const steps = method==='heun' ? Math.floor((B+1)/2) : B;  /* 按 NFE 公平对齐 */
+    let s=0;
+    for(let i=0;i<STARTS.length;i++){
+      const t=solve(STARTS[i].x,STARTS[i].y,steps,method), e=t[t.length-1];
+      s+=Math.hypot(e.x-REFS[i].x, e.y-REFS[i].y);
+    }
+    return s/STARTS.length;
+  }
+  const ERR_E=BUDGETS.map(function(B){return meanErr(B,'euler');});
+  const ERR_H=BUDGETS.map(function(B){return meanErr(B,'heun');});
+
+  let method='heun', NFE=20;
+
+  function draw(){
+    const cw=fitCanvas(cv), ctx=cw[0], W=cw[1], H=cw[2];
+    ctx.clearRect(0,0,W,H);
+    /* ===== 左: 二维轨迹 ===== */
+    const M={l:46,r:0,t:18,b:40}, split=Math.floor(W*0.60);
+    const iw=split-M.l-14, ih=H-M.t-M.b;
+    const XR=[-5.6,5.6], YR=[-1.0,5.9];
+    const X=function(v){ return M.l+iw*(v-XR[0])/(XR[1]-XR[0]); };
+    const Y=function(v){ return M.t+ih*(1-(v-YR[0])/(YR[1]-YR[0])); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+ih); ctx.lineTo(M.l+iw,M.t+ih); ctx.stroke();
+    ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    for(let gx=-4;gx<=4;gx+=2) ctx.fillText(String(gx), X(gx), M.t+ih+16);
+    ctx.textAlign='right';
+    for(let gy=0;gy<=4;gy+=2) ctx.fillText(String(gy), M.l-8, Y(gy)+4);
+    ctx.textAlign='left'; ctx.fillText('x →', M.l+iw-28, M.t+ih+32);
+    ctx.save(); ctx.translate(M.l-30, M.t+ih/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillText('y →', 0, 0); ctx.restore();
+    /* 数据圆弧点云 */
+    ctx.fillStyle='rgba(28,32,51,.30)';
+    DATA.forEach(function(p){ ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),1.6,0,7); ctx.fill(); });
+    ctx.fillStyle=FAINT; ctx.textAlign='left';
+    ctx.fillText('数据分布（圆弧）', X(-1.15), Y(2.55));
+    /* 起点 */
+    STARTS.forEach(function(s){
+      ctx.fillStyle='#fff'; ctx.strokeStyle=FAINT; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.arc(X(s.x),Y(s.y),3.4,0,7); ctx.fill(); ctx.stroke();
+    });
+    /* 参考端点 (绿) */
+    REFS.forEach(function(e){
+      ctx.fillStyle=GRN;
+      ctx.beginPath(); ctx.arc(X(e.x),Y(e.y),3.6,0,7); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
+    });
+    /* 当前求解器轨迹 */
+    const col = method==='heun' ? ACC : RED;
+    const steps = method==='heun' ? Math.floor((NFE+1)/2) : NFE;
+    STARTS.forEach(function(s,i){
+      const tr=solve(s.x,s.y,steps,method);
+      ctx.strokeStyle=col; ctx.globalAlpha=.55; ctx.lineWidth=1.6; ctx.beginPath();
+      tr.forEach(function(p,j){ if(j===0) ctx.moveTo(X(p.x),Y(p.y)); else ctx.lineTo(X(p.x),Y(p.y)); });
+      ctx.stroke(); ctx.globalAlpha=1;
+      const e=tr[tr.length-1];
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(X(e.x),Y(e.y),4,0,7); ctx.fill();
+    });
+    /* 图例 */
+    ctx.font='12px sans-serif'; ctx.textAlign='left';
+    const lg=[[col, method==='heun'?'Heun 轨迹（二阶）':'Euler 轨迹（一阶）'],[GRN,'参考端点（1000 步 Heun）'],['rgba(28,32,51,.30)','数据点']];
+    lg.forEach(function(it,i){
+      const y=M.t+12+i*18;
+      ctx.fillStyle=it[0]; ctx.beginPath(); ctx.arc(M.l+12,y-4,4,0,7); ctx.fill();
+      ctx.fillStyle=INKSOFT; ctx.fillText(it[1], M.l+22, y);
+    });
+    /* ===== 右: 误差-NFE 曲线 (log-log) ===== */
+    const g={l:split+44,r:W-18,t:H*0.18,b:H-58};
+    const lx=function(B){ return g.l+(g.r-g.l)*(Math.log10(B)-1)/(2-1); };
+    const EMAX=0.4, EMIN=0.0008;
+    const ly=function(e){ return g.t+(g.b-g.t)*(1-(Math.log10(e)-Math.log10(EMIN))/(Math.log10(EMAX)-Math.log10(EMIN))); };
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(g.l,g.t); ctx.lineTo(g.l,g.b); ctx.lineTo(g.r,g.b); ctx.stroke();
+    ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('端点误差 vs NFE（log-log）', g.l, g.t-14);
+    ctx.fillStyle=FAINT; ctx.font='10.5px sans-serif'; ctx.textAlign='center';
+    [10,20,40,100].forEach(function(B){ ctx.fillText(String(B), lx(B), g.b+14); });
+    ctx.textAlign='right';
+    [0.3,0.1,0.03,0.01,0.003,0.001].forEach(function(e){ ctx.fillText(String(e), g.l-5, ly(e)+3); });
+    function curve(errs,c){
+      ctx.strokeStyle=c; ctx.lineWidth=2.2; ctx.beginPath();
+      BUDGETS.forEach(function(B,i){ const px=lx(B), py=ly(errs[i]); if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+      ctx.stroke();
+    }
+    curve(ERR_E,RED); curve(ERR_H,ACC);
+    /* 当前 NFE 标记 */
+    const bi=BUDGETS.reduce(function(best,B,i){ return Math.abs(B-NFE)<Math.abs(BUDGETS[best]-NFE)?i:best; },0);
+    [[ERR_E[bi],RED],[ERR_H[bi],ACC]].forEach(function(it){
+      ctx.fillStyle='#fff'; ctx.strokeStyle=it[1]; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(lx(BUDGETS[bi]), ly(it[0]), 4.5, 0, 7); ctx.fill(); ctx.stroke();
+    });
+    ctx.font='11.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillStyle=RED;  ctx.fillText('Euler（一阶）', g.l+8, g.b-26);
+    ctx.fillStyle=ACC;  ctx.fillText('Heun（二阶）', g.l+8, g.b-10);
+  }
+
+  function errAt(B,m){ return meanErr(B,m); }
+  function upd(){
+    dv.textContent=String(NFE);
+    const eE=errAt(NFE,'euler'), eH=errAt(NFE,'heun');
+    const stH=Math.floor((NFE+1)/2);
+    const ratio=(eE/Math.max(eH,1e-9));
+    read.innerHTML='NFE = <b>'+NFE+'</b>（Euler '+NFE+' 步 / Heun '+stH+' 步）· 平均端点误差：'
+      +'Euler <b style="color:'+RED+'">'+eE.toFixed(3)+'</b> · Heun <b style="color:'+ACC+'">'+eH.toFixed(3)+'</b>'
+      +' —— 同等评估预算下 Heun 误差为 Euler 的 <b>1/'+ratio.toFixed(1)+'</b>';
+    draw();
+  }
+  sl.addEventListener('input', function(){ NFE=+sl.value; upd(); });
+  document.querySelectorAll('[data-solver]').forEach(function(b){
+    b.addEventListener('click', function(){
+      method=b.dataset.solver;
+      document.querySelectorAll('[data-solver]').forEach(function(x){ x.classList.toggle('on', x===b); });
+      upd();
+    });
+  });
+  upd();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

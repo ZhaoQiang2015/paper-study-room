@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Z-Image 深度解读：单流 DiT 的高效图像基座 · 论文精读 第 69 篇</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#7b5cd6; --accent-soft:#f1ebfc;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme-2.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="zimage">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div><nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+<div class="kicker">论文精读 · 第 69 篇 · 生成模型与扩散</div>
+<h1>Z-Image：把双流折成单流——6B 参数、8 步采样的高效图像基座</h1>
+<div class="en">Z-Image: An Efficient Image Generation Foundation Model with Single-Stream Diffusion Transformer</div>
+<div class="meta"><span class="chip">阿里 Tongyi-MAI（Z-Image Team）· 技术报告 2025.11</span><span class="chip"><a href="https://arxiv.org/abs/2511.22699" target="_blank">arXiv 2511.22699</a></span><span class="chip">S3-DiT 单流 · Decoupled-DMD · 8 NFE 蒸馏</span><span class="chip">系列 69 / 111 篇</span></div>
+<div style="margin-top:12px;font-size:12.5px;color:var(--ink-faint);letter-spacing:.3px">生成模型与扩散方向 · arXiv 技术报告（v1 2025-11-27）· 代码 github.com/Tongyi-MAI/Z-Image · 权重 Z-Image-Turbo（Apache 2.0）</div>
+<p class="abstract">文生图模型的军备竞赛在 2025 年出现分岔：一边继续堆参数，一边开始认真算账。Z-Image 是后者——阿里 Tongyi-MAI 用 <b>S3-DiT</b>（Scalable Single-Stream DiT）把文本 token、视觉语义 token 与图像 VAE latent 在序列层拼成<b>单一流</b>，摒弃 <a href="sd3.html">SD3（第 63 篇）</a>/FLUX 式双流与交叉注意力，DiT 本体压到 <b>6B</b>（30 层、dim 3840、QK-norm），配 Qwen3-4B 文本编码器撑起中英双语文字渲染；蒸馏侧用 <b>Decoupled-DMD</b> 把 CFG 增强与分布匹配解耦，Turbo 版仅 <b>8 NFE</b>、guidance_scale=0，H800 亚秒级、&lt;16GB 显存可跑；全流程训练成本 <b>314K H800 GPU 时（约 $63 万）</b>。本篇拆解单流拼接的效率账、解耦蒸馏的稳定性账，以及 Omni 预训练低成本派生 Z-Image-Edit 的家族化路线。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#7b5cd6"><div class="v">6B</div><div class="k">S3-DiT 本体参数（30 层 · dim 3840 · QK-norm）——文本/语义/图像 token 单流拼接，文本编码器 Qwen3-4B 另计</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">8 NFE</div><div class="k">Z-Image-Turbo 蒸馏采样步数，guidance_scale=0 无 CFG——H800 亚秒级出图，&lt;16GB 显存可跑</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">314K H800 时</div><div class="k">全流程训练成本 ≈ $63 万——数据、预训练、蒸馏、后训练全部计入的效率账单</div></div>
+<div class="hs" style="--hc:#7b5cd6"><div class="v">开源第 1</div><div class="k">Artificial Analysis 文生图榜总榜第 8、开源模型第 1（官方 GitHub News，2025-12-08，榜单动态变化）</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：文生图架构的双流惯性</a></li>
+<li><a href="#s2">核心思想：S3-DiT 单流拼接</a></li>
+<li><a href="#s3">方法细节：流匹配、Decoupled-DMD 与 DMDR</a></li>
+<li><a href="#s4">代码走读：zimage_s3dit.py 最小骨架</a></li>
+<li><a href="#s5">实验：成本、速度与榜单读数</a></li>
+<li><a href="#s6">工程细节与常见坑</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：文生图架构的双流惯性</h2>
+<p> latent 扩散把文生图拉进实用时代：<a href="ldm.html">Stable Diffusion / LDM（第 59 篇）</a>先在 VAE latent 空间做扩散，把 512² 像素的计算压到 64² latent；<a href="sd3.html">Stable Diffusion 3（第 63 篇）</a>再把骨架从 U-Net 换成 MM-DiT——<b>文本与图像各走一条 Transformer 流</b>，每层用联合注意力交换信息。FLUX 把这条「双流 + 单流后段」的混合结构推到 12B，成为 2024–2025 开源文生图的事实模板；<a href="qwenimage.html">Qwen-Image（第 68 篇）</a>沿用类似骨架并强化中文文字渲染，证明中文生态可以自己立住 20B 级模型。</p>
+<p>但双流的代价一直摆在那里：两条流各自带一套 QKV/FFN 参数，跨流信息交换只靠每层一次注意力缝合，参数利用率天然打折；序列长度上分头计费，长文本提示下文本流算力空转。与此同时，采样侧也在算账——<a href="cmfmdit.html">CM × FM × DiT（第 61 篇）</a>与 <a href="meanflow.html">MeanFlow（第 66 篇）</a>把「步数压缩」从蒸馏技巧做成训练范式，8 步甚至 1 步生成不再是黑魔法。<b>架构侧的问题于是浮出水面：如果采样只要 8 步，每一步的成本就更值得抠——双流是不是一种可以取消的惯性？</b></p>
+<div class="callout"><div class="t">Z-Image 的赌注</div>
+文本、视觉语义、图像 latent 三类 token 在信息层级上确实不同，但 Transformer 的自注意力本来就能在<b>单一序列</b>内学习异构 token 的交互——双流分开走，更多是历史沿袭而非理论必需。如果单流成立，省下的不只是参数：所有计算集中在一条流上，kernel 利用率高、序列 padding 浪费少、推理管线简单，6B 就能打 20B 级的对局。S3-DiT 正是这个赌注的产物。</div>
+<p>这条线在站内的位置：<a href="ldm.html">LDM（第 59 篇）</a>解决「在哪扩散」，<a href="sd3.html">SD3（第 63 篇）</a>解决「用什么骨架扩散」，Z-Image 则回答「骨架能不能更省」；它与同批的 <a href="improvedmeanflow.html">iMF（第 70 篇）</a>一外一内——一个把单步架构的效率榨干，一个把一步训练的目标改稳。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：S3-DiT 单流拼接</h2>
+<p>S3-DiT（Scalable Single-Stream DiT）的全部「机关」在序列构造：把三类来源的 token——<b>文本 token</b>（Qwen3-4B 编码的提示词序列）、<b>视觉语义 token</b>（预训练视觉编码器提取的图像全局语义）、<b>图像 VAE latent token</b>（加噪后的待去噪 patch 序列）——在<b>序列维度直接拼接</b>成一条流，喂进标准 Decoder-only 式 Transformer；不同来源只靠可区分的位置/模态嵌入标识，交互完全交给统一的自注意力。DiT 本体 30 层、隐藏维 3840、QK-norm 稳定大模型训练，合计 6B 参数；Qwen3-4B 文本编码器冻结在旁，不计入这 6B。</p>
+<div class="tblwrap"><table>
+<caption>表 0 · 双流 MM-DiT 与 S3-DiT 单流的结构性对照（据技术报告归纳）</caption>
+<tr><th>维度</th><th>双流（SD3 / FLUX 式 MM-DiT）</th><th>S3-DiT 单流（本篇）</th></tr>
+<tr><td>序列组织</td><td>文本流 + 图像流各自成章，逐层联合注意力缝合</td><td>文本 + 视觉语义 + 图像 latent 序列层拼接，单流自注意力</td></tr>
+<tr class="hl"><td>参数效率</td><td>两套 QKV/FFN，跨流交换每层一次</td><td>一套参数处理全部 token，6B 打 20B 级对局</td></tr>
+<tr><td>计算形态</td><td>两条流长度不一，kernel 利用率与 padding 浪费并存</td><td>单一长序列，GEMM 形状规整、吞吐友好</td></tr>
+<tr><td>条件注入</td><td>交叉注意力 / 联合注意力（结构内嵌）</td><td>条件即前缀 token，与 <a href="improvedmeanflow.html">iMF（第 70 篇）</a>的 in-context 条件化同宗</td></tr>
+</table></div>
+<p>「视觉语义 token」是容易被忽略的一类：它不参与去噪，只为生成提供图像级语义锚点——相当于把「这张图大概长什么样」的高层描述显式放进上下文，让 latent token 的去噪始终有全局参照。三类 token 拼成一条流之后，整个模型就是一个标准的大 Transformer，一切为大模型优化的工程栈（FlashAttention、序列并行、KV 管理）都可以零改造复用——<b>架构上的「普通」，正是效率的来源</b>。</p>
+<p>文本侧的选择同样务实：直接用 <b>Qwen3-4B</b> 做文本编码器。4B 级 LLM 的语义理解远超 CLIP/T5 时代的编码器，对中文提示词与画面内文字渲染（bilingual text rendering）是直接红利——这条路与 <a href="qwenimage.html">Qwen-Image（第 68 篇）</a>一脉相承，但 Z-Image 把它接进了更轻的 6B 单流骨架。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>方法细节：流匹配、Decoupled-DMD 与 DMDR</h2>
+<p>预训练目标是标准的流匹配（Flow Matching）：在数据 \(x_0\) 与噪声 \(\varepsilon\) 之间做线性插值，网络回归条件速度场：</p>
+<div class="formula"><div class="cap">流匹配训练目标</div>
+$$x_t = (1-t)\,x_0 + t\,\varepsilon,\qquad \mathcal{L}_{\mathrm{FM}} = \mathbb{E}_{t,\,x_0,\,\varepsilon}\,\big\|\,v_\theta(x_t, t) - (\varepsilon - x_0)\,\big\|^2$$
+<div class="formula-note"><p>\(t\) 为流时间，\(x_t\) 为插值样本，\(\varepsilon \sim \mathcal{N}(0,I)\)，目标速度 \(\varepsilon - x_0\) 是连接噪声与数据的直线方向。网络 \(v_\theta\) 即 6B 的 S3-DiT，输入为拼接后的单流序列。</p></div></div>
+<p>蒸馏是 Z-Image-Turbo 8 NFE 的来源。团队没有直接套 DMD（Distribution Matching Distillation），而是提出 <b>Decoupled-DMD</b>：把 DMD 里纠缠在一起的两股力量<b>解耦</b>——<b>CFG Augmentation</b> 是加速的主引擎（让少步学生继承带引导的教师行为），<b>Distribution Matching</b> 则作为稳定正则项约束学生分布不跑偏，二者分别优化、各自调权。DMD 的分布匹配梯度近似为：</p>
+<div class="formula"><div class="cap">DMD 分布匹配梯度（符号按原报告约定）</div>
+$$\nabla_\theta\,\mathcal{L}_{\mathrm{DMD}} \;\approx\; \mathbb{E}\left[\,s_{\mathrm{fake}}(x_t) \;-\; s_{\mathrm{real}}(x_t)\,\right]$$
+<div class="formula-note"><p>\(s_{\mathrm{real}}\) 是教师侧真实数据分布的 score，\(s_{\mathrm{fake}}\) 是学生生成分布的 score；二者之差给出把学生分布拉向真实分布的更新方向（负梯度方向）。解耦后，CFG 增强不再被分布匹配项绑架，Turbo 版最终以 <b>guidance_scale=0</b>（推理无 CFG）做到 8 NFE。</p></div></div>
+<p>蒸馏之上还有一段 <b>DMDR 后训练</b>：DMD 蒸馏与 RL 奖励后训练<b>互相正则</b>——「RL 释放 DMD 的性能上限，DMD 约束 RL 不跑偏分布」。纯 RL 后训练容易为了奖励 hack 而牺牲多样性与真实感，纯 DMD 学生又被教师分布锁死；交替/联合优化让两者互相兜底，8 步模型的人类偏好评测因此再上一档。家族化方面，<b>Omni 预训练范式</b>让基座在同一训练框架下低成本派生出 Z-Image-Edit（指令式编辑），生成与编辑共享一套单流序列组织——编辑无非是多了一类「参考图 token」的拼接。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 · 单流 vs 双流的序列账本 + NFE 步数-质量模拟器</div><div class="ds">上半：切换「双流 MM-DiT / S3-DiT 单流」观察 token 布局与注意力交互差异（双流有跨流注意力闪烁，单流为统一自注意力）；下半：拖动 NFE 滑杆或点播放，看确定性噪声图随步数变清晰，质量曲线在 8 步（Turbo 蒸馏档位）附近进入平台拐点。质量曲线为手调示意函数 \(Q(n)=1-e^{-n/4}\)，与正文「8 步达平台」的定性结论一致，非实验实测</div></div>
+<div class="demo-body">
+<div class="btn-row">
+<button data-zi-mode="dual">双流 MM-DiT</button><button data-zi-mode="single" class="on">S3-DiT 单流</button>
+<button id="zi-play">播放</button><button id="zi-reset">重播</button>
+<div class="dslider">NFE 步数<input type="range" id="zi-nfe" min="1" max="50" value="8"><span class="dv" id="zi-nfe-v">8</span></div>
+</div>
+<canvas id="cv-zimage" width="1040" height="620" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#7b5cd6"></i>文本 token（Qwen3-4B）</span><span><i style="background:#c96a2b"></i>视觉语义 token</span><span><i style="background:#1e7f4f"></i>图像 latent token</span><span><i style="background:#4a5168"></i>质量-步数曲线（示意）</span></div>
+<div class="demo-read" id="zi-msg"></div>
+</div></div>
+<p>把三件事串起来：<b>单流架构把每一步做便宜，Decoupled-DMD 把步数压到 8 步还稳住分布，DMDR 在 8 步的约束下再把偏好分顶上去</b>——效率、稳定、质量三笔账分开记，是这份技术报告最有「工程品味」的地方。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：zimage_s3dit.py 最小骨架</h2>
+<p>按技术报告描述重建的 PyTorch 风格最小骨架（示意代码；官方实现见 Tongyi-MAI/Z-Image，已集成进 Diffusers 的 <code>ZImagePipeline</code>）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">zimage_s3dit.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">S3DiT</span>(nn.Module):                    <span class="cm"># Scalable Single-Stream DiT：30 层 · dim 3840 · 6B</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.txt_proj  = nn.Linear(QWEN3_DIM, <span class="num">3840</span>)   <span class="cm"># Qwen3-4B 文本 token（冻结编码器）</span>
+        self.sem_proj  = nn.Linear(SEM_DIM, <span class="num">3840</span>)     <span class="cm"># 视觉语义 token</span>
+        self.patch_in  = nn.Linear(PATCH_DIM, <span class="num">3840</span>)  <span class="cm"># VAE latent patch token</span>
+        self.mod_emb   = nn.Embedding(<span class="num">3</span>, <span class="num">3840</span>)        <span class="cm"># 模态标识：0 文本 / 1 语义 / 2 图像</span>
+        self.blocks    = nn.ModuleList([DiTBlock(<span class="num">3840</span>, qk_norm=<span class="kw">True</span>)
+                                        <span class="kw">for</span> _ <span class="kw">in</span> range(<span class="num">30</span>)])  <span class="cm"># 统一自注意力，无交叉注意力</span>
+        self.head      = nn.Linear(<span class="num">3840</span>, PATCH_DIM)   <span class="cm"># 只取图像段回归速度 v</span>
+    <span class="kw">def</span> <span class="fn">forward</span>(self, txt, sem, lat, t):
+        seq = torch.cat([self.txt_proj(txt) + self.mod_emb(torch.tensor(<span class="num">0</span>)),
+                         self.sem_proj(sem) + self.mod_emb(torch.tensor(<span class="num">1</span>)),
+                         self.patch_in(lat) + self.mod_emb(torch.tensor(<span class="num">2</span>))], dim=<span class="num">1</span>)
+        <span class="cm"># 单流：全部 token 走同一套自注意力；时间 t 以 adaLN 方式注入各 block</span>
+        <span class="kw">for</span> blk <span class="kw">in</span> self.blocks:
+            seq = blk(seq, t)
+        <span class="kw">return</span> self.head(seq[:, -lat.size(<span class="num">1</span>):])       <span class="cm"># 只取图像 latent 段</span>
+
+<span class="cm"># ---------- 预训练：流匹配 ----------</span>
+x0 = vae.encode(img); eps = torch.randn_like(x0)
+t  = torch.rand(B, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>)
+xt = (<span class="num">1</span> - t) * x0 + t * eps                     <span class="cm"># 线性插值路径</span>
+loss_fm = F.mse_loss(model(txt, sem, patch(xt), t), eps - x0)  <span class="cm"># 回归条件速度</span>
+
+<span class="cm"># ---------- Decoupled-DMD 蒸馏：两股力量分开调 ----------</span>
+x_gen = student_sample_8nfe(prompt)              <span class="cm"># 8 步学生采样（无 CFG）</span>
+grad_dmd = score_fake(x_gen) - score_real(x_gen) <span class="cm"># 分布匹配：拉向真实分布（稳定正则）</span>
+loss = lam_aug * cfg_augment_loss(x_gen) \        <span class="cm"># CFG 增强：加速主引擎（继承教师引导行为）</span>
+     + lam_dmd * (grad_dmd * x_gen).mean()        <span class="cm"># 两项解耦加权，不再互相绑架</span>
+
+<span class="cm"># ---------- DMDR 后训练：蒸馏与 RL 奖励互相正则 ----------</span>
+<span class="kw">for</span> batch <span class="kw">in</span> rl_loader:
+    r = reward_model(batch.img, batch.prompt)    <span class="cm"># 人类偏好奖励</span>
+    loss_rl  = -r.mean()
+    loss_reg = dmd_anchor(student, teacher_ref)  <span class="cm"># DMD 锚住分布，防 RL 跑偏</span>
+    (loss_rl + beta * loss_reg).backward()       <span class="cm"># 「RL 释放性能，DMD 正则 RL」</span></code></pre></div>
+<p>三个细节值得对着代码看：其一，<code>mod_emb</code> 是全篇唯一的「模态特殊化」——三类 token 的区别只剩一个 embedding，交互完全交给统一自注意力，这是单流「普通即效率」的直接体现；其二，<code>head</code> 只读图像段输出速度，文本/语义段纯作上下文，前向没有任何交叉注意力分支；其三，蒸馏段 <code>lam_aug</code> 与 <code>lam_dmd</code> 解耦调节是 Decoupled-DMD 的落点——原版 DMD 里两项纠缠在同一梯度路径里，调一个动全身，解耦后「加速」与「稳定」才能各自扫超参。</p>
+</section>
+<section id="s5">
+<h2><span>05</span>实验：成本、速度与榜单读数</h2>
+<p>主结果一句话：<b>6B 单流模型 + 8 步蒸馏，以约 $63 万的全流程训练成本，站上开源文生图第一梯队</b>。关键读数如下（成本/速度为官方技术报告与模型卡口径；榜单与文字渲染评测的来源性质已逐行标注）：</p>
+<div class="tblwrap"><table>
+<caption>表 1 · Z-Image 关键读数一览（官方口径与第三方测评分别标注）</caption>
+<tr><th>指标</th><th class="num">读数</th><th>口径 / 来源性质</th></tr>
+<tr class="hl"><td>DiT 本体参数</td><td class="num">6B</td><td>官方：30 层 · dim 3840 · QK-norm；文本编码器 Qwen3-4B 另计</td></tr>
+<tr class="hl"><td>全流程训练成本</td><td class="num">314K H800 GPU 时 ≈ $63 万</td><td>官方技术报告：数据 + 预训练 + 蒸馏 + 后训练全计</td></tr>
+<tr class="hl"><td>Turbo 采样</td><td class="num">8 NFE · guidance_scale=0</td><td>官方：H800 亚秒级出图，&lt;16GB 显存可跑（bf16）</td></tr>
+<tr><td>Artificial Analysis 文生图榜</td><td class="num">总榜第 8 · 开源第 1</td><td>官方 GitHub News 引述（2025-12-08）；榜单随时间动态变化，引用时点口径</td></tr>
+<tr><td>CVTG-2K 文字渲染准确率</td><td class="num">0.8585</td><td><b>第三方测评（二手来源）</b>，非官方报告数字，供参考</td></tr>
+<tr><td>DPG-Bench 综合分</td><td class="num">84.86</td><td><b>第三方测评（二手来源）</b>，非官方报告数字，供参考</td></tr>
+</table></div>
+<p>读这张表的正确姿势是<b>成本锚定</b>：314K H800 GPU 时在 2025 年的行价约 $63 万，是同量级开源文生图模型公开成本中的低档位——S3-DiT 的参数效率（6B 打 20B 级）与全流程工程优化把「基座模型」的入场费拉低了一个数量级感知。速度侧，8 NFE + 无 CFG（guidance_scale=0）意味着每次采样只有 8 次 6B 前向且<b>不用双 batch 跑条件/无条件两遍</b>，这是 H800 亚秒级、&lt;16GB 消费级显存可跑的直接原因；榜单侧的「开源第 1」是官方 GitHub News 在 2025-12-08 的引述口径，Artificial Analysis 为人工偏好 Elo 类榜单，排名随参评模型增减动态变化，阅读时应注意时点。</p>
+<div class="tblwrap"><table>
+<caption>表 2 · 与同方向前作的定位对照（定性，非同一评测体系横比）</caption>
+<tr><th>模型</th><th>骨架</th><th>参数量级</th><th>采样</th><th>定位</th></tr>
+<tr><td><a href="sd3.html">SD3（第 63 篇）</a></td><td>MM-DiT 双流</td><td>2B–8B</td><td>约 28–50 步（CFG）</td><td>双流范式确立</td></tr>
+<tr><td><a href="qwenimage.html">Qwen-Image（第 68 篇）</a></td><td>双流变体 + 大文本编码器</td><td>约 20B</td><td>数十步（CFG）</td><td>中文渲染标杆</td></tr>
+<tr class="hl"><td>Z-Image（本篇）</td><td>S3-DiT 单流</td><td>6B（+Qwen3-4B）</td><td>Turbo 8 NFE 无 CFG</td><td>效率优先基座</td></tr>
+</table></div>
+<p>需要强调的是表 2 是<b>定位对照而非精度横比</b>：三家的公开评测口径互不相同，直接比数字没有意义；可比的是设计选择——Z-Image 用单流 + 蒸馏把「每张图的总计算量」压到新低，同时靠 Qwen3-4B 保住中文文字渲染这条中文生态的生命线（CVTG-2K 0.8585 的第三方读数侧面印证）。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>工程细节与常见坑</h2>
+<ul>
+<li><b>现象：单流长序列的训练吞吐不如预期</b> → 根因：三类 token 长度差异大（文本短、latent 长），batch 内 padding 与变长序列管理不善会把单流的 GEMM 规整优势吃回去 → 最佳实践：按序列长度分桶（length bucketing）+ packing，配合 QK-norm 稳定大 batch 训练；S3-DiT 的「单流」只有在序列工程跟上后才兑现参数效率。</li>
+<li><b>现象：8 步蒸馏后画面发灰、多样性塌缩</b> → 根因：CFG 增强与分布匹配权重失衡——CFG Augmentation 太弱则学生学不会教师的引导行为，Distribution Matching 太弱则分布漂移 → 最佳实践：Decoupled-DMD 的两项<b>分开扫超参</b>，先固定分布匹配项调加速引擎，再回补正则强度；这正是「解耦」的工程意义。</li>
+<li><b>现象：guidance_scale=0 下复杂提示词遵循变差</b> → 根因：Turbo 把 CFG 在推理期完全折掉，提示词遵循全部押在训练时的条件注入质量上 → 最佳实践：官方建议配合提示词增强（prompt enhancer，借助 LLM 世界知识扩写）使用；负面提示词在 Turbo 上<b>不生效</b>，需要反向约束时应回到 Base 模型多步采样。</li>
+<li><b>现象：复现时 FID 类指标对不上</b> → 根因：time shift（采样时间曲线偏移）等推理超参对结果影响显著，第三方默认配置与官方推荐不同 → 最佳实践：严格按模型卡推荐的采样配置复现；跨配置的数字不要直接横比。</li>
+</ul>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>关键榜单为引述与二手来源</b>。Artificial Analysis「总榜第 8、开源第 1」出自官方 GitHub News（2025-12-08）对第三方榜单的引述，属时点口径；CVTG-2K 0.8585 与 DPG-Bench 84.86 均为<b>第三方测评（二手来源）</b>，非技术报告原文数字，本页如实标注，引用时建议回查最新复测。</li>
+<li><b>「6B」的口径注意</b>。6B 只计 DiT 本体，Qwen3-4B 文本编码器另算——与竞品把全部参数计入的口径对比时，总参数实际约 10B 量级。单流的效率论点依然成立，但「6B 打 20B」的叙事应理解为<b>生成网络本体</b>的对比。</li>
+<li><b>家族成员分阶段放出</b>。Turbo 于 2025-11 随报告发布，Base 与 Edit、Omni-Base 变体在其后分阶段开源；截至报告 v1，部分能力（如完整编辑管线）以博客演示为主，第三方独立复测仍在积累。</li>
+<li><b>许可栈分层</b>。模型权重 Apache 2.0，但依赖的 Qwen3-4B 文本编码器有自身许可；商业部署需同时核对两层许可。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+本页成本/速度数字以 arXiv 2511.22699（v1 2025-11-27）与官方模型卡为准；榜单与文字渲染评测的来源性质已在表 1 逐行标注。单流 vs 双流的效率论断是<b>架构级</b>的，与具体评测分数解耦阅读更稳妥。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>Z-Image 发布后的社区兑现速度很快：2025-11-26 Z-Image-Turbo 权重上架 Hugging Face 并进入 Diffusers（<code>ZImagePipeline</code>），LoRA / 量化 / 微调适配在数周内成批出现；2025-12-08 官方 GitHub News 引述 Artificial Analysis 榜开源第 1；2026-01 起 Base 模型与 Edit / Omni-Base 变体分阶段开源，家族化路线落地。放回系列脉络：Z-Image 把 <a href="sd3.html">SD3（第 63 篇）</a>确立的 DiT 文生图骨架做了「减法革命」，与 <a href="qwenimage.html">Qwen-Image（第 68 篇）</a>共享中文文本编码生态；而它的 8 步蒸馏与 <a href="meanflow.html">MeanFlow（第 66 篇）</a>、<a href="improvedmeanflow.html">iMF（第 70 篇）</a>的「步数压缩」主线遥相呼应——一个用蒸馏把步数压到 8，一个把一步生成做成独立范式。视频侧的同思路延伸见 <a href="wan22.html">Wan2.2（第 67 篇）</a>与 <a href="ltx2.html">LTX-2（第 71 篇）</a>。</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">LDM：latent 扩散确立成本范式</div></div><div class="tl-body"><p><a href="ldm.html">Stable Diffusion / LDM（第 59 篇）</a>把扩散搬进 VAE latent 空间，文生图第一次「算得起」。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.03</div><div class="tl-title">SD3：MM-DiT 双流成为模板</div></div><div class="tl-body"><p><a href="sd3.html">Stable Diffusion 3（第 63 篇）</a>用双流 DiT + 整流流替换 U-Net，FLUX 跟进放大到 12B——双流成为开源文生图默认骨架。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.08</div><div class="tl-title">Qwen-Image：中文文字渲染立住</div></div><div class="tl-body"><p><a href="qwenimage.html">Qwen-Image（第 68 篇）</a>证明大语言模型作文本编码器是中文生态的关键路径，为 Z-Image 的 Qwen3-4B 选择铺路。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.11</div><div class="tl-title">Z-Image：单流 + 8 步蒸馏（本篇）</div></div><div class="tl-body"><p>S3-DiT 把三类 token 拼成单一流，6B 本体打 20B 级对局；Decoupled-DMD + DMDR 后训练做到 8 NFE 无 CFG；全流程 314K H800 GPU 时（约 $63 万）。</p><div class="kv"><span>S3-DiT 单流</span><span>Decoupled-DMD</span><span>DMDR 后训练</span><span>Omni 派生 Edit</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025.12</div><div class="tl-title">榜单与生态兑现</div></div><div class="tl-body"><p>Artificial Analysis 文生图榜总榜第 8、开源第 1（官方 GitHub News 引述，12-08）；LoRA / 量化 / 蒸馏变体在 Diffusers 生态成批出现。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2026 →</div><div class="tl-title">家族化：Base / Edit / Omni 分阶段开源</div></div><div class="tl-body"><p>Z-Image Base 与 Z-Image-Edit、Omni-Base 分阶段放出，「单流基座 + 低成本派生」成为可复用的家族范式；同方向的步数压缩主线见 <a href="improvedmeanflow.html">iMF（第 70 篇）</a>。</p></div></div>
+</div>
+<p>一句话总结：SD3 证明了 DiT 双流能生成，Z-Image 证明了单流能「省」着生成——把架构的惯性去掉，把蒸馏的账算细，6B 与 $63 万也能交出开源第一梯队的答卷。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Z-Image Team (Tongyi-MAI, Alibaba). <i>Z-Image: An Efficient Image Generation Foundation Model with Single-Stream Diffusion Transformer</i>. arXiv:2511.22699（v1 2025-11-27）.（本页主角；代码 github.com/Tongyi-MAI/Z-Image，权重 Apache 2.0）</li>
+<li>Esser, P., Kulal, S., Blattmann, A., et al. <i>Scaling Rectified Flow Transformers for High-Resolution Image Synthesis</i>. ICML 2024. arXiv:2403.03206.（MM-DiT 双流对照，<a href="sd3.html">第 63 篇</a>）</li>
+<li>Rombach, R., Blattmann, A., Lorenz, D., et al. <i>High-Resolution Image Synthesis with Latent Diffusion Models</i>. CVPR 2022. arXiv:2112.10752.（latent 扩散源头，<a href="ldm.html">第 59 篇</a>）</li>
+<li>Wu, C., et al. (Qwen Team). <i>Qwen-Image Technical Report</i>. arXiv:2508.02324.（中文文本编码生态对照，<a href="qwenimage.html">第 68 篇</a>）</li>
+<li>Lipman, Y., Chen, R. T. Q., Ben-Hamu, H., et al. <i>Flow Matching for Generative Modeling</i>. ICLR 2023. arXiv:2210.02747.（流匹配训练目标来源）</li>
+<li>Yin, T., Gharbi, M., Zhang, R., et al. <i>One-step Diffusion with Distribution Matching Distillation</i>. CVPR 2024. arXiv:2311.18828.（DMD 蒸馏源头，Decoupled-DMD 的改造对象）</li>
+<li>Geng, Z., Deng, M., Bai, X., Kolter, J. Z., He, K. <i>Mean Flows for One-step Generative Modeling</i>. NeurIPS 2025. arXiv:2505.13447.（步数压缩主线，<a href="meanflow.html">第 66 篇</a>；续作 <a href="improvedmeanflow.html">iMF 第 70 篇</a>）</li>
+<li>Yang, A., et al. <i>Qwen3 Technical Report</i>. arXiv:2505.09388.（Z-Image 文本编码器 Qwen3-4B 来源）</li>
+</ol>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#7b5cd6', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+
+
+/* ---------- 演示：单流 vs 双流序列布局 + NFE 步数-质量模拟器 ---------- */
+(function(){
+  const cv=document.getElementById('cv-zimage'); if(!cv) return;
+  const msg=document.getElementById('zi-msg');
+  const slider=document.getElementById('zi-nfe'), nfeV=document.getElementById('zi-nfe-v');
+  const playBtn=document.getElementById('zi-play'), resetBtn=document.getElementById('zi-reset');
+  let mode='single', nfe=8, playing=false, phase=0, prog=0, lastT=0;
+  /* 确定性噪声底图（mulberry32 固定种子） */
+  const CELLS=26, noiseA=[];
+  const rng=mulberry32(6908);
+  for(let i=0;i<CELLS*CELLS;i++) noiseA.push(rng());
+  /* 确定性目标图：天空渐变 + 太阳 + 双山 + 地面（手算自洽的示意场景） */
+  function targetColor(i,j){
+    const x=i/(CELLS-1), y=j/(CELLS-1);
+    let r=118+82*y, g=148+62*y, b=224-28*y;
+    const d=Math.hypot(x-0.72, y-0.26);
+    if(d<0.13){ r=255; g=205-150*d; b=115; }
+    const h1=0.34*Math.max(0,1-Math.abs(x-0.30)/0.34);
+    const h2=0.24*Math.max(0,1-Math.abs(x-0.72)/0.40);
+    const h=Math.max(h1,h2);
+    if(h>0 && y>0.86-h){ r=88; g=76; b=110; }
+    if(y>0.86){ r=96; g=122; b=72; }
+    return [r,g,b];
+  }
+  function quality(n){ return 1-Math.exp(-n/4); } /* 示意曲线：Q(8)≈0.865，Q(50)≈1.0 */
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    /* ===== 上半：token 布局 ===== */
+    ctx.fillStyle=INK; ctx.font='700 12.5px sans-serif'; ctx.textAlign='left';
+    ctx.fillText(mode==='single'?'S3-DiT 单流：文本 + 视觉语义 + 图像 latent 拼成一条序列，统一自注意力'
+                                 :'双流 MM-DiT：文本流与图像流分走，每层一次联合注意力缝合（对照）', W*0.04, H*0.075);
+    const ts=Math.min(W*0.030, 20);
+    if(mode==='single'){
+      const segs=[{n:6,c:'#7b5cd6',lab:'文本 token'},{n:4,c:'#c96a2b',lab:'视觉语义 token'},{n:10,c:'#1e7f4f',lab:'图像 latent token'}];
+      const total=20, gap=ts*0.45, tw=total*ts+(total-1)*gap;
+      const x0=(W-tw)/2, y=H*0.16;
+      let xi=x0, k=0;
+      const centers=[];
+      segs.forEach(function(sg){
+        for(let m=0;m<sg.n;m++){
+          ctx.fillStyle=sg.c; ctx.globalAlpha=0.9;
+          ctx.beginPath(); ctx.roundRect(xi, y, ts, ts, 3); ctx.fill(); ctx.globalAlpha=1;
+          centers.push({x:xi+ts/2, y:y+ts/2, c:sg.c});
+          xi+=ts+gap; k++;
+        }
+      });
+      /* 统一自注意力弧线（随相位明暗） */
+      for(let a=0;a<7;a++){
+        const p1=centers[a], p2=centers[19-a*2<0?19:19-a*2];
+        ctx.strokeStyle=ACC; ctx.globalAlpha=0.15+0.35*Math.abs(Math.sin(phase*2+a));
+        ctx.lineWidth=1.4; ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y-ts*0.7);
+        ctx.quadraticCurveTo((p1.x+p2.x)/2, y-ts*(2.2+0.4*a), p2.x, p2.y-ts*0.7);
+        ctx.stroke(); ctx.globalAlpha=1;
+      }
+      /* 分段标注 */
+      let xi2=x0;
+      ctx.font='11px sans-serif'; ctx.fillStyle=INKSOFT; ctx.textAlign='left';
+      segs.forEach(function(sg){
+        const wseg=sg.n*ts+(sg.n-1)*gap;
+        ctx.fillText(sg.lab, xi2, y+ts+18);
+        xi2+=wseg+gap*2;
+      });
+      ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+      ctx.fillText('一套 QKV/FFN 处理全部 token · 无交叉注意力分支 · 条件即前缀', W*0.04, H*0.42);
+    } else {
+      const y1=H*0.13, y2=H*0.30, tsq=ts;
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('文本流', W*0.04, y1+tsq*0.75);
+      ctx.fillText('图像流', W*0.04, y2+tsq*0.75);
+      const xt=[], xi=[];
+      for(let m=0;m<6;m++){ const x=W*0.14+m*(tsq*1.6);
+        ctx.fillStyle='#7b5cd6'; ctx.beginPath(); ctx.roundRect(x, y1, tsq, tsq, 3); ctx.fill(); xt.push(x+tsq/2); }
+      for(let m=0;m<14;m++){ const x=W*0.14+m*(tsq*1.6);
+        ctx.fillStyle='#1e7f4f'; ctx.beginPath(); ctx.roundRect(x, y2, tsq, tsq, 3); ctx.fill(); xi.push(x+tsq/2); }
+      /* 跨流注意力闪烁 */
+      for(let a=0;a<6;a++){
+        ctx.strokeStyle='#c96a2b'; ctx.setLineDash([4,3]);
+        ctx.globalAlpha=0.2+0.55*Math.abs(Math.sin(phase*2.4+a*1.3));
+        ctx.lineWidth=1.3; ctx.beginPath();
+        ctx.moveTo(xt[a], y1+tsq); ctx.lineTo(xi[(a*2+Math.floor(phase))%14], y2); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha=1;
+      }
+      ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+      ctx.fillText('两套 QKV/FFN 参数 · 跨流信息每层缝合一次 · 序列分头计费', W*0.04, H*0.42);
+    }
+    /* ===== 下半左：质量-步数曲线 ===== */
+    const cL=W*0.06, cR=W*0.46, cT=H*0.52, cB=H*0.88, pw=cR-cL, ph=cB-cT;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.fillStyle=FAINT; ctx.font='11px sans-serif';
+    for(let g=0;g<=4;g++){ const y=cT+ph*g/4; ctx.beginPath(); ctx.moveTo(cL,y); ctx.lineTo(cR,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(Math.round(100*(1-g/4))+'%', cL-6, y+4); }
+    ctx.textAlign='center'; [1,8,16,24,32,40,50].forEach(function(v){ ctx.fillText(v+'', cL+pw*(v-1)/49, cB+16); });
+    ctx.fillText('NFE 采样步数', (cL+cR)/2, cB+34);
+    /* 8 步 Turbo 拐点虚线 */
+    const x8=cL+pw*7/49;
+    ctx.strokeStyle='#c96a2b'; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(x8,cT); ctx.lineTo(x8,cB); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#c96a2b'; ctx.font='11px sans-serif'; ctx.fillText('Turbo 8 步', x8, cT-6);
+    /* 曲线 */
+    ctx.strokeStyle=LINE; ctx.strokeStyle='#4a5168'; ctx.lineWidth=2; ctx.beginPath();
+    for(let n=1;n<=50;n++){ const x=cL+pw*(n-1)/49, y=cB-ph*quality(n); if(n===1)ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+    ctx.stroke();
+    /* 当前点 */
+    const xm=cL+pw*(nfe-1)/49, ym=cB-ph*quality(nfe);
+    ctx.fillStyle=ACC; ctx.beginPath(); ctx.arc(xm,ym,5.5,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle=ACC; ctx.font='700 11.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(nfe+' 步 ≈'+Math.round(quality(nfe)*100)+'%', Math.min(Math.max(xm,cL+30),cR-30), ym-12);
+    /* ===== 下半右：噪声→清晰图 ===== */
+    const iR=W*0.94, cell=(Math.min(W*0.42, H*0.40))/CELLS;
+    const iW=cell*CELLS, iL=iR-iW, iT=H*0.50;
+    const sharp=quality(nfe);
+    for(let j=0;j<CELLS;j++) for(let i=0;i<CELLS;i++){
+      const t=targetColor(i,j), g=noiseA[j*CELLS+i]*255;
+      const r=t[0]*sharp+g*(1-sharp), gg=t[1]*sharp+g*(1-sharp), bb=t[2]*sharp+g*(1-sharp);
+      ctx.fillStyle='rgb('+(r|0)+','+(gg|0)+','+(bb|0)+')';
+      ctx.fillRect(iL+i*cell, iT+j*cell, cell+0.5, cell+0.5);
+    }
+    ctx.strokeStyle=INKSOFT; ctx.lineWidth=1; ctx.strokeRect(iL, iT, iW, iW);
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('确定性去噪模拟：清晰度 = 质量曲线读数', iL+iW/2, iT+iW+18);
+    /* 状态行 */
+    const q=Math.round(quality(nfe)*100);
+    msg.innerHTML='模式：<b>'+(mode==='single'?'S3-DiT 单流':'双流 MM-DiT（对照）')+'</b> · NFE=<b>'+nfe+'</b> · 相对质量 ≈<b>'+q+'%</b>'
+      +(nfe<=8?' · <b>8 步即达平台拐点</b>：Turbo 蒸馏档（8 NFE · guidance_scale=0）的性价比来源——从 8 步加到 50 步仅再补 '+(100-q)+'%（示意曲线 Q(n)=1−e^(−n/4)，非实测）'
+              :' · 8 步后进入收益递减区：+'+(q-Math.round(quality(8)*100))+'% 质量换 '+(nfe-8)+'× 额外步数——蒸馏的意义正是停在拐点');
+  }
+  document.querySelectorAll('[data-zi-mode]').forEach(function(b){
+    b.addEventListener('click',function(){ mode=b.dataset.ziMode;
+      document.querySelectorAll('[data-zi-mode]').forEach(function(x){ x.classList.toggle('on',x===b); }); draw(); });
+  });
+  slider.addEventListener('input',function(){ nfe=+slider.value; nfeV.textContent=nfe; playing=false; playBtn.textContent='播放'; draw(); });
+  playBtn.addEventListener('click',function(){
+    if(playing){ playing=false; playBtn.textContent='播放'; return; }
+    if(nfe>=50){ nfe=1; prog=0; }
+    playing=true; playBtn.textContent='暂停';
+  });
+  resetBtn.addEventListener('click',function(){ nfe=1; prog=0; playing=false; playBtn.textContent='播放';
+    slider.value=1; nfeV.textContent='1'; draw(); });
+  function tick(t){
+    const dt=Math.min(0.05,(t-lastT)/1000||0); lastT=t; phase+=dt;
+    if(playing){ prog+=dt; const n=Math.min(50, 1+Math.floor(prog/0.12));
+      if(n!==nfe){ nfe=n; slider.value=n; nfeV.textContent=n; }
+      if(nfe>=50){ playing=false; playBtn.textContent='播放'; } }
+    draw(); requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="切换张量 stride、数据类型和起始对齐，追踪 32 个 lane 的地址及其覆盖的内存 sector。">
+  <title>张量布局与 Warp 访存 · 论文研习室</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/lab.css">
+  <link rel="stylesheet" href="assets/compute.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="experiments/compute/layout-data.js"></script>
+  <script defer src="assets/layout-lab.js"></script>
+</head>
+<body data-page="lab">
+  <a class="study-skip" href="#content">跳到正文</a>
+  <header id="site-header"></header>
+  <main class="study-wrap inner-page layout-lab" id="content">
+    <div class="inner-heading"><h1>张量布局与 Warp 访存</h1><p>在同一张基准张量上，把 PyTorch 的元素下标一步步映射到 CUDA 线程读到的字节与 sector。</p></div>
+    <nav class="lab-shortcuts" aria-label="实验关联专题">
+      <a href="topic.html?track=pt">PyTorch 专题</a><a href="topic.html?track=cuda">CUDA 专题</a><a href="lab.html">全部交互实验</a>
+    </nav>
+    <section class="layout-run" aria-labelledby="layout-run-heading">
+      <h2 id="layout-run-heading">固定读取第 0 行的前 32 列</h2>
+      <p class="layout-intro">让 lane <code>i</code> 读取 <code>x[0, i]</code>。相同下标在不同布局里会映射到不同地址。偏移量以元素计。</p>
+      <div class="layout-controls">
+        <label>张量布局
+          <select id="layout-choice">
+            <option value="row">连续行</option>
+            <option value="view">转置视图</option>
+            <option value="copy">连续转置副本</option>
+            <option value="expand">广播视图</option>
+          </select>
+        </label>
+        <label>元素类型
+          <select id="layout-width">
+            <option value="4">FP32 · 4 B</option>
+            <option value="2">FP16 · 2 B</option>
+          </select>
+        </label>
+        <label>起始偏移
+          <select id="layout-offset">
+            <option value="0">0 元素 · 对齐</option>
+            <option value="1">1 元素 · 错开</option>
+          </select>
+        </label>
+      </div>
+      <dl class="layout-facts">
+        <div><dt>逻辑形状</dt><dd id="layout-shape">32 × 64</dd></div>
+        <div><dt>Stride</dt><dd id="layout-stride">(64, 1)</dd></div>
+        <div><dt>覆盖 sector</dt><dd id="layout-sector-count">4</dd></div>
+        <div><dt>不同字节 / sector 覆盖</dt><dd id="layout-bytes">128 / 128 B</dd></div>
+      </dl>
+      <figure class="layout-figure">
+        <div class="layout-address">
+          <div><h3>Warp 内的 lane</h3><p>点选或用方向键查看单个线程。</p></div>
+          <p id="layout-selected" class="layout-selected" aria-live="polite"></p>
+        </div>
+        <div id="layout-lanes" class="layout-lanes" role="group" aria-label="按 lane 选取地址"></div>
+        <div class="layout-address layout-sector-heading">
+          <div><h3>命中的 32 B sector</h3><p>每格标注 sector 编号以及访问它的 lane 数。</p></div>
+        </div>
+        <ul id="layout-sectors" class="layout-sectors" aria-label="命中的 sector"></ul>
+        <figcaption>字节地址相对 32 B 对齐的基址。每个 lane 读一个完整元素，扇区编号为字节地址整除 32。格子是命中的 sector，跨过的空地址段由编号差表示。</figcaption>
+      </figure>
+      <p id="layout-explanation" class="layout-explanation" role="status"></p>
+      <noscript><p>启用 JavaScript 即可改变布局并查看 lane 地址。下方表格给出对齐时的 FP32 结果。</p></noscript>
+    </section>
+    <section class="lab-panel" aria-labelledby="layout-review-heading">
+      <div class="lab-heading"><h2 id="layout-review-heading">对照四种布局</h2><p>FP32、起始偏移为 0 时，比较同一 warp 请求的地址范围。</p></div>
+      <div class="layout-table" tabindex="0" role="region" aria-label="四种布局的静态对照">
+        <table>
+          <thead><tr><th scope="col">布局</th><th scope="col">相邻 lane 地址差</th><th scope="col">涉及 sector</th><th scope="col">不同字节 / 覆盖字节</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">连续行</th><td>4 B</td><td>4</td><td>128 / 128 B</td></tr>
+            <tr><th scope="row">转置视图</th><td>256 B</td><td>32</td><td>128 / 1,024 B</td></tr>
+            <tr><th scope="row">连续转置副本</th><td>4 B</td><td>4</td><td>128 / 128 B</td></tr>
+            <tr><th scope="row">广播视图</th><td>0 B</td><td>1</td><td>4 / 32 B</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lab-note">在这个教学模型里逐条计算一条 warp 读取指令的不同 sector。实际缓存命中、访问合并和显存流量需要用分析器测量。连续副本还有一次单独的复制成本。</p>
+      <p class="lab-related">延伸阅读 <a href="ptlayout.html">张量布局与视图</a> <a href="cudatranspose.html">转置与 Bank Conflict</a> <a href="experiments/compute/math_checks.py" download>下载 Python 核对脚本</a> <a href="experiments/compute/layout-data.js" download>下载布局数据</a></p>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+</body>
+</html>

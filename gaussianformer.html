@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaussianFormer 深度解读：把场景装进 14 万个 3D 高斯 · 论文精读 26</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#1e7f4f; --accent-soft:#e9f5ee;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="gaussianformer">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">论文精读 · 第 29 篇 · 3D 感知与 BEV</div>
+<h1>GaussianFormer：把场景装进 14 万个 3D 高斯——对象中心的占用表示</h1>
+<div class="en">GaussianFormer: Scene as Gaussians for Vision-Based 3D Semantic Occupancy Prediction</div>
+<div class="meta"><span class="chip">清华 MARS Lab / UC Berkeley / 鉴智机器人 · Huang 等</span><span class="chip">ECCV 2024 · arXiv <a href="https://arxiv.org/abs/2405.17429" target="_blank">2405.17429</a></span><span class="chip">3D 语义占用 · TPVFormer 同团队续作</span><span class="chip">系列 29 / 111 篇</span><span class="chip">3D 感知与 BEV · ECCV 2024 · 约 25 分钟阅读</span></div>
+<p class="abstract">3D 占用预测的场景表示一直在「栅格」里打转：BEV 平面（<a href="bevformer.html">BEVFormer 第 21 篇</a>）丢了高度，三平面（<a href="tpvformer.html">TPVFormer 第 25 篇</a>）补回高度却仍是稠密网格，体素栅格（SurroundOcc）完整但显存爆炸。问题是结构性的：<b>真实场景里 90% 以上的体素是空的，而网格表示为空气付了和物体一样贵的存储</b>。GaussianFormer 换了一种存在论——场景不是容器（格子），而是<b>一组对象的集合</b>：用 14 万个可学习的 3D 语义高斯（位置、尺度、旋转、语义 logits、不透明度）拼装整个场景，每个高斯自带语义、只描述自己覆盖的那一小片空间。配合均值引导的稀疏卷积自编码、按高斯投影的图像可变形注意力、以及把高斯「溅」回体素的 Gaussian-to-Voxel splatting，这套对象中心表示在 nuScenes（SurroundOcc 标注）上拿到 19.10 mIoU，与稠密体素的 SurroundOcc（20.30）相当，而<b>显存只要 6229 MB——是 TPVFormer（29000 MB）的约两成</b>。它正好接上 2023 年 3D Gaussian Splatting 的浪潮：占用预测第一次拥有了「高斯化」的场景表示。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#1e7f4f"><div class="v">6229 MB</div><div class="k">144000 高斯的推理显存——TPVFormer 的 17.8%–24.8%，BEVFormer 的 1/4</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">19.10</div><div class="k">nuScenes val SSC mIoU（SurroundOcc 标注），与 SurroundOcc 20.30 相当；SCIoU 29.83</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">144 K</div><div class="k">3D 语义高斯查询：位置 + 尺度 + 旋转 + 语义 + 不透明度</div></div>
+<div class="hs" style="--hc:#1e7f4f"><div class="v">372 ms</div><div class="k">RTX 4090 推理延迟——稠密体素类表示中最低</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">背景：占用预测的「栅格税」</a></li>
+<li><a href="#s2">核心思想：场景即高斯集合</a></li>
+<li><a href="#s3">架构与训练：自编码 + 交叉注意力 + splatting</a></li>
+<li><a href="#s4">代码走读：gaussianformer.py 核心骨架</a></li>
+<li><a href="#s5">实验一：nuScenes 占用主结果</a></li>
+<li><a href="#s6">实验二：效率与消融——高斯数量的经济学</a></li>
+<li><a href="#s7">局限与争议</a></li>
+<li><a href="#s8">后续进展与系列脉络</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>背景：占用预测的「栅格税」</h2>
+<p>3D 语义占用预测（semantic scene completion, SSC）要求给场景中每一个体素打上语义标签——比 3D 检测细一个量级，也更贴近规划的需求。表示方案在三年内换过三代，但都没逃出「网格」：</p>
+<ul>
+<li><b>BEV 平面</b>（<a href="bevformer.html">BEVFormer 第 21 篇</a>）：把 3D 压成 2D，高度信息靠通道维硬塞——占用任务天然需要高度分辨率，先天不足；</li>
+<li><b>三平面 TPV</b>（<a href="tpvformer.html">TPVFormer 第 25 篇</a>，同团队前作）：用三个正交平面的特征外积近似 3D 体素，存储从 \(O(N^3)\) 降到 \(O(N^2)\)——但平面之间靠逐点查询组合，本质仍是「处处存在」的稠密场，为空气付税；</li>
+<li><b>稠密体素</b>（SurroundOcc、PanoOcc、FB-OCC）：几何完整、效果最好，但 200×200×16 起步的 3D 特征体让显存与算力双双爆炸（25–35 GB 推理显存）。</li>
+</ul>
+<div class="callout warm"><div class="t">网格的原罪</div>
+网格是一种「容器语义」：不管里面有没有东西，格子都占着位置、存着特征。而驾驶场景里真正非空的体素不足一成——<b>表示的稀疏性与场景的稀疏性严重错配</b>。OctreeOcc 用八叉树按需细分缓解了一部分，但树结构仍然被「层级网格」束缚。真正的解法是换一种存在论：不问「每个位置有什么」，改问「场景里有哪些东西、它们各自占据哪片空间」。</div>
+<p>2023 年，图形学领域的 3D Gaussian Splatting（3DGS）恰好演示了这种存在论的威力：用一组各向异性高斯表示静态场景，渲染质量与速度双杀 NeRF。但 3DGS 的高斯是<b>为渲染服务的</b>——从多视角图像优化出来、带视角相关颜色，回答不了「这个高斯是什么东西」。GaussianFormer 的问题意识正在于此：<b>能不能把占用预测的场景表示直接做成一组带语义的高斯？</b>答案需要解决三个连锁问题：高斯之间如何交换信息（网格上的卷积没了）、高斯如何从图像拿证据（投影关系变了）、高斯如何变回评测要的体素（splatting）。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心思想：场景即高斯集合</h2>
+<p>GaussianFormer 把场景表示为 \(N\) 个 3D 语义高斯的集合，第 \(i\) 个高斯由五元组描述：</p>
+<div class="formula"><div class="cap">3D 语义高斯（scene as Gaussians）</div>
+$$G_i=\{\,m_i\in\mathbb{R}^3,\; s_i\in\mathbb{R}^3,\; r_i\in\mathbb{R}^4,\; c_i\in\mathbb{R}^{C+1},\; \alpha_i\in\mathbb{R}\,\},\qquad
+\Sigma_i = R_i\,\mathrm{diag}(s_i^2)\,R_i^{\top}$$
+<div class="formula-note"><p>\(m\) 均值（位置）、\(s\) 各向异性尺度、\(r\) 旋转四元数、\(c\) 语义 logits（含「空」类）、\(\alpha\) 不透明度。与 3DGS 的区别：<b>颜色球谐换成了语义 logits</b>——高斯不再回答「看起来是什么颜色」，而是回答「这里是什么东西、有多确定」。</p></div></div>
+<p>预测体素语义时，每个高斯对体素 \(x\) 的贡献按其高斯概率密度加权聚合——<b>Gaussian-to-Voxel splatting</b>：</p>
+<div class="formula"><div class="cap">Gaussian-to-Voxel splatting</div>
+$$\hat y(x) \;=\; \frac{\sum_{i\in\mathcal{N}(x)} \mathcal{N}(x;\,m_i,\Sigma_i)\cdot\alpha_i\cdot c_i}
+{\sum_{i\in\mathcal{N}(x)} \mathcal{N}(x;\,m_i,\Sigma_i)\cdot\alpha_i + \epsilon}$$
+<div class="formula-note"><p>关键工程点：每个高斯只在截断邻域 \(\mathcal{N}(x)\)（按协方差决定的局部范围）内贡献——splatting 的复杂度与高斯数成线性、与体素总数无关。这正是「对象中心」省显存的根源：<b>不存储任何 3D 特征体，只在最后一步把高斯溅到评测栅格</b>。</p></div></div>
+<div class="callout"><div class="t">一句话直觉</div>
+网格表示像「给整栋楼每个房间都装监控，哪怕房间是空的」；高斯表示像「只给每件家具挂一个标签，标签自带尺寸和朝向」。查询某个位置时，问一圈附近的家具即可——房间空不空，从来不需要被显式表示。</div>
+<p>这套表示的另外两个性质值得记住：其一，<b>资源分配自适应</b>——高斯是可学习的，会自发向物体表面与细节处聚集（可视化里车身、杆状物上高斯明显更密），空地用少数大高斯覆盖；其二，<b>语义显式化</b>——每个高斯自带语义，高斯集合本身就可以直接渲染成场景，不必等体素化，这为可视化、调试和与世界模型对接（如 <a href="occworld.html">OccWorld 第 99 篇</a> 那类占用世界模型）开了接口。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 1 · Gaussian-to-Voxel splatting：高斯如何「溅」成体素</div><div class="ds">拖动滑杆调整高斯数量与截断半径，观察 2D 切片上高斯密度加权的体素语义如何成形</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">高斯数量<input type="range" id="gf-n" min="20" max="400" value="120"><span class="dv" id="gf-n-v">120</span></div>
+<div class="dslider">截断半径 σ<input type="range" id="gf-r" min="10" max="40" value="22"><span class="dv" id="gf-r-v">2.2σ</span></div>
+<button id="gf-mode">视图：高斯+体素</button></div>
+<canvas id="cv-gf-splat" width="1040" height="400" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>语义高斯（路面类）</span><span><i style="background:#c96a2b"></i>语义高斯（车辆类）</span><span><i style="background:#7b3fb8"></i>语义高斯（障碍类）</span><span><i style="background:#e6e1d4"></i>体素（空）</span></div>
+<div class="demo-read" id="gf-splat-read"></div>
+<div class="demo-note">示意：每个高斯只在截断邻域内贡献（局部性），体素语义 = 邻域高斯按 \(\mathcal{N}(x;m,\Sigma)\cdot\alpha\) 加权平均。高斯越多越细、但显存/延迟随之上升（见 s6 消融）。</div>
+</div>
+</div>
+</section>
+
+<section id="s3">
+<h2><span>03</span>架构与训练：自编码 + 交叉注意力 + splatting</h2>
+<p>把「高斯集合」塞进现有感知流水线，需要三个配套组件——高斯之间怎么说话、高斯怎么看图像、高斯怎么变回体素。GaussianFormer 的答案构成一次迭代细化的循环：</p>
+<div class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ag" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#1e7f4f"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<text x="480" y="24" font-size="14" font-weight="bold" fill="#1c2033" text-anchor="middle">GaussianFormer：高斯查询 ×（自编码 → 图像交叉注意力 → 细化）→ 体素溅射</text>
+<rect x="30" y="48" width="160" height="58" rx="10" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="110" y="71" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">环视 6 相机图像</text>
+<text x="110" y="89" font-size="11" fill="#4a5168" text-anchor="middle">nuScenes surround</text>
+<rect x="30" y="136" width="160" height="52" rx="10" fill="#ffffff" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="110" y="157" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">图像骨干</text>
+<text x="110" y="174" font-size="11" fill="#4a5168" text-anchor="middle">ResNet/FPN 多尺度特征</text>
+<rect x="252" y="48" width="230" height="70" rx="12" fill="#e9f5ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="367" y="70" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">高斯查询初始化（可学习）</text>
+<text x="367" y="88" font-size="11" fill="#4a5168" text-anchor="middle">144000 × {位置 m, 尺度 s, 旋转 r,</text>
+<text x="367" y="104" font-size="11" fill="#4a5168" text-anchor="middle">语义 c, 不透明度 α}</text>
+<rect x="252" y="146" width="230" height="180" rx="12" fill="#f5f2ea" stroke="#1e7f4f" stroke-width="1.4"/>
+<text x="367" y="168" font-size="12" font-weight="bold" fill="#1e7f4f" text-anchor="middle">细化模块 × T 次迭代</text>
+<rect x="268" y="180" width="198" height="40" rx="8" fill="#ffffff" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="367" y="197" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">① 自编码（3D 稀疏卷积）</text>
+<text x="367" y="212" font-size="10.5" fill="#4a5168" text-anchor="middle">均值引导：高斯间交换上下文</text>
+<rect x="268" y="228" width="198" height="40" rx="8" fill="#ffffff" stroke="#7b3fb8" stroke-width="1.2"/>
+<text x="367" y="245" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">② 图像交叉注意力</text>
+<text x="367" y="260" font-size="10.5" fill="#4a5168" text-anchor="middle">高斯投影回多目图像，可变形采样</text>
+<rect x="268" y="276" width="198" height="40" rx="8" fill="#ffffff" stroke="#c96a2b" stroke-width="1.2"/>
+<text x="367" y="293" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">③ 属性细化（残差更新）</text>
+<text x="367" y="308" font-size="10.5" fill="#4a5168" text-anchor="middle">Δm, Δs, Δr, Δα 残差；语义可替换</text>
+<rect x="548" y="146" width="190" height="80" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="643" y="170" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">Gaussian-to-Voxel</text>
+<text x="643" y="188" font-size="11" fill="#4a5168" text-anchor="middle">splatting：局部截断邻域内</text>
+<text x="643" y="204" font-size="11" fill="#4a5168" text-anchor="middle">按 N(x;m,Σ)·α 加权聚合</text>
+<rect x="790" y="146" width="140" height="80" rx="10" fill="#ffffff" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="860" y="170" font-size="12.5" font-weight="bold" fill="#1c2033" text-anchor="middle">占用体素</text>
+<text x="860" y="188" font-size="11" fill="#4a5168" text-anchor="middle">200×200×16 语义</text>
+<text x="860" y="204" font-size="11" fill="#4a5168" text-anchor="middle">（仅评测时溅射）</text>
+<rect x="548" y="266" width="190" height="60" rx="10" fill="#ffffff" stroke="#c96a2b" stroke-width="1.3"/>
+<text x="643" y="288" font-size="11.5" font-weight="bold" fill="#1c2033" text-anchor="middle">深度监督（可选）</text>
+<text x="643" y="304" font-size="10.5" fill="#4a5168" text-anchor="middle">每层细化输出皆受监督（深监督）</text>
+<line x1="190" y1="77" x2="252" y2="80" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="190" y1="162" x2="330" y2="228" stroke="#7b3fb8" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ap)"/>
+<line x1="367" y1="118" x2="367" y2="142" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="482" y1="236" x2="548" y2="190" stroke="#1e7f4f" stroke-width="1.8" marker-end="url(#ag)"/>
+<line x1="738" y1="186" x2="786" y2="186" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="643" y1="266" x2="643" y2="230" stroke="#c96a2b" stroke-width="1.4" stroke-dasharray="4,4" marker-end="url(#a)"/>
+<text x="480" y="362" font-size="11" fill="#8a90a3" text-anchor="middle">表示全程不存储 3D 特征体——高斯集合即场景；体素栅格只在最后一步（splatting）为评测而生成</text>
+<text x="480" y="382" font-size="11" fill="#c96a2b" text-anchor="middle">显存 6229 MB（144000 高斯）vs TPVFormer 29000 MB / BEVFormer 25100 MB / SurroundOcc 类 30000+ MB</text>
+<text x="480" y="402" font-size="11" fill="#4a5168" text-anchor="middle">绿＝高斯表示流；蓝＝稀疏卷积自编码；紫＝图像证据注入；橙＝监督信号</text>
+<rect x="30" y="300" width="455" height="105" rx="12" fill="#f5f2ea" stroke="#8a90a3" stroke-width="1" stroke-dasharray="5,4"/>
+<text x="46" y="324" font-size="11.5" font-weight="bold" fill="#4a5168">与 3DGS 的三点本质区别</text>
+<text x="46" y="346" font-size="11" fill="#4a5168">· 语义 logits 替代视角相关颜色（球谐）——回答「是什么」</text>
+<text x="46" y="366" font-size="11" fill="#4a5168">· 查询由网络前馈预测，而非逐场景迭代优化</text>
+<text x="46" y="386" font-size="11" fill="#4a5168">· 无 split &amp; prune：消融显示对占用任务收益甚微</text>
+</svg>
+<figcaption>图 · GaussianFormer 方法总览——据 ECCV 2024 论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</div>
+<ul>
+<li><b>自编码（self-encoding）</b>：高斯之间需要交换上下文（一辆车的高斯们应当「商量」出一致语义）。做法是把高斯按均值位置离散到稀疏体素，跑 <b>3D 稀疏卷积</b>，再把特征按位置回插给各高斯——「均值引导」的稀疏卷积让高斯通信的代价只与非空区域成正比；</li>
+<li><b>图像交叉注意力</b>：每个高斯把均值投影到各相机图像，以其为中心做<b>可变形注意力</b>采样多尺度图像特征——这与 <a href="detr3d.html">DETR3D（第 19 篇）</a>的 3D-to-2D 查询一脉相承，只是查询从「点」升级成「带协方差的高斯」；</li>
+<li><b>属性细化</b>：MLP 头输出各属性的<b>残差</b>修正（\(\Delta m,\Delta s,\Delta r,\Delta\alpha\)），语义可直接替换。消融显示「残差式」比「替换式」稳定得多——位置对噪声敏感，全替换会迅速坍缩；</li>
+<li><b>Gaussian-to-Voxel splatting</b>：只在最后一步把高斯溅到评测栅格，截断邻域保证局部性。训练时对每个细化模块的输出都加监督（深监督）。</li>
+</ul>
+<p>训练沿用 SurroundOcc 的稠密占用标注做逐体素交叉熵/lovász 监督，可选深度监督辅助几何。整套网络的参数集中在图像骨干与细化 MLP——<b>高斯查询本身只是 144000 组低维属性（每组几十维），与 200×200×16×C 的稠密特征体相比小一个数量级以上</b>，这就是 6229 MB 显存的来源。</p>
+</section>
+<section id="s4">
+<h2><span>04</span>代码走读：gaussianformer.py 核心骨架</h2>
+<p>按论文描述重建的最小骨架（示意代码，非官方实现；官方代码基于 OpenOccupancy 体系）：</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">gaussianformer.py</span><button class="copybtn">复制</button></div><pre><code class="language-python"><span class="kw">class</span> <span class="fn">GaussianQuery</span>(nn.Module):
+    <span class="cm"># N 个可学习 3D 语义高斯：位置/尺度/旋转/语义/不透明度</span>
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, N=<span class="num">144000</span>, n_cls=<span class="num">17</span>):
+        self.mean    = nn.Parameter(randn(N, <span class="num">3</span>))       <span class="cm"># m：位置（场景坐标）</span>
+        self.scale   = nn.Parameter(randn(N, <span class="num">3</span>))       <span class="cm"># s：各向异性尺度</span>
+        self.rot     = nn.Parameter(randn(N, <span class="num">4</span>))       <span class="cm"># r：旋转四元数</span>
+        self.sem     = nn.Parameter(randn(N, n_cls))    <span class="cm"># c：语义 logits（含 empty）</span>
+        self.opacity = nn.Parameter(randn(N, <span class="num">1</span>))       <span class="cm"># α：不透明度</span>
+
+<span class="kw">class</span> <span class="fn">RefineBlock</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">forward</span>(self, G, img_feats, calibs):
+        f = sparse_conv_self_encode(G)           <span class="cm"># ① 均值引导 3D 稀疏卷积：高斯间通信</span>
+        f = f + deform_attn(project(G.mean, calibs), img_feats)  <span class="cm"># ② 图像交叉注意力</span>
+        d = self.mlp(f)                          <span class="cm"># ③ 属性细化</span>
+        G.mean, G.scale, G.rot, G.opacity = \
+            G.mean+d.dm, G.scale+d.ds, G.rot+d.dr, G.opacity+d.da   <span class="cm"># 残差更新</span>
+        G.sem = d.sem                            <span class="cm"># 语义可替换</span>
+        <span class="kw">return</span> G
+
+<span class="kw">def</span> <span class="fn">gaussian_to_voxel</span>(G, grid):                <span class="cm"># splatting：局部截断聚合</span>
+    idx = truncate_neighborhood(G.mean, G.cov(), k=<span class="num">3</span>)  <span class="cm"># 每高斯只溅到 ~3σ 邻域</span>
+    w   = gaussian_pdf(grid[idx], G.mean, G.cov()) * sigmoid(G.opacity)
+    <span class="kw">return</span> weighted_sum(w, G.sem, idx) / (w.sum(idx) + eps)   <span class="cm"># 体素语义</span>
+
+<span class="kw">class</span> <span class="fn">GaussianFormer</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">forward</span>(self, imgs, calibs):
+        feats = self.backbone(imgs)              <span class="cm"># 多目多尺度特征</span>
+        G = self.queries()                       <span class="cm"># 144000 组高斯属性</span>
+        outs = []
+        <span class="kw">for</span> blk <span class="kw">in</span> self.refine_blocks:           <span class="cm"># T 次迭代细化</span>
+            G = blk(G, feats, calibs)
+            outs.append(gaussian_to_voxel(G, self.grid))
+        <span class="kw">return</span> outs                              <span class="cm"># 每层输出都监督（深监督）</span>
+
+<span class="cm"># ---------- 训练 ----------</span>
+<span class="kw">for</span> imgs, calibs, occ_gt <span class="kw">in</span> surroundocc_loader:
+    loss = sum(ce(o, occ_gt) + lovasz(o, occ_gt) <span class="kw">for</span> o <span class="kw">in</span> model(imgs, calibs))
+    <span class="cm"># 不存 3D 特征体：144000 高斯 → 显存 6229 MB（TPVFormer 的 ~21%）</span></code></pre></div>
+<p>三个工程细节值得细读：其一，<b>自编码借道稀疏卷积而非注意力</b>——144000 个查询两两注意力太贵，把高斯「溅回」稀疏体素跑 3D 卷积再取回，通信代价与占用率而非查询数挂钩；其二，<b>splatting 的截断邻域是显存与精度的分水岭</b>——不截断则每体素要聚合全部高斯，对象中心的优势荡然无存；其三，<b>残差细化对位置最敏感</b>——论文消融里「全替换」直接崩溃，这与 3DGS 里位置需要最小心优化（致密化、学习率分层）的经验遥相呼应。</p>
+</section>
+
+<section id="s5">
+<h2><span>05</span>实验一：nuScenes 占用主结果</h2>
+<p>主战场是 nuScenes 环视占用预测（SurroundOcc 提供的稠密标注，17 类含 empty）。GaussianFormer 拿到 <b>mIoU 19.10 / SCIoU 29.83</b>——与使用稠密体素表示的 SurroundOcc（mIoU 20.30）基本相当，而它付出的表示代价只有对方的几分之一。逐类看，高斯表示在<b>车辆、行人等紧凑物体</b>上表现最稳——高斯天然贴合「物体是局部紧致团块」的先验；大面积平坦类（路面）则由少数大高斯高效覆盖。</p>
+<div class="tblwrap"><table>
+<caption>表 · 场景表示的效率对照（nuScenes，据论文 Table 3）</caption>
+<tr><th>方法</th><th>查询形式</th><th>查询规模</th><th class="num">延迟 ↓</th><th class="num">显存 ↓</th></tr>
+<tr><td>BEVFormer（占用头）</td><td>2D BEV</td><td>200×200</td><td class="num">302 ms</td><td class="num">25100 MB</td></tr>
+<tr><td>TPVFormer</td><td>2D 三平面</td><td>200×(200+16+16)</td><td class="num">341 ms</td><td class="num">29000 MB</td></tr>
+<tr><td>PanoOcc</td><td>3D 体素</td><td>100×100×16</td><td class="num">502 ms</td><td class="num">35000 MB</td></tr>
+<tr><td>FB-OCC</td><td>3D 体素 + BEV</td><td>200×200×16</td><td class="num">463 ms</td><td class="num">31000 MB</td></tr>
+<tr><td>OctreeOcc</td><td>八叉树查询</td><td>91200</td><td class="num">386 ms</td><td class="num">26500 MB</td></tr>
+<tr class="hl"><td>GaussianFormer</td><td>3D 高斯</td><td>144000</td><td class="num">372 ms</td><td class="num">6229 MB</td></tr>
+</table></div>
+<p>两个读数最扎眼：其一，<b>显存数量级的跃迁</b>——6229 MB 是 TPVFormer 的 17.8%–24.8%、BEVFormer 的约 1/4，比以省显存为卖点的 OctreeOcc 还低 4 倍多；其二，<b>延迟没有为紧凑表示买单</b>——372 ms 与 BEVFormer/TPVFormer 同档，且是所有稠密网格类表示中最低。原因正是 s2 的局部性：splatting 只在高斯邻域内进行，对象中心的表示让「解码回体素」从全图反卷积退化为一次稀疏加权散射。</p>
+</section>
+<section id="s6">
+<h2><span>06</span>实验二：效率与消融——高斯数量的经济学</h2>
+<p>论文最实用的消融是<b>高斯数量扫描</b>（RTX 4090，batch 1）：</p>
+<div class="tblwrap"><table>
+<caption>表 · 高斯数量消融（据论文 Table 5 与附录 Table 6）</caption>
+<tr><th class="num">高斯数</th><th class="num">延迟</th><th class="num">显存</th><th class="num">mIoU</th><th class="num">SCIoU</th></tr>
+<tr><td class="num">25600</td><td class="num">227 ms</td><td class="num">4850 MB</td><td class="num">16.00</td><td class="num">28.72</td></tr>
+<tr><td class="num">51200</td><td class="num">259 ms</td><td class="num">4866 MB</td><td class="num">16.41</td><td class="num">29.37</td></tr>
+<tr><td class="num">91200</td><td class="num">293 ms</td><td class="num">5380 MB</td><td class="num">18.31</td><td class="num">27.48</td></tr>
+<tr class="hl"><td class="num">144000</td><td class="num">372 ms</td><td class="num">6229 MB</td><td class="num">19.10</td><td class="num">29.83</td></tr>
+<tr><td class="num">192000</td><td class="num">—</td><td class="num">—</td><td class="num">19.65</td><td class="num">30.37</td></tr>
+<tr><td class="num">256000</td><td class="num">—</td><td class="num">—</td><td class="num">19.76</td><td class="num">30.51</td></tr>
+</table></div>
+<p>曲线清晰地<b>未饱和</b>——从 25600 到 256000，mIoU 单调爬升，说明「高斯预算」本身就是性能的旋钮。但论文选择 144000 作为默认，是效率拐点：再往上显存与延迟开始加速上涨，边际 mIoU 递减。另外两组消融同样关键：其一，<b>借鉴 3DGS 的 split & prune（致密化/剪枝）对占用任务收益甚微</b>（51200 时 mIoU 16.41 → 16.50）——渲染需要极高频细节，占用不需要；其二，<b>初始化方式影响巨大</b>：可学习初始化 16.41，伪点云初始化 18.99，真值点云初始化高达 26.78——说明高斯的空间分布还远没被网络学好，这是后续工作最直接的突破口。</p>
+<div class="demo-card">
+<div class="demo-head"><div class="dt">演示 2 · 高斯数量滑杆：显存-mIoU 的权衡曲线</div><div class="ds">拖动滑杆选择高斯预算，读取对应的 mIoU / 显存 / 延迟（论文消融实测值）</div></div>
+<div class="demo-body">
+<div class="btn-row"><div class="dslider">高斯数量<input type="range" id="gf-ab" min="0" max="4" value="3" step="1"><span class="dv" id="gf-ab-v">144 K</span></div></div>
+<canvas id="cv-gf-ab" width="1040" height="380" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="legend"><span><i style="background:#1e7f4f"></i>mIoU（左轴）</span><span><i style="background:#7b3fb8"></i>显存 MB（右轴）</span></div>
+<div class="demo-read" id="gf-ab-read"></div>
+</div>
+</div>
+</section>
+<section id="s7">
+<h2><span>07</span>局限与争议</h2>
+<ul>
+<li><b>精度仍略逊稠密体素</b>。19.10 vs SurroundOcc 20.30 mIoU——省下的显存是真实惠，丢掉的精度也是真实存在的；高斯表示对细长结构（护栏、杆）与极端遮挡区域的刻画仍不如稠密网格。</li>
+<li><b>初始化是公开的阿喀琉斯之踵</b>。真值点云初始化能把 51200 高斯的 mIoU 从 16.41 拉到 26.78——差距大到说明当前的前馈预测远没有学好「高斯该放在哪」，论文的 144000 高斯一定程度上是在用数量补分布的短板。</li>
+<li><b>高斯数固定、无自适应致密化</b>。split & prune 消融收益甚微的结论是「对占用任务」，但也意味着表示无法按场景复杂度伸缩——空旷高速与拥挤城区用同一份预算。</li>
+<li><b>延迟绝对值并不快</b>。372 ms 在稠密网格类中最低，但距实时（&lt;100 ms）尚远；稀疏卷积自编码与逐高斯投影注意力都是耗时大户，论文未给出 TensorRT 级优化数据。</li>
+<li><b>依赖 SurroundOcc 稠密标注</b>。标注本身由多帧 LiDAR 聚合生成、带有运动伪影与标签噪声；高斯表示是否能用更弱的监督（如渲染损失）训练，论文未探索——这恰是 3DGS 路线的最大想象空间。</li>
+</ul>
+<div class="callout purple"><div class="t">阅读立场</div>
+GaussianFormer 的贡献不是又刷一个 mIoU，而是给占用预测换了表示的存在论：<b>场景 = 对象集合，而非容器网格</b>。它把 3DGS 的「高斯」从渲染资产改造成了感知资产——这个改造一旦成立，占用、重建、世界模型三条线就有了共同的场景语言。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>后续进展与系列脉络</h2>
+<p>GaussianFormer 之后，「高斯化」迅速成为占用表示的活跃方向，同团队的 TPVFormer→GaussianFormer 谱系也已成型：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2022</div><div class="tl-title">BEV 检测成熟，占用问题登场</div></div><div class="tl-body"><p>BEVFormer（<a href="bevformer.html">第 21 篇</a>）奠定时序 BEV；检测向稠密占用演进。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.02</div><div class="tl-title">TPVFormer：三平面表示</div></div><div class="tl-body"><p>三个正交平面外积近似体素，同团队把 BEV 扩展到 3D 占用（<a href="tpvformer.html">第 25 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023</div><div class="tl-title">SurroundOcc / FB-OCC：稠密体素峰值与 FB 变换</div></div><div class="tl-body"><p>稠密标注 + 稠密网格把 mIoU 推上 20+，显存同步爆炸（<a href="fbocc.html">FB-OCC 第 42 篇</a>）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2023.08</div><div class="tl-title">3D Gaussian Splatting：图形学的高斯浪潮</div></div><div class="tl-body"><p>各向异性高斯 + 可微光栅化横扫新视角合成——为占用表示提供了现成的新语言。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.05</div><div class="tl-title">GaussianFormer：场景即高斯（本篇）</div></div><div class="tl-body"><p>首个对象中心 3D 语义高斯占用表示：144000 高斯、6229 MB 显存、mIoU 19.10 与稠密 SOTA 相当。</p><div class="kv"><span>语义高斯查询</span><span>稀疏卷积自编码</span><span>Gaussian-to-Voxel splatting</span></div></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2024.12</div><div class="tl-title">GaussianFormer-2：概率高斯叠加</div></div><div class="tl-body"><p>25600 高斯即达 20.33 mIoU、显存约 3 GB——初始化模块 + 概率叠加把「高斯预算」再砍一个数量级。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2025</div><div class="tl-title">GaussianFormer3D 与多模态高斯占用</div></div><div class="tl-body"><p>3D 可变形注意力 + LiDAR 融合继续推进；占用表示与占用世界模型（<a href="occworld.html">OccWorld 第 99 篇</a>）合流。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">→</div><div class="tl-title">展望：高斯作为通用场景语言</div></div><div class="tl-body"><p>感知（占用）—重建（3DGS）—预测（世界模型）共享同一组高斯的图景正在成形；弱监督/渲染自监督训练是下一个关键变量。</p></div></div>
+</div>
+<p>至此，3D 感知与 BEV 栏目完成了从 OFT（<a href="oft.html">第 27 篇</a>）到 GaussianFormer 的一次完整旅行：坐标系（BEV）→ 视图变换（前向/后向/合流）→ 场景表示（平面→体素→高斯）。下一站的驾驶栏目，这些感知资产将被直接开进规划与世界模型。</p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>Huang, Y., Zheng, W., Zhang, Y., Zhou, J., Lu, J. <i>GaussianFormer: Scene as Gaussians for Vision-Based 3D Semantic Occupancy Prediction</i>. ECCV 2024, arXiv:2405.17429.（本页主角）</li>
+<li>Huang, Y., Zheng, W., Zhang, Y., Zhou, J., Lu, J. <i>Tri-Perspective View for Vision-Based 3D Semantic Occupancy Prediction</i>. CVPR 2023.（同团队前作，<a href="tpvformer.html">第 25 篇</a>）</li>
+<li>Huang, Y., et al. <i>GaussianFormer-2: Probabilistic Gaussian Superposition for Efficient 3D Occupancy Prediction</i>. arXiv:2412.04384, 2024.（直接续作）</li>
+<li>Wei, Y., Zhao, L., Zheng, W., et al. <i>SurroundOcc: Multi-Camera 3D Occupancy Prediction for Autonomous Driving</i>. ICCV 2023.（稠密标注与基线）</li>
+<li>Kerbl, B., Kopanas, G., Leimkühler, T., Drettakis, G. <i>3D Gaussian Splatting for Real-Time Radiance Field Rendering</i>. SIGGRAPH 2023.（高斯表示的图形学源头）</li>
+<li>Li, Z., Wang, W., Li, H., et al. <i>BEVFormer</i>. ECCV 2022.（BEV 查询范式对照，<a href="bevformer.html">第 21 篇</a>）</li>
+<li>Wang, Y., Guizilini, V., Zhang, T., et al. <i>DETR3D</i>. CoRL 2021.（3D-to-2D 查询交叉注意力的源头，<a href="detr3d.html">第 19 篇</a>）</li>
+<li>Li, Z., Yu, Z., Wang, W., et al. <i>FB-OCC</i>. arXiv:2309.14593.（占用效率对照，<a href="fbocc.html">第 42 篇</a>）</li>
+<li>Wang, X., Zhu, Z., Xu, W., et al. <i>OpenOccupancy / OctreeOcc 系列</i>.（八叉树查询效率对照）</li>
+<li>Caesar, H., Bankiti, V., Lang, A. H., et al. <i>nuScenes</i>. CVPR 2020.（评测基准）· 脉络背景：<a href="lssfam.html">LSS 家族谱系 第 26 篇</a>。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#1e7f4f', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE ================= */
+
+/* ---------- 演示 1：Gaussian-to-Voxel splatting ---------- */
+(function(){
+  const cv=document.getElementById('cv-gf-splat'); if(!cv) return;
+  const read=document.getElementById('gf-splat-read');
+  const slN=document.getElementById('gf-n'), slR=document.getElementById('gf-r');
+  const btn=document.getElementById('gf-mode');
+  const GW=32, GH=18;
+  const MODES=['高斯+体素','仅高斯','仅体素']; let mi=0;
+  const rng=mulberry32(2024);
+  /* 预生成高斯：三类，位置聚成"场景" */
+  const GS=[];
+  for(let i=0;i<400;i++){
+    const r=rng();
+    let g;
+    if(r<0.45){ g={x:rng()*GW, y:GH*0.68+rng()*GH*0.26, c:0, s:1.6+rng()*2.2}; }      // 路面（底部大片）
+    else if(r<0.8){ const cx=GW*(0.2+0.6*rng()); g={x:cx+gauss(rng)*2.2, y:GH*0.45+gauss(rng)*1.6, c:1, s:0.7+rng()*0.9}; } // 车辆（中部团块）
+    else { g={x:rng()*GW, y:rng()*GH*0.35, c:2, s:0.5+rng()*0.7}; }                   // 障碍（上部零星）
+    g.a=0.4+0.6*rng(); GS.push(g);
+  }
+  const COLS=['#1e7f4f','#c96a2b','#7b3fb8'];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const n=+slN.value, rad=+slR.value/10;
+    document.getElementById('gf-n-v').textContent=n;
+    document.getElementById('gf-r-v').textContent=rad.toFixed(1)+'σ';
+    const gx=W*0.05, gy=H*0.10, gw=W*0.9, gh=H*0.72;
+    const cw=gw/GW, ch=gh/GH;
+    const act=GS.slice(0,n);
+    /* 体素视图 */
+    if(mi!==1){
+      for(let ix=0;ix<GW;ix++) for(let iy=0;iy<GH;iy++){
+        let acc=[0,0,0], wsum=1e-6;
+        for(let k=0;k<act.length;k++){
+          const g=act[k], dx=ix-g.x, dy=iy-g.y, s=g.s*rad;
+          const w=Math.exp(-(dx*dx+dy*dy)/(2*s*s))*g.a;
+          acc[g.c]+=w; wsum+=w;
+        }
+        let best=0,bv=0;
+        for(let c=0;c<3;c++) if(acc[c]>bv){bv=acc[c];best=c;}
+        const a=Math.min(.85,bv*2.2);
+        ctx.fillStyle=a<0.06?'rgba(230,225,212,.55)':hexA(COLS[best],0.15+0.7*a);
+        ctx.fillRect(gx+ix*cw,gy+iy*ch,cw-1,ch-1);
+      }
+    }
+    /* 高斯视图 */
+    if(mi!==2){
+      act.forEach(function(g){
+        const px=gx+g.x*cw, py=gy+g.y*ch, r=g.s*rad*cw;
+        ctx.strokeStyle=hexA(COLS[g.c],.75); ctx.lineWidth=1.2;
+        ctx.beginPath(); ctx.ellipse(px,py,r,r*0.6,g.x*0.1,0,7); ctx.stroke();
+        ctx.fillStyle=hexA(COLS[g.c],.25*g.a);
+        ctx.beginPath(); ctx.ellipse(px,py,r,r*0.6,g.x*0.1,0,7); ctx.fill();
+      });
+    }
+    ctx.fillStyle=INKSOFT; ctx.font='11px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('场景切片（俯视）：体素语义 = 邻域高斯密度加权', gx, gy-8);
+    read.innerHTML='当前 <b>'+n+' 个高斯</b>、截断 <b>'+rad.toFixed(1)+'σ</b>：'
+      +(n<80?'高斯太少——车辆团块糊成一团，细节丢失（对应消融低预算档 mIoU≈16）。'
+        :n>250?'高斯充足——物体边界锐利，但显存/延迟随数量上升（144K 档 mIoU 19.10 / 6229MB）。'
+        :'中等预算——路面已由大高斯覆盖，车辆轮廓基本成形。')
+      +' 高斯越多越贴近物体表面分布，空地始终由少数大高斯便宜地覆盖。';
+  }
+  function hexA(hex,a){
+    const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+    return 'rgba('+r+','+g+','+b+','+a+')';
+  }
+  btn.addEventListener('click',function(){ mi=(mi+1)%3; btn.textContent='视图：'+MODES[mi]; draw(); });
+  slN.addEventListener('input',draw); slR.addEventListener('input',draw);
+  draw();
+})();
+/* ---------- 演示 2：高斯数量-显存-mIoU 消融 ---------- */
+(function(){
+  const cv=document.getElementById('cv-gf-ab'); if(!cv) return;
+  const read=document.getElementById('gf-ab-read');
+  const sl=document.getElementById('gf-ab');
+  const PTS=[ {n:'25.6 K',v:25600,miou:16.00,mem:4850,lat:227},
+              {n:'51.2 K',v:51200,miou:16.41,mem:4866,lat:259},
+              {n:'91.2 K',v:91200,miou:18.31,mem:5380,lat:293},
+              {n:'144 K',v:144000,miou:19.10,mem:6229,lat:372},
+              {n:'256 K',v:256000,miou:19.76,mem:null,lat:null} ];
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    const i=+sl.value;
+    document.getElementById('gf-ab-v').textContent=PTS[i].n;
+    const gx=W*0.10, gy=H*0.14, gw=W*0.80, gh=H*0.58;
+    ctx.strokeStyle=LINE; ctx.fillStyle=FAINT; ctx.font='11px sans-serif'; ctx.textAlign='right';
+    for(let k=0;k<=4;k++){ const v=14+2*k, y=gy+gh*(1-(v-14)/8);
+      ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+      ctx.fillText(v.toFixed(0), gx-8, y+4); }
+    ctx.fillText('mIoU', gx-30, gy-6);
+    /* mIoU 曲线 */
+    ctx.strokeStyle=GRN; ctx.lineWidth=2.4; ctx.beginPath();
+    PTS.forEach(function(p,k){ const x=gx+gw*(k+0.5)/5, y=gy+gh*(1-(p.miou-14)/8);
+      k?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.stroke();
+    /* 显存曲线（右轴 0-8000） */
+    ctx.strokeStyle=PUR; ctx.lineWidth=2; ctx.setLineDash([6,4]); ctx.beginPath();
+    let started=false;
+    PTS.forEach(function(p,k){ if(p.mem==null)return; const x=gx+gw*(k+0.5)/5, y=gy+gh*(1-p.mem/8000);
+      started?ctx.lineTo(x,y):ctx.moveTo(x,y); started=true; });
+    ctx.stroke(); ctx.setLineDash([]);
+    /* 点 */
+    PTS.forEach(function(p,k){
+      const x=gx+gw*(k+0.5)/5, y=gy+gh*(1-(p.miou-14)/8);
+      ctx.fillStyle=k===i?GRN:'#fff'; ctx.strokeStyle=GRN; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(x,y,k===i?7:4,0,7); ctx.fill(); ctx.stroke();
+      if(p.mem!=null){ const y2=gy+gh*(1-p.mem/8000);
+        ctx.fillStyle=k===i?PUR:'#fff'; ctx.strokeStyle=PUR;
+        ctx.beginPath(); ctx.rect(x-4,y2-4,8,8); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle=INKSOFT; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(p.n, x, gy+gh+22);
+    });
+    /* 选中读数 */
+    const p=PTS[i], x=gx+gw*(i+0.5)/5;
+    ctx.fillStyle=GRN; ctx.font='700 13px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText(p.miou.toFixed(2), x, gy+gh*(1-(p.miou-14)/8)-14);
+    if(p.mem!=null){ ctx.fillStyle=PUR;
+      ctx.fillText(p.mem+' MB', x, gy+gh*(1-p.mem/8000)+22); }
+    read.innerHTML='选中 <b>'+p.n+' 高斯</b>：mIoU <b>'+p.miou.toFixed(2)+'</b>'
+      +(p.mem?'，显存 <b>'+p.mem+' MB</b>、延迟 <b>'+p.lat+' ms</b>':'（附录补充点，未测显存/延迟）')
+      +'。曲线 256 K 仍未饱和——「高斯预算」本身就是性能旋钮；论文取 144 K 为效率拐点。';
+  }
+  sl.addEventListener('input',draw); draw();
+})();
+
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA 精读 · 同步与 Warp 原语</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#166534; --accent-soft:#edf5ec;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h2 span{color:var(--warm);font-family:var(--mono);font-size:20px;margin-right:10px}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:#7b3fb8;color:#fff;border-color:#7b3fb8}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-dot{display:none}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-head:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-title{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="cudasync">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+
+<header class="hero">
+<div class="kicker">CUDA 精读 · 第 5 篇 · 实战篇</div>
+<h1>同步与 Warp 原语——并行不难，难的是让一千个线程只算出一个正确答案</h1>
+<div class="en">__syncthreads 屏障 · 原子操作的语义与代价 · warp shuffle 寄存器级通信：用「归约」一条主线把同步学透</div>
+<div class="meta"><span class="chip">CUDA C++ · block / warp 级同步原语</span><span class="chip"><a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#synchronization-functions" target="_blank">官方文档</a></span><span class="chip">难度 ★★★★☆</span><span class="chip">CUDA 5 / 13 篇</span></div>
+<p class="abstract">前四篇解决了「怎么把活分给一千个线程」，本篇解决更难的问题：<b>怎么让这一千个线程协作时不互相踩脚</b>。CUDA 里最常见的 bug 不是写错算法，而是<b>竞态（race condition）</b>——结果时好时坏、跑十次出八个答案。本篇以归约（reduce）为主线：从全员 <code>atomicAdd</code> 的「一把梭」，到 <code>__syncthreads</code> + shared 内存的树形归约，再到 <code>__shfl_down_sync</code> 免 shared 的终极版，逐层把同步原语的语义、代价与坑讲透，为下一篇 Stream 的「跨 kernel 并发」打好单 kernel 内的协作基础。</p>
+<div class="hero-stats">
+<div class="hs" style="--hc:#166534"><div class="v">⌈log₂B⌉</div><div class="k">B 个线程树形归约所需层数：1024 线程只需 10 层屏障</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">1 个 block</div><div class="k">__syncthreads 的免费同步范围：跨 block 不存在内置屏障</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">32 车道</div><div class="k">warp shuffle 的通信宽度：同 warp 线程寄存器直达</div></div>
+<div class="hs" style="--hc:#166534"><div class="v">0 字节</div><div class="k">warp 内通信的 shared 内存开销：不碰内存，一拍出结果</div></div>
+</div>
+<div class="toc-mini"><div class="toc-t">本文导览</div>
+<ol>
+<li><a href="#s1">为什么「正确地并行」比并行本身难</a></li>
+<li><a href="#s2">核心概念：屏障、原子与 warp 原语</a></li>
+<li><a href="#s3">同步原语全景表</a></li>
+<li><a href="#s4">代码实战：归约三版进化</a></li>
+<li><a href="#s5">交互演示：树形归约 vs 原子撞车</a></li>
+<li><a href="#s6">常见坑与最佳实践</a></li>
+<li><a href="#s7">与 GEMM、PyTorch 算子、Triton 的协作</a></li>
+<li><a href="#s8">小结与学习路径</a></li>
+</ol>
+</div>
+</header>
+<main>
+<section id="s1">
+<h2><span>01</span>为什么「正确地并行」比并行本身难</h2>
+<p>串行程序的正确性只有一种失败方式：算法写错了。并行程序多出一整类失败方式——<b>算法完全正确，但线程间的执行顺序不受控制</b>。两个线程同时读改同一地址，谁先谁后由硬件调度器临时决定，这次跑对、下次跑错。这类<b>竞态（race condition）</b>被公认为 CUDA bug 之王：编译期不出现、不抛异常，只让结果悄悄错掉。</p>
+<p>看一个最小例子：256 个线程各自往同一计数器加 1。直觉写法 <code>cnt = cnt + 1</code> 实际是「读 → 加 → 写」三条指令，两个线程可能同时读到旧值、各自加 1、先后写回——<b>加了两次，结果只多 1</b>。一通混战后计数器停在 137 还是 201，全凭运气。</p>
+<div class="callout red"><div class="t">竞态的三个条件（缺一不可）</div>
+① 多个线程<b>并发</b>；② 访问<b>同一块内存</b>；③ 至少一个是<b>写</b>操作。消灭竞态的思路也只有三条对应的路：消灭并发（串行化，如 atomic）、消灭共享（各写各的，再归并）、消灭写冲突（规定唯一的写者）。本篇的三版归约恰好是这三条路的示范。</div>
+<p>为什么用<b>归约（reduce）</b>当主线？它是「需要协作」的最小完整问题：N 个数求和，单线程算不完，多线程又必然在「部分和写去哪」上撞车。softmax 的分母、LayerNorm 的均值方差、attention 的 dot-product、loss 的 batch 平均——全是归约。把归约写对写快，同步原语自然就全会了。</p>
+<p>本篇的进化路线是一张三级火箭：<b>第一级</b>，全员 <code>atomicAdd</code> 同一全局变量——正确但慢，本质是把并行退化成串行；<b>第二级</b>，shared + <code>__syncthreads</code> 树形归约，只在末尾用一次原子，串行段从 N 次压到每 block 1 次；<b>第三级</b>，末 32 线程改用 warp shuffle，连 shared 和屏障都省掉。每一级只动「同步方式」一处，正好把每个原语的价值照得清清楚楚。</p>
+</section>
+<section id="s2">
+<h2><span>02</span>核心概念：屏障、原子与 warp 原语</h2>
+<h3><span class="no">2.1</span>__syncthreads：block 内的「全体集合哨」</h3>
+<p><code>__syncthreads()</code> 是一道<b>屏障（barrier）</b>：block 内<b>每一个</b>线程都必须执行到它，先到的停下等待，直到最后一个也到达，全体一起放行。它还附带内存语义：屏障之前所有线程对 shared（及全局）内存的写，屏障之后对全 block <b>可见</b>。这正是树形归约的安全绳——每层减半相加后设一道屏障，保证下一层读到的一定是上一层写完的结果。</p>
+<div class="callout"><div class="t">类比：小组作业的「收齐再合订」</div>
+把 block 想象成一个 256 人的小组把一本 256 页的书缩成一页摘要：先两两合页（128 人干活），收齐确认后才能四四合页（64 人干活）……<code>__syncthreads</code> 就是每一轮的「收齐确认」。少等一个人，就有人拿到没合完的半成品——这就是漏写屏障时结果错乱的样子。</div>
+<h3><span class="no">2.2</span>竞态与 atomicAdd：正确性的「保底方案」与它的代价</h3>
+<p><code>atomicAdd(&amp;addr, x)</code> 把「读-改-写」三条指令在硬件层面焊成<b>不可拆分的一次操作</b>：任何线程的原子要么完整发生、要么还没发生，绝不出现两个线程读到同一旧值的中间态。结果<b>一定正确</b>——但 N 个线程撞向同一地址时，硬件只能把它们<b>排队串行执行</b>。于是：</p>
+<div class="formula"><div class="cap">两种归约策略的串行段长度对比</div>
+$$T_{\text{atomic}} \;\sim\; \underbrace{N}_{\text{同一地址的串行冲突}} \;\;\gg\;\; T_{\text{tree}} \;\sim\; \underbrace{\lceil \log_2 B \rceil}_{\text{block 内树形层数}} \;+\; \underbrace{G}_{\text{每 block 一次原子}}$$
+<div class="formula-note"><p>\(B\) 是 block 线程数，\(G = N / B\) 是 block 个数。原子「一把梭」把 \(N\) 次更新全部串行押在同一地址；树形归约先在 block 内用 \(\lceil\log_2 B\rceil\) 层并行折半，最后每 block 只贡献 1 次原子。\(B=256,\,N=2^{20}\) 时，串行段从 1 048 576 次骤降到 4 096 次。</p></div></div>
+<p>另外两条必知语义：其一，<b>atomic 只保证「不撕裂」，不保证顺序</b>——浮点加法不满足结合律，浮点 <code>atomicAdd</code> 的累加顺序每次运行都可能不同，结果有末位抖动（坑 3 展开）；其二，原子吞吐与「撞车程度」负相关，同地址热点原子始终是串行瓶颈。</p>
+<h3><span class="no">2.3</span>warp 原语：32 个车道之间的「寄存器直通车」</h3>
+<p>warp（32 个线程，硬件调度的最小单位）内部通信有一条特权通道：<b>shuffle 指令直接在寄存器间搬数，不经 shared 内存、不需要屏障、一拍完成</b>。最常用的四个：</p>
+<ul>
+<li><code>__shfl_down_sync(mask, v, delta)</code>：车道 i 拿到车道 i+delta 的值——对折归约标准件：delta 取 16、8、4、2、1，5 步把 32 个数收成车道 0 的总和；</li>
+<li><code>__shfl_xor_sync(mask, v, laneMask)</code>：车道 i 与 i⊕laneMask 交换——蝴蝶形归约，所有车道同时拿到总和；</li>
+<li><code>__ballot_sync(mask, pred)</code>：32 个车道的布尔条件压成一个 32 位掩码，一拍出「多少车道满足」；<code>__any_sync / __all_sync</code> 是其特例；</li>
+<li><code>__syncwarp(mask)</code>：显式的 warp 内屏障——<b>Volta 之后是必需品</b>（见下）。</li>
+</ul>
+<div class="callout green"><div class="t">为什么名字里都带 _sync 和 mask</div>
+Volta（2017）引入<b>独立线程调度（ITS）</b>：同 warp 的 32 个线程不再锁步执行，各有独立程序计数器，「warp 内天然同步」的老假设失效。CUDA 9 起 warp 原语改为 <code>*_sync</code> 版本，参数 <b>mask</b> 显式声明「哪些车道参与」，硬件据此重建同步点；mask 写错（如分支内漏车道）同样是未定义行为。</div>
+<p>把 2.1–2.3 串起来，就得到归约的「最优同步策略」：<b>warp 内用 shuffle（零内存开销）；出 warp 但在 block 内用 shared + __syncthreads；跨 block 交给唯一一次 atomicAdd（或再开一个 kernel）</b>。同步范围越小越便宜——这是本篇最值钱的一句话。</p>
+</section>
+<section id="s3">
+<h2><span>03</span>同步原语全景表</h2>
+<p>CUDA 的同步工具箱按「作用域」从小到大排成一列：作用域越大，代价越高、限制越多。选型口诀：<b>能用小作用域的绝不用大的</b>。</p>
+<div class="tblwrap"><table>
+<caption>CUDA 同步与通信原语速查（按作用域排序）</caption>
+<thead><tr><th>原语</th><th>作用域</th><th>语义</th><th>典型用途</th><th>代价 / 备注</th></tr></thead>
+<tbody>
+<tr><td><code>__syncwarp(mask)</code></td><td>warp 内</td><td>掩码内车道重汇聚</td><td>ITS 下保护 warp 内数据交换</td><td>几乎免费；Volta 后必写</td></tr>
+<tr class="hl"><td><code>__shfl_down/xor_sync</code></td><td>warp 内</td><td>寄存器直接交换，不走内存</td><td>warp 归约、前缀和、广播</td><td>单指令；免 shared 免屏障</td></tr>
+<tr><td><code>__ballot/any/all_sync</code></td><td>warp 内</td><td>32 车道布尔投票 → 掩码</td><td>快速统计「是否有 / 全满足」</td><td>单指令；配合 popc 计数</td></tr>
+<tr class="hl"><td><code>__syncthreads()</code></td><td>block 内</td><td>屏障 + 内存可见性</td><td>shared 归约每层之间、tile 加载后</td><td>轻量；分支内使用=未定义行为</td></tr>
+<tr><td><code>__threadfence_block()</code></td><td>block 内</td><td>仅内存序，<b>不停等</b></td><td> producer-consumer 标志位写法</td><td>比屏障便宜；不等其他线程</td></tr>
+<tr><td><code>__threadfence()</code></td><td>设备级</td><td>本线程的写对全设备有序可见</td><td>跨 block 的标志/锁协议</td><td>较贵；不含任何等待语义</td></tr>
+<tr><td><code>atomicAdd/CAS/Min/Max…</code></td><td>设备级</td><td>单地址读-改-写不可拆分</td><td>全局计数器、直方图、结果归并</td><td>同地址冲突串行化；顺序不定</td></tr>
+<tr><td><code>cg::this_grid().sync()</code></td><td>整个 grid</td><td>跨 block 全局屏障</td><td>多阶段算法、设备级迭代</td><td>需 cooperative groups + <code>cudaLaunchCooperativeKernel</code>，且 grid 必须能整驻 SM</td></tr>
+</tbody>
+</table></div>
+<p>三处容易误读的地方：<b>其一</b>，<code>__threadfence*</code> 是「内存序」工具而非「同步」工具——只保证写的可见顺序，不让任何线程停等，普通业务代码几乎用不到；<b>其二</b>，原子同步的是「对单一地址的访问」而非「执行」，不同地址的原子可以完全并行；<b>其三</b>，grid 屏障不是免费午餐——cooperative launch 要求所有 block 同时驻留，grid 规模受 SM 数与资源占用双重限制，适用面比听起来窄。</p>
+<div class="callout purple"><div class="t">一条经验法则</div>
+同步开销大致满足 warp 原语 ≪ __syncthreads ≪ 原子热点 ≪ grid.sync()。先画「谁需要谁的结果」的依赖图，依赖能圈在 warp 里就别出 block——L7 会反复印证这条法则。</div>
+</section>
+<section id="s4">
+<h2><span>04</span>代码实战：归约三版进化</h2>
+<p>同一个任务——把 N 个 float 求和——用三种同步策略实现。每版只改同步方式，方便直接对比「正确性从哪来、性能差在哪」。host 端统一用差值验证。编译：<code>nvcc -O2 reduce3.cu -o reduce3</code>。</p>
+<div class="codeblock"><div class="codehead"><span class="dots"><i></i><i></i><i></i></span><span class="fname">reduce3.cu</span><button class="copybtn">复制</button></div><pre><code class="language-cuda"><span class="pp">#include</span> &lt;cstdio&gt;
+<span class="pp">#include</span> &lt;cstdlib&gt;
+<span class="pp">#include</span> &lt;cmath&gt;
+<span class="pp">#include</span> &lt;cuda_runtime.h&gt;
+
+<span class="pp">#define</span> CHECK(x) do { cudaError_t e = (x); <span class="kw">if</span> (e != cudaSuccess) \
+    { printf(<span class="str">"CUDA error %s at line %d\n"</span>, cudaGetErrorString(e), __LINE__); exit(<span class="num">1</span>); } } <span class="kw">while</span> (<span class="num">0</span>)
+
+<span class="cm">/* ========== V1 原子一把梭：正确性来自 atomic 的不可拆分性 ==========
+   复杂度：每线程 1 次 atomicAdd，N 次全部串行撞同一地址 → 串行段 O(N)。
+   正确性要点：*out 必须先在 host 侧清零，否则累加到旧值上。 */</span>
+<span class="kw">__global__</span> <span class="kw">void</span> reduce_atomic(<span class="kw">const</span> <span class="kw">float</span>* in, <span class="kw">float</span>* out, <span class="kw">int</span> n) {
+    <span class="kw">int</span> i = blockIdx.x * blockDim.x + threadIdx.x;
+    <span class="kw">if</span> (i &lt; n) atomicAdd(out, in[i]);   <span class="cm">// 全员排队撞一个地址：正确，但慢</span>
+}
+
+<span class="cm">/* ========== V2 shared + 树形归约：串行段从 N 次压到 G 次 ==========
+   复杂度：block 内 ceil(log2 B) 层，每层 B/2^k 个线程并行；
+           仅 block 末尾 1 次 atomicAdd，全局串行段 O(G)。
+   正确性要点：① 每层折半后必须 __syncthreads，否则读到半成品；
+              ② 折半索引 s 从 blockDim/2 开始逐层右移。 */</span>
+<span class="kw">__global__</span> <span class="kw">void</span> reduce_tree(<span class="kw">const</span> <span class="kw">float</span>* in, <span class="kw">float</span>* out, <span class="kw">int</span> n) {
+    <span class="kw">__shared__</span> <span class="kw">float</span> sdata[<span class="num">256</span>];
+    <span class="kw">int</span> tid = threadIdx.x;
+    <span class="kw">int</span> i = blockIdx.x * blockDim.x + tid;
+    sdata[tid] = (i &lt; n) ? in[i] : <span class="num">0.0f</span>;   <span class="cm">// 越界线程补 0，保证加法单位元</span>
+    __syncthreads();                          <span class="cm">// 装货完毕，全体集合</span>
+
+    <span class="kw">for</span> (<span class="kw">int</span> s = blockDim.x / <span class="num">2</span>; s &gt; <span class="num">0</span>; s &gt;&gt;= <span class="num">1</span>) {  <span class="cm">// 树形折半：256→128→…→1</span>
+        <span class="kw">if</span> (tid &lt; s) sdata[tid] += sdata[tid + s];
+        __syncthreads();                      <span class="cm">// 每层收齐再进下一层，少一次就错</span>
+    }
+    <span class="kw">if</span> (tid == <span class="num">0</span>) atomicAdd(out, sdata[<span class="num">0</span>]);   <span class="cm">// 每 block 只撞一次原子</span>
+}
+
+<span class="cm">/* ========== V3 末 32 线程 shuffle 终极版：最后 5 层免 shared 免屏障 ==========
+   复杂度：与 V2 同阶，但省去 5 次 __syncthreads 与对应 shared 读写；
+           shuffle 是寄存器直通，一拍出结果。
+   正确性要点：① 参与 shuffle 的 32 个车道必须用同一个 full mask 0xffffffff；
+              ② 归约把数据从 sdata[0..31] 读进寄存器后，这 32 车道不能再
+                 依赖隐式锁步——_sync 后缀原语就是为此而生（Volta ITS）。 */</span>
+<span class="kw">__global__</span> <span class="kw">void</span> reduce_shfl(<span class="kw">const</span> <span class="kw">float</span>* in, <span class="kw">float</span>* out, <span class="kw">int</span> n) {
+    <span class="kw">__shared__</span> <span class="kw">float</span> sdata[<span class="num">256</span>];
+    <span class="kw">int</span> tid = threadIdx.x;
+    <span class="kw">int</span> i = blockIdx.x * blockDim.x + tid;
+    sdata[tid] = (i &lt; n) ? in[i] : <span class="num">0.0f</span>;
+    __syncthreads();
+
+    <span class="kw">for</span> (<span class="kw">int</span> s = blockDim.x / <span class="num">2</span>; s &gt;= <span class="num">32</span>; s &gt;&gt;= <span class="num">1</span>) {  <span class="cm">// 折半到 32 为止（此例 3 层）</span>
+        <span class="kw">if</span> (tid &lt; s) sdata[tid] += sdata[tid + s];
+        __syncthreads();
+    }
+    <span class="kw">if</span> (tid &lt; <span class="num">32</span>) {                              <span class="cm">// 交给 warp 0 收尾</span>
+        <span class="kw">float</span> v = sdata[tid];
+        <span class="kw">for</span> (<span class="kw">int</span> d = <span class="num">16</span>; d &gt; <span class="num">0</span>; d &gt;&gt;= <span class="num">1</span>)          <span class="cm">// 5 步寄存器对折：16,8,4,2,1</span>
+            v += __shfl_down_sync(<span class="num">0xffffffffu</span>, v, d);
+        <span class="kw">if</span> (tid == <span class="num">0</span>) atomicAdd(out, v);         <span class="cm">// 依旧每 block 仅一次原子</span>
+    }
+}
+
+<span class="kw">int</span> main() {
+    <span class="kw">const</span> <span class="kw">int</span> N = <span class="num">1</span> &lt;&lt; <span class="num">20</span>;                     <span class="cm">// 1,048,576 个元素</span>
+    <span class="kw">size_t</span> bytes = N * <span class="kw">sizeof</span>(<span class="kw">float</span>);
+    <span class="kw">float</span>* h = (<span class="kw">float</span>*)malloc(bytes);
+    <span class="kw">double</span> ref = <span class="num">0.0</span>;
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i &lt; N; i++) { h[i] = <span class="num">1.0f</span>; ref += h[i]; }  <span class="cm">// 全 1，ref = N</span>
+
+    <span class="kw">float</span> *d_in, *d_out;
+    CHECK(cudaMalloc(&amp;d_in, bytes));
+    CHECK(cudaMalloc(&amp;d_out, <span class="kw">sizeof</span>(<span class="kw">float</span>)));
+    CHECK(cudaMemcpy(d_in, h, bytes, cudaMemcpyHostToDevice));
+
+    <span class="kw">dim3</span> block(<span class="num">256</span>), grid((N + <span class="num">255</span>) / <span class="num">256</span>);     <span class="cm">// G = 4096 个 block</span>
+    <span class="kw">const</span> <span class="kw">char</span>* names[<span class="num">3</span>] = {<span class="str">"atomic"</span>, <span class="str">"tree"</span>, <span class="str">"shfl"</span>};
+    <span class="kw">for</span> (<span class="kw">int</span> v = <span class="num">0</span>; v &lt; <span class="num">3</span>; v++) {
+        CHECK(cudaMemset(d_out, <span class="num">0</span>, <span class="kw">sizeof</span>(<span class="kw">float</span>)));       <span class="cm">// 输出清零！</span>
+        <span class="kw">if</span> (v == <span class="num">0</span>) reduce_atomic&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_in, d_out, N);
+        <span class="kw">if</span> (v == <span class="num">1</span>) reduce_tree  &lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_in, d_out, N);
+        <span class="kw">if</span> (v == <span class="num">2</span>) reduce_shfl  &lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_in, d_out, N);
+        <span class="kw">float</span> got; CHECK(cudaMemcpy(&amp;got, d_out, <span class="num">4</span>, cudaMemcpyDeviceToHost));
+        printf(<span class="str">"%-6s got = %.1f  ref = %.1f  %s\n"</span>, names[v], got, (<span class="kw">float</span>)ref,
+               fabsf(got - (<span class="kw">float</span>)ref) &lt; <span class="num">1e-2f</span> ? <span class="str">"PASS"</span> : <span class="str">"FAIL"</span>);
+    }
+    cudaFree(d_in); cudaFree(d_out); free(h);
+    <span class="kw">return</span> <span class="num">0</span>;
+}</code></pre></div>
+<p>三个版本的正确性来源各不相同：<b>V1</b> 把正确性外包给硬件的原子语义，写法最短，但 N 次串行撞车在大 N 下慢一到两个数量级；<b>V2</b> 的正确性来自「每层屏障保证读到完整上一层」，性能来自「串行段只剩每 block 一次原子」；<b>V3</b> 利用「warp 是调度最小单位」的硬件事实：最后 5 层本就在同一 warp 里，shuffle 寄存器对折，连 shared 读写和屏障都省掉。注意 <code>fabsf</code> 的容差判断——浮点归约顺序不同，三版结果末位可能略有差异，<b>精确相等反而要起疑</b>（见坑 3）。</p>
+<div class="callout"><div class="t">继续压榨的方向（知道名字即可）</div>
+工业级归约（如 CUB 的 <code>BlockReduce</code>）还会叠加：grid-stride 循环提高算术强度、末层循环展开、向量化加载。这些属于 L7 的弹药，本篇先把「同步」打穿。</div>
+</section>
+<section id="s5">
+<h2><span>05</span>交互演示：树形归约 vs 原子撞车</h2>
+<p>同一个求和任务，两种同步策略的「时间观」完全不同。<b>树形模式</b>：16 个数字方块逐层两两配对相加，活跃线程数每层减半（16→8→4→2→1），层号与总步数 ⌈log₂N⌉ 实时显示；<b>原子模式</b>：全部线程排队撞向同一计数器，红色拥塞闪烁，一次只能 +1。拖动滑杆把 N 从 16 加到 256，看底部对比条如何拉开差距：</p>
+<div class="demo-card"><div class="demo-head"><div><div class="dt">演示 · 归约的两种同步策略：⌈log₂N⌉ 步 vs N 次串行</div><div class="ds">树形模式每层活跃线程减半（绿色高亮为正在相加的配对）；原子模式所有线程挤向同一计数器（红色=正在抢锁的线程）。元素值由确定性伪随机生成，右侧累计和可对照手算</div></div></div>
+<div class="demo-body">
+<canvas id="cv-reduce" width="1040" height="460" style="width:100%;border-radius:10px;background:#fff"></canvas>
+<div class="btn-row">
+<button id="rd-play" class="on">⏸ 暂停</button><button id="rd-replay">↺ 重播</button><button id="rd-tree" class="on">🌲 树形归约</button><button id="rd-atomic">⚛ 原子一把梭</button>
+</div>
+<div class="slide-wrap"><span class="sl-lab">元素个数 N</span><input type="range" id="rd-n" min="0" max="2" value="0" step="1"><span class="sl-val" id="rd-nv">16</span></div>
+<div class="legend"><span><i style="background:#166534"></i>本层活跃的线程 / 配对</span><span><i style="background:#bcd8bf"></i>已完成的中间结果</span><span><i style="background:#c0392b"></i>原子冲突热点（计数器）</span><span><i style="background:#4a5168"></i>等待中的线程</span></div>
+<div class="demo-read msg" id="rd-msg"></div>
+<div class="demo-note">教学演示：画面最多绘制 32 个元素方块（N=64/256 时其余元素在后台照常参与计数与步数统计）；每层按「一层 = 一拍」的抽象时钟绘制。树形步数恒为 ⌈log₂N⌉，原子串行次数恒为 N。</div>
+</div>
+</div>
+</section>
+<section id="s6">
+<h2><span>06</span>常见坑与最佳实践</h2>
+<div class="callout red"><div class="t">坑 1 · __syncthreads 写进条件分支：部分线程永远到不了</div>
+<code>if (tid &lt; 32) { ...; __syncthreads(); }</code>——屏障要求 block 内<b>全体</b>线程执行到同一个屏障点；部分线程进分支、部分绕过，是未定义行为：老架构死锁挂起，新架构可能「碰巧能跑」但结果随机。<b>最佳实践</b>：屏障只写在无条件路径上；「部分线程干活」应把 <code>if</code> 放在两次屏障之间的<b>计算</b>上：<code>if (tid &lt; s) sdata[tid] += sdata[tid+s]; __syncthreads();</code></div>
+<div class="callout red"><div class="t">坑 2 · 幻想用「全局变量 + __syncthreads」跨 block 同步</div>
+新手常写一个全局计数器，每个 block 完成后 atomicAdd 再自旋等待，试图造出 grid 级屏障——grid 大于 GPU 驻留能力时<b>必然死锁</b>：没驻留的 block 轮不到执行，已驻留的永远等不到计数达标。<code>__syncthreads</code> 更只管 block 内部。<b>最佳实践</b>：跨 block 的「阶段」边界用 kernel 边界天然实现（前一 kernel 返回即全体完成）；确需设备级屏障，用 cooperative groups 的 <code>grid.sync()</code> + <code>cudaLaunchCooperativeKernel</code>。</div>
+<div class="callout warm"><div class="t">坑 3 · 浮点 atomic 的顺序不定 → 结果不可复现</div>
+浮点加法不满足结合律：(a+b)+c ≠ a+(b+c)。<code>atomicAdd</code> 保证不撕裂，但<b>不保证到达顺序</b>——两次运行累加次序不同，末位就不同，训练里表现为「同种子不同 loss 曲线」。<b>最佳实践</b>：要求可复现时避免全局浮点原子（改用确定性两阶段归约）；PyTorch 侧对应 <code>torch.use_deterministic_algorithms(True)</code>；对比结果留容差而非 assert 相等。</div>
+<div class="callout warm"><div class="t">坑 4 · Volta 起 warp 隐式同步假设失效</div>
+2017 年前的老代码常写 <code>if (lane &lt; 16) sh[lane] += sh[lane+16];</code> 不带任何同步——靠「warp 锁步执行」的隐式假设。Volta 的独立线程调度让同 warp 车道可以分叉前进，这种写法会读到过期数据，且<b>错误间歇出现</b>，极难排查。<b>最佳实践</b>：warp 内数据交换一律用带 mask 的 <code>*_sync</code> 原语，纯 shared 的 warp 内协作补 <code>__syncwarp()</code>；无 _sync 的老版 <code>__shfl_down</code> 在现代 CUDA 已被标记弃用。</div>
+<div class="callout warm"><div class="t">坑 5 · grid 级同步误用：启动了普通 kernel 却调 grid.sync()</div>
+<code>cooperative_groups::this_grid().sync()</code> 只在 <code>cudaLaunchCooperativeKernel</code> 启动的 kernel 里合法，普通 <code>&lt;&lt;&lt;&gt;&gt;&gt;</code> 启动下调用是未定义行为；启动方式正确时，grid 超过「SM 数 × 每 SM 可驻留 block 数」同样死锁。<b>最佳实践</b>：启动前用 <code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code> 核算最大可驻留 grid；九成场景「拆成两个 kernel」更简单也更快。</div>
+<div class="callout green"><div class="t">好习惯清单</div>
+① 写归约先画「谁读谁」的依赖图再选原语；② 屏障只出现在无条件路径上；③ 越界线程补单位元（加法补 0、max 补 -inf）而不是提前 return——提前 return 会让它错过后面的屏障（坑 1 变体）；④ 原子输出指针每次启动前清零；⑤ 新代码只用 <code>*_sync</code> 版 warp 原语，mask 如实声明参与车道；⑥ 能 warp 内解决不出 block，能 block 内解决不出 device。</div>
+</section>
+<section id="s7">
+<h2><span>07</span>与 GEMM、PyTorch 算子、Triton 的协作</h2>
+<ul>
+<li><b>向 L4 回收</b>：<a href="cudagemm.html">Shared 内存与 GEMM</a> 里每次 tile 加载后的 <code>__syncthreads</code> 与本篇树形归约每层之间的屏障是同一个语义——「全体装货完毕再开工」。GEMM 的两次屏障（装完一次、复用完一次）现在还差一层解释：第二次屏障防止「快线程覆盖慢线程还没读完的数据」，即 WAR 依赖，与归约的 RAW 依赖互为镜像；</li>
+<li><b>向 PyTorch 算子映射</b>：<a href="nnlayers.html">nn 层篇</a> 的 softmax、LayerNorm 在 GPU 上的实现正是本篇 V3 的工业化版本：block 内 warp shuffle 归约求分母 / 均值方差，跨行再叠加 block 级规约。你在 <code>aten</code> 源码里能逐行认出 <code>WARP_SHFL_DOWN</code> 宏；</li>
+<li><b>向 L8 展望</b>：<a href="cudaeco.html">生态篇</a> 的 Triton 用 <code>tl.sum(x)</code> 一行表达归约，编译器自动生成本篇手写三版的等价物——手写同步是理解自动化的前提，也是 Triton kernel 调不出性能时回退排查的底牌；</li>
+<li><b>向下一篇递进</b>：本篇所有原语都在「一个 kernel 内部」划界；<a href="cudastream.html">Stream 与并发</a> 把协作尺度放大到「多个 kernel、多次拷贝」之间——那里的 event 等待与本篇的屏障在思想上同构，只是作用域换成了整个设备的时间轴。</li>
+</ul>
+<div class="callout purple"><div class="t">一句话定位</div>
+同步原语回答「一个 kernel 内的线程如何对齐节奏」，Stream 回答「kernel 与拷贝如何错开节奏」。前者省线程空转，后者省设备空转——世界观相同：<b>依赖圈得越小，并行度越高</b>。</div>
+</section>
+<section id="s8">
+<h2><span>08</span>小结与学习路径</h2>
+<p>本篇要点回顾：竞态 = 并发 + 共享 + 写，三条件破其一即安全；<code>__syncthreads</code> 是 block 内「全体集合哨」，语义含内存可见性；<code>atomicAdd</code> 用串行化换正确性，热点地址是天敌；warp shuffle 寄存器直通、免 shared 免屏障，但必须用带 mask 的 <code>_sync</code> 版本（Volta 独立线程调度）；归约最优策略 = warp 内 shuffle → block 内树形 → 每 block 一次原子。下面用时间线回顾演进并给出路径：</p>
+<div class="timeline">
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2007</div><div class="tl-title">CUDA 1.0：__syncthreads + 原子操作</div></div><div class="tl-body"><p>最初只有 block 屏障与整型原子两件工具，归约的标准写法即本篇 V2 的雏形。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2013</div><div class="tl-title">Kepler：shuffle 指令登场</div></div><div class="tl-body"><p><code>__shfl</code> 让 warp 内通信绕过 shared 内存，归约末段「最后 32 线程」写法成为标配（本篇 V3）。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">2017</div><div class="tl-title">Volta：独立线程调度（ITS）</div></div><div class="tl-body"><p>锁步假设被打破，CUDA 9 全面引入带 mask 的 <code>*_sync</code> 原语；cooperative groups 首供 <code>grid.sync()</code>。</p></div></div>
+<div class="tl-item"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">今天</div><div class="tl-title">CUB / Thrust / Triton：归约的工业化</div></div><div class="tl-body"><p>生产代码很少手写归约——CUB 的 <code>BlockReduce</code>、Triton 的 <code>tl.sum</code> 已封装最优实现；但面试、debug 与自定义算子里，手写三版仍是硬通货。</p></div></div>
+<div class="tl-item open"><div class="tl-dot"></div><div class="tl-head"><div class="tl-date">学习路径</div><div class="tl-title">本篇之后 → Stream 与并发</div></div><div class="tl-body"><p>建议动手清单：① 编译运行三版归约，用 <code>nsys</code> 或 clock64 对比耗时；② 故意删掉 V2 的某次屏障，观察结果如何错；③ 把 mask 改成 0xffff 跑一次，体会未定义行为的「间歇性」；④ 进入 <a href="cudastream.html">第 6 篇 · Stream 与并发</a>，看同步尺度如何从线程放大到设备时间轴。</p><div class="kv"><span>Shared 内存与 GEMM（L4）</span><span>同步与 warp 原语（本篇）</span><span>→ Stream 与并发（L6）</span><span>→ 性能剖析与 Roofline（L7）</span></div></div></div>
+</div>
+<p>动手建议：把第 4 节的 N 改成非 256 整除的奇数（如 1000003），验证「越界补 0」分支；再把 block 从 256 改成 128，观察 shuffle 版省下的屏障层数。<b>能预判每个改动对步数与串行段的影响时，本篇就毕业了。</b></p>
+</section>
+</main>
+<footer>
+<h3>参考与延伸阅读</h3>
+<ol class="refs">
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#synchronization-functions" target="_blank">CUDA C++ Programming Guide — Synchronization Functions</a>——__syncthreads / __syncwarp / __threadfence 的权威语义（本篇概念出处）。</li>
+<li>NVIDIA 官方文档：<a href="https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#warp-shuffle-functions" target="_blank">CUDA C++ Programming Guide — Warp Shuffle Functions</a>——带 mask 的 *_sync shuffle 原语完整清单。</li>
+<li>Mark Harris 等：<a href="https://developer.download.nvidia.com/assets/cuda/files/reduction.pdf" target="_blank">Optimizing Parallel Reduction in CUDA</a>——树形归约多级优化的经典讲义（本篇三版进化的源头）。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/faster-parallel-reductions-kepler/" target="_blank">Faster Parallel Reductions on Kepler</a>——shuffle 归约首发教程。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/" target="_blank">Using CUDA Warp-Level Primitives</a>——warp 投票原语实战。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/cooperative-groups/" target="_blank">Cooperative Groups</a>——grid.sync() 与 cooperative launch 官方指南。</li>
+<li>NVIDIA 开发者博客：<a href="https://developer.nvidia.com/blog/inside-volta/" target="_blank">Inside Volta</a>——独立线程调度（ITS）的硬件背景（坑 4 的根因）。</li>
+</ol>
+</footer>
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#166534', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#4a5168', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+
+<script>
+/* ================= 演示 IIFE：归约 树形 vs 原子 ================= */
+(function(){
+  const cv=document.getElementById('cv-reduce'); if(!cv) return;
+  const msg=document.getElementById('rd-msg');
+  const INK='#1c2033', SOFT='#4a5168', FAINT='#8a90a3', RED='#c0392b', GSOFT='#bcd8bf';
+  const NLIST=[16,64,256];
+  let mode='tree', nIdx=0, N=16, playing=true, t=0, lastTs=null;
+  let vals=[], layers=[], prefix=[];
+
+  /* 数值自洽性（mulberry32(20240+N)，v=1+floor(rng*9)，已离线核验）：
+     N=16  → vals = 2,2,1,4,4,1,1,7,9,4,5,5,7,8,3,9，总和  72，⌈log2N⌉=4（16→8→4→2→1）
+     N=64  → 总和  300，⌈log2N⌉=6；  N=256 → 总和 1320，⌈log2N⌉=8
+     树形每层 data[j+1][i]=data[j][i]+data[j][i+(N>>j+1)]，末层 data[L][0] 必等于 prefix[N]。 */
+  function resetVals(){
+    const rng=mulberry32(20240+N);
+    vals=[]; let s=0; prefix=[0];
+    for(let i=0;i<N;i++){ const v=1+Math.floor(rng()*9); vals.push(v); s+=v; prefix.push(s); }
+    layers=[vals.slice()];
+    while(layers[layers.length-1].length>1){
+      const cur=layers[layers.length-1], half=cur.length>>1, nxt=[];
+      for(let i=0;i<half;i++) nxt.push(cur[i]+cur[i+half]);
+      layers.push(nxt);
+    }
+    /* 断言：layers[L][0] === prefix[N]（树形归约结果 == 顺序求和，整数无误差） */
+  }
+  resetVals();
+
+  function cell(ctx,x,y,s,txt,fill,stroke,txtCol){
+    ctx.fillStyle=fill; ctx.strokeStyle=stroke||'#c9c2ae'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.roundRect(x,y,s,s,5); ctx.fill(); ctx.stroke();
+    if(txt!==null){ ctx.fillStyle=txtCol||INK; ctx.font='600 '+Math.max(9,Math.min(12,s*0.3))+'px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,x+s/2,y+s/2); }
+  }
+  function gridPos(i, perRow, s, x0, y0, gap){
+    const r=Math.floor(i/perRow), c=i%perRow;
+    return [x0+c*(s+gap), y0+r*(s+gap)];
+  }
+
+  function drawTree(ctx,W,H){
+    const L=layers.length-1;                 /* 总层数 = ⌈log2N⌉ */
+    const layerDur=1.1, hold=2.2, period=L*layerDur+hold;
+    const tt=t%period;
+    let j=Math.floor(tt/layerDur); if(j>L-1) j=L-1;
+    const done=tt>=L*layerDur;               /* 全部完成 */
+    const p=done?1:Math.min((tt-j*layerDur)/layerDur,1);
+    const arr=done?layers[L]:layers[j];      /* 完成后展示单格总和 */
+    const s=done?0:arr.length>>1;            /* 本层活跃线程数 */
+    const shown=Math.min(arr.length,32), perRow=16;
+    const cellS=Math.min(40,(W*0.72-60)/perRow-4, 60), gap=4;
+    const x0=W*0.06, y0=H*0.16;
+    /* 标题行 */
+    ctx.fillStyle=SOFT; ctx.font='600 13px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    if(done){
+      ctx.fillStyle=ACC;
+      ctx.fillText('归约完成：第 '+L+'/'+L+' 层 · 活跃线程 1 · 总和 = '+layers[L][0], x0, y0-14);
+    }else{
+      ctx.fillText('第 '+(j+1)+'/'+L+' 层 · 活跃线程 '+s+'（'+(arr.length)+'→'+s+'）· 配对 (i, i+'+s+')', x0, y0-14);
+    }
+    for(let i=0;i<shown;i++){
+      const [x,y]=gridPos(i,perRow,cellS,x0,y0,gap);
+      const active=!done && i<s;             /* 本层参与相加 */
+      const partner=!done && i>=s && i<2*s;  /* 被加的一方 */
+      if(done){
+        cell(ctx,x,y,cellS,String(arr[i]), i===0?'rgba(22,101,52,.92)':'rgba(22,101,52,.10)', i===0?ACC:'#c9c2ae', i===0?'#fff':INK);
+      }else if(active){
+        cell(ctx,x,y,cellS,String(arr[i]),'rgba(22,101,52,.92)',ACC,'#fff');
+      }else if(partner){
+        cell(ctx,x,y,cellS,String(arr[i]),'rgba(22,101,52,.30)',ACC,INK);
+      }else{
+        cell(ctx,x,y,cellS,String(arr[i]),'rgba(188,216,191,.45)','#c9c2ae',SOFT);
+      }
+      /* 配对连线：partner → active */
+      if(active && i+s<shown){
+        const [x2,y2]=gridPos(i+s,perRow,cellS,x0,y0,gap);
+        ctx.strokeStyle='rgba(22,101,52,'+(0.25+0.55*p).toFixed(2)+')'; ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.moveTo(x2+cellS/2,y2+cellS/2); ctx.lineTo(x+cellS/2,y+cellS/2); ctx.stroke();
+        ctx.fillStyle='rgba(22,101,52,.9)';
+        const mx=x2+cellS/2+(x-x2)*(p), my=y2+cellS/2+(y-y2)*(p);
+        ctx.beginPath(); ctx.arc(mx,my,3.2,0,7); ctx.fill();
+      }
+    }
+    if(arr.length>shown){
+      ctx.fillStyle=FAINT; ctx.font='12px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('… 其余 '+(arr.length-shown)+' 个元素在后台照常归约（步数按 N='+N+' 计）', x0, y0+2*(cellS+gap)+16);
+    }
+    return [L, done, s];
+  }
+
+  function drawAtomic(ctx,W,H){
+    const opDur=Math.max(0.02, Math.min(0.45, 7/N));   /* 原子总时长 ≈ 7s，与 N 无关 */
+    const hold=2.2, period=N*opDur+hold;
+    const tt=t%period;
+    const doneAll=tt>=N*opDur;
+    const k=doneAll?N-1:Math.floor(tt/opDur);           /* 正在撞计数器的线程 */
+    const processed=doneAll?N:Math.min(k+1,N);          /* 已完成的原子次数 */
+    const p=doneAll?1:(tt-k*opDur)/opDur;
+    const shown=Math.min(N,32), perRow=16;
+    const cellS=Math.min(34,(W*0.58-40)/perRow-4), gap=4;
+    const x0=W*0.05, y0=H*0.16;
+    ctx.fillStyle=SOFT; ctx.font='600 13px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.fillText('原子模式：'+processed+' / '+N+' 次串行累加已完成（每次 +vals[i]，全队挤一个地址）', x0, y0-14);
+    for(let i=0;i<shown;i++){
+      const [x,y]=gridPos(i,perRow,cellS,x0,y0,gap);
+      if(i<processed-1 || (doneAll&&i<processed)){ cell(ctx,x,y,cellS,String(vals[i]),'rgba(188,216,191,.45)','#c9c2ae',SOFT); }
+      else if(i===k && !doneAll){ cell(ctx,x,y,cellS,String(vals[i]),'rgba(192,57,43,.92)',RED,'#fff'); }
+      else{ cell(ctx,x,y,cellS,String(vals[i]),'rgba(74,81,104,.06)','#d8d3c4',FAINT); }
+    }
+    if(N>shown){
+      ctx.fillStyle=FAINT; ctx.font='12px sans-serif';
+      ctx.fillText('… 共 '+N+' 个线程排队（画面绘制前 '+shown+' 个）', x0, y0+2*(cellS+gap)+16);
+    }
+    /* 计数器 */
+    const cx=W*0.74, cy=H*0.30, cw=W*0.20, ch=H*0.20;
+    const flash=doneAll?0:Math.max(0,(p-0.7)/0.3);       /* 到达瞬间红闪 */
+    ctx.fillStyle=flash>0?'rgba(192,57,43,'+(0.12+0.5*flash).toFixed(2)+')':'rgba(192,57,43,.07)';
+    ctx.strokeStyle=RED; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.roundRect(cx,cy,cw,ch,10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=RED; ctx.font='600 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('全局计数器（atomicAdd 热点）', cx+cw/2, cy-10);
+    ctx.fillStyle=INK; ctx.font='800 30px serif';
+    ctx.fillText(String(prefix[processed]), cx+cw/2, cy+ch/2+2);
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif';
+    ctx.fillText('= 前 '+processed+' 个元素之和', cx+cw/2, cy+ch/2+26);
+    /* 飞行 token：线程 k 的值飞向计数器 */
+    if(!doneAll && k<shown){
+      const [tx,ty]=gridPos(k,perRow,cellS,x0,y0,gap);
+      const sx=tx+cellS/2, sy=ty+cellS/2, ex=cx+cw*0.1, ey=cy+ch/2;
+      const mx=sx+(ex-sx)*p, my=sy+(ey-sy)*p;
+      ctx.strokeStyle='rgba(192,57,43,.4)'; ctx.setLineDash([4,4]); ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=RED; ctx.beginPath(); ctx.arc(mx,my,6,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='700 10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(String(vals[k]),mx,my); ctx.textBaseline='alphabetic';
+    }
+    return [processed, doneAll];
+  }
+
+  function drawBars(ctx,W,H){
+    const L=layers.length-1;
+    const bx=W*0.06, bwMax=W*0.62, by=H*0.78;
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    ctx.font='600 12.5px sans-serif'; ctx.fillStyle=INK;
+    ctx.fillText('完成同一归约所需的「串行步数」对比', bx, by-12);
+    /* 树形条 */
+    ctx.fillStyle=SOFT; ctx.font='12px sans-serif';
+    ctx.fillText('树形  ⌈log₂'+N+'⌉ = '+L+' 步', bx, by+16);
+    ctx.fillStyle=ACC; ctx.beginPath();
+    ctx.roundRect(bx+150, by+5, Math.max(4,bwMax*L/N), 14, 4); ctx.fill();
+    ctx.fillStyle=INK; ctx.fillText(String(L)+' 步', bx+150+Math.max(4,bwMax*L/N)+8, by+16);
+    /* 原子条 */
+    ctx.fillStyle=SOFT; ctx.fillText('原子  '+N+' 次串行', bx, by+44);
+    ctx.fillStyle=RED; ctx.beginPath(); ctx.roundRect(bx+150, by+33, bwMax, 14, 4); ctx.fill();
+    ctx.fillStyle=INK; ctx.fillText(String(N)+' 次', bx+150+bwMax+8, by+44);
+    /* 差距标注 */
+    ctx.fillStyle=FAINT; ctx.font='11.5px sans-serif';
+    ctx.fillText('N 翻倍时：树形只 +1 步，原子翻倍——差距为 '+ (N/L).toFixed(1) +'×', bx, by+70);
+  }
+
+  function draw(){
+    const [ctx,W,H]=fitCanvas(cv);
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+    let info;
+    if(mode==='tree'){
+      info=drawTree(ctx,W,H);
+      const L=info[0], done=info[1], s=info[2];
+      msg.innerHTML = done
+        ? '树形归约完成：<b>'+L+' 步</b>（⌈log₂'+N+'⌉），总和 <b>'+layers[L][0]+'</b>（可手算：全部元素顺序相加同样得 '+layers[L][0]+'）。同一时刻全 block 并行，串行段只有 '+L+' 层屏障。'
+        : '树形模式：第 <b>'+(Math.min(Math.floor((t%(L*1.1+2.2))/1.1),L-1)+1)+'/'+L+'</b> 层，<b>'+s+'</b> 个线程并行做加法，每层一次 <code>__syncthreads</code> 收齐。总步数 ⌈log₂'+N+'⌉ = <b>'+L+'</b>，与元素个数 '+N+' 相比是指数级压缩。';
+    }else{
+      info=drawAtomic(ctx,W,H);
+      const processed=info[0], doneAll=info[1];
+      msg.innerHTML = doneAll
+        ? '原子归约完成：<b>'+N+' 次</b>串行累加，总和 <b>'+prefix[N]+'</b>（与树形完全一致——atomic 保证正确性，但付出 '+N+' 次排队的代价）。'
+        : '原子模式：正在处理第 <b>'+processed+'/'+N+'</b> 个线程。每个 <code>atomicAdd</code> 都要独占计数器地址，其余线程干等——正确性由硬件保证，<b>吞吐退化成串行队列</b>。';
+    }
+    drawBars(ctx,W,H);
+  }
+  function tick(ts){
+    if(lastTs===null) lastTs=ts;
+    const dt=(ts-lastTs)/1000; lastTs=ts;
+    if(playing){ t+=dt; }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('rd-play').addEventListener('click',function(){
+    playing=!playing;
+    this.textContent= playing?'⏸ 暂停':'▶ 播放';
+    this.classList.toggle('on', playing);
+  });
+  document.getElementById('rd-replay').addEventListener('click',function(){ t=0; playing=true;
+    const b=document.getElementById('rd-play'); b.textContent='⏸ 暂停'; b.classList.add('on'); });
+  const bT=document.getElementById('rd-tree'), bA=document.getElementById('rd-atomic');
+  function setMode(mo){ mode=mo; bT.classList.toggle('on',mo==='tree'); bA.classList.toggle('on',mo==='atomic'); t=0; }
+  bT.addEventListener('click',function(){ setMode('tree'); });
+  bA.addEventListener('click',function(){ setMode('atomic'); });
+  const sl=document.getElementById('rd-n');
+  sl.addEventListener('input',function(){ nIdx=+sl.value; N=NLIST[nIdx];
+    document.getElementById('rd-nv').textContent=N; resetVals(); t=0; });
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(tick);
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>

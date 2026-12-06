@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Octo：开源通用机器人策略详解 · 论文精读</title>
+<link rel="stylesheet" href="assets/vendor/katex.min.css">
+<link rel="stylesheet" href="assets/code.css">
+<style>
+:root{
+  --ink:#1c2033; --ink-soft:#4a5168; --ink-faint:#8a90a3;
+  --paper:#faf8f3; --card:#ffffff; --line:#e6e1d4;
+  --accent:#2b4acb; --accent-soft:#eef1fd;
+  --warm:#c96a2b; --warm-soft:#fdf1e7;
+  --green:#1e7f4f; --green-soft:#e9f5ee;
+  --purple:#7b3fb8; --purple-soft:#f4edfb;
+  --red:#c0392b; --red-soft:#fdecea;
+  --code-bg:#f6f5f1;
+  --serif:"Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.85;font-size:16px;-webkit-font-smoothing:antialiased}
+::selection{background:#dbe3ff}
+#progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));width:0;z-index:1000;transition:width .1s linear}
+nav.topnav{position:sticky;top:0;z-index:999;background:rgba(250,248,243,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav-inner{max-width:1080px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.5px;white-space:nowrap}
+.brand em{color:var(--accent);font-style:normal}
+.brand .back{font-size:12px;font-family:var(--sans);color:var(--ink-faint);text-decoration:none;margin-right:10px;border:1px solid var(--line);padding:3px 10px;border-radius:6px;transition:.15s}
+.brand .back:hover{color:var(--accent);border-color:var(--accent)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.navlinks a{font-size:13px;color:var(--ink-soft);text-decoration:none;padding:5px 11px;border-radius:6px;transition:.18s;white-space:nowrap}
+.navlinks a:hover{color:var(--accent);background:var(--accent-soft)}
+.navlinks a.active{color:#fff;background:var(--accent)}
+.hero{max-width:1080px;margin:0 auto;padding:72px 28px 40px}
+.hero .kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:var(--warm);border:1px solid #e8cfa8;background:var(--warm-soft);padding:4px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+.hero h1{font-family:var(--serif);font-size:44px;line-height:1.3;font-weight:800;letter-spacing:.5px}
+.hero h1 .en{display:block;font-size:20px;color:var(--ink-faint);font-weight:500;margin-top:10px;font-family:var(--sans);letter-spacing:.3px}
+.hero .meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-size:13px;background:var(--card);border:1px solid var(--line);padding:6px 14px;border-radius:8px;color:var(--ink-soft)}
+.chip b{color:var(--ink)}
+.chip a{color:var(--accent);text-decoration:none}
+.chip a:hover{text-decoration:underline}
+.hero .abstract{margin-top:30px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:22px 26px;font-size:15px;color:var(--ink-soft)}
+.hero .abstract b{color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.hero-stats .hs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;position:relative;overflow:hidden}
+.hero-stats .hs::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--hc,var(--accent))}
+.hero-stats .v{font-family:var(--serif);font-size:27px;font-weight:800;color:var(--hc,var(--accent))}
+.hero-stats .k{font-size:12.5px;color:var(--ink-faint);margin-top:3px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 28px 90px}
+section{margin-top:78px;scroll-margin-top:76px}
+.sec-no{font-family:var(--serif);font-size:15px;color:var(--warm);font-weight:700;letter-spacing:3px}
+h2{font-family:var(--serif);font-size:30px;font-weight:800;margin:6px 0 22px;letter-spacing:.5px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+h3{font-family:var(--serif);font-size:21px;font-weight:700;margin:34px 0 14px;color:var(--ink)}
+h3 .no{font-size:13px;font-family:var(--mono);color:var(--warm);background:var(--warm-soft);padding:2px 9px;border-radius:5px;vertical-align:middle;margin-right:8px;font-weight:600}
+p{margin:13px 0;color:var(--ink-soft)}
+p b,li b{color:var(--ink)}
+ul,ol{margin:12px 0 12px 24px;color:var(--ink-soft)}
+li{margin:7px 0}
+.callout{background:var(--accent-soft);border:1px solid #ccd6f8;border-radius:12px;padding:18px 22px;margin:20px 0;font-size:15px;color:#2c3557}
+.callout.warm{background:var(--warm-soft);border-color:#efd3b3;color:#5c4028}
+.callout.green{background:var(--green-soft);border-color:#bfe3cf;color:#1d4a33}
+.callout.purple{background:var(--purple-soft);border-color:#ddc8f0;color:#45246b}
+.callout.red{background:var(--red-soft);border-color:#f0ccc5;color:#6b241b}
+.callout .t{font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.formula{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:22px 0;overflow-x:auto;position:relative}
+.formula .cap{font-size:12.5px;color:var(--warm);font-weight:700;letter-spacing:1px;margin-bottom:10px}
+.formula .katex-display{margin:.6em 0}
+.katex{font-size:1.06em}
+.formula-note{font-size:14px;color:var(--ink-faint);margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.formula-note p{margin:4px 0;font-size:14px}
+.codeblock{margin:22px 0;border-radius:12px;overflow:hidden;border:1px solid #ddd8c9;box-shadow:0 2px 10px rgba(28,32,51,.05)}
+.codehead{display:flex;align-items:center;gap:10px;background:#efede4;padding:9px 16px;font-size:13px;color:var(--ink-soft)}
+.codehead .dots{display:flex;gap:6px}
+.codehead .dots span{width:11px;height:11px;border-radius:50%}
+.codehead .dots span:nth-child(1){background:#e35d5b}
+.codehead .dots span:nth-child(2){background:#e6b23c}
+.codehead .dots span:nth-child(3){background:#3dab63}
+.codehead .fname{font-family:var(--mono);font-size:12.5px}
+.copybtn{margin-left:auto;font-size:12px;border:1px solid #d4cfc0;background:#fff;border-radius:6px;padding:3px 12px;cursor:pointer;color:var(--ink-soft);transition:.15s}
+.copybtn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.codeblock pre{margin:0;background:var(--code-bg);overflow-x:auto}
+.codeblock pre code{font-family:var(--mono);font-size:13.5px;line-height:1.75;display:block;padding:18px 20px;tab-size:4;background:var(--code-bg)!important}
+.tblwrap{overflow-x:auto;margin:22px 0;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+caption{text-align:left;padding:14px 18px 4px;font-size:13px;color:var(--warm);font-weight:700;letter-spacing:.5px}
+th{text-align:left;padding:12px 16px;background:#f2efe6;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+tr:last-child td{border-bottom:none}
+tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.diagram svg{width:100%;height:auto;display:block}
+.arch-node{cursor:pointer;transition:.2s}
+.arch-node:hover rect{filter:brightness(.93);stroke:var(--ink);stroke-width:2}
+#arch-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 13px;border-radius:8px;max-width:320px;line-height:1.6;opacity:0;transition:opacity .15s;z-index:1200}
+.figcap{font-size:13px;color:var(--ink-faint);margin-top:12px;text-align:center;line-height:1.7}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;margin:24px 0}
+.demo .demo-t{font-family:var(--serif);font-size:16.5px;font-weight:700;margin-bottom:4px}
+.demo .demo-s{font-size:13px;color:var(--ink-faint);margin-bottom:14px}
+.demo canvas{width:100%;display:block;border-radius:10px;background:#fbfaf6;border:1px solid var(--line)}
+.demo-btns{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;padding:9px 22px;border-radius:9px;cursor:pointer;transition:.18s;font-family:var(--sans)}
+.btn:hover{background:#1f3aa8;transform:translateY(-1px)}
+.btn.ghost{background:#fff;color:var(--ink-soft);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--code-bg);color:var(--ink)}
+.btn.ghost.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.dslider{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft);flex-wrap:wrap}
+.dslider input[type=range]{accent-color:var(--accent);width:180px}
+.dslider .dv{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:700;min-width:64px}
+.demo-read{font-size:13.5px;color:var(--ink-soft);margin-top:12px;line-height:1.8;font-family:var(--mono)}
+.demo-read b{color:var(--accent)}
+.demo-note{font-size:13px;color:var(--ink-faint);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;line-height:1.7}
+#chart-tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:1200;line-height:1.6;white-space:nowrap}
+.timeline{position:relative;margin:30px 0 10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--purple))}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-item::before{content:"";position:absolute;left:-30px;top:24px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--accent);z-index:1;transition:.2s}
+.tl-item.open::before{background:var(--accent)}
+.tl-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;cursor:pointer;transition:.18s}
+.tl-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(43,74,203,.09)}
+.tl-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tl-date{font-family:var(--mono);font-size:12.5px;color:var(--warm);font-weight:700;white-space:nowrap}
+.tl-name{font-family:var(--serif);font-size:17px;font-weight:700}
+.tl-brief{font-size:13px;color:var(--ink-faint);margin-left:auto}
+.tl-body{max-height:0;overflow:hidden;transition:max-height .35s ease;font-size:14.5px;color:var(--ink-soft)}
+.tl-item.open .tl-body{max-height:680px}
+.tl-body p{margin:10px 0 4px}
+.tl-body .kv{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.tl-body .kv span{font-size:12.5px;background:var(--accent-soft);color:var(--accent);padding:3px 10px;border-radius:6px;font-weight:600}
+.tl-body a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12.5px}
+.tl-body a:hover{text-decoration:underline}
+.abla{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:22px 0}
+.abla .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.abla .delta{font-family:var(--serif);font-size:26px;font-weight:800}
+.abla .delta.up{color:var(--green)}
+.abla .delta.down{color:var(--red)}
+.abla .lbl{font-size:13.5px;color:var(--ink-soft);margin-top:6px;line-height:1.6}
+.toc-mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:26px 0}
+.toc-mini .t{font-family:var(--serif);font-weight:700;margin-bottom:10px}
+.toc-mini ol{margin-left:20px;font-size:14.5px}
+.toc-mini a{color:var(--accent);text-decoration:none}
+.toc-mini a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);margin-top:90px;padding:34px 28px;text-align:center;font-size:13px;color:var(--ink-faint)}
+footer .refs{max-width:900px;margin:0 auto 18px;text-align:left;font-size:12.5px;line-height:1.9}
+footer .refs li{margin:3px 0}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:760px){
+  .hero h1{font-size:30px}
+  .hero h1 .en{font-size:15px}
+  h2{font-size:24px}
+  .topnav-inner{padding:10px 16px;gap:10px}
+  main,.hero{padding-left:16px;padding-right:16px}
+  .navlinks{display:none}
+}
+</style>
+<link rel="stylesheet" href="assets/legacy-theme.css">
+
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/reading.css">
+  <script src="assets/theme.js"></script>
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/tracks.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/notes.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/reading.js"></script>
+  <script defer src="assets/reading-code.js"></script>
+</head>
+<body data-page="article" data-entry="octo">
+<a href="#content" class="study-skip">跳到正文</a>
+<div id="study-progress-bar" aria-hidden="true"></div>
+<header id="site-header"></header>
+
+<div id="progress"></div>
+<div id="chart-tip"></div>
+<nav data-legacy-nav class="topnav"><a class="brand" href="index.html">论文精读</a><div class="navlinks" id="navlinks"></div></nav>
+<header class="hero">
+  <div class="kicker">论文精读 · 机器人基础模型系列</div>
+  <h1>Octo：开源通用机器人策略</h1>
+  <div class="en">Octo: An Open-Source Generalist Robot Policy</div>
+  <div class="meta">
+    <span class="chip">RSS 2024（Delft）</span>
+    <span class="chip">UC Berkeley · Stanford · CMU · Google DeepMind</span>
+    <a class="chip" href="https://arxiv.org/abs/2405.12213" target="_blank">arXiv:2405.12213 ↗</a>
+    <a class="chip" href="https://github.com/octo-models/octo" target="_blank">GitHub: octo-models/octo ↗</a>
+    <a class="chip" href="https://octo-models.github.io" target="_blank">项目主页 ↗</a>
+  </div>
+  <p class="abstract">Octo 是一个基于 Transformer 的开源通用机器人策略（generalist robot policy）：在 Open X-Embodiment 数据集的 <b>80 万条轨迹</b>上预训练，可通过<b>语言指令或目标图像</b>下达任务，并能在消费级 GPU 上数小时内微调适配新的传感器与动作空间。它的意义不止于模型本身——Octo 把代码、预训练权重与完整数据管线一并开源，成为 2024 年中以后机器人基础模型研究最常用的可复现起点之一。</p>
+  <div class="hero-stats">
+    <div class="hs"><div class="v">93M</div><div class="k">Octo-Base 参数量（另有 27M/10M 规格）</div></div>
+    <div class="hs"><div class="v">800k · 25</div><div class="k">预训练轨迹数 · OXE 数据集数</div></div>
+    <div class="hs"><div class="v">+29%</div><div class="k">零样本平均成功率相对 RT-1-X 的提升</div></div>
+    <div class="hs"><div class="v">72%</div><div class="k">6 个新域微调平均成功率（~100 条演示）</div></div>
+  </div>
+    <div class="toc-mini">
+    <div class="t">本文导览</div>
+    <ol>
+      <li><a href="#sec-bg">背景：为什么 2024 年需要 Octo</a></li>
+      <li><a href="#sec-arch">架构：任务 token、观测 token 与读出 token</a></li>
+      <li><a href="#sec-diff">扩散动作头：一次骨干前向，二十步去噪</a></li>
+      <li><a href="#sec-data">数据与训练：oxe_magic_soup 配方</a></li>
+      <li><a href="#sec-code">代码走读：三行加载，五步上手</a></li>
+      <li><a href="#sec-exp">实验：零样本、消融与微调</a></li>
+      <li><a href="#sec-limit">局限：93M 的天花板</a></li>
+      <li><a href="#sec-follow">后续进展：从 Octo 到 π0 时代</a></li>
+      <li><a href="#sec-sum">总结</a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+
+<section id="sec-bg">
+  <div class="sec-no">01</div>
+  <h2>背景：为什么 2024 年需要 Octo</h2>
+  <p>2023 年底，机器人学习领域出现了一次关键的"供需错位"。供给端，<b>Open X-Embodiment（OXE）</b>数据集把 22 个机构、22 种机器人本体的 100 万+ 条轨迹统一成 RLDS 格式开放出来；需求端，RT-1-X、RT-2-X 已经证明"跨本体联合训练"能显著提升单机器人性能。但问题在于：<b>RT 系列模型全部闭源</b>——论文只给结果，不给权重、不给训练代码，学术界无法在其基础上继续建设。</p>
+  <p>彼时的开源替代品各自有短板：ACT 与 Diffusion Policy 是单域从零训练的优秀算法，但没有"通用预训练 + 快速适配"的概念；RoboCat、Gato 等同样闭源。社区缺一个<b>权重开放、数据管线完整、微调脚本现成</b>的通用策略基座。</p>
+  <p>Octo 正是冲着这个空位来的。它的自我定位非常清晰——不做最大的模型，而是做<b>最好用的开源基座</b>：</p>
+  <ul>
+    <li><b>通用</b>：Transformer 骨干 + 灵活的 token 化设计，天然支持多模态观测（第三人称相机、腕部相机、本体感觉）与两种任务指定方式（语言 / 目标图像）；缺失模态用 pad mask 优雅处理。</li>
+    <li><b>可适配</b>：新本体、新传感器、新动作空间只需替换输入/输出头并微调，官方给出 ~100 条演示、单张 A5000（24GB）约 5 小时的完整配方。</li>
+    <li><b>可复现</b>：JAX/Flax 实现，预训练配置、数据混合配方（oxe_magic_soup）、评估脚本全部开源，checkpoint 挂在 HuggingFace 上一行加载。</li>
+  </ul>
+  <div class="callout"><div class="t">一页速览</div>Octo = <b>OXE 80 万轨迹预训练</b> + <b>块掩码因果 Transformer（最大 93M）</b> + <b>扩散动作头（chunk=4，20 步 DDPM）</b>。零样本超越 RT-1-X（35M）平均 29 个百分点、与 55B 的 RT-2-X 大体持平；微调 6 个新域平均 72%，远超从零训练（20%）与 VC-1 表征初始化（15%）。</div>
+</section>
+
+<figure class="arch-fig">
+<div class="af-t">网络结构图解 · ARCHITECTURE</div>
+<svg viewBox="0 0 960 370" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4a5168"/></marker><marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c96a2b"/></marker><marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7b3fb8"/></marker></defs>
+<rect x="0" y="0" width="960" height="370" fill="#ffffff"/>
+<text x="28" y="30" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="14" fill="#1c2033" text-anchor="start" font-weight="bold">Octo：开源通用机器人策略</text>
+<rect x="30" y="80" width="150" height="54" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="105.0" y="111.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">语言指令</text>
+<rect x="30" y="150" width="150" height="54" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="105.0" y="181.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">目标图像</text>
+<rect x="30" y="220" width="150" height="54" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="105.0" y="251.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">相机观察</text>
+<rect x="220" y="130" width="170" height="100" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="305.0" y="176.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">token 化</text>
+<text x="305.0" y="192.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">任务 / 观察 token</text>
+<line x1="180" y1="107" x2="216" y2="150" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="180" y1="177" x2="216" y2="177" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="180" y1="247" x2="216" y2="205" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="430" y="70" width="270" height="240" rx="12" fill="#ffffff" stroke="#2b4acb" stroke-width="1.2"/>
+<text x="446" y="94" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="12" fill="#1c2033" text-anchor="start" font-weight="bold">Transformer 骨干</text>
+<rect x="455" y="110" width="220" height="56" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="565.0" y="142.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">块状注意力掩码</text>
+<text x="455" y="196" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="start">token 类型：</text>
+<rect x="455" y="208" width="64" height="40" rx="10" fill="#f9efe6" stroke="#c96a2b" stroke-width="1.5"/>
+<text x="487.0" y="232.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">任务</text>
+<rect x="531" y="208" width="64" height="40" rx="10" fill="#eef1fd" stroke="#2b4acb" stroke-width="1.5"/>
+<text x="563.0" y="232.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">观察</text>
+<rect x="607" y="208" width="64" height="40" rx="10" fill="#f1eaf9" stroke="#7b3fb8" stroke-width="1.5"/>
+<text x="639.0" y="232.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">读出</text>
+<line x1="390" y1="180" x2="426" y2="180" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="740" y="120" width="190" height="90" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="835.0" y="153.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">扩散动作头</text>
+<text x="835.0" y="169.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#4a5168" text-anchor="middle">连续动作块 chunk</text>
+<text x="835.0" y="185.0" font-family="ui-monospace,monospace" font-size="11" fill="#4a5168" text-anchor="middle">多步去噪</text>
+<line x1="700" y1="180" x2="736" y2="168" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="740" y="250" width="190" height="50" rx="10" fill="#e9f4ee" stroke="#1e7f4f" stroke-width="1.5"/>
+<text x="835.0" y="279.0" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="13" fill="#1c2033" text-anchor="middle" font-weight="600">机器人执行</text>
+<line x1="835" y1="210" x2="835" y2="246" stroke="#4a5168" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="30" y="344" font-family="'PingFang SC','Microsoft YaHei',system-ui,sans-serif" font-size="11" fill="#7b3fb8" text-anchor="start">开源：80 万条 Open X 轨迹预训练 → 下游高效微调适配新机器人</text>
+</svg>
+
+<figcaption>图 · Octo 方法总览——据论文架构与正文描述重绘的示意图；模块命名与数据流按原文归纳，非官方复刻。</figcaption>
+</figure>
+
+<section id="sec-arch">
+  <div class="sec-no">02</div>
+  <h2>架构：任务 token、观测 token 与读出 token</h2>
+  <h3><span class="no">2.1</span>把一切变成 token</h3>
+  <p>Octo 的设计哲学是"一切皆 token，一切皆可缺"。序列里的 token 分三类：</p>
+  <ul>
+    <li><b>任务 token（task tokens）</b>：语言指令经<b>冻结的 t5-base 编码器（111M）</b>编码后过一个小 MLP，得到 16 个 token；若用目标图像指定任务，则目标图与观测共用同一个轻量 CNN 编码，取全局平均池化后得到任务 token。任务 token 在序列最前，不携带时间信息。</li>
+    <li><b>观测 token（observation tokens）</b>：第三人称相机（256×256）经浅层 CNN 下采样到 16×16 特征图，拉直成 <b>256 个 token</b>；腕部相机（128×128）得到 <b>64 个 token</b>；本体感觉等低维输入各自投影成少量 token。每个时间步一组，按时间顺序排进序列。</li>
+    <li><b>读出 token（readout tokens）</b>：每个时间步追加若干个可学习的读出 token——类似 ViT 的 [CLS]，<b>只许读、不许被读</b>，其输出嵌入交给动作头解码成动作。</li>
+  </ul>
+  <p>这种"模块化 token 前缀"设计是 Octo 与 RT 系列最大的架构差异：新增一个相机或一条力矩传感器，不需要改动骨干，只需在序列里再拼一类 token；数据里缺腕部相机（OXE 中只有 <b>27%</b> 的轨迹有腕部视角）或缺语言标注（<b>56%</b> 有语言）时，用 per-modality 的 <code>pad_mask_dict</code> 把对应 token 掩掉即可，训练照常进行。</p>
+  <h3><span class="no">2.2</span>Blockwise 掩码注意力</h3>
+  <p>注意力掩码是 Octo 架构的灵魂。规则只有一条：<b>token 可以 attended to 任务 token，以及时间步不晚于自己的观测 token；读出 token 对所有后续查询不可见</b>。形式化地，对查询 token \(i\)（位于时间步 \(t_i\)）与键 token \(j\)：</p>
+  <div class="formula">$$M_{ij}=\begin{cases}1, & j\in\text{Task} \ \\ 1, & j\in\text{Obs},\; t_j\le t_i \\ 1, & j=i\in\text{Readout} \\ 0, & \text{otherwise}\end{cases}$$<div class="cap">式 (1)：块掩码（blockwise mask）规则。任务 token 全局可见；观测 token 因果可见；读出 token 只与自己交互（只读不写）。</div></div>
+  <p>相比全因果注意力，这套掩码有两个直接好处：① <b>时间步内部全连接</b>——同一帧的 256 个相机 token 互相可见，不再被强行排成一条链；② <b>读出 token 不会污染表征</b>——它们是纯粹的"汇总器"，梯度只能通过读出路径回流。下面的交互演示把这套掩码画成了热力图，可以切换历史窗口与模态观察可见比例的实时变化。</p>
+
+  <div class="demo">
+    <div class="demo-t">演示 1 · Blockwise 注意力掩码可视化</div>
+    <div class="demo-s">每一格 (i, j) 表示查询 token i 是否可见键 token j。切换历史窗口长度与模态，观察掩码结构与"可见键比例"的变化——时间步内部全连接、跨时间步因果、读出 token 自闭合。</div>
+    <canvas id="cv-mask" width="960" height="470"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" data-mask="lang">语言任务</button>
+      <button class="btn" data-mask="goal">目标图任务</button>
+      <button class="btn on" id="mask-wrist">腕部相机 ✓</button>
+      <span class="dslider">历史窗口 <input type="range" id="mask-hist" min="1" max="3" value="2" step="1"> <span class="dv" id="mask-histv">2</span></span>
+    </div>
+    <div class="demo-read" id="mask-read"></div>
+    <div class="demo-note">注：为可读性将每帧 256/64 个相机 token 缩比为 16/8 格绘制，结构与统计按比例真实计算。悬停查看 token 归属。</div>
+  </div>
+
+  <h3><span class="no">2.3</span>三种规格</h3>
+  <p>Octo 沿 ViT 的做法给出三档容量，全部 12 层 Transformer，仅宽度与头数不同。公开的预训练权重为 Small 与 Base（v1.5）：</p>
+  <div class="tblwrap"><table>
+    <caption>表 1 · Octo 模型规格（论文 Table V）</caption>
+    <tr><th>规格</th><th>参数量</th><th>层数</th><th>嵌入维度</th><th>MLP 维度</th><th>注意力头</th></tr>
+    <tr><td>Octo-Tiny</td><td class="num">10M</td><td class="num">12</td><td class="num">192</td><td class="num">768</td><td class="num">3</td></tr>
+    <tr><td>Octo-Small</td><td class="num">27M</td><td class="num">12</td><td class="num">384</td><td class="num">1536</td><td class="num">6</td></tr>
+    <tr class="hl"><td>Octo-Base</td><td class="num">93M</td><td class="num">12</td><td class="num">768</td><td class="num">3072</td><td class="num">12</td></tr>
+  </table></div>
+  <div class="formula-note">语言编码器 t5-base（111M，冻结）与图像 CNN、动作头不计入上表骨干参数。相比 RT-2 的 55B，Octo-Base 小了近 3 个数量级——这是"可在单卡微调"定位的直接结果。</div>
+</section>
+
+<section id="sec-diff">
+  <div class="sec-no">03</div>
+  <h2>扩散动作头：一次骨干前向，二十步去噪</h2>
+  <h3><span class="no">3.1</span>为什么不用离散 token 自回归</h3>
+  <p>RT 系列与后来的 OpenVLA 都把动作离散成 256 个 bin 走语言建模路线。Octo 的选择相反：<b>连续动作 + 条件扩散解码</b>。动机有三：① 离散化损失精度，对高频精细操作不友好；② 机器人动作天然多峰（抓左边还是右边？），单步回归（MSE）会学成"平均动作"，扩散天然建模多峰分布；③ 扩散头与骨干解耦，<b>骨干每步只做一次前向</b>，去噪过程全部发生在小 MLP 里，推理成本可控。</p>
+  <h3><span class="no">3.2</span>数学形式</h3>
+  <p>标准 DDPM 前向过程把干净动作块 \(x^0\) 逐步加噪，闭式边缘分布为：</p>
+  <div class="formula">$$q(x^k\,|\,x^0)=\mathcal{N}\!\big(\sqrt{\bar\alpha_k}\,x^0,\;(1-\bar\alpha_k)\mathbf{I}\big)$$<div class="cap">式 (2)：前向扩散的闭式采样，cosine 噪声日程。</div></div>
+  <p>推理时从纯噪声出发，以读出 token 的嵌入 \(e\) 为条件，迭代去噪 \(K=20\) 步（论文式 (1)）：</p>
+  <div class="formula">$$x^{k-1}=\alpha\Big(x^k-\gamma\,\epsilon_\theta\big(x^k,\,e,\,k\big)+\mathcal{N}(0,\sigma^2\mathbf{I})\Big)$$<div class="cap">式 (3)：条件去噪更新。\(e\) 来自读出 token，整个去噪过程不再触碰 Transformer 骨干。</div></div>
+  <p>训练目标即标准噪声预测损失：</p>
+  <div class="formula">$$\mathcal{L}=\mathbb{E}_{k,\,x^0,\,\epsilon\sim\mathcal{N}(0,\mathbf{I})}\Big[\big\|\epsilon-\epsilon_\theta\big(\sqrt{\bar\alpha_k}\,x^0+\sqrt{1-\bar\alpha_k}\,\epsilon,\;e,\;k\big)\big\|^2\Big]$$<div class="cap">式 (4)：DDPM 训练目标。微调阶段沿用同一目标，全模型参数更新。</div></div>
+  <h3><span class="no">3.3</span>实现细节</h3>
+  <ul>
+    <li><b>结构</b>：3 层残差 MLP（隐藏维 256，LayerNorm + 残差连接），输入为带噪动作块、扩散步嵌入与读出嵌入 \(e\) 的拼接。</li>
+    <li><b>动作块（action chunk）</b>：一次预测未来 <b>4 步</b>动作（每步含 7 维位姿增量 + 1 维夹爪），执行时开环跑完整个块再重新规划。</li>
+    <li><b>采样预算</b>：DDPM，cosine 日程，<b>20 步去噪</b>；骨干一次前向 + 20 次小 MLP 前向，RTX 4090 上 Octo-Base 实测 <b>13 it/s</b>（Small 17 it/s）。</li>
+    <li><b>消融证据</b>：把扩散头换成离散化（RT 式）成功率从 83% 崩到 18%，换成单步 MSE 掉到 35%——扩散头是 Octo 性能的第一来源（见 §06）。</li>
+  </ul>
+  <div class="demo">
+    <div class="demo-t">演示 2 · 多峰动作分布的扩散采样</div>
+    <div class="demo-s">把 4 步动作块压成 2D 平面可视化：目标分布有两个模态（左上 / 右下两条可行轨迹）。点击播放，看 20 步去噪如何把一团高斯噪声推向其中一个模态；切换"单步回归"对照，观察 MSE 如何塌向两个模态之间的平均值而失败。</div>
+    <canvas id="cv-diff" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <button class="btn" id="diff-play">▶ 播放采样</button>
+      <button class="btn" id="diff-mse">对照：单步回归（MSE）</button>
+      <span class="dslider">去噪步数 <input type="range" id="diff-steps" min="1" max="20" value="20" step="1"> <span class="dv" id="diff-stepsv">20</span></span>
+    </div>
+    <div class="demo-read" id="diff-read"></div>
+    <div class="demo-note">注：2D 投影仅供直观理解；真实动作为 4×8 维（4 步 × 7 维位姿 + 夹爪）。灰点为采样初值 \(x^K\sim\mathcal{N}(0,\mathbf{I})\)，蓝/橙簇为两个动作模态。</div>
+  </div>
+</section>
+
+<section id="sec-data">
+  <div class="sec-no">04</div>
+  <h2>数据与训练：oxe_magic_soup 配方</h2>
+  <h3><span class="no">4.1</span>数据混合</h3>
+  <p>预训练使用 OXE 的 25 个数据集、约 80 万条轨迹，覆盖 9 种机器人形态、4 个机构的实机数据（Bridge V2、Franka、Google Robot、DROID、ALOHA 等），这一混合被社区称为 <b>oxe_magic_soup</b>。与 OpenVLA 的训练集相比，Octo 保留了 DROID 等更多来源。关键的数据工程细节：</p>
+  <ul>
+    <li><b>夹爪符号对齐</b>：统一为 +1 = 张开、0 = 闭合——不同实验室约定相反，不对齐会互相污染。</li>
+    <li><b>事后目标重标注（hindsight relabeling）</b>：对无语言标注的轨迹，从轨迹未来均匀采一帧作为目标图像，自动生成"目标条件"训练样本。</li>
+    <li><b>任务条件随机置零</b>：训练时随机把语言指令或目标图置零，使同一模型对两种指定方式都可用；实测目标图条件比语言条件平均高 25 个百分点。</li>
+    <li><b>历史窗口 = 2</b>：拼接过去 2 帧观测；作者预实验发现再长的历史收益迅速衰减。</li>
+    <li><b>缺失模态掩码</b>：只有 27% 数据有腕部相机、56% 有语言，靠 per-modality pad mask 混合训练，不做丢弃或填补。</li>
+    <li><b>图像增广</b>：随机裁剪→256×256 + 颜色抖动，像素归一化到 [-1, 1]。</li>
+  </ul>
+  <h3><span class="no">4.2</span>训练配方</h3>
+  <div class="tblwrap"><table>
+    <caption>表 2 · 预训练超参数（论文 Table IV）</caption>
+    <tr><th>项目</th><th>配置</th><th>项目</th><th>配置</th></tr>
+    <tr><td>优化器</td><td>AdamW（weight decay 0.1）</td><td>批大小</td><td class="num">2048</td></tr>
+    <tr><td>学习率日程</td><td>线性预热 + 逆平方根衰减</td><td>训练步数</td><td class="num">300k</td></tr>
+    <tr><td>梯度裁剪</td><td class="num">1.0</td><td>动作块长 / 历史</td><td class="num">4 / 2</td></tr>
+    <tr><td>扩散日程</td><td>DDPM，cosine，K = 20</td><td>训练硬件</td><td>TPU v4-128 pod</td></tr>
+    <tr class="hl"><td>训练时长</td><td class="num">Base 14 h / Small 8 h</td><td>框架</td><td>JAX / Flax</td></tr>
+  </table></div>
+  <p>微调配方同样固定：<b>~100 条目标域演示，50k 步，cosine 衰减 + 线性预热，单张 A5000（24GB）约 5 小时</b>，且六个评估域共用同一套超参数——"开箱即用"是设计目标而非事后宣传。</p>
+  <div class="callout green"><div class="t">训练成本对照</div>Octo-Base 预训练 = TPU v4-128 × 14 小时；OpenVLA 预训练 = 64×A100 × 14 天（约 21,500 A100-时）。Octo 用约 1/50 的算力拿到与 RT-2-X 持平的零样本表现，代价是骨干容量小（93M vs 7B）——这决定了它"好微调"而非"大知识"的生态位。</div>
+</section>
+
+<section id="sec-code">
+  <div class="sec-no">05</div>
+  <h2>代码走读：三行加载，五步上手</h2>
+  <h3><span class="no">5.1</span>加载预训练模型并采样动作</h3>
+  <p>Octo 的 API 设计是其"好用"口碑的核心。checkpoint 托管在 HuggingFace，推理只需三个调用：</p>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">inference.py — 加载与动作采样</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python">from octo.model.octo_model import OctoModel
+import jax
+
+# 1) 一行加载 HuggingFace 上的预训练权重（另有 octo-base-1.5）
+model = OctoModel.load_pretrained("hf://rail-berkeley/octo-small-1.5")
+
+# 2) 构造观测：第三人称图 [T=2, 256, 256, 3] + 腕部图 [T, 128, 128, 3]
+#    timestep_pad_mask 标记哪些时间步是 padding（True = 有效）
+observation = {
+    "image_primary": img[None],      # 加 batch 维
+    "image_wrist":   wrist[None],
+    "timestep_pad_mask": np.array([[True, True]]),
+}
+
+# 3) 构造任务：语言 或 目标图像，二选一（也可以都缺省字段）
+task = model.create_tasks(texts=["pick up the green block"])
+# task = model.create_tasks(goals={"image_primary": goal_img[None]})
+
+# 4) 采样动作块 → [batch, action_chunk=4, action_dim]
+actions = model.sample_actions(
+    observation, task,
+    unnormalization_statistics=model.dataset_statistics["bridge_dataset"]["action"],
+    rng=jax.random.PRNGKey(0),
+)</code></pre></div>
+  <p>两个细节值得注意：① 动作在数据集中做了归一化，推理时必须用对应数据集的统计量 <code>unnormalization_statistics</code> 反归一化；② <code>sample_actions</code> 内部完成 20 步扩散去噪，返回的已经是 4 步动作块，真实机器人上以 receding horizon 方式逐块执行。</p>
+  <h3><span class="no">5.2</span>缺失模态的处理：pad_mask_dict</h3>
+  <p>OXE 数据模态残缺是常态。Octo 的做法不是丢数据，而是给每个模态一个独立的掩码，在构造任务/观测时把缺失项掩掉：</p>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">masks.py — per-modality 掩码约定</span><button class="copybtn">复制</button></div>
+<pre><code class="language-python"># 观测侧：每个模态一个布尔 mask（False = 该模态整体缺失）
+observation = {
+    "image_primary": img,            # 必需
+    "pad_mask_dict": {
+        "image_primary": np.ones (batch, T, dtype=bool),
+        "image_wrist":   np.zeros(batch, T, dtype=bool),  # 无腕部相机
+        "proprio":       np.zeros(batch, T, dtype=bool),  # 无本体感觉
+    },
+    # 缺失模态仍需给占位数组（形状正确，内容随意），注意力中会被掩掉
+    "image_wrist": np.zeros((batch, T, 128, 128, 3)),
+    "timestep_pad_mask": pad,        # 时间步级掩码：处理变长历史
+}
+# 任务侧同理：language 缺失 → 该样本只学 goal 条件，反之亦然</code></pre></div>
+  <h3><span class="no">5.3</span>微调到新机器人</h3>
+  <p>微调脚本只需覆盖少量配置：新数据集、新动作头的输入/输出维度、以及微调模式（<code>head_only</code> / <code>head_mlp_only</code> / <code>full</code>）：</p>
+  <div class="codeblock"><div class="codehead"><span class="dots"><span></span><span></span><span></span></span><span class="fname">finetune.sh — 新本体微调</span><button class="copybtn">复制</button></div>
+<pre><code class="language-bash">python scripts/finetune.py     --config.pretrained_path=hf://rail-berkeley/octo-small-1.5     --config.dataset_kwargs.oxe_kwargs.data_dir=/path/to/rlds     --config.finetuning_mode=full          # 新传感器/动作空间时用 full
+    # head_only: 只训新动作头（最快）
+    # full     : 全模型更新（论文微调评估所用）
+
+# 预训练复现（TPU pod）：
+python scripts/train.py --config scripts/configs/octo_pretrain_config.py:small     --config.dataset_kwargs=oxe_magic_soup</code></pre></div>
+  <p>论文附录给了一个极限案例：适配 <b>ALOHA 双臂系统</b>（14 维关节动作、多相机）只需新建一个 14 维动作头，训练时动作用 chunk 64、执行用 receding horizon 12；作者还实测了 temporal ensembling，发现在该设置下无额外收益。这印证了"换头即可"的适配哲学。</p>
+</section>
+
+<section id="sec-exp">
+  <div class="sec-no">06</div>
+  <h2>实验：零样本、消融与微调</h2>
+  <h3><span class="no">6.1</span>零样本跨本体评估</h3>
+  <p>在 9 个真实机器人平台上（WidowX、Google Robot、Franka 等），Octo 零样本直接部署，主要结论：</p>
+  <ul>
+    <li>跨 3 个本体的平均成功率比 <b>RT-1-X 高 29 个百分点</b>（RT-1-X 是 35M 的基线，与 Octo 用相同 OXE 数据训练）；</li>
+    <li>在 WidowX 与 RT-1 Robot 上与 <b>RT-2-X（55B）大体持平</b>——用小 3 个数量级的模型追平闭源大模型；</li>
+    <li><b>目标图像条件平均比语言条件高 25 个百分点</b>——语言标注的模糊性与缺失仍是瓶颈；</li>
+    <li>数据混合的"广度"比任何单设计选择都重要（见下方消融）。</li>
+  </ul>
+  <h3><span class="no">6.2</span>消融：什么最重要</h3>
+  <p>论文 Table VI 在 WidowX 平台上、2 个语言任务 + 2 个目标图任务（各 40 次试验）系统消融了架构选择：</p>
+  <div class="demo">
+    <div class="demo-t">演示 3 · 架构消融对比（Table VI）</div>
+    <div class="demo-s">Octo-Small 完整版平均 83%。逐组对比：换成 RT 式离散动作 → 18%；换成单步 MSE → 35%；只用 Bridge 数据 → 43%；换 ResNet50 视觉骨干 → 70%。<b>扩散动作头与数据广度是两大支柱。</b></div>
+    <canvas id="cv-abl" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" data-abl="all">全部任务</button>
+      <button class="btn" data-abl="avg">仅看平均</button>
+    </div>
+    <div class="demo-read" id="abl-read"></div>
+    <div class="demo-note">数据来源：Octo 论文 Table VI（WidowX，40 次试验取平均；L1/L2 为语言条件任务，G1/G2 为目标图条件任务）。</div>
+  </div>
+  <h3><span class="no">6.3</span>泛化边界</h3>
+  <div class="tblwrap"><table>
+    <caption>表 3 · 零样本泛化分析（论文 Table VII，WidowX，Octo-Small）</caption>
+    <tr><th>泛化轴</th><th>代表任务</th><th>成功率</th><th>组平均</th></tr>
+    <tr><td>分布内</td><td>carrot 放盘 / eggplant 放锅</td><td class="num">80% / 90%</td><td class="num"><b>85%</b></td></tr>
+    <tr><td>新物体</td><td>bread 放盘 / spoon 放手套</td><td class="num">70% / 90%</td><td class="num"><b>80%</b></td></tr>
+    <tr><td>新环境</td><td>新桌面背景与光照</td><td class="num">—</td><td class="num"><b>40%</b></td></tr>
+    <tr class="hl"><td>新技能</td><td>flip cup / block 入槽</td><td class="num">10% / 5% / 0%</td><td class="num"><b>5%</b></td></tr>
+  </table></div>
+  <p>这组数字给"通用策略"划了一条清醒的边界：<b>泛化到没见过的物体尚可，泛化到没见过的环境减半，泛化到没见过的技能几乎为零</b>。通用性目前仍被数据覆盖度锁死。</p>
+  <h3><span class="no">6.4</span>数据高效微调</h3>
+  <div class="demo">
+    <div class="demo-t">演示 4 · 六个新域的微调评估（Table I）</div>
+    <div class="demo-s">每个域仅 ~100 条演示、同一套微调超参。Octo 初始化平均 72%，从零训练 20%，VC-1 视觉表征初始化 15%——预训练策略作为"初始化"的价值一目了然。悬停查看单域细节。</div>
+    <canvas id="cv-ft" width="960" height="430"></canvas>
+    <div class="demo-btns">
+      <button class="btn on" data-ft="group">按域分组</button>
+      <button class="btn" data-ft="sort">按 Octo 成功率排序</button>
+    </div>
+    <div class="demo-read" id="ft-read"></div>
+    <div class="demo-note">数据来源：Octo 论文 Table I（每域 20 次试验）。带 ∗ 的域引入了新的力-力矩本体感觉输入，带 † 的域引入新的关节位置动作空间。</div>
+  </div>
+</section>
+
+<section id="sec-limit">
+  <div class="sec-no">07</div>
+  <h2>局限：93M 的天花板</h2>
+  <ul>
+    <li><b>新技能泛化失败</b>：Table VII 中未见技能仅 5% 成功率——通用性被预训练数据的任务覆盖度锁死，模型容量不是主要矛盾。</li>
+    <li><b>单帧语言理解的薄弱</b>：v1.0 中语言 token 只在序列开头出现一次，长任务中容易"遗忘"指令；v1.5 改为每个时间步重复语言 token 并引入 GPT-3.5 指令改写增广。</li>
+    <li><b>扩散头的延迟</b>：20 步去噪使 Octo-Base 在 RTX 4090 上约 13 Hz——够开环执行 4 步块，但对高频力控场景偏慢；v1.5 关闭了扩散头 dropout 以稳定采样。</li>
+    <li><b>本体感觉利用有限</b>：预训练数据中带 proprio 的比例低，力/力矩输入只在微调附录中验证，预训练阶段基本是纯视觉策略。</li>
+    <li><b>历史窗口仅 2 帧</b>：长时程、需要记忆的任务（多阶段装配）天然吃亏，这也是后续 π0 等引入更长上下文与 flow matching 的动机之一。</li>
+  </ul>
+  <div class="callout warm"><div class="t">历史定位</div>Octo 的最大贡献可能不是某个具体数字，而是<b>把"通用策略"变成了任何实验室都能 git clone 的东西</b>。在它之后，"开源权重 + 完整训练管线"成为该领域的默认预期；其团队许多人随后加入 Physical Intelligence，把 Octo 的经验（blockwise 掩码、连续动作头、chunking）带进了 π0 的设计。</div>
+</section>
+
+<section id="sec-follow">
+  <div class="sec-no">08</div>
+  <h2>后续进展：从 Octo 到 π0 时代</h2>
+  <p>Octo 发表（2024 年 5 月）后的 18 个月，通用机器人策略进入爆发期。下面这条时间线标出了它的来龙与去脉，点击任意节点展开细节：</p>
+  <div class="timeline">
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2022.12</span><span class="tl-name">RT-1</span><span class="tl-brief">大规模真实机器人数据的起点</span></div>
+      <div class="tl-body"><p>Google 用 13 万条真实演示训练 35M Transformer 策略，首次展示跨任务泛化；离散化动作 token（256 bin）路线自此确立，但模型闭源。</p>
+        <div class="kv"><span>arXiv:2212.06817</span><span>35M · 闭源</span><span>RSS 2023</span></div>
+        <a href="https://arxiv.org/abs/2212.06817" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2023.03–04</span><span class="tl-name">Diffusion Policy · ACT</span><span class="tl-brief">连续动作的两条开源路线</span></div>
+      <div class="tl-body"><p>Diffusion Policy 把 DDPM 引入动作生成；ACT 用 CVAE + action chunking 做低成本双臂。二者都是单域从零训练，却是 Octo 扩散头与 chunk=4 的直接思想来源。</p>
+        <div class="kv"><span>arXiv:2303.04137</span><span>arXiv:2304.13705</span><span>RSS 2023</span></div>
+        <a href="https://arxiv.org/abs/2303.04137" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2023.10</span><span class="tl-name">Open X-Embodiment · RT-1-X</span><span class="tl-brief">100 万轨迹 · 22 本体</span></div>
+      <div class="tl-body"><p>OXE 数据集与 RLDS 格式统一了跨机构数据，RT-1-X 证明跨本体正迁移。Octo 的 80 万轨迹预训练集（oxe_magic_soup）正是它的精选子集。</p>
+        <div class="kv"><span>arXiv:2310.08864</span><span>OXE 数据集</span><span>ICRA 2024</span></div>
+        <a href="https://arxiv.org/abs/2310.08864" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item open"><div class="tl-card" style="border-left:3px solid var(--accent)">
+      <div class="tl-head"><span class="tl-date">2024.05</span><span class="tl-name">Octo（本篇）</span><span class="tl-brief">首个全开源通用策略基座</span></div>
+      <div class="tl-body"><p>93M Transformer + 扩散动作头，800k OXE 轨迹预训练；权重、代码、数据管线全开放，微调配方开箱即用，成为此后一年微调研究最常复现的起点。</p>
+        <div class="kv"><span>arXiv:2405.12213</span><span>93M · 开源</span><span>RSS 2024</span></div>
+        <a href="https://arxiv.org/abs/2405.12213" target="_blank">论文 →</a> <a href="https://github.com/octo-models/octo" target="_blank">代码 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.06</span><span class="tl-name">OpenVLA</span><span class="tl-brief">7B VLM 路线 · 970k 轨迹</span></div>
+      <div class="tl-body"><p>与 Octo 互补的另一极：Prismatic VLM + Llama-2-7B 做离散动作 token，零样本更强、语义知识更足，但训练与微调成本高出一个量级。</p>
+        <div class="kv"><span>arXiv:2406.09246</span><span>7B · 开源</span><span>CoRL 2024</span></div>
+        <a href="openvla.html">本系列精读 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2024.10</span><span class="tl-name">π0</span><span class="tl-brief">Octo 团队的下一站 · Flow Matching</span></div>
+      <div class="tl-body"><p>Octo 核心成员加入 Physical Intelligence 后的作品：PaliGemma-3B 骨干 + flow matching 连续动作头，chunk 扩到 50、50 Hz 控制，把"扩散式动作头"路线推向 SOTA。</p>
+        <div class="kv"><span>arXiv:2410.24164</span><span>3B+ · 部分开源</span><span>flow matching</span></div>
+        <a href="pi0.html">本系列精读 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025.02</span><span class="tl-name">OpenVLA-OFT</span><span class="tl-brief">并行解码 · LIBERO 97.1%</span></div>
+      <div class="tl-body"><p>证明离散 VLA 换用并行解码 + L1 回归头即可 26× 提速——与 Octo 的"连续动作头更优"结论遥相呼应，离散与扩散两条路线在 2025 年合流。</p>
+        <div class="kv"><span>arXiv:2502.19645</span><span>26× 吞吐</span><span>109.7 Hz</span></div>
+        <a href="https://arxiv.org/abs/2502.19645" target="_blank">论文 →</a></div>
+    </div></div>
+    <div class="tl-item"><div class="tl-card">
+      <div class="tl-head"><span class="tl-date">2025</span><span class="tl-name">GR00T N1 · SmolVLA</span><span class="tl-brief">开源通用策略的工业化</span></div>
+      <div class="tl-body"><p>NVIDIA GR00T N1 与 HuggingFace SmolVLA 把"开源通用策略"推向产业部署：更小、更快、带完整硬件生态——Octo 开创的开放范式成为行业标准。</p>
+        <div class="kv"><span>NVIDIA · HF</span><span>开源权重</span><span>产业部署</span></div>
+        <a href="https://huggingface.co/lerobot/smolvla_base" target="_blank">权重 →</a></div>
+    </div></div>
+  </div>
+</section>
+
+<section id="sec-sum">
+  <div class="sec-no">09</div>
+  <h2>总结</h2>
+  <p>Octo 用三个朴素但坚定的选择改写了通用机器人策略的开源格局：<b>连续动作交给扩散头</b>（消融：离散化会崩掉 65 个百分点）、<b>缺失模态交给掩码</b>（27% 腕部、56% 语言的数据也能混合训练）、<b>适配交给换头微调</b>（~100 条演示、5 小时、单卡 24GB）。它的性能数字——零样本 +29% 对 RT-1-X、追平 RT-2-X、微调 72%——今天已被 π0 们超越，但它确立的"开放基座"范式，以及那套 blockwise 掩码 + 扩散解码的架构语言，已经沉淀进此后几乎所有 VLA 模型的设计词典里。</p>
+  <div class="callout purple"><div class="t">一句话</div>Octo = 给每个机器人实验室发一把"通用策略"的钥匙：93M 参数、800k 轨迹、一行 <code>load_pretrained</code>，剩下的路自己微调着走。</div>
+  <div class="callout"><div class="t">系列延伸</div>继续阅读本系列的同主题篇章：<a href="openvla.html" style="color:inherit">OpenVLA</a>（7B 离散动作 token 路线）与 <a href="pi0.html" style="color:inherit">π0</a>（flow matching 连续动作路线）。</div>
+</section>
+
+</main>
+
+<footer>
+  <div class="refs">
+    <b>主要参考</b>
+    <ol>
+      <li>Octo Model Team. <i>Octo: An Open-Source Generalist Robot Policy</i>. RSS 2024. arXiv:2405.12213.</li>
+      <li>GitHub 仓库与文档：github.com/octo-models/octo · 项目主页：octo-models.github.io</li>
+      <li>Open X-Embodiment Collaboration. <i>Open X-Embodiment: Robotic Learning Datasets and RT-X Models</i>. ICRA 2024.</li>
+      <li>Brohan et al. <i>RT-1: Robotics Transformer for Real-World Control at Scale</i>. RSS 2023.</li>
+      <li>Brohan et al. <i>RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control</i>. CoRL 2023.</li>
+      <li>Ho et al. <i>Denoising Diffusion Probabilistic Models</i>. NeurIPS 2020.</li>
+      <li>Chi et al. <i>Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</i>. RSS 2023.</li>
+      <li>Zhao et al. <i>Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware</i>（ACT）. RSS 2023.</li>
+      <li>Kim et al. <i>OpenVLA: An Open-Source Vision-Language-Action Model</i>. CoRL 2024.</li>
+      <li>Black et al. <i>π0: A Vision-Language-Action Flow Model for General Robot Control</i>. 2024.</li>
+      <li>Raffel et al. <i>Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer</i>（T5）. JMLR 2020.</li>
+      <li>Andrychowicz et al. <i>Hindsight Experience Replay</i>. NeurIPS 2017.</li>
+    </ol>
+  </div>
+  <div style="margin-top:14px;color:var(--ink-faint);font-size:12.5px">本页为论文精读系列交互讲解页 · 内容基于公开论文与官方代码库整理，仅用于学习交流。</div>
+</footer>
+
+
+<script src="assets/vendor/highlight.min.js"></script>
+<script src="assets/vendor/katex.min.js"></script>
+<script src="assets/math-render.js"></script>
+<script>
+/* ---------- 初始化：KaTeX / 高亮 / 复制 / 进度条 / 滚动监听 / 时间线 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });
+  }
+
+  document.querySelectorAll('.copybtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.closest('.codeblock').querySelector('code');
+      navigator.clipboard.writeText(code.innerText).then(function () {
+        btn.textContent = '已复制 ✓';
+        setTimeout(function () { btn.textContent = '复制'; }, 1500);
+      });
+    });
+  });
+
+  var prog = document.getElementById('progress');
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }, {passive: true});
+
+  var links = document.querySelectorAll('.navlinks a');
+  var secs = document.querySelectorAll('section[id]');
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (l) {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id);
+        });
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  secs.forEach(function (s) { spy.observe(s); });
+
+  document.querySelectorAll('.tl-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      h.closest('.tl-item').classList.toggle('open');
+    });
+  });
+});
+</script>
+<script>
+/* ---------- 通用工具 ---------- */
+const ACC='#2b4acb', WARM='#c96a2b', PUR='#7b3fb8', GRN='#1e7f4f', RED='#c0392b',
+      FAINT='#8a90a3', LINE='#e6e1d4', INKSOFT='#4a5168', INK='#1c2033';
+const TIP = document.getElementById('chart-tip');
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return [ctx, r.width, r.height];
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+</script>
+<script>
+/* ================= 演示 1：Blockwise 注意力掩码 ================= */
+(function(){
+const cv=document.getElementById('cv-mask');
+const state={task:'lang', wrist:true, hist:2};
+function build(){
+  // 缩比：primary 256->16, wrist 64->8, readout 每帧 2
+  const g=[{name:'task',label:'任务',n:16,f:-1,color:PUR}];
+  for(let f=0;f<state.hist;f++){
+    g.push({name:'obs'+f,label:'观测 t'+(f-(state.hist-1)),n:16,f:f,color:ACC,kind:'cam'});
+    if(state.wrist) g.push({name:'wrist'+f,label:'腕部 t'+(f-(state.hist-1)),n:8,f:f,color:'#5b7fe0',kind:'cam'});
+    g.push({name:'read'+f,label:'读出 t'+(f-(state.hist-1)),n:2,f:f,color:WARM,kind:'read'});
+  }
+  return g;
+}
+function visible(q,k){ // q,k: {name,f,kind}
+  if(k.name==='task') return true;                     // 任务 token 全局可见
+  if(q.name==='task') return k.name==='task';
+  const kobs=(k.kind==='cam'), kread=(k.kind==='read');
+  if(kobs) return q.f>=k.f;                            // 观测因果可见
+  if(kread) return (q.kind==='read' && q.f===k.f);     // 读出自闭合
+  return false;
+}
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  const groups=build();
+  let toks=[]; groups.forEach(g=>{for(let i=0;i<g.n;i++) toks.push(g);});
+  const n=toks.length;
+  const S=Math.min(H-30, W-340), x0=20, y0=16;
+  const cell=S/n;
+  // 掩码格
+  let vis=0;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const v=visible(toks[i],toks[j]); if(v)vis++;
+    ctx.fillStyle=v? (i===j?'#3b55c4':(toks[j].name==='task'?'#c9b3ec':(toks[j].kind==='read'?'#f2cfae':'#9fb3ea'))) : '#f1eee6';
+    ctx.fillRect(x0+j*cell, y0+i*cell, cell-0.4, cell-0.4);
+  }
+  // 组边界
+  let acc=0; ctx.strokeStyle='#8a90a3'; ctx.lineWidth=1;
+  groups.forEach(g=>{
+    ctx.beginPath();ctx.moveTo(x0+(acc+g.n)*cell,y0);ctx.lineTo(x0+(acc+g.n)*cell,y0+S);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x0,y0+(acc+g.n)*cell);ctx.lineTo(x0+S,y0+(acc+g.n)*cell);ctx.stroke();
+    acc+=g.n;
+  });
+  ctx.strokeStyle='#4a5168';ctx.strokeRect(x0,y0,S,S);
+  // 轴注
+  ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='left';
+  ctx.fillText('键 token →', x0+S-58, y0-5);
+  ctx.save();ctx.translate(x0-9,y0+S/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillText('← 查询 token',0,0);ctx.restore();
+  // 右侧统计
+  const rx=x0+S+26;
+  ctx.fillStyle=INK;ctx.font='700 14px sans-serif';ctx.textAlign='left';
+  ctx.fillText('结构统计', rx, y0+10);
+  const ratio=vis/(n*n);
+  const lines=[
+    ['总 token 数', n+'（缩比）'],
+    ['可见键比例', (ratio*100).toFixed(1)+'%'],
+    ['任务 token', '16 · 全局可见'],
+    ['观测/帧', state.wrist?'16 相机 + 8 腕部':'16 相机'],
+    ['读出/帧', '2 · 自闭合'],
+    ['时间规则', 't_j ≤ t_i 因果可见'],
+  ];
+  ctx.font='12px sans-serif';
+  lines.forEach(function(L,idx){
+    ctx.fillStyle=FAINT;ctx.fillText(L[0], rx, y0+40+idx*26);
+    ctx.fillStyle=INKSOFT;ctx.fillText(L[1], rx+86, y0+40+idx*26);
+  });
+  // 图例
+  const lg=[['任务 token','#c9b3ec'],['观测 token','#9fb3ea'],['读出 token','#f2cfae'],['对角线','#3b55c4'],['不可见','#f1eee6']];
+  lg.forEach(function(L,idx){
+    const yy=y0+210+idx*24;
+    ctx.fillStyle=L[1];ctx.fillRect(rx,yy-9,12,12);
+    ctx.fillStyle=INKSOFT;ctx.fillText(L[0],rx+20,yy+2);
+  });
+  document.getElementById('mask-read').innerHTML=
+    '历史窗口 <b>'+state.hist+'</b> · 任务指定：<b>'+(state.task==='lang'?'语言指令（t5-base 编码）':'目标图像（CNN 编码后池化）')+
+    '</b> · 腕部相机：<b>'+(state.wrist?'启用':'缺失（pad mask 掩掉）')+'</b> —— 每个查询平均可见 <b>'+(ratio*100).toFixed(1)+
+    '%</b> 的键；读出 token 贡献了读出嵌入 e，交给扩散头做 20 步去噪。';
+  cv._toks=toks; cv._grid={x0:x0,y0:y0,cell:cell,n:n};
+}
+cv.addEventListener('mousemove',function(e){
+  if(!cv._toks)return;
+  const r=cv.getBoundingClientRect(),g=cv._grid;
+  const j=Math.floor((e.clientX-r.left-g.x0)/g.cell), i=Math.floor((e.clientY-r.top-g.y0)/g.cell);
+  if(i>=0&&i<g.n&&j>=0&&j<g.n){
+    const q=cv._toks[i],k=cv._toks[j],v=visible(q,k);
+    TIP.style.display='block';TIP.style.left=(e.clientX+14)+'px';TIP.style.top=(e.clientY+10)+'px';
+    TIP.innerHTML='查询 <b>'+q.label+'</b> #'+(i+1)+' → 键 <b>'+k.label+'</b> #'+(j+1)+'<br>'+(v?'<span style="color:#2b4acb">✓ 可见</span>':'<span style="color:#c0392b">✗ 被掩码</span>');
+  } else TIP.style.display='none';
+});
+cv.addEventListener('mouseleave',function(){TIP.style.display='none';});
+document.querySelectorAll('[data-mask]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-mask]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); state.task=b.dataset.mask; draw();
+  });
+});
+document.getElementById('mask-wrist').addEventListener('click',function(){
+  state.wrist=!state.wrist;
+  this.textContent=state.wrist?'腕部相机 ✓':'腕部相机 ✗';
+  this.classList.toggle('on',state.wrist); draw();
+});
+document.getElementById('mask-hist').addEventListener('input',function(){
+  state.hist=+this.value; document.getElementById('mask-histv').textContent=this.value; draw();
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+
+<script>
+/* ================= 演示 2：扩散采样 vs 单步回归 ================= */
+(function(){
+const cv=document.getElementById('cv-diff');
+const N=240, rng=mulberry32(20240513);
+const modes=[{x:-0.52,y:0.42,c:ACC},{x:0.50,y:-0.38,c:WARM}];
+let parts=[], K=20, playing=false, prog=0, mode='diff';
+function reset(){
+  parts=[];
+  for(let i=0;i<N;i++){
+    const mi=(i%2===0)?0:1;   // 每个粒子最终归属的模态
+    parts.push({x0:gauss(rng)*0.85, y0:gauss(rng)*0.85, m:mi,
+      tx:modes[mi].x+gauss(rng)*0.10, ty:modes[mi].y+gauss(rng)*0.10});
+  }
+}
+reset();
+function posAt(p,t){ // t in [0,1]
+  if(mode==='mse'){
+    const a=Math.pow(t,0.6);
+    return [p.x0*(1-a)+0.02*a, p.y0*(1-a)+0.02*a];  // 塌向两模态均值
+  }
+  const a=Math.pow(t,1.25);
+  const j=(1-t)*0.06;
+  return [p.x0*(1-a)+p.tx*a+gauss(rng)*j, p.y0*(1-a)+p.ty*a+gauss(rng)*j];
+}
+function stats(){
+  let ok=0,sum=0;
+  parts.forEach(function(p){
+    const [x,y]=posAt(p,1);
+    const d=Math.min(Math.hypot(x-modes[0].x,y-modes[0].y),Math.hypot(x-modes[1].x,y-modes[1].y));
+    sum+=d; if(d<0.22)ok++;
+  });
+  return {ok:(ok/N*100).toFixed(0), dist:(sum/N).toFixed(2)};
+}
+function X(x,W){return W/2 + x*(W/2-50);}
+function Y(y,H){return H/2 - y*(H/2-50);}
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  // 坐标轴
+  ctx.strokeStyle=LINE;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(40,H/2);ctx.lineTo(W-20,H/2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W/2,16);ctx.lineTo(W/2,H-30);ctx.stroke();
+  ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='left';
+  ctx.fillText('动作维度 1 →', W-96, H/2-8);
+  ctx.save();ctx.translate(30,H/2+70);ctx.rotate(-Math.PI/2);ctx.fillText('← 动作维度 2',0,0);ctx.restore();
+  // 模态簇
+  modes.forEach(function(m,mi){
+    ctx.fillStyle=m.c+'22';
+    ctx.beginPath();ctx.ellipse(X(m.x,W),Y(m.y,H),70,46,mi?-0.5:0.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=m.c;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.ellipse(X(m.x,W),Y(m.y,H),70,46,mi?-0.5:0.5,0,Math.PI*2);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=m.c;ctx.font='700 12px sans-serif';ctx.textAlign='center';
+    ctx.fillText('模态 '+(mi?'B':'A')+'：可行动作块', X(m.x,W), Y(m.y,H)-58);
+  });
+  // MSE 均值点
+  if(mode==='mse'){
+    ctx.strokeStyle=RED;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(X(0.02,W),Y(0.02,H),9,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(X(0.02,W)-13,Y(0.02,H)-13);ctx.lineTo(X(0.02,W)+13,Y(0.02,H)+13);ctx.stroke();
+    ctx.fillStyle=RED;ctx.font='700 12px sans-serif';ctx.textAlign='center';
+    ctx.fillText('两模态的平均：无效动作', X(0.02,W), Y(0.02,H)+34);
+  }
+  // 粒子
+  parts.forEach(function(p){
+    const [x,y]=posAt(p,prog);
+    ctx.fillStyle=(mode==='mse')?RED+'aa':modes[p.m].c;
+    ctx.beginPath();ctx.arc(X(x,W),Y(y,H),2.6,0,Math.PI*2);ctx.fill();
+  });
+  // 进度条
+  ctx.fillStyle='#eee';ctx.fillRect(40,H-18,W-80,5);
+  ctx.fillStyle=(mode==='mse'?RED:GRN);ctx.fillRect(40,H-18,(W-80)*prog,5);
+  ctx.fillStyle=INKSOFT;ctx.font='11px sans-serif';ctx.textAlign='left';
+  ctx.fillText('去噪进度 k = '+Math.round(prog*K)+' / '+K, 40, H-24);
+  const s=stats();
+  document.getElementById('diff-read').innerHTML = mode==='mse'
+    ? '单步回归：粒子收敛到两模态的<b>均值</b>，落在模态内的比例仅 <b>'+s.ok+'%</b>，平均最近模态距离 <b>'+s.dist+'</b> —— 这就是 Table VI 中 MSE 头只有 35% 成功率的原因。'
+    : '扩散采样（K='+K+'）：<b>'+s.ok+'%</b> 的粒子落在某个模态内，平均最近模态距离 <b>'+s.dist+'</b> —— 多峰分布被忠实建模，每次采样随机落在 A 或 B。';
+}
+let raf=null;
+document.getElementById('diff-play').addEventListener('click',function(){
+  if(playing)return; playing=true; mode='diff'; reset(); prog=0;
+  const t0=performance.now(), dur=1800;
+  function step(t){
+    prog=Math.min(1,(t-t0)/dur);
+    draw();
+    if(prog<1){raf=requestAnimationFrame(step);} else {playing=false;}
+  }
+  raf=requestAnimationFrame(step);
+});
+document.getElementById('diff-mse').addEventListener('click',function(){
+  if(raf)cancelAnimationFrame(raf); playing=false; mode='mse'; reset(); prog=0;
+  const t0=performance.now(), dur=1200;
+  playing=true;
+  function step(t){
+    prog=Math.min(1,(t-t0)/dur);
+    draw();
+    if(prog<1){raf=requestAnimationFrame(step);} else playing=false;
+  }
+  raf=requestAnimationFrame(step);
+});
+document.getElementById('diff-steps').addEventListener('input',function(){
+  K=+this.value; document.getElementById('diff-stepsv').textContent=this.value; draw();
+});
+window.addEventListener('resize',draw);
+prog=0; draw();
+})();
+</script>
+
+<script>
+/* ================= 演示 3：Table VI 消融柱状图 ================= */
+(function(){
+const cv=document.getElementById('cv-abl');
+const variants=[
+  {name:'Octo-Small（完整版）', vals:[80,90,70,90], avg:83, c:ACC, hl:true},
+  {name:'RT-X 混合（非 magic soup）', vals:[80,80,40,40], avg:60, c:'#5b7fe0'},
+  {name:'ResNet50 + Transformer', vals:[80,60,100,40], avg:70, c:GRN},
+  {name:'仅 Bridge 数据', vals:[20,70,60,20], avg:43, c:WARM},
+  {name:'MSE 回归头', vals:[70,30,0,40], avg:35, c:RED},
+  {name:'离散动作头（RT 式）', vals:[0,20,10,40], avg:18, c:PUR},
+];
+const tasks=['L1 语言任务','L2 语言任务','G1 目标图任务','G2 目标图任务'];
+const taskC=['#2b4acb','#7d95e8','#c96a2b','#e0a372'];
+let view='all';
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  const L=52,R=18,T=26,B=58, pw=W-L-R, ph=H-T-B;
+  // 网格
+  ctx.strokeStyle=LINE;ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='right';
+  for(let v=0;v<=100;v+=20){
+    const y=T+ph*(1-v/100);
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();
+    ctx.fillText(v+'%',L-7,y+4);
+  }
+  const data = (view==='avg') ? variants.slice().sort(function(a,b){return b.avg-a.avg;}) : variants;
+  const gw=pw/data.length;
+  data.forEach(function(d,gi){
+    const gx=L+gw*gi+10, bw=(gw-20)/(view==='all'?5:1);
+    if(view==='all'){
+      d.vals.forEach(function(v,ti){
+        const h=ph*v/100, x=gx+bw*ti, y=T+ph-h;
+        ctx.fillStyle=taskC[ti];
+        ctx.fillRect(x,y,bw-2,h);
+      });
+      // 平均柱
+      const h=ph*d.avg/100, x=gx+bw*4, y=T+ph-h;
+      ctx.fillStyle='#fff';ctx.fillRect(x,y,bw-2,h);
+      ctx.strokeStyle=d.hl?INK:INKSOFT;ctx.lineWidth=d.hl?2.5:1.2;
+      ctx.strokeRect(x,y,bw-2,h);
+      ctx.fillStyle=INK;ctx.font='700 11px sans-serif';ctx.textAlign='center';
+      ctx.fillText(d.avg+'', x+(bw-2)/2, y-4);
+    } else {
+      const h=ph*d.avg/100, x=gx+bw*0, y=T+ph-h;
+      ctx.fillStyle=d.c;ctx.fillRect(x,y,bw-2,h);
+      ctx.fillStyle=INK;ctx.font='700 12px sans-serif';ctx.textAlign='center';
+      ctx.fillText(d.avg+'%', x+(bw-2)/2, y-5);
+    }
+    // 组名
+    ctx.fillStyle=d.hl?INK:INKSOFT;ctx.font=(d.hl?'700 ':'')+'10.5px sans-serif';ctx.textAlign='center';
+    const nm=d.name.length>13?d.name.slice(0,12)+'…':d.name;
+    ctx.fillText(nm, L+gw*gi+gw/2, T+ph+16);
+    d._box={x:gx,y:T,w:gw-20,h:ph};
+  });
+  // 图例
+  ctx.font='11px sans-serif';ctx.textAlign='left';
+  let lx=L;
+  tasks.forEach(function(t,ti){
+    if(view!=='all')return;
+    ctx.fillStyle=taskC[ti];ctx.fillRect(lx,H-16,10,10);
+    ctx.fillStyle=INKSOFT;ctx.fillText(t,lx+14,H-7);
+    lx+=ctx.measureText(t).width+44;
+  });
+  if(view==='all'){ctx.fillStyle='#fff';ctx.fillRect(lx,H-16,10,10);ctx.strokeStyle=INKSOFT;ctx.strokeRect(lx,H-16,10,10);
+    ctx.fillStyle=INKSOFT;ctx.fillText('平均',lx+14,H-7);}
+  document.getElementById('abl-read').innerHTML = view==='all'
+    ? '完整版平均 <b>83%</b>。最大跌幅来自<b>动作头</b>：离散化 → <b>18%</b>（−65），单步 MSE → <b>35%</b>（−48）；其次是<b>数据广度</b>：仅 Bridge 数据 → <b>43%</b>（−40）。视觉骨干换 ResNet50 仅 −13。'
+    : '平均成功率排序：<b>Octo 83% ＞ ResNet50 骨干 70% ＞ RT-X 混合 60% ＞ 仅 Bridge 43% ＞ MSE 35% ＞ 离散头 18%</b>。';
+  cv._data=data;
+}
+cv.addEventListener('mousemove',function(e){
+  if(!cv._data)return;
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const d=cv._data.find(function(d){const b=d._box;return mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h;});
+  if(d){
+    TIP.style.display='block';TIP.style.left=(e.clientX+14)+'px';TIP.style.top=(e.clientY+10)+'px';
+    TIP.innerHTML='<b>'+d.name+'</b><br>平均成功率：'+d.avg+'%<br>'+
+      (view==='all'?tasks.map(function(t,ti){return t+'：'+d.vals[ti]+'%';}).join('<br>'):'');
+  } else TIP.style.display='none';
+});
+cv.addEventListener('mouseleave',function(){TIP.style.display='none';});
+document.querySelectorAll('[data-abl]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-abl]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); view=b.dataset.abl; draw();
+  });
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+
+<script>
+/* ================= 演示 4：Table I 微调评估 ================= */
+(function(){
+const cv=document.getElementById('cv-ft');
+const domains=[
+  {name:'CMU Baking ∗', v:70, note:'新力-力矩本体感觉输入'},
+  {name:'Stanford Coffee', v:75, note:'Franka 桌面任务'},
+  {name:'Berkeley Peg Insertion ∗†', v:50, note:'新本体感觉 + 关节位置动作空间'},
+  {name:'Berkeley Pick Up', v:60, note:'新物体抓取'},
+  {name:'Berkeley Coke', v:100, note:'放置任务'},
+  {name:'Berkeley Bimanual', v:80, note:'双臂平台'},
+];
+const AVG=72, SCRATCH=20, VC1=15;
+let mode='group';
+function draw(){
+  const [ctx,W,H]=fitCanvas(cv);
+  ctx.clearRect(0,0,W,H);
+  const L=52,R=18,T=30,B=66, pw=W-L-R, ph=H-T-B;
+  ctx.strokeStyle=LINE;ctx.fillStyle=FAINT;ctx.font='11px sans-serif';ctx.textAlign='right';
+  for(let v=0;v<=100;v+=20){
+    const y=T+ph*(1-v/100);
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();
+    ctx.fillText(v+'%',L-7,y+4);
+  }
+  const data = mode==='sort' ? domains.slice().sort(function(a,b){return b.v-a.v;}) : domains;
+  const gw=pw/data.length;
+  data.forEach(function(d,gi){
+    const bw=Math.min(64,gw*0.5), x=L+gw*gi+(gw-bw)/2, h=ph*d.v/100, y=T+ph-h;
+    ctx.fillStyle=ACC;ctx.fillRect(x,y,bw,h);
+    ctx.fillStyle=INK;ctx.font='700 12px sans-serif';ctx.textAlign='center';
+    ctx.fillText(d.v+'%', x+bw/2, y-6);
+    ctx.fillStyle=INKSOFT;ctx.font='10.5px sans-serif';
+    const words=d.name.split(' ');
+    if(d.name.length>13 && words.length>1){
+      ctx.fillText(words.slice(0,-1).join(' '), x+bw/2, T+ph+16);
+      ctx.fillText(words[words.length-1], x+bw/2, T+ph+30);
+    } else ctx.fillText(d.name, x+bw/2, T+ph+16);
+    d._box={x:x,y:y,w:bw,h:h};
+  });
+  // 基线虚线
+  function hline(v,c,label,below,xoff){
+    const y=T+ph*(1-v/100);
+    ctx.strokeStyle=c;ctx.setLineDash([6,5]);ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='700 11px sans-serif';ctx.textAlign='left';
+    const tx=L+(xoff||6), ty=below?y+14:y-6;
+    ctx.strokeStyle='#fbfaf6';ctx.lineWidth=4;ctx.setLineDash([]);
+    ctx.strokeText(label+' '+v+'%', tx, ty);
+    ctx.fillStyle=c;ctx.fillText(label+' '+v+'%', tx, ty);
+  }
+  hline(AVG, GRN, 'Octo 平均', false, 118);
+  hline(SCRATCH, RED, '从零训练均值', false, 0);
+  hline(VC1, PUR, 'VC-1 表征均值', true, 0);
+  document.getElementById('ft-read').innerHTML=
+    '每域 ~100 条演示、20 次试验、同一套超参（50k 步，单卡约 5 h）。Octo 平均 <b>72%</b>，'+
+    '是从零训练（<b>20%</b>）的 3.6 倍、VC-1 表征初始化（<b>15%</b>）的 4.8 倍——预训练策略本身是最佳"初始化"。';
+  cv._data=data;
+}
+cv.addEventListener('mousemove',function(e){
+  if(!cv._data)return;
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const d=cv._data.find(function(d){const b=d._box;return mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h;});
+  if(d){
+    TIP.style.display='block';TIP.style.left=(e.clientX+14)+'px';TIP.style.top=(e.clientY+10)+'px';
+    TIP.innerHTML='<b>'+d.name.replace(/[∗†]/g,'')+'</b><br>成功率：'+d.v+'%（20 次试验）<br>'+d.note;
+  } else TIP.style.display='none';
+});
+cv.addEventListener('mouseleave',function(){TIP.style.display='none';});
+document.querySelectorAll('[data-ft]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-ft]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); mode=b.dataset.ft; draw();
+  });
+});
+window.addEventListener('resize',draw);
+draw();
+})();
+</script>
+<footer id="site-footer"></footer>
+</body>
+</html>
